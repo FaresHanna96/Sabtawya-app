@@ -33,6 +33,41 @@ class CallerIdService {
     }
   }
 
+  /// Whether the name may be written on the screen, over the call. True where
+  /// there is nothing to allow (not Android) or the phone cannot be asked.
+  static Future<bool> canShowOnScreen() async {
+    if (!_android) return true;
+    try {
+      return await _channel.invokeMethod<bool>('canShowOnScreen') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Opens Android's «الظهور فوق التطبيقات» page for this app.
+  static Future<void> openScreenSettings() async {
+    if (!_android) return;
+    try {
+      await _channel.invokeMethod<void>('openOverlaySettings');
+    } catch (_) {}
+  }
+
+  /// Time to ask for «الظهور فوق التطبيقات»: the feature is on, it is not
+  /// allowed yet, and the question was never put.
+  static Future<bool> needsScreenPrompt() async {
+    if (!_android || !await isEnabled()) return false;
+    try {
+      return !await _flag('overlay_prompted') && !await canShowOnScreen();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> markScreenPrompted() => _setFlag('overlay_prompted', true);
+
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   /// Asks the phone's permission, then saves the numbers. False when the
   /// servant said no (or the phone cannot do it).
   static Future<bool> enable() async {

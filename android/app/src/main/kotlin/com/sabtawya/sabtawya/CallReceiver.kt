@@ -9,9 +9,9 @@ import android.os.Build
 import android.telephony.TelephonyManager
 import androidx.core.app.NotificationCompat
 
-/// Names an incoming call from one of the saved families: a heads-up
-/// notification "اتصال من: أم مينا جورج – فصل 5 بنات" while the phone rings,
-/// removed when the call is answered or ends. Does nothing for a number that
+/// Names an incoming call from one of the saved families: a card on the screen
+/// ([CallerOverlay]) and a heads-up notification
+/// "اتصال من: أم مينا جورج – فصل 5 بنات" while the phone rings, both removed when the call is answered or ends. Does nothing for a number that
 /// is not saved, and nothing at all while the feature is off.
 class CallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -27,9 +27,13 @@ class CallReceiver : BroadcastReceiver() {
                     ?: return
                 val label = CallerIdStore.lookup(context, number) ?: return
                 show(context, manager, label)
+                CallerOverlay.show(context, label)
             }
             TelephonyManager.EXTRA_STATE_OFFHOOK,
-            TelephonyManager.EXTRA_STATE_IDLE -> manager.cancel(NOTIFICATION_ID)
+            TelephonyManager.EXTRA_STATE_IDLE -> {
+                manager.cancel(NOTIFICATION_ID)
+                CallerOverlay.hide()
+            }
         }
     }
 
@@ -48,6 +52,8 @@ class CallReceiver : BroadcastReceiver() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(label))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            // Readable on the lock screen, where the card cannot be drawn.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setTimeoutAfter(60_000)
             .setAutoCancel(true)
             .build()

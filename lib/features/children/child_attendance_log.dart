@@ -60,12 +60,14 @@ class LogMonth {
 
   /// The child's Saturdays this year, by month, newest month first: every
   /// record in [history], plus the class's Saturdays in [sessionDates] up to
-  /// [today] that have none.
+  /// [today] that have none. One of [savedDates] (the class saved it) with no
+  /// record counts as absent, as in the year's percentage.
   static List<LogMonth> build({
     required List<ChildSessionScore> history,
     required List<DateTime> sessionDates,
     required DateTime today,
     Set<DateTime> breakDates = const {},
+    Set<DateTime> savedDates = const {},
   }) {
     DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
     final cutoff = day(today);
@@ -79,6 +81,12 @@ class LogMonth {
     // changed class keeps the Saturdays of the old one).
     for (final h in history) {
       byDay[day(h.sessionDate)] = h;
+    }
+    for (final d in savedDates) {
+      final k = day(d);
+      if (!k.isAfter(cutoff) && !noLesson.contains(k)) {
+        byDay[k] ??= ChildSessionScore.absentOn(k);
+      }
     }
 
     final byMonth = <DateTime, List<LogSaturday>>{};
@@ -194,6 +202,7 @@ class ChildAttendanceLog extends StatefulWidget {
     required this.history,
     required this.sessionDates,
     this.breakDates = const {},
+    this.savedDates = const {},
     this.lastActivity,
     this.badges = const <ChildBadge>[],
     this.today,
@@ -206,6 +215,9 @@ class ChildAttendanceLog extends StatefulWidget {
 
   /// Saturdays with no lesson: listed as such, never counted.
   final Set<DateTime> breakDates;
+
+  /// The class's Saturdays whose attendance was saved.
+  final Set<DateTime> savedDates;
 
   /// When each activity was last done (any year).
   final ChildLastActivity? lastActivity;
@@ -238,6 +250,7 @@ class _ChildAttendanceLogState extends State<ChildAttendanceLog> {
         history: widget.history,
         sessionDates: widget.sessionDates,
         breakDates: widget.breakDates,
+        savedDates: widget.savedDates,
         today: widget.today ?? DateTime.now(),
       );
 
@@ -246,7 +259,8 @@ class _ChildAttendanceLogState extends State<ChildAttendanceLog> {
     super.didUpdateWidget(old);
     if (old.history != widget.history ||
         old.sessionDates != widget.sessionDates ||
-        old.breakDates != widget.breakDates) {
+        old.breakDates != widget.breakDates ||
+        old.savedDates != widget.savedDates) {
       _months = _build();
     }
   }

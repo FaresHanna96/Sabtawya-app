@@ -12,6 +12,16 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  68: [
+    WhatsNewItem(Icons.forum_rounded, 'متابعة التحضير',
+        'كل التعليقات بقت محفوظة ورا بعض، والأمين يبعت التحضير يتعدّل أو يقبله ومعاه تعليق. والتحضير بيتحسب بعد ما يتقبل.'),
+    WhatsNewItem(Icons.phone_callback_rounded, 'اسم المتصل على الشاشة',
+        'على الأندرويد اسم المخدوم يتكتب فوق المكالمة. اسمح للتطبيق بالظهور فوق التطبيقات من الإعدادات.'),
+    WhatsNewItem(Icons.emoji_events_rounded, 'الطايو والحضور',
+        'نسبة الحضور بتحسب السبوت اللي اتسجّل حضورها بس، والترتيب بالطايو، واتصلّح وسام نجم الشهر في ملف المخدوم.'),
+    WhatsNewItem(Icons.language_rounded, 'الموقع',
+        'بيتحدّث لوحده وتقدر تثبّته، وفيه اختصارات ومشاركة صور كتحضير وقفل ببصمة.'),
+  ],
   67: [
     WhatsNewItem(Icons.cloud_off_rounded, 'من غير نت أحسن',
         'التطبيق بيفضل شغال من غير نت حتى بعد وقت طويل، والحفظ بيتبعت لما النت يرجع من غير ما يتكرر.'),

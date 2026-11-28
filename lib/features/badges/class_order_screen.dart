@@ -1,3 +1,4 @@
+import 'child_badges_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -70,10 +71,10 @@ class ClassOrderScreen extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 8),
-                const Text(
-                  AppStrings.rankingPointsNote,
+                Text(
+                  AppStrings.rankingPointsNote(practicePointsOf(context)),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ],
             );

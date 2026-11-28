@@ -90,7 +90,7 @@ void main() {
       final y = _year(marks: [
         for (final d in _sats.sublist(2, 6)) _m('a', 'sunday_school', d),
       ], preps: [
-        for (final d in _sats.sublist(2, 6)) _p('a', d),
+        for (final d in _sats.sublist(2, 6)) _p('a', d, status: 'accepted'),
       ]);
       expect(badge(y, ServantBadge.faithful).earned, isTrue);
     });
@@ -100,7 +100,7 @@ void main() {
         for (final d in _sats.sublist(4)) _m('a', 'sunday_school', d),
       ], preps: [
         for (final d in _sats.sublist(4))
-          if (d != _sats[6]) _p('a', d),
+          if (d != _sats[6]) _p('a', d, status: 'accepted'),
       ]);
       final s = badge(y, ServantBadge.faithful);
       expect(s.earned, isFalse);
@@ -159,18 +159,29 @@ void main() {
   });
 
   group('prepSaturdays', () {
-    test('an admin-ticked prep counts like an uploaded one', () {
+    test('a waiting or commented prep does not count, nor keeps the run', () {
+      final preps = [
+        _p('a', _sats[4]),
+        _p('a', _sats[5], status: 'commented'),
+      ];
+      expect(prepSaturdays(preps: preps, marks: const [], dates: _sats), 0);
+      final y = _year(preps: preps);
+      expect(y.prepOn('a', _sats[4]), isFalse);
+      expect(y.prepOn('a', _sats[5]), isFalse);
+    });
+
+    test('an admin-ticked prep counts like an accepted one', () {
       final n = prepSaturdays(
-        preps: [_p('a', _sats[0])],
+        preps: [_p('a', _sats[0], status: 'accepted')],
         marks: [_m('a', 'lesson_prep', _sats[1])],
         dates: _sats,
       );
       expect(n, 2);
     });
 
-    test('uploaded and ticked on the same Saturday is one', () {
+    test('accepted and ticked on the same Saturday is one', () {
       final n = prepSaturdays(
-        preps: [_p('a', _sats[0])],
+        preps: [_p('a', _sats[0], status: 'accepted')],
         marks: [_m('a', 'lesson_prep', _sats[0])],
         dates: _sats,
       );
@@ -188,7 +199,7 @@ void main() {
 
     test('a no-lesson Saturday (not in dates) counts for nothing', () {
       final n = prepSaturdays(
-        preps: [_p('a', _sats[0])],
+        preps: [_p('a', _sats[0], status: 'accepted')],
         marks: [_m('a', 'lesson_prep', _sats[0]), _m('a', 'lesson_prep', _sats[1])],
         dates: _sats.skip(1),
       );
@@ -218,7 +229,7 @@ void main() {
         ],
         preps: [
           for (final d in _sats.take(5))
-            if (d != _sats[3]) _p('a', d),
+            if (d != _sats[3]) _p('a', d, status: 'accepted'),
         ],
       );
       final b = y.badges('a').firstWhere((s) => s.badge == ServantBadge.faithful);
@@ -232,7 +243,7 @@ void main() {
         ],
         preps: [
           for (final d in _sats.take(5))
-            if (d != _sats[3]) _p('a', d),
+            if (d != _sats[3]) _p('a', d, status: 'accepted'),
         ],
       );
       final b = y.badges('a').firstWhere((s) => s.badge == ServantBadge.faithful);

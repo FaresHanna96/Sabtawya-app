@@ -163,10 +163,14 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
             final held = data.sessions
                 .where((s) => !s.sessionDate.isAfter(today))
                 .toList();
-            final submitted =
-                held.where((s) => data.prepFor(s.id) != null).length;
-            final accepted = held
-                .where((s) => data.prepFor(s.id)?.status == 'accepted')
+            // Done: accepted, or ticked by the admin.
+            final done = prepSaturdays(
+              preps: data.preps,
+              marks: data.marks,
+              dates: [for (final s in held) s.sessionDate],
+            );
+            final waiting = held
+                .where((s) => data.prepFor(s.id)?.status == 'pending')
                 .length;
             final total = held.length;
 
@@ -228,8 +232,8 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                 FadeSlideIn(
                   index: 1,
                   child: _ProgressHeader(
-                    submitted: submitted,
-                    accepted: accepted,
+                    accepted: done,
+                    waiting: waiting,
                     total: total,
                   ),
                 ),
@@ -240,7 +244,7 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                     servantMeeting: data.servantMeeting,
                     mass: data.mass,
                     confession: data.confession,
-                    // Uploaded, or ticked by the admin: once per Saturday.
+                    // Accepted, or ticked by the admin: once per Saturday.
                     preps: prepSaturdays(
                       preps: data.preps,
                       marks: data.marks,
@@ -387,18 +391,18 @@ class _GroupTitle extends StatelessWidget {
 
 class _ProgressHeader extends StatelessWidget {
   const _ProgressHeader({
-    required this.submitted,
     required this.accepted,
+    required this.waiting,
     required this.total,
   });
 
-  final int submitted;
   final int accepted;
+  final int waiting;
   final int total;
 
   @override
   Widget build(BuildContext context) {
-    final progress = total > 0 ? submitted / total : 0.0;
+    final progress = total > 0 ? accepted / total : 0.0;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -442,7 +446,7 @@ class _ProgressHeader extends StatelessWidget {
                   duration: const Duration(milliseconds: 900),
                   curve: Curves.easeOutCubic,
                   builder: (_, v, __) => Text(
-                    '$submitted / $total  ·  ${(v * 100).round()}%',
+                    '$accepted / $total  ·  ${(v * 100).round()}%',
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
                       color: Colors.white,
@@ -483,7 +487,7 @@ class _ProgressHeader extends StatelessWidget {
               _MiniBadge(
                 icon: Icons.hourglass_empty_outlined,
                 label: AppStrings.prepPending,
-                value: '${submitted - accepted}',
+                value: '$waiting',
                 color: AppColors.warning,
               ),
             ],

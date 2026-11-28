@@ -21,6 +21,7 @@ import '../../state/session_controller.dart';
 import '../lessons/lesson_widgets.dart';
 import 'prep_files.dart';
 import 'prep_review_sheet.dart';
+import 'prep_timeline.dart';
 
 /// A servant's lesson prep for one Saturday.
 ///
@@ -193,20 +194,11 @@ class _LessonPrepScreenState extends State<LessonPrepScreen> {
       children: [
         if (prep != null) ...[
           _StatusCard(prep: prep),
-          // What أمين الخدمة asked for comes first.
-          if (prep.adminComment != null &&
-              prep.adminComment!.trim().isNotEmpty) ...[
-            const SizedBox(height: 12),
-            SectionCard(
-              title: AppStrings.adminCommentTitle,
-              icon: Icons.chat_bubble_rounded,
-              accent: AppColors.sky,
-              child: Text(
-                prep.adminComment!,
-                style: const TextStyle(fontSize: 14, height: 1.6),
-              ),
-            ),
-          ],
+          // What أمين الخدمة said comes first; read again when the prep moves.
+          PrepTimeline(
+            key: ValueKey('${prep.status}-${prep.reviewedAt}'),
+            prep: prep,
+          ),
           const SizedBox(height: 12),
         ],
         // The lesson this prep is for, from the weekly programme.

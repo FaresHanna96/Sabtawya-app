@@ -98,7 +98,7 @@ void main() {
     });
 
     test('preps sent', () {
-      expect(health(prepSubmitted: 7).reasons.single.text, 'التحضير اترفع 35%');
+      expect(health(prepSubmitted: 7).reasons.single.text, 'التحضير المقبول 35%');
       expect(health(prepSubmitted: 14).reasons, isEmpty);
     });
 

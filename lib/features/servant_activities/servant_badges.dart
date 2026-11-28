@@ -205,8 +205,7 @@ class ServantMonthReport {
     required this.month,
     required this.held,
     required this.counts,
-    required this.prepsSent,
-    required this.prepsAccepted,
+    required this.preps,
   });
 
   final DateTime month;
@@ -216,15 +215,15 @@ class ServantMonthReport {
 
   /// Marks per activity (sunday_school, servant_meeting, mass, confession).
   final Map<String, int> counts;
-  final int prepsSent;
-  final int prepsAccepted;
+
+  /// Saturdays with an accepted (or hand-ticked) prep.
+  final int preps;
 
   static ServantMonthReport of(
     ServantYear year,
     String servantId,
     DateTime month, {
-    required int prepsSent,
-    required int prepsAccepted,
+    required int preps,
   }) {
     final days = year.held
         .where((d) => d.year == month.year && d.month == month.month)
@@ -236,13 +235,12 @@ class ServantMonthReport {
         for (final t in servantDayActivities)
           t: days.where((d) => year.typesOn(servantId, d).contains(t)).length,
       },
-      prepsSent: prepsSent,
-      prepsAccepted: prepsAccepted,
+      preps: preps,
     );
   }
 
   /// «تقرير نوفمبر لـ مينا: خدمة 3 من 4 • اجتماع 2 • قداس 3 • اعتراف 1 •
-  /// تحضير 3 (اتقبل 2)», then a kind line.
+  /// تحضير 2», then a kind line.
   String text(String servantName) {
     final first = servantName.trim().split(RegExp(r'\s+')).first;
     final m = AppDateUtils.monthName(month.month);
@@ -251,7 +249,7 @@ class ServantMonthReport {
       '${AppStrings.chipMeeting} ${counts['servant_meeting'] ?? 0}',
       '${AppStrings.massShort} ${counts['mass'] ?? 0}',
       '${AppStrings.confessionShort} ${counts['confession'] ?? 0}',
-      AppStrings.reportPreps(prepsSent, prepsAccepted),
+      AppStrings.reportPreps(preps),
     ];
     return '${AppStrings.reportHeader(m, first)}\n'
         '${parts.join(' • ')}\n'

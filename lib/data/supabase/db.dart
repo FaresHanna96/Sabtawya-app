@@ -113,6 +113,7 @@ class Db {
   static const tLessonBreaks = 'lesson_breaks';
   static const tLessonMaterials = 'lesson_materials';
   static const tMessageTemplates = 'message_templates';
+  static const tLessonPrepEvents = 'lesson_prep_events';
   static const tAnnouncements = 'announcements';
 
   // Storage buckets

@@ -283,7 +283,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   ) =>
       monthly.where((r) => AppDateUtils.isSameDay(r.monthStart, month)).toList()
         ..sort((a, b) =>
-            _byAttendance(a.percentage, a.points, b.percentage, b.points));
+            _byPoints(a.total, a.percentage, b.total, b.percentage));
 
   @override
   Widget build(BuildContext context) {
@@ -404,6 +404,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               );
                             },
                           ),
+                        if (data.bonus.failed)
+                          MaterialBanner(
+                            content: const Text(AppStrings.badgePointsMissing),
+                            leading: const Icon(Icons.warning_amber_rounded,
+                                color: AppColors.warning),
+                            actions: [
+                              TextButton(
+                                onPressed: reload,
+                                child: const Text(AppStrings.retry),
+                              ),
+                            ],
+                          ),
                         Expanded(
                           child: Stack(
                             children: [
@@ -473,7 +485,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           )
           .toList()
         ..sort((a, b) =>
-            _byAttendance(a.percentage, a.points, b.percentage, b.points));
+            _byPoints(a.points, a.percentage, b.points, b.percentage));
     } else {
       scores = _aggregateChildren(data);
     }
@@ -565,6 +577,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                         ),
+                        const Text(
+                          AppStrings.attendancePoints,
+                          style:
+                              TextStyle(fontSize: 12, color: AppColors.muted),
+                        ),
+                        const SizedBox(width: 6),
                         ScoreChip(
                           score: row.points,
                           maxScore: row.maxPoints,
@@ -750,9 +768,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _standings(List<_ChildScore> all, {required double topPadding}) {
     final grouped = _severalClasses;
     final sorted = [...all]..sort(
-        (a, b) => b.points != a.points
-            ? b.points.compareTo(a.points)
-            : b.sessionsAttended.compareTo(a.sessionsAttended),
+        (a, b) => _byPoints(a.points, a.percentage, b.points, b.percentage),
       );
 
     final rankOf = <String, int>{};
@@ -1047,8 +1063,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
     for (final r in _rangeRows ?? const <SessionScore>[]) {
       (byChild[r.childId] ??= []).add(r);
     }
+    final classDays = <String, Set<DateTime>>{};
+    for (final r in _sessions ?? const <SessionScore>[]) {
+      (classDays[r.classId] ??= {}).add(r.sessionDate);
+    }
     return byChild.entries.map((e) {
       final first = e.value.first;
+      final latest = e.value.reduce(
+          (a, b) => a.sessionDate.isAfter(b.sessionDate) ? a : b);
+      final held = {
+        ...?classDays[latest.classId],
+        for (final r in e.value) r.sessionDate,
+      }.length;
       return _ChildScore(
         childId: e.key,
         childName: first.childName,
@@ -1056,13 +1082,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
         className: first.className,
         points: e.value.fold<int>(0, (a, r) => a + r.score),
         bonus: data.bonus.between(e.key, from: _filterFrom, to: _filterTo),
-        maxPoints: e.value.length * data.maxPerSession,
+        maxPoints: held * data.maxPerSession,
         sessionsAttended: e.value.where((r) => r.present).length,
-        sessionsTotal: e.value.length,
+        sessionsTotal: held,
       );
     }).toList()
       ..sort((a, b) =>
-          _byAttendance(a.percentage, a.points, b.percentage, b.points));
+          _byPoints(a.points, a.percentage, b.points, b.percentage));
   }
 
   /// Classes' standings over the Saturdays inside the chosen range.
@@ -1152,8 +1178,14 @@ class _ClassScore {
 double overallAttendancePct(int attended, int held) =>
     held > 0 ? attended / held * 100 : 0;
 
-/// Best attendance first, points breaking ties: the order every ranking in
-/// the reports uses, so the rank matches the % shown.
+/// Children: most طايو first, attendance % breaking ties (as «في الفصل» on
+/// the profile).
+int _byPoints(int a, double pa, int b, double pb) {
+  final byPoints = b.compareTo(a);
+  return byPoints != 0 ? byPoints : pb.compareTo(pa);
+}
+
+/// Classes: best attendance first, points breaking ties.
 int _byAttendance(double pa, int a, double pb, int b) {
   final byPct = pb.compareTo(pa);
   return byPct != 0 ? byPct : b.compareTo(a);

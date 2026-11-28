@@ -148,12 +148,19 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
               .catchError((Object _) => null),
     ).wait;
     final ((events, balances), marks) = await extras;
+    // Best effort: without it a saved Saturday with no line just stays unmarked.
+    final savedDates = yearId == null
+        ? const <DateTime>{}
+        : await _attendance
+            .savedDates(classId: child.classId, yearId: yearId)
+            .catchError((Object _) => <DateTime>{});
 
     return _ProfileData(
       child: child,
       className: classOverview?.className ?? AppStrings.unknown,
       yearReport: yearReport,
       history: history,
+      savedDates: savedDates,
       sessionDates: [
         for (final s in classSessions)
           if (!s.isBreak) s.sessionDate,
@@ -460,6 +467,7 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                     history: data.history,
                     sessionDates: data.sessionDates,
                     breakDates: data.breakDates,
+                    savedDates: data.savedDates,
                     lastActivity: data.lastActivity,
                     badges: data.badges ?? const <ChildBadge>[],
                   ),
@@ -1090,6 +1098,7 @@ class _ProfileData {
     required this.visitLogs,
     this.sessionDates = const <DateTime>[],
     this.breakDates = const <DateTime>{},
+    this.savedDates = const <DateTime>{},
     this.changes = const <ChildChange>[],
     this.badges,
     this.ranking,
@@ -1128,6 +1137,7 @@ class _ProfileData {
 
   /// Its Saturdays with no lesson (إجازة / نشاط ترفيهي).
   final Set<DateTime> breakDates;
+  final Set<DateTime> savedDates;
   final ChildLastActivity? lastActivity;
   final List<ChildVisitLog> visitLogs;
   final List<ChildChange> changes;

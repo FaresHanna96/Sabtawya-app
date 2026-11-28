@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -65,10 +66,38 @@ class AccessLog {
     try {
       final client = Supabase.instance.client;
       if (client.auth.currentSession == null) return;
-      await client.rpc('record_app_build', params: {
+      final params = <String, Object>{
         'p_build': kAppBuild,
         'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
-      }).timeout(const Duration(seconds: 8));
+      };
+      final via = await installedVia();
+      try {
+        await client.rpc('record_app_build', params: {
+          ...params,
+          if (via != null) 'p_via': via,
+        }).timeout(const Duration(seconds: 8));
+      } catch (_) {
+        // A database from before `p_via`: the build is still recorded.
+        if (via == null) rethrow;
+        await client
+            .rpc('record_app_build', params: params)
+            .timeout(const Duration(seconds: 8));
+      }
     } catch (_) {}
+  }
+
+  /// How this version got here, for the stats page: 'web' (the website),
+  /// 'inapp' (the app's own updater) or 'link' (the APK from the download
+  /// page). Null where it cannot be told.
+  @visibleForTesting
+  static Future<String?> installedVia({bool web = kIsWeb}) async {
+    if (web) return 'web';
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await const MethodChannel('sabtawya/install')
+          .invokeMethod<String>('via');
+    } catch (_) {
+      return null;
+    }
   }
 }

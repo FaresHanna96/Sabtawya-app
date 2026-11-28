@@ -653,6 +653,9 @@ class ExcelService {
     final children = [
       for (final rows in byChild.values) _MonthlyChild(rows),
     ]..sort((a, b) {
+        // Most طايو first, then attendance, as the screens rank.
+        final byPoints = b.points.compareTo(a.points);
+        if (byPoints != 0) return byPoints;
         final byPct = b.percentage.compareTo(a.percentage);
         return byPct != 0 ? byPct : a.name.compareTo(b.name);
       });
@@ -689,7 +692,12 @@ class ExcelService {
     Map<String, int>? sessionsHeldByChild,
   }) {
     final (book, sheet) = _book(AppStrings.overallReport);
-    // Children come sorted by points (best first): rank within each class.
+    // Most طايو first, then attendance, then name: the rank within each class.
+    final ranked = [...report]..sort((a, b) {
+        if (a.total != b.total) return b.total.compareTo(a.total);
+        final byPct = b.percentage.compareTo(a.percentage);
+        return byPct != 0 ? byPct : a.childName.compareTo(b.childName);
+      });
     _writeByClass<ChildYearReport>(
       book,
       sheet,
@@ -705,7 +713,7 @@ class ExcelService {
         _text(AppStrings.totalPoints),
         _text('${AppStrings.averageAttendance} %'),
       ],
-      rows: report,
+      rows: ranked,
       classOf: (r) => r.className,
       cells: (row, i) {
         final held = sessionsHeldByChild?[row.childId] ?? row.sessionsTotal;
@@ -735,7 +743,7 @@ class ExcelService {
     sheet.appendRow(<CellValue?>[
       _text(AppStrings.classLabel),
       _text(AppStrings.childrenCount),
-      _text(AppStrings.totalPoints),
+      _text(AppStrings.attendancePoints),
       _text('${AppStrings.averageAttendance} %'),
     ]);
 
@@ -756,7 +764,7 @@ class ExcelService {
   }
 
   /// The reports screen's children tab, exactly as listed: [rows] keep the
-  /// order the screen shows (best attendance first), so rank is the position.
+  /// order the screen shows (most طايو first), so rank is the position.
   static List<int> childScoresWorkbook(List<ChildScoreRow> rows) {
     final (book, sheet) = _book(AppStrings.overallReport);
     // [rows] come best first: rank restarts at 1 in each class.
@@ -794,7 +802,7 @@ class ExcelService {
       _text(AppStrings.rank),
       _text(AppStrings.classLabel),
       _text(AppStrings.childrenCount),
-      _text(AppStrings.totalPoints),
+      _text(AppStrings.attendancePoints),
       _text('${AppStrings.averageAttendance} %'),
     ]);
     for (var i = 0; i < rows.length; i++) {

@@ -18,10 +18,16 @@ class CallerIdTile extends StatefulWidget {
 class _CallerIdTileState extends State<CallerIdTile> {
   bool _on = false;
   bool _busy = true;
+  bool _onScreen = true;
+
+  /// The permission is given on an Android page: looked at again on return.
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _checkScreen);
+    _checkScreen();
     CallerIdService.isEnabled().then((v) {
       if (!mounted) return;
       setState(() {
@@ -29,6 +35,17 @@ class _CallerIdTileState extends State<CallerIdTile> {
         _busy = false;
       });
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkScreen() async {
+    final allowed = await CallerIdService.canShowOnScreen();
+    if (mounted) setState(() => _onScreen = allowed);
   }
 
   Future<void> _toggle(bool value) async {
@@ -84,6 +101,24 @@ class _CallerIdTileState extends State<CallerIdTile> {
                   fontSize: 12, height: 1.6, color: AppColors.muted),
             ),
           ),
+          if (supported && _on && !_onScreen)
+            const Padding(
+              padding: EdgeInsetsDirectional.only(start: 46, top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.callerIdScreenHint,
+                    style: TextStyle(fontSize: 12, height: 1.6),
+                  ),
+                  SizedBox(height: 6),
+                  OutlinedButton(
+                    onPressed: CallerIdService.openScreenSettings,
+                    child: Text(AppStrings.callerIdScreenAllow),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

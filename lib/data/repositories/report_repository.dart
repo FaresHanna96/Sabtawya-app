@@ -131,6 +131,8 @@ class ReportRepository {
             'children!inner(full_name, is_active, classes(name))',
           )
           .eq('attendance_sessions.year_id', yearId)
+          // A Saturday with no lesson counts for nothing, as in the year view.
+          .eq('attendance_sessions.children_off', false)
           .eq('children.is_active', true);
       if (classId != null) {
         query = query.eq('attendance_sessions.class_id', classId);

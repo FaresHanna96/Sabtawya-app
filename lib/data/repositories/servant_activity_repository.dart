@@ -150,6 +150,20 @@ class ServantActivityRepository {
     }
   }
 
+  /// The prep's timeline, oldest first: every comment, each resend and the
+  /// acceptance. The admin and the prep's own servant may read it.
+  Future<List<PrepEvent>> prepEvents(String prepId) async {
+    try {
+      final data = await Db.from(Db.tLessonPrepEvents)
+          .select('id, kind, body, author_name, created_at')
+          .eq('prep_id', prepId)
+          .order('created_at', ascending: true);
+      return rows(data).map(PrepEvent.fromMap).toList();
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   // ------------------------------------------------------------------- admin
 
   /// All lesson preps for [servantId], newest first.
@@ -208,8 +222,8 @@ class ServantActivityRepository {
     }
   }
 
-  /// The classes whose prep is done for the Saturday [date]: any servant of
-  /// the class uploaded one, OR the admin ticked «تحضير الدرس» for any servant
+  /// The classes whose prep is done for the Saturday [date]: a prep of the
+  /// class was accepted, OR the admin ticked «تحضير الدرس» for any servant
   /// of the class that day. (An admin sees every class; RLS narrows anyone
   /// else.)
   Future<Set<String>> classIdsWithPrep(DateTime date) async {
@@ -218,6 +232,7 @@ class ServantActivityRepository {
       // Uploaded by a servant: the class of that Saturday's session.
       final uploaded = await Db.from(Db.tServantLessonPreps)
           .select('id, attendance_sessions!inner(class_id, session_date)')
+          .eq('status', 'accepted')
           .eq('attendance_sessions.session_date', iso);
       final uploadedClasses = {
         for (final r in rows(uploaded))
@@ -247,7 +262,7 @@ class ServantActivityRepository {
     }
   }
 
-  /// The rule on its own: a class is done when a prep was uploaded for it, or
+  /// The rule on its own: a class is done when a prep of it was accepted, or
   /// when any servant assigned to it was ticked by the admin.
   static Set<String> classesWithPrep(
     Set<String> uploadedClassIds,
@@ -272,7 +287,8 @@ class ServantActivityRepository {
     }
   }
 
-  /// Sets status (and optional comment) on a lesson prep submission.
+  /// Sets status (and optional comment) on a lesson prep submission. With no
+  /// comment the one already there stays.
   Future<void> reviewPrep({
     required String prepId,
     required String status,
@@ -281,7 +297,7 @@ class ServantActivityRepository {
     try {
       await Db.from(Db.tServantLessonPreps).update(<String, dynamic>{
         'status': status,
-        'admin_comment': comment,
+        if (comment != null) 'admin_comment': comment,
         'reviewed_by': Db.userId,
         'reviewed_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', prepId);
@@ -566,8 +582,8 @@ class ServantActivityRepository {
     }
   }
 
-  /// The classes that have a lesson prep for their session on [date], any
-  /// status. Preps are readable by the admin (all) and their own servant, so
+  /// The classes that have an accepted lesson prep for their session on
+  /// [date]. Preps are readable by the admin (all) and their own servant, so
   /// for anyone else this is not the whole picture: the class cards ask it
   /// for the admin only.
   Future<Set<String>> classesWithPrepOn(DateTime date) async {
@@ -581,6 +597,7 @@ class ServantActivityRepository {
       };
       final preps = rows(await Db.from(Db.tServantLessonPreps)
           .select('session_id')
+          .eq('status', 'accepted')
           .inFilter('session_id', classOf.keys.toList()));
       return {
         for (final p in preps)
@@ -706,6 +723,7 @@ class ServantActivityRepository {
                 'servant_id, attendance_sessions!inner(session_date), '
                 'profiles!servant_lesson_preps_servant_id_fkey(full_name)',
               )
+              .eq('status', 'accepted')
               .inFilter('session_id', sessionIds)
               .order('id')
               .range(first, last));
@@ -737,7 +755,7 @@ class ServantActivityRepository {
         }
       }
 
-      // A Saturday has a prep when the servant uploaded one or the admin
+      // A Saturday has a prep when the servant's was accepted or the admin
       // ticked «تحضير الدرس» for them: counted once per Saturday.
       final prepDays = <String, Set<String>>{};
       for (final row in prepData) {
@@ -872,7 +890,7 @@ class ServantActivityRepository {
         final profile = row['profiles'] as Map<String, dynamic>?;
         final name = profile?['full_name']?.toString() ?? names[id] ?? '';
         map.putIfAbsent(id, () => _SummaryBuilder(id, name));
-        map[id]!.totalPreps++;
+        if (row['status'] == 'accepted') map[id]!.totalPreps++;
         if (row['status'] == 'pending') map[id]!.pendingPreps++;
       }
 

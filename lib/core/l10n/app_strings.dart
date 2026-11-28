@@ -658,11 +658,23 @@ class AppStrings {
   static const profileMoreActions = 'خيارات أكتر';
   static const attendanceChip = 'حضور السنة';
   static const levelsTitle = 'المستويات';
-  static const levelsHint =
-      'مستوى المخدوم بيتحدد بعدد الطايوهات اللي جمعها السنة دي. بياخد 5 طايو '
-      'على كل ممارسة روحية حضرها (مدارس الأحد، القداس، العشية، الاعتراف) + 10 طايو '
-      'على كل وسام يكسبه. كل ما الطايوهات تزيد، بيطلع لمستوى أعلى. '
-      'والعدّاد بيبدأ من جديد مع كل سنة.';
+  static String levelsHint(String practices) =>
+      'مستوى المخدوم بيتحدد بعدد الطايوهات اللي جمعها السنة دي. بياخد '
+      '$practices + 10 طايو على كل وسام يكسبه. كل ما الطايوهات تزيد، بيطلع '
+      'لمستوى أعلى. والعدّاد بيبدأ من جديد مع كل سنة.';
+
+  /// What each activity gives, from the year's settings.
+  static String practicePoints({
+    int sundaySchool = 5,
+    int vespers = 5,
+    int mass = 5,
+    int confession = 5,
+  }) =>
+      sundaySchool == vespers && vespers == mass && mass == confession
+          ? '$sundaySchool طايو على كل ممارسة روحية حضرها (مدارس الأحد، '
+              'القداس، العشية، الاعتراف)'
+          : 'مدارس الأحد $sundaySchool، القداس $mass، العشية $vespers، '
+              'الاعتراف $confession طايو';
   static String levelFrom(int points) =>
       points == 0 ? 'من البداية' : 'من $points طايو';
   static const levelYouAreHere = 'مستواه دلوقتي';
@@ -693,8 +705,7 @@ class AppStrings {
       'ملخّص حضور الشهر وتحضيراته، وابعته للخادم على واتساب';
   static String reportHeader(String month, String name) =>
       'تقرير $month لـ $name:';
-  static String reportPreps(int sent, int accepted) =>
-      'تحضير $sent (اتقبل $accepted)';
+  static String reportPreps(int n) => 'تحضير $n';
   static const reportThanks = 'ربنا يبارك تعب محبتك 🙏';
   static const sendToServant = 'ابعته للخادم على واتساب';
   static const shareReport = 'مشاركة';
@@ -718,7 +729,10 @@ class AppStrings {
 
   // ── points and badges
   static const badgesTitle = 'الأوسمة';
-  static const gamePointsLabel = 'طايوهات الأوسمة السنة دي';
+  static const gamePointsLabel = 'طايوهات السنة دي';
+  static const attendancePoints = 'طايو الحضور';
+  static const badgePointsMissing =
+      'طايوهات الأوسمة ما اتحمّلتش، فالمجاميع ناقصة. جرّب تاني.';
   static const pointsWord = 'طايو';
   static String toNextLevel(int n, String level) =>
       'باقي $n طايو وتبقى «$level»';
@@ -771,8 +785,9 @@ class AppStrings {
   static String classRankingOf(String className) => 'ترتيب فصل $className';
   static const seeAll = 'عرض الكل';
   static String badgesCount(int n) => '$n أوسمة';
-  static const rankingPointsNote =
-      'الطايوهات من الحضور (5 لكل ممارسة) + 10 لكل وسام، وبتظهر بنفس الشكل في التقارير والـ Excel.';
+  static String rankingPointsNote(String practices) =>
+      'الطايوهات من الحضور ($practices) + 10 لكل وسام، وبتظهر بنفس الشكل في '
+      'التقارير والـ Excel.';
   static const noRankingYet = 'لسه مفيش طايوهات الشهر ده';
   static const newBadge = 'وسام جديد';
   static String newBadgesCount(int n) => '$n أوسمة جديدة';
@@ -941,6 +956,15 @@ class AppStrings {
       'الرقم، والأرقام بتفضل على موبايلك بس. تقدر تقفلها في أي وقت من '
       'الإعدادات.';
   static const callerIdAllow = 'تفعيل';
+  static const callerIdScreenHint =
+      'علشان الاسم يتكتب على الشاشة وقت المكالمة، اسمح للتطبيق بالظهور فوق '
+      'التطبيقات. من غيره بيظهر في إشعار بس. لو الإذن مقفول، افتح معلومات '
+      'التطبيق ومن القائمة ⋮ اسمح بالإعدادات المقيّدة.';
+  static const callerIdScreenAsk =
+      'علشان اسم المتصل يتكتب على الشاشة وقت المكالمة، الموبايل محتاج إنك '
+      'تسمح للتطبيق «بالظهور فوق التطبيقات». هتتفتح صفحة الإعدادات، فعّل '
+      'الإذن وارجع للتطبيق.';
+  static const callerIdScreenAllow = 'السماح بالظهور على الشاشة';
   static const callerIdDenied =
       'ما اتسمحش. فعّل الإذن من إعدادات التطبيق وجرّب تاني';
   static const contactsExportTitle = 'جهات اتصال المخدومين';
@@ -1100,7 +1124,17 @@ class AppStrings {
   static const lessonPrepTitle = 'تحضير الدرس';
 
   // The prep page: fixing after a comment, sending back, uploading.
-  static const adminCommentTitle = 'تعليق أمين الخدمة';
+  static const prepTimelineTitle = 'التعليقات والمتابعة';
+  static String prepComments(int n) => 'التعليقات ($n)';
+  static const prepEventComment = 'تعليق للتعديل';
+  static const prepEventResent = 'اتبعت تاني للمراجعة';
+  static const prepEventAccepted = 'اتقبل';
+  static const prepHistoryFailed = 'ما قدرناش نجيب كل التعليقات';
+  static const prepReviewHint =
+      'اكتب تعليقك وابعته للخادم يعدّل ويرسل تاني، أو اقبل التحضير ومعاه '
+      'التعليق.';
+  static const prepSendBack = 'ابعته يتعدّل';
+  static const prepAcceptWithComment = 'قبول مع التعليق';
   static const prepFixHint = 'عدّل الملفات حسب التعليق ثم أرسل للمراجعة تاني';
   static const prepResend = 'أرسل للمراجعة تاني';
   static const prepResent = 'اتبعت التحضير للمراجعة من جديد';

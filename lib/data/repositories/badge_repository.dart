@@ -65,7 +65,11 @@ class BadgeRepository {
 /// for each badge earned, counted on the day it was earned. Every place that
 /// shows a child's طايو adds this to the attendance points.
 class BadgeBonus {
-  const BadgeBonus._(this._dates);
+  const BadgeBonus._(this._dates, {this.failed = false});
+
+  /// Some class's badges could not be read: the totals miss their +10, so the
+  /// screen says so and nothing is exported.
+  final bool failed;
 
   /// No bonus: used when the badges could not be read.
   static const none = BadgeBonus._(<String, List<DateTime>>{});
@@ -73,30 +77,32 @@ class BadgeBonus {
   /// childId -> the days their badges were earned.
   final Map<String, List<DateTime>> _dates;
 
-  factory BadgeBonus.of(Iterable<ChildBadge> badges) {
+  factory BadgeBonus.of(Iterable<ChildBadge> badges, {bool failed = false}) {
     final dates = <String, List<DateTime>>{};
     for (final b in badges) {
       final on = b.earnedOn;
       if (on == null) continue;
       (dates[b.childId] ??= []).add(AppDateUtils.dateOnly(on));
     }
-    return BadgeBonus._(dates);
+    return BadgeBonus._(dates, failed: failed);
   }
 
   /// The badges of every child in [classIds] for the year. A class that
-  /// cannot be read simply adds nothing.
+  /// cannot be read adds nothing and marks the result [failed].
   static Future<BadgeBonus> load({
     required String yearId,
     required Iterable<String> classIds,
   }) async {
     const repository = BadgeRepository();
+    var failed = false;
     final lists = await Future.wait([
       for (final id in classIds.toSet())
-        repository
-            .forClass(yearId: yearId, classId: id)
-            .catchError((Object _) => const <ChildBadge>[]),
+        repository.forClass(yearId: yearId, classId: id).catchError((Object _) {
+          failed = true;
+          return <ChildBadge>[];
+        }),
     ]);
-    return BadgeBonus.of(lists.expand((l) => l));
+    return BadgeBonus.of(lists.expand((l) => l), failed: failed);
   }
 
   /// The bonus earned between [from] and [to] (either may be open, both

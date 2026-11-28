@@ -158,7 +158,7 @@ class ClassHealth {
       if (share < prepAmber) {
         out.add(HealthReason(
           share < prepRed ? HealthLevel.red : HealthLevel.amber,
-          'التحضير اترفع ${prepPct ?? 0}%',
+          'التحضير المقبول ${prepPct ?? 0}%',
           HealthArea.prep,
         ));
       }

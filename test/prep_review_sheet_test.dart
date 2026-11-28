@@ -25,6 +25,8 @@ Future<_Run> _open(
   String? position,
   bool canSkip = false,
   LessonPrep? prep,
+  List<PrepEvent> events = const [],
+  Object? failure,
 }) async {
   final run = _Run();
   tester.view.physicalSize = const Size(1080, 2400);
@@ -46,6 +48,7 @@ Future<_Run> _open(
                   run.reviews.add((status, comment)),
               position: position,
               canSkip: canSkip,
+              loadEvents: (_) async => failure != null ? throw failure : events,
             );
           },
           child: const Text('open'),
@@ -57,6 +60,11 @@ Future<_Run> _open(
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   return run;
+}
+
+Future<void> _showComments(WidgetTester tester, int n) async {
+  await tester.tap(find.text(AppStrings.prepComments(n)));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -84,8 +92,99 @@ void main() {
         className: '3 ولاد',
       ),
     );
-    // The read-only box and the pre-filled field.
-    expect(find.text('زوّد صورة'), findsNWidgets(2));
+    // The latest reads without a tap; the box for a new comment starts empty.
+    expect(find.text('زوّد صورة'), findsOneWidget);
+  });
+
+  testWidgets('every comment and step is listed, oldest first', (tester) async {
+    await _open(tester, events: [
+      PrepEvent(
+          id: '1',
+          kind: 'comment',
+          body: 'زوّد صورة',
+          authorName: 'أبونا',
+          createdAt: DateTime(2026, 11, 14, 10)),
+      PrepEvent(id: '2', kind: 'resent', createdAt: DateTime(2026, 11, 15, 9)),
+      PrepEvent(
+          id: '3',
+          kind: 'comment',
+          body: 'الآية ناقصة',
+          createdAt: DateTime(2026, 11, 16, 8)),
+    ]);
+    // Folded: only the latest comment.
+    expect(find.text('الآية ناقصة'), findsOneWidget);
+    expect(find.text('زوّد صورة'), findsNothing);
+    await _showComments(tester, 2);
+    expect(find.text('زوّد صورة'), findsOneWidget);
+    expect(find.text('الآية ناقصة'), findsOneWidget);
+    expect(find.text(AppStrings.prepEventResent), findsOneWidget);
+    expect(find.textContaining('أبونا'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('زوّد صورة')).dy,
+        lessThan(tester.getTopLeft(find.text('الآية ناقصة')).dy));
+  });
+
+  testWidgets('a timeline that cannot be read shows the latest comment',
+      (tester) async {
+    await _open(
+      tester,
+      failure: Exception('offline'),
+      prep: LessonPrep(
+        id: 'p3',
+        servantId: 's1',
+        servantName: 'مينا فايز',
+        sessionId: 'x',
+        sessionDate: DateTime(2026, 11, 14),
+        status: 'commented',
+        adminComment: 'زوّد صورة',
+        photos: const [],
+      ),
+    );
+    expect(find.text('زوّد صورة'), findsOneWidget);
+    expect(find.text(AppStrings.retry), findsOneWidget);
+  });
+
+  testWidgets('a short prep leaves no empty space over the bar',
+      (tester) async {
+    await _open(tester);
+    final header = tester.getBottomLeft(find.text(AppStrings.prepPending)).dy;
+    final hint = tester.getTopLeft(find.text(AppStrings.prepReviewHint)).dy;
+    expect(hint - header, lessThan(48));
+  });
+
+  testWidgets('steps with no comment add no comments row', (tester) async {
+    await _open(tester, events: const [PrepEvent(id: '1', kind: 'accepted')]);
+    expect(find.byIcon(Icons.forum_rounded), findsNothing);
+  });
+
+  testWidgets('send back needs a comment, then sends it', (tester) async {
+    final run = await _open(tester);
+    expect(find.text(AppStrings.prepReviewHint), findsOneWidget);
+    await tester.tap(find.text(AppStrings.prepSendBack));
+    await tester.pump();
+    expect(run.reviews, isEmpty);
+    await tester.enterText(find.byType(TextField), 'الآية ناقصة');
+    await tester.pump();
+    await tester.tap(find.text(AppStrings.prepSendBack));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(run.reviews, [('commented', 'الآية ناقصة')]);
+  });
+
+  testWidgets('a typed comment can go with the acceptance', (tester) async {
+    final run = await _open(tester);
+    await tester.enterText(find.byType(TextField), 'ممتاز');
+    await tester.pump();
+    await tester.tap(find.text(AppStrings.prepAcceptWithComment));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(run.reviews, [('accepted', 'ممتاز')]);
+  });
+
+  testWidgets('the bar fits a small phone with large text and a keyboard',
+      (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 840);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(tester, canSkip: true, position: AppStrings.prepPosition(1, 2));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a prep without a comment shows no comment box', (tester) async {

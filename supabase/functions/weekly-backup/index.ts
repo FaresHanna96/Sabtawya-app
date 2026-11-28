@@ -71,6 +71,7 @@ const TABLES: Record<string, string[]> = {
   servant_attendances: ['id'],
   servant_lesson_preps: ['id'],
   servant_lesson_prep_photos: ['id'],
+  lesson_prep_events: ['id'],
   activity_log: ['id'],
 };
 

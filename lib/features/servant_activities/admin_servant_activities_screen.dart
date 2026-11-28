@@ -1157,7 +1157,9 @@ class _AttendanceTabState extends State<_AttendanceTab>
                                 icon: look.icon,
                                 color: look.color,
                                 enabled: !_selectedIsActivity,
-                                on: prep != null || lp != null,
+                                // Marked only once accepted (or ticked by
+                                // hand); a waiting one is not done.
+                                on: lp != null || (prep?.isAccepted ?? false),
                                 busy: _marks.isBusy(servant.id, 'lesson_prep'),
                                 semantics:
                                     '${AppStrings.chipPrep}: ${look.status}',

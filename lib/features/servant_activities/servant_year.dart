@@ -35,7 +35,7 @@ class ServantBadgeState {
   int get target => badge.target;
 }
 
-/// How many Saturdays have a prep: one the servant uploaded, or one the admin
+/// How many Saturdays have a prep: one أمين الخدمة accepted, or one the admin
 /// ticked by hand («تحضير الدرس» in the servant's marks), counted once per
 /// Saturday. Only [dates] (the Saturdays with a lesson, no إجازة / نشاط
 /// ترفيهي) count; an empty [dates] (not loaded) leaves every date in.
@@ -49,7 +49,7 @@ int prepSaturdays({
   bool ok(DateTime d) => allowed.isEmpty || allowed.contains(key(d));
   return {
     for (final p in preps)
-      if (ok(p.sessionDate)) key(p.sessionDate),
+      if (p.isAccepted && ok(p.sessionDate)) key(p.sessionDate),
     for (final m in marks)
       if (m.activityType == 'lesson_prep' && ok(m.date)) key(m.date),
   }.length;
@@ -108,11 +108,13 @@ class ServantYear {
   bool _anyActivity(String servantId, DateTime day) =>
       typesOn(servantId, day).any(servantDayActivities.contains);
 
-  /// A prep for [day]: sent (any status) or ticked by hand.
+  /// A prep for [day]: accepted, or ticked by hand.
   bool prepOn(String servantId, DateTime day) =>
       typesOn(servantId, day).contains('lesson_prep') ||
-      _preps.any(
-          (p) => p.servantId == servantId && _key(p.sessionDate) == _key(day));
+      _preps.any((p) =>
+          p.servantId == servantId &&
+          p.isAccepted &&
+          _key(p.sessionDate) == _key(day));
 
   bool _expectsPrep(String servantId) => _classServants.contains(servantId);
 

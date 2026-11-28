@@ -15,6 +15,7 @@ import '../../state/session_controller.dart';
 import '../lessons/lesson_widgets.dart';
 import '../../data/services/photo_service.dart';
 import '../../data/supabase/db.dart';
+import 'prep_timeline.dart';
 
 /// How a review sheet ended: the prep was reviewed, skipped («تخطي», only
 /// offered in a review run), or the sheet was closed.
@@ -31,15 +32,20 @@ Future<PrepReviewResult> showPrepReviewSheet(
   required Future<void> Function(String status, String? comment) onReview,
   String? position,
   bool canSkip = false,
+  PrepEventsLoader? loadEvents,
 }) async {
   final result = await showModalBottomSheet<PrepReviewResult>(
     context: context,
     isScrollControlled: true,
+    // Over the bottom bar too: the files and the comment need the height.
+    useRootNavigator: true,
+    useSafeArea: true,
     builder: (_) => PrepReviewSheet(
       prep: prep,
       onReview: onReview,
       position: position,
       canSkip: canSkip,
+      loadEvents: loadEvents,
     ),
   );
   return result ?? PrepReviewResult.closed;
@@ -52,7 +58,11 @@ class PrepReviewSheet extends StatefulWidget {
     required this.onReview,
     this.position,
     this.canSkip = false,
+    this.loadEvents,
   });
+
+  /// Reads the timeline (replaced in tests).
+  final PrepEventsLoader? loadEvents;
 
   final LessonPrep prep;
   final Future<void> Function(String status, String? comment) onReview;
@@ -68,8 +78,8 @@ class PrepReviewSheet extends StatefulWidget {
 }
 
 class _PrepReviewSheetState extends State<PrepReviewSheet> {
-  late final _commentController =
-      TextEditingController(text: widget.prep.adminComment ?? '');
+  /// A new comment: what was said before is in the timeline above.
+  final _commentController = TextEditingController();
   int _photoPage = 0;
 
   static const _lessons = LessonRepository();
@@ -133,197 +143,236 @@ class _PrepReviewSheetState extends State<PrepReviewSheet> {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: DraggableScrollableSheet(
-        initialChildSize: 0.75,
-        minChildSize: 0.4,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (_, controller) => ListView(
-          controller: controller,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      // As tall as what is in it (no empty space), the list scrolling when
+      // there is more than fits.
+      child: LayoutBuilder(
+        builder: (_, box) => Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.muted.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Who sent it and for which class: going through everyone's
-            // preps, the date alone does not say whose this is.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.muted.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Who sent it and for which class: going through everyone's
+                  // preps, the date alone does not say whose this is.
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (prep.servantName.isNotEmpty)
-                        Text(
-                          prep.servantName,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (prep.servantName.isNotEmpty)
+                              Text(
+                                prep.servantName,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            Text(
+                              [
+                                if (prep.className != null) prep.className!,
+                                AppDateUtils.formatDayDate(prep.sessionDate),
+                              ].join(' • '),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.position != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.navy.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            widget.position!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.navy,
+                            ),
                           ),
                         ),
-                      Text(
-                        [
-                          if (prep.className != null) prep.className!,
-                          AppDateUtils.formatDayDate(prep.sessionDate),
-                        ].join(' • '),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          prepStatusLabel(prep.status),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: prepStatusColor(prep.status),
+                          ),
+                        ),
+                      ),
+                      if (widget.canSkip)
+                        TextButton.icon(
+                          onPressed: () => Navigator.of(context)
+                              .pop(PrepReviewResult.skipped),
+                          icon: const Icon(Icons.skip_next_rounded, size: 18),
+                          label: const Text(AppStrings.skip),
+                        ),
+                    ],
+                  ),
+                  PrepTimeline(
+                    prep: prep,
+                    load: widget.loadEvents,
+                    compact: true,
+                  ),
+                  if (prep.photos.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 240,
+                      child: PageView.builder(
+                        itemCount: prep.photos.length,
+                        onPageChanged: (i) => setState(() => _photoPage = i),
+                        itemBuilder: (_, i) => Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: _StorageImage(
+                              storagePath: prep.photos[i].storagePath),
+                        ),
+                      ),
+                    ),
+                    if (prep.photos.length > 1)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var i = 0; i < prep.photos.length; i++)
+                            Container(
+                              width: 6,
+                              height: 6,
+                              margin: const EdgeInsets.symmetric(
+                                  horizontal: 3, vertical: 8),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _photoPage == i
+                                    ? AppColors.navy
+                                    : AppColors.muted.withValues(alpha: 0.3),
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                  // No session (a test) counts as not an admin.
+                  if (context.read<SessionController?>()?.isAdmin ?? false) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _share,
+                      onChanged: _sharing ? null : _toggleShare,
+                      title: const Text(
+                        AppStrings.sharePrep,
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        prep.isAccepted
+                            ? AppStrings.sharePrepHint
+                            : AppStrings.sharePrepNeedsAccept,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ConstrainedBox(
+              // Never more than most of the sheet (keyboard, large text).
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.75),
+              child: _reviewBar(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The new comment and what to do with it, always in reach.
+  Widget _reviewBar() {
+    return Material(
+      elevation: 8,
+      color: Theme.of(context).colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _commentController,
+            builder: (context, value, _) {
+              final written = value.text.trim().isNotEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    AppStrings.prepReviewHint,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _commentController,
+                    decoration: const InputDecoration(
+                      hintText: AppStrings.enterComment,
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    minLines: 4,
+                    maxLines: 8,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed:
+                              written ? () => _submit('commented') : null,
+                          icon: const Icon(Icons.reply_rounded, size: 18),
+                          label: const Text(
+                            AppStrings.prepSendBack,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => _submit('accepted'),
+                          icon:
+                              const Icon(Icons.check_circle_outline, size: 18),
+                          label: Text(
+                            written
+                                ? AppStrings.prepAcceptWithComment
+                                : AppStrings.acceptPrep,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                if (widget.position != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.navy.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      widget.position!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    prepStatusLabel(prep.status),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: prepStatusColor(prep.status),
-                    ),
-                  ),
-                ),
-                if (widget.canSkip)
-                  TextButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context).pop(PrepReviewResult.skipped),
-                    icon: const Icon(Icons.skip_next_rounded, size: 18),
-                    label: const Text(AppStrings.skip),
-                  ),
-              ],
-            ),
-            // The comment already left on this prep.
-            if (prep.adminComment != null &&
-                prep.adminComment!.trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.sky.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  prep.adminComment!,
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-            ],
-            if (prep.photos.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 240,
-                child: PageView.builder(
-                  itemCount: prep.photos.length,
-                  onPageChanged: (i) => setState(() => _photoPage = i),
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child:
-                        _StorageImage(storagePath: prep.photos[i].storagePath),
-                  ),
-                ),
-              ),
-              if (prep.photos.length > 1)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < prep.photos.length; i++)
-                      Container(
-                        width: 6,
-                        height: 6,
-                        margin: const EdgeInsets.symmetric(
-                            horizontal: 3, vertical: 8),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _photoPage == i
-                              ? AppColors.navy
-                              : AppColors.muted.withValues(alpha: 0.3),
-                        ),
-                      ),
-                  ],
-                ),
-            ],
-            // No session (a test) counts as not an admin.
-            if (context.read<SessionController?>()?.isAdmin ?? false) ...[
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _share,
-                onChanged: _sharing ? null : _toggleShare,
-                title: const Text(
-                  AppStrings.sharePrep,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  prep.isAccepted
-                      ? AppStrings.sharePrepHint
-                      : AppStrings.sharePrepNeedsAccept,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            TextField(
-              controller: _commentController,
-              decoration: InputDecoration(
-                labelText: AppStrings.addComment,
-                hintText: AppStrings.enterComment,
-                border: const OutlineInputBorder(),
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _submit('commented'),
-                    icon: const Icon(Icons.comment_outlined, size: 18),
-                    label: const Text(AppStrings.addComment),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _submit('accepted'),
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
-                    label: const Text(AppStrings.acceptPrep),
-                  ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

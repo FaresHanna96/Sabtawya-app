@@ -1,3 +1,5 @@
+import '../../state/session_controller.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -572,11 +574,25 @@ class _BadgeDetail extends StatelessWidget {
   }
 }
 
+/// What each activity gives this year, in words (5 each when not known).
+String practicePointsOf(BuildContext context) {
+  final year = context.read<SessionController?>()?.currentYear;
+  return year == null
+      ? AppStrings.practicePoints()
+      : AppStrings.practicePoints(
+          sundaySchool: year.pointsSundaySchool,
+          vespers: year.pointsVespers,
+          mass: year.pointsMass,
+          confession: year.pointsConfession,
+        );
+}
+
 /// The growth levels, from the level chip: each with the points it starts
 /// at, the child's own highlighted, the ones behind ticked, and how many
 /// points the next one still needs.
 Future<void> showLevelsSheet(BuildContext context, int points) {
   final current = GameLevel.of(points);
+  final practices = practicePointsOf(context);
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -595,9 +611,9 @@ Future<void> showLevelsSheet(BuildContext context, int points) {
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
-              const Text(
-                AppStrings.levelsHint,
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
+              Text(
+                AppStrings.levelsHint(practices),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               const SizedBox(height: 12),
               for (final l in GameLevel.values)

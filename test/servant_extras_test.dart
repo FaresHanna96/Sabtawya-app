@@ -86,8 +86,7 @@ void main() {
         year,
         'a',
         DateTime(2026, 11),
-        prepsSent: 3,
-        prepsAccepted: 2,
+        preps: 2,
       );
       expect(r.held, 3);
       expect(r.counts['sunday_school'], 2);
@@ -97,7 +96,7 @@ void main() {
       expect(text, isNot(contains('سمير')));
       expect(
           text, contains('${AppStrings.chipService} 2 ${AppStrings.ofWord} 3'));
-      expect(text, contains(AppStrings.reportPreps(3, 2)));
+      expect(text, contains(AppStrings.reportPreps(2)));
     });
   });
 

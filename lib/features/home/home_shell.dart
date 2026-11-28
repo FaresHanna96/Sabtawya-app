@@ -326,16 +326,32 @@ class _HomeShellState extends State<HomeShell>
   /// once answered, and never after the servant switched it off in Settings.
   Future<void> _callerName() async {
     await CallerIdService.start();
-    if (!await CallerIdService.needsPrompt()) return;
-    await CallerIdService.markPrompted();
+    if (await CallerIdService.needsPrompt()) {
+      await CallerIdService.markPrompted();
+      if (!mounted) return;
+      final yes = await Ui.confirm(
+        context,
+        title: AppStrings.callerIdTitle,
+        message: AppStrings.callerIdAsk,
+        confirmLabel: AppStrings.callerIdAllow,
+      );
+      if (yes) await CallerIdService.enable();
+    }
+    await _callerNameOnScreen();
+  }
+
+  /// Once, when the caller name is on: asks to write it on the screen too.
+  Future<void> _callerNameOnScreen() async {
+    if (!mounted || !await CallerIdService.needsScreenPrompt()) return;
+    await CallerIdService.markScreenPrompted();
     if (!mounted) return;
     final yes = await Ui.confirm(
       context,
       title: AppStrings.callerIdTitle,
-      message: AppStrings.callerIdAsk,
-      confirmLabel: AppStrings.callerIdAllow,
+      message: AppStrings.callerIdScreenAsk,
+      confirmLabel: AppStrings.callerIdScreenAllow,
     );
-    if (yes) await CallerIdService.enable();
+    if (yes) await CallerIdService.openScreenSettings();
   }
 
   void _checkUpdate() {

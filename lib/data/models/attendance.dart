@@ -437,6 +437,22 @@ class ChildSessionScore {
 
   bool get isPresent => sundaySchool || vespers || mass || confession;
 
+  /// A Saturday the class saved with no line for this child: absent.
+  factory ChildSessionScore.absentOn(DateTime day) => ChildSessionScore(
+        sessionId: '',
+        sessionDate: day,
+        className: '',
+        childId: '',
+        childName: '',
+        gender: Gender.boy,
+        sundaySchool: false,
+        vespers: false,
+        mass: false,
+        confession: false,
+        score: 0,
+        maxScore: 0,
+      );
+
   factory ChildSessionScore.fromMap(Map<String, dynamic> map) =>
       ChildSessionScore(
         sessionId: asText(map['session_id']),

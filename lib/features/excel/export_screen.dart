@@ -1,3 +1,4 @@
+import '../../core/utils/app_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -294,6 +295,7 @@ class _ExportScreenState extends State<ExportScreen> {
           classIds: [for (final c in _scopeClasses) c.classId],
         ),
       ).wait;
+      if (bonus.failed) throw AppFailure(AppStrings.badgePointsMissing);
       all = monthly
           .where((r) => _inScope(r.classId))
           .map(bonus.forMonth)
@@ -434,6 +436,7 @@ class _ExportScreenState extends State<ExportScreen> {
               classIds: [for (final c in _scopeClasses) c.classId],
             ),
           ).wait;
+          if (bonus.failed) throw AppFailure(AppStrings.badgePointsMissing);
           final report = years
               .where((r) => _inScope(r.classId))
               .map(bonus.forYear)

@@ -333,7 +333,7 @@ void main() {
       expect(find.text('باسم'), findsOneWidget);
       // Ties share a place: both 70s are 2nd.
       expect(find.text('2'), findsNWidgets(2));
-      expect(find.text(AppStrings.rankingPointsNote), findsOneWidget);
+      expect(find.text(AppStrings.rankingPointsNote(AppStrings.practicePoints())), findsOneWidget);
     });
 
     testWidgets('nobody with points: the empty state', (tester) async {

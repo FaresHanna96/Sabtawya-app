@@ -17,6 +17,9 @@
          hand an app the caller's number (9 and later). -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.READ_CALL_LOG"/>
+    <!-- Caller name written on the screen, over the call (switched on by the
+         servant in Android's settings). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <!-- Launcher icon badge (unread count) on Samsung, Huawei, Sony, HTC. -->
     <uses-permission android:name="com.sec.android.provider.badge.permission.READ"/>
     <uses-permission android:name="com.sec.android.provider.badge.permission.WRITE"/>

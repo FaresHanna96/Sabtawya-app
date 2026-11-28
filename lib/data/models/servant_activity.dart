@@ -76,6 +76,35 @@ class LessonPrep {
   }
 }
 
+/// One step in a prep's timeline.
+class PrepEvent {
+  const PrepEvent({
+    required this.id,
+    required this.kind,
+    this.body,
+    this.authorName = '',
+    this.createdAt,
+  });
+
+  final String id;
+
+  /// 'comment' (sent back with a comment) | 'accepted' | 'resent'
+  final String kind;
+
+  /// The comment written with it; null when there was none.
+  final String? body;
+  final String authorName;
+  final DateTime? createdAt;
+
+  factory PrepEvent.fromMap(Map<String, dynamic> map) => PrepEvent(
+        id: asText(map['id']),
+        kind: asText(map['kind'], 'comment'),
+        body: asTextOrNull(map['body']),
+        authorName: asText(map['author_name']),
+        createdAt: asDateOrNull(map['created_at'])?.toLocal(),
+      );
+}
+
 class LessonPrepPhoto {
   const LessonPrepPhoto({
     required this.id,

@@ -316,6 +316,25 @@ class AttendanceRepository {
 
   // ----------------------------------------------------------------- history
 
+  /// The Saturdays of [classId] this year whose attendance was saved.
+  Future<Set<DateTime>> savedDates({
+    required String classId,
+    required String yearId,
+  }) async {
+    try {
+      final data = await Db.from(Db.vClassSessionSummary)
+          .select('session_date')
+          .eq('class_id', classId)
+          .eq('year_id', yearId)
+          .gt('recorded_count', 0);
+      return {
+        for (final r in rows(data)) DateTime.parse('${r['session_date']}'),
+      };
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   /// Saturday-by-Saturday history for one child, across classes so a move never
   /// hides earlier attendance.
   Future<List<ChildSessionScore>> childHistory({
