@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/features/children/profile/profile_tabs.dart';
@@ -61,6 +62,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('first 0').hitTestable(), findsNothing); // still scrolled
   });
+
+  testWidgets('the mouse wheel during a tab switch breaks nothing',
+      (tester) async {
+    // On a computer the two tabs on screen mid-switch share one scroll
+    // controller, which an automatic scrollbar cannot handle.
+    // Both tabs long enough to scroll.
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DefaultTabController(
+          length: 2,
+          child: ProfileTabs(
+            onRefresh: () async {},
+            header: const SizedBox(height: 100),
+            tabBar: const TabBar(tabs: [Tab(text: 'one'), Tab(text: 'two')]),
+            tabs: [
+              for (var tab = 0; tab < 2; tab++)
+                [for (var i = 0; i < 30; i++) const SizedBox(height: 60)],
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('two'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    for (final at in const [Offset(100, 500), Offset(700, 500)]) {
+      await tester.sendEventToBinding(mouse.hover(at));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 80)));
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('a folding card works after the tab was scrolled',
       (tester) async {

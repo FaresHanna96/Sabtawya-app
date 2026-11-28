@@ -40,34 +40,40 @@ class ProfileTabs extends StatelessWidget {
           ),
         ),
       ],
-      body: TabBarView(
-        children: [
-          for (var i = 0; i < tabs.length; i++)
-            RefreshIndicator(
-              onRefresh: onRefresh,
-              edgeOffset: barHeight,
-              child: Builder(
-                builder: (context) => CustomScrollView(
-                  key: PageStorageKey<String>('profile-tab-$i'),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverOverlapInjector(
-                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                          context),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          for (final card in tabs[i]) _OwnStorage(child: card),
-                        ]),
+      // No automatic scrollbar on a computer: mid-switch two tabs share one
+      // scroll controller, and a scrollbar breaks on that (mouse wheel).
+      body: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: TabBarView(
+          children: [
+            for (var i = 0; i < tabs.length; i++)
+              RefreshIndicator(
+                onRefresh: onRefresh,
+                edgeOffset: barHeight,
+                child: Builder(
+                  builder: (context) => CustomScrollView(
+                    key: PageStorageKey<String>('profile-tab-$i'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverOverlapInjector(
+                        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                            context),
                       ),
-                    ),
-                  ],
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            for (final card in tabs[i])
+                              _OwnStorage(child: card),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
