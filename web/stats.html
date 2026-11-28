@@ -153,10 +153,25 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
+  // The database refuses signed-in requests from app versions below its minimum
+  // (app_build_gate). This page is always current, so it names the published build.
+  var published = fetch('version.json?t=' + Date.now())
+    .then(function (r) { return r.json(); })
+    .then(function (v) { return v.build || 68; })
+    .catch(function () { return 68; });
   var sb = supabase.createClient(
     'https://fxclufgfkvfrhdleyndf.supabase.co',
     'sb_publishable_5j2lzDrUoKL3RUlJTIBoag_fU8ClIuT',
-    {auth: {persistSession: false, autoRefreshToken: false}}
+    {
+      auth: {persistSession: false, autoRefreshToken: false},
+      global: {
+        fetch: async function (url, options) {
+          var headers = new Headers(options && options.headers);
+          headers.set('x-client-info', 'sabtawya/' + await published);
+          return fetch(url, Object.assign({}, options, {headers: headers}));
+        }
+      }
+    }
   );
   var $ = function (id) { return document.getElementById(id); };
   var days = 1;
