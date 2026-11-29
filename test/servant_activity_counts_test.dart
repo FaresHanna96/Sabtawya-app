@@ -47,13 +47,13 @@ void main() {
   group('ServantActivityRepository helpers', () {
     test('countByType counts each activity and skips blank types', () {
       final counts = ServantActivityRepository.countByType([
-        {'activity_type': 'mass'},
-        {'activity_type': 'mass'},
+        {'activity_type': 'visit'},
+        {'activity_type': 'visit'},
         {'activity_type': 'confession'},
         {'activity_type': ''},
         {'activity_type': null},
       ]);
-      expect(counts, {'mass': 2, 'confession': 1});
+      expect(counts, {'visit': 2, 'confession': 1});
     });
 
     test('distinctDates counts a Saturday once however many classes met', () {
@@ -79,30 +79,30 @@ void main() {
       final marks = ServantMarks();
       final t = marks.begin(
         servantId: 's1',
-        type: 'mass',
+        type: 'visit',
         date: DateTime(2026, 11, 21),
         recordedBy: 'admin',
       )!;
       expect(t.adding, isTrue);
-      expect(marks.find('s1', 'mass'), isNotNull);
-      expect(marks.isBusy('s1', 'mass'), isTrue);
+      expect(marks.find('s1', 'visit'), isNotNull);
+      expect(marks.isBusy('s1', 'visit'), isTrue);
 
-      marks.succeed(t, _mark('real-id', 's1', 'mass'));
-      expect(marks.find('s1', 'mass')!.id, 'real-id');
-      expect(marks.isBusy('s1', 'mass'), isFalse);
+      marks.succeed(t, _mark('real-id', 's1', 'visit'));
+      expect(marks.find('s1', 'visit')!.id, 'real-id');
+      expect(marks.isBusy('s1', 'visit'), isFalse);
     });
 
     test('a refused add disappears again', () {
       final marks = ServantMarks();
       final t = marks.begin(
         servantId: 's1',
-        type: 'mass',
+        type: 'visit',
         date: DateTime(2026, 11, 21),
         recordedBy: 'admin',
       )!;
       marks.fail(t);
-      expect(marks.find('s1', 'mass'), isNull);
-      expect(marks.isBusy('s1', 'mass'), isFalse);
+      expect(marks.find('s1', 'visit'), isNull);
+      expect(marks.isBusy('s1', 'visit'), isFalse);
     });
 
     test('removing hides at once and a refusal brings it back', () {
@@ -125,12 +125,12 @@ void main() {
       final date = DateTime(2026, 11, 21);
       expect(
         marks.begin(
-            servantId: 's1', type: 'mass', date: date, recordedBy: 'admin'),
+            servantId: 's1', type: 'visit', date: date, recordedBy: 'admin'),
         isNotNull,
       );
       expect(
         marks.begin(
-            servantId: 's1', type: 'mass', date: date, recordedBy: 'admin'),
+            servantId: 's1', type: 'visit', date: date, recordedBy: 'admin'),
         isNull,
       );
       expect(
@@ -140,7 +140,7 @@ void main() {
       );
       expect(
         marks.begin(
-            servantId: 's2', type: 'mass', date: date, recordedBy: 'admin'),
+            servantId: 's2', type: 'visit', date: date, recordedBy: 'admin'),
         isNotNull,
       );
     });
@@ -149,13 +149,13 @@ void main() {
       final marks = ServantMarks();
       marks.begin(
         servantId: 's1',
-        type: 'mass',
+        type: 'visit',
         date: DateTime(2026, 11, 21),
         recordedBy: 'admin',
       );
-      marks.reset([_mark('b1', 's2', 'mass')]);
+      marks.reset([_mark('b1', 's2', 'visit')]);
       expect(marks.items.single.id, 'b1');
-      expect(marks.isBusy('s1', 'mass'), isFalse);
+      expect(marks.isBusy('s1', 'visit'), isFalse);
     });
   });
 }

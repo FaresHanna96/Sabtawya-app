@@ -90,6 +90,7 @@ class AppIcons {
   static const IconData sundaySchool = Icons.menu_book_rounded;
   static const IconData vespers = Icons.nights_stay_rounded;
   static const IconData mass = Icons.church_rounded;
+  static const IconData visit = Icons.directions_walk_rounded;
   static const IconData confession = Icons.record_voice_over_rounded;
 
   /// The servants' own meeting (اجتماع الخدام).

@@ -326,11 +326,29 @@ class ServantActivityRepository {
       if (from != null) query = query.gte('date', isoDate(from));
       if (to != null) query = query.lte('date', isoDate(to));
       final data = await query.order('date', ascending: false);
-      return rows(data).map(ServantAttendance.fromMap).toList();
+      return dueOnly(rows(data).map(ServantAttendance.fromMap));
     } catch (e) {
       throw AppFailure.from(e);
     }
   }
+
+  /// The marks that count today. A visit logged during the week marks the
+  /// coming Saturday: that افتقاد counts once the day arrives (the Saturday's
+  /// own page still shows it). A servant's old «قداس» mark never counts.
+  static List<ServantAttendance> dueOnly(
+    Iterable<ServantAttendance> marks, {
+    DateTime? now,
+  }) {
+    final today = isoDate(now ?? DateTime.now());
+    return [
+      for (final m in marks)
+        if (_isDue(m.activityType, isoDate(m.date), today)) m,
+    ];
+  }
+
+  static bool _isDue(String? type, String? date, String today) =>
+      type != 'mass' &&
+      (type != 'visit' || (date ?? '').compareTo(today) <= 0);
 
   /// Every mark of [servantId] between [from] and [to] (inclusive), oldest
   /// first: for "حضوري" (which Saturdays) and the counts, in one query.
@@ -346,7 +364,7 @@ class ServantActivityRepository {
           .gte('date', isoDate(from))
           .lte('date', isoDate(to))
           .order('date');
-      return rows(data).map(ServantAttendance.fromMap).toList();
+      return dueOnly(rows(data).map(ServantAttendance.fromMap));
     } catch (e) {
       throw AppFailure.from(e);
     }
@@ -624,7 +642,7 @@ class ServantActivityRepository {
       if (servantId != null) query = query.eq('servant_id', servantId);
       final data = await allRows((first, last) =>
           query.order('date', ascending: true).order('id').range(first, last));
-      return data.map(ServantAttendance.fromMap).toList();
+      return dueOnly(data.map(ServantAttendance.fromMap));
     } catch (e) {
       throw AppFailure.from(e);
     }
@@ -729,10 +747,12 @@ class ServantActivityRepository {
               .range(first, last));
 
       final Map<String, _MonthBuilder> map = {};
+      final today = isoDate(DateTime.now());
 
       for (final row in attData) {
         final day = row['date']?.toString();
         if (holidays.contains(day)) continue;
+        if (!_isDue(row['activity_type']?.toString(), day, today)) continue;
         if (row['activity_type'] == 'lesson_prep' && breakDays.contains(day)) {
           continue;
         }
@@ -748,8 +768,8 @@ class ServantActivityRepository {
             builder.sundaySchool++;
           case 'servant_meeting':
             builder.servantMeeting++;
-          case 'mass':
-            builder.mass++;
+          case 'visit':
+            builder.visit++;
           case 'confession':
             builder.confession++;
         }
@@ -787,7 +807,7 @@ class ServantActivityRepository {
               sundaySchool: b.sundaySchool,
               servantMeeting: b.servantMeeting,
               prepsCount: b.prepsCount,
-              mass: b.mass,
+              visit: b.visit,
               confession: b.confession,
             ),
           )
@@ -894,8 +914,11 @@ class ServantActivityRepository {
         if (row['status'] == 'pending') map[id]!.pendingPreps++;
       }
 
+      final today = isoDate(DateTime.now());
       for (final row in attendanceRows) {
-        if (holidays.contains(row['date']?.toString())) continue;
+        final day = row['date']?.toString();
+        if (holidays.contains(day)) continue;
+        if (!_isDue(row['activity_type']?.toString(), day, today)) continue;
         final id = row['servant_id'] as String;
         map.putIfAbsent(id, () => _SummaryBuilder(id, names[id] ?? ''));
         switch (row['activity_type'] as String?) {
@@ -903,8 +926,8 @@ class ServantActivityRepository {
             map[id]!.sundaySchoolCount++;
           case 'servant_meeting':
             map[id]!.servantMeetingCount++;
-          case 'mass':
-            map[id]!.massCount++;
+          case 'visit':
+            map[id]!.visitCount++;
           case 'confession':
             map[id]!.confessionCount++;
         }
@@ -925,7 +948,7 @@ class _MonthBuilder {
   String servantName;
   int sundaySchool = 0;
   int servantMeeting = 0;
-  int mass = 0;
+  int visit = 0;
   int confession = 0;
   int prepsCount = 0;
 }
@@ -939,7 +962,7 @@ class _SummaryBuilder {
   int pendingPreps = 0;
   int sundaySchoolCount = 0;
   int servantMeetingCount = 0;
-  int massCount = 0;
+  int visitCount = 0;
   int confessionCount = 0;
 
   ServantActivitySummary toSummary() => ServantActivitySummary(
@@ -949,7 +972,7 @@ class _SummaryBuilder {
         pendingPreps: pendingPreps,
         sundaySchoolCount: sundaySchoolCount,
         servantMeetingCount: servantMeetingCount,
-        massCount: massCount,
+        visitCount: visitCount,
         confessionCount: confessionCount,
       );
 }

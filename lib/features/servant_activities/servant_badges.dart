@@ -17,6 +17,7 @@ extension ServantBadgeLook on ServantBadge {
         ServantBadge.greatPrep => AppStrings.servantBadgeGreatPrep,
         ServantBadge.meeting => AppStrings.servantBadgeMeeting,
         ServantBadge.confession => AppStrings.servantBadgeConfession,
+        ServantBadge.visit => AppStrings.servantBadgeVisit,
       };
 
   String get rule => switch (this) {
@@ -24,6 +25,7 @@ extension ServantBadgeLook on ServantBadge {
         ServantBadge.greatPrep => AppStrings.servantBadgeGreatPrepRule,
         ServantBadge.meeting => AppStrings.servantBadgeMeetingRule,
         ServantBadge.confession => AppStrings.servantBadgeConfessionRule,
+        ServantBadge.visit => AppStrings.servantBadgeVisitRule,
       };
 
   IconData get icon => switch (this) {
@@ -31,6 +33,7 @@ extension ServantBadgeLook on ServantBadge {
         ServantBadge.greatPrep => Icons.workspace_premium_rounded,
         ServantBadge.meeting => Icons.groups_rounded,
         ServantBadge.confession => Icons.favorite_rounded,
+        ServantBadge.visit => Icons.volunteer_activism_rounded,
       };
 
   Color get color => switch (this) {
@@ -38,10 +41,11 @@ extension ServantBadgeLook on ServantBadge {
         ServantBadge.greatPrep => AppColors.gold,
         ServantBadge.meeting => AppColors.olive,
         ServantBadge.confession => AppColors.coral,
+        ServantBadge.visit => AppColors.maroon,
       };
 }
 
-/// The servant's four badges, one row each: the badge in its own colour
+/// The servant's badges, one row each: the badge in its own colour
 /// (faded with a small lock until earned), its rule in words, and how far
 /// along — so nothing needs a tap to be understood.
 class ServantBadgesCard extends StatelessWidget {
@@ -213,7 +217,7 @@ class ServantMonthReport {
   /// Saturdays held that month.
   final int held;
 
-  /// Marks per activity (sunday_school, servant_meeting, mass, confession).
+  /// Marks per activity (sunday_school, servant_meeting, visit, confession).
   final Map<String, int> counts;
 
   /// Saturdays with an accepted (or hand-ticked) prep.
@@ -239,7 +243,7 @@ class ServantMonthReport {
     );
   }
 
-  /// «تقرير نوفمبر لـ مينا: خدمة 3 من 4 • اجتماع 2 • قداس 3 • اعتراف 1 •
+  /// «تقرير نوفمبر لـ مينا: خدمة 3 من 4 • اجتماع 2 • افتقاد 3 • اعتراف 1 •
   /// تحضير 2», then a kind line.
   String text(String servantName) {
     final first = servantName.trim().split(RegExp(r'\s+')).first;
@@ -247,7 +251,7 @@ class ServantMonthReport {
     final parts = [
       '${AppStrings.chipService} ${counts['sunday_school'] ?? 0} ${AppStrings.ofWord} $held',
       '${AppStrings.chipMeeting} ${counts['servant_meeting'] ?? 0}',
-      '${AppStrings.massShort} ${counts['mass'] ?? 0}',
+      '${AppStrings.visitShort} ${counts['visit'] ?? 0}',
       '${AppStrings.confessionShort} ${counts['confession'] ?? 0}',
       AppStrings.reportPreps(preps),
     ];

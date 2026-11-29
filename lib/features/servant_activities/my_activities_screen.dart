@@ -48,7 +48,7 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
         marks: [],
         sundaySchool: 0,
         servantMeeting: 0,
-        mass: 0,
+        visit: 0,
         confession: 0,
       );
     }
@@ -101,7 +101,7 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
       marks: marks,
       sundaySchool: counts['sunday_school'] ?? 0,
       servantMeeting: counts['servant_meeting'] ?? 0,
-      mass: counts['mass'] ?? 0,
+      visit: counts['visit'] ?? 0,
       confession: counts['confession'] ?? 0,
       yearDates: yearDates,
       activityDays: activityDays,
@@ -242,7 +242,7 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                   child: ServantSummaryCard(
                     sundaySchool: data.sundaySchool,
                     servantMeeting: data.servantMeeting,
-                    mass: data.mass,
+                    visit: data.visit,
                     confession: data.confession,
                     // Accepted, or ticked by the admin: once per Saturday.
                     preps: prepSaturdays(
@@ -699,7 +699,7 @@ class _ActivitiesData {
     required this.marks,
     required this.sundaySchool,
     required this.servantMeeting,
-    required this.mass,
+    required this.visit,
     required this.confession,
     this.yearDates = const [],
     this.activityDays = const [],
@@ -725,7 +725,7 @@ class _ActivitiesData {
   final List<ServantAttendance> marks;
   final int sundaySchool;
   final int servantMeeting;
-  final int mass;
+  final int visit;
   final int confession;
 
   LessonPrep? prepFor(String sessionId) {
@@ -892,7 +892,7 @@ class MyAttendanceCard extends StatelessWidget {
       AppColors.olive,
       AppStrings.servantMeetingShort
     ),
-    ('mass', AppIcons.mass, AppColors.gold, AppStrings.massShort),
+    ('visit', AppIcons.visit, AppColors.gold, AppStrings.visitShort),
     (
       'confession',
       AppIcons.confession,

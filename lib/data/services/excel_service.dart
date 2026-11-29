@@ -1140,8 +1140,8 @@ class ExcelService {
       _text('% مدارس الأحد'),
       _text('حضور اجتماع الخدمة'),
       _text('% اجتماع الخدمة'),
-      _text('حضور القداس'),
-      _text('% القداس'),
+      _text('الافتقاد'),
+      _text('% الافتقاد'),
       _text('الاعتراف'),
       _text('% الاعتراف'),
     ]);
@@ -1160,8 +1160,8 @@ class ExcelService {
         _text(pct(s.sundaySchoolCount)),
         IntCellValue(s.servantMeetingCount),
         _text(pct(s.servantMeetingCount)),
-        IntCellValue(s.massCount),
-        _text(pct(s.massCount)),
+        IntCellValue(s.visitCount),
+        _text(pct(s.visitCount)),
         IntCellValue(s.confessionCount),
         _text(pct(s.confessionCount)),
       ]);
@@ -1180,7 +1180,7 @@ class ExcelService {
       _text('اسم الخادم'),
       _text('حضور مدارس الأحد'),
       _text('حضور اجتماع الخدمة'),
-      _text('حضور القداس'),
+      _text('الافتقاد'),
       _text('الاعتراف'),
       _text('تحضير الدرس'),
     ]);
@@ -1190,7 +1190,7 @@ class ExcelService {
         _text(r.servantName),
         IntCellValue(r.sundaySchool),
         IntCellValue(r.servantMeeting),
-        IntCellValue(r.mass),
+        IntCellValue(r.visit),
         IntCellValue(r.confession),
         IntCellValue(r.prepsCount),
       ]);

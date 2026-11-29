@@ -908,7 +908,7 @@ class _AttendanceTabState extends State<_AttendanceTab>
                 AppIcons.servantMeeting,
                 AppStrings.chipMeeting
               ),
-              ('mass', AppIcons.mass, AppStrings.massShort),
+              ('visit', AppIcons.visit, AppStrings.visitShort),
               ('confession', AppIcons.confession, AppStrings.confessionShort),
             ])
               ListTile(
@@ -1124,7 +1124,7 @@ class _AttendanceTabState extends State<_AttendanceTab>
                         final servant = _shownServants[index];
                         final ss = _find(servant.id, 'sunday_school');
                         final sm = _find(servant.id, 'servant_meeting');
-                        final mass = _find(servant.id, 'mass');
+                        final visit = _find(servant.id, 'visit');
                         final conf = _find(servant.id, 'confession');
                         final prep = _findPrep(servant.id);
                         final lp = _find(servant.id, 'lesson_prep');
@@ -1171,8 +1171,8 @@ class _AttendanceTabState extends State<_AttendanceTab>
                                   AppIcons.sundaySchool, ss),
                               slot('servant_meeting', AppStrings.chipMeeting,
                                   AppIcons.servantMeeting, sm),
-                              slot('mass', AppStrings.massShort, AppIcons.mass,
-                                  mass),
+                              slot('visit', AppStrings.visitShort, AppIcons.visit,
+                                  visit),
                               slot('confession', AppStrings.confessionShort,
                                   AppIcons.confession, conf),
                             ],
@@ -1528,7 +1528,7 @@ class ServantRow extends StatelessWidget {
                       AppStrings.servantMeetingShort,
                       summary.servantMeetingCount
                     ),
-                    (AppIcons.mass, AppStrings.massShort, summary.massCount),
+                    (AppIcons.visit, AppStrings.visitShort, summary.visitCount),
                     (
                       AppIcons.confession,
                       AppStrings.confessionShort,

@@ -165,7 +165,7 @@ class ServantMonthlyReport {
     required this.sundaySchool,
     required this.servantMeeting,
     required this.prepsCount,
-    this.mass = 0,
+    this.visit = 0,
     this.confession = 0,
   });
 
@@ -174,7 +174,7 @@ class ServantMonthlyReport {
   final int sundaySchool;
   final int servantMeeting;
   final int prepsCount;
-  final int mass;
+  final int visit;
   final int confession;
 }
 
@@ -187,7 +187,7 @@ class ServantActivitySummary {
     required this.pendingPreps,
     required this.sundaySchoolCount,
     required this.servantMeetingCount,
-    required this.massCount,
+    required this.visitCount,
     required this.confessionCount,
     this.acceptedPreps = 0,
     this.classesCount = 0,
@@ -199,7 +199,7 @@ class ServantActivitySummary {
   final int pendingPreps;
   final int sundaySchoolCount;
   final int servantMeetingCount;
-  final int massCount;
+  final int visitCount;
   final int confessionCount;
   final int acceptedPreps;
 
@@ -216,7 +216,7 @@ class ServantActivitySummary {
         acceptedPreps: asInt(map['preps_accepted']),
         sundaySchoolCount: asInt(map['sunday_school']),
         servantMeetingCount: asInt(map['servant_meeting']),
-        massCount: asInt(map['mass']),
+        visitCount: asInt(map['visit']),
         confessionCount: asInt(map['confession']),
         classesCount: asInt(map['classes_count']),
       );
@@ -227,7 +227,7 @@ class ServantActivitySummary {
       ? null
       : (sundaySchoolCount +
               servantMeetingCount +
-              massCount +
+              visitCount +
               confessionCount) /
           (4 * held);
 

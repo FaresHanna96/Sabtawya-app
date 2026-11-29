@@ -12,7 +12,7 @@ Widget _card({int? prepSessions}) => MaterialApp(
             child: ServantSummaryCard(
               sundaySchool: 8,
               servantMeeting: 4,
-              mass: 3,
+              visit: 3,
               confession: 2,
               preps: 1,
               pendingPreps: 0,

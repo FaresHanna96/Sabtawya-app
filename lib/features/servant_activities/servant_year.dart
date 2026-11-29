@@ -15,7 +15,10 @@ enum ServantBadge {
   meeting(1),
 
   /// «قلب نقي»: confession at least once a month, 3 months in a row.
-  confession(3);
+  confession(3),
+
+  /// «خادم مفتقد»: افتقاد at least once a month, 3 months in a row.
+  visit(3);
 
   const ServantBadge(this.target);
 
@@ -158,6 +161,7 @@ class ServantYear {
         _greatPrep(servantId),
         _meeting(servantId),
         _confession(servantId),
+        _monthly(servantId, ServantBadge.visit, 'visit'),
       ];
 
   ServantBadgeState _faithful(String id) {
@@ -217,16 +221,20 @@ class ServantYear {
         earned: earned, progress: earned ? 1 : 0);
   }
 
-  ServantBadgeState _confession(String id) {
-    final t = ServantBadge.confession.target;
+  ServantBadgeState _confession(String id) =>
+      _monthly(id, ServantBadge.confession, 'confession');
+
+  /// [type] at least once a month, [badge]'s target of months in a row.
+  ServantBadgeState _monthly(String id, ServantBadge badge, String type) {
+    final t = badge.target;
     var run = 0;
     var best = 0;
     for (final days in _months.values) {
-      final confessed = days.any((d) => typesOn(id, d).contains('confession'));
-      run = confessed ? run + 1 : 0;
+      final done = days.any((d) => typesOn(id, d).contains(type));
+      run = done ? run + 1 : 0;
       if (run > best) best = run;
     }
-    return ServantBadgeState(ServantBadge.confession,
+    return ServantBadgeState(badge,
         earned: best >= t, progress: run > t ? t : run);
   }
 }

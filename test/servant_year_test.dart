@@ -52,7 +52,7 @@ void main() {
 
   group('absentRun', () {
     test('counts the latest Saturdays with nothing marked', () {
-      final y = _year(marks: [_m('a', 'mass', _sats[5])]);
+      final y = _year(marks: [_m('a', 'visit', _sats[5])]);
       expect(y.absentRun('a'), 2);
     });
     test('a prep alone is not attendance', () {
@@ -70,7 +70,7 @@ void main() {
           _m('a', 'sunday_school', d),
         for (final d in _sats.where((d) => d.month == 11)) ...[
           _m('a', 'sunday_school', d),
-          _m('a', 'mass', d),
+          _m('a', 'visit', d),
         ],
       ]);
       expect(y.monthRate('a', DateTime(2026, 10)), 25);
@@ -191,7 +191,7 @@ void main() {
     test('other marks are not preps', () {
       final n = prepSaturdays(
         preps: const [],
-        marks: [_m('a', 'mass', _sats[0])],
+        marks: [_m('a', 'visit', _sats[0])],
         dates: _sats,
       );
       expect(n, 0);
@@ -261,8 +261,8 @@ void main() {
     });
 
     test('the servant marks still count on that day', () {
-      final y = withActivity(marks: [_m('a', 'mass', _sats[3])]);
-      expect(y.typesOn('a', _sats[3]), contains('mass'));
+      final y = withActivity(marks: [_m('a', 'visit', _sats[3])]);
+      expect(y.typesOn('a', _sats[3]), contains('visit'));
       expect(y.held, contains(_sats[3]));
     });
   });

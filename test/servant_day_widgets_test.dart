@@ -43,7 +43,7 @@ void main() {
   group('ServantDayProgress', () {
     test('a servant with any of the four marks counts as marked', () {
       final marks = {
-        'a': {'mass'},
+        'a': {'visit'},
         'b': <String>{},
         'c': {'sunday_school', 'confession'},
       };
@@ -84,7 +84,7 @@ void main() {
   });
 
   group('ServantDayRow', () {
-    Widget row({VoidCallback? onOpen, VoidCallback? onMass}) => ServantDayRow(
+    Widget row({VoidCallback? onOpen, VoidCallback? onVisit}) => ServantDayRow(
           name: 'أمين خدمة تجريبي طويل الاسم جدا',
           className: '6 بنات',
           onOpen: onOpen ?? () {},
@@ -92,7 +92,7 @@ void main() {
             _slot(AppStrings.chipPrep),
             _slot(AppStrings.chipService, on: true),
             _slot(AppStrings.chipMeeting),
-            _slot(AppStrings.massShort, onTap: onMass),
+            _slot(AppStrings.visitShort, onTap: onVisit),
             _slot(AppStrings.confessionShort),
           ],
         );
@@ -122,13 +122,13 @@ void main() {
 
     testWidgets('taps: a slot toggles, the name opens the servant',
         (tester) async {
-      var mass = 0;
+      var visit = 0;
       var opened = 0;
       await tester
-          .pumpWidget(_app(row(onMass: () => mass++, onOpen: () => opened++)));
-      await tester.tap(find.text(AppStrings.massShort));
+          .pumpWidget(_app(row(onVisit: () => visit++, onOpen: () => opened++)));
+      await tester.tap(find.text(AppStrings.visitShort));
       await tester.tap(find.textContaining('6 بنات'));
-      expect(mass, 1);
+      expect(visit, 1);
       expect(opened, 1);
     });
 

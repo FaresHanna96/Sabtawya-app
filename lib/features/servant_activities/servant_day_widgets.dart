@@ -9,7 +9,7 @@ import '../../data/models/servant_activity.dart';
 const servantDayActivities = <String>[
   'sunday_school',
   'servant_meeting',
-  'mass',
+  'visit',
   'confession',
 ];
 
@@ -262,7 +262,7 @@ class ServantDayRow extends StatelessWidget {
   /// The class they serve; null for a general servant.
   final String? className;
 
-  /// Five [ServantSlot]s: تحضير, خدمة, اجتماع, قداس, اعتراف.
+  /// Five [ServantSlot]s: تحضير, خدمة, اجتماع, افتقاد, اعتراف.
   final List<Widget> slots;
   final VoidCallback onOpen;
 

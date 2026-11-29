@@ -593,6 +593,10 @@ class AppStrings {
   static const vespersShort = 'عشية';
   static const massShort = 'قداس';
   static const confessionShort = 'اعتراف';
+
+  // A servant's افتقاد (their activity; the children's قداس is [mass]).
+  static const servantVisit = 'الافتقاد';
+  static const visitShort = 'افتقاد';
   static const attendanceDate = 'تاريخ الحضور';
   static const selectSaturday = 'اختر السبت';
   static const attendanceHistory = 'سجل الحضور';
@@ -693,12 +697,14 @@ class AppStrings {
   static const servantBadgeGreatPrep = 'تحضير متميّز';
   static const servantBadgeMeeting = 'اجتماع ثابت';
   static const servantBadgeConfession = 'قلب نقي';
+  static const servantBadgeVisit = 'خادم مفتقد';
   static const servantBadgeFaithfulRule =
       'خدمة وتحضير متبعت 4 سبوت ورا بعض';
   static const servantBadgeGreatPrepRule = '5 تحضيرات اتقبلت';
   static const servantBadgeMeetingRule =
       'اجتماع الخدام كل سبت في شهر كامل';
   static const servantBadgeConfessionRule = 'اعتراف كل شهر، 3 شهور ورا بعض';
+  static const servantBadgeVisitRule = 'افتقاد كل شهر، 3 شهور ورا بعض';
   static const badgeEarnedShort = 'اتاخد ✓';
   static const monthReportTitle = 'تقرير الشهر';
   static const monthReportHint =

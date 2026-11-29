@@ -12,7 +12,7 @@ class ServantSummaryCard extends StatelessWidget {
     super.key,
     required this.sundaySchool,
     required this.servantMeeting,
-    required this.mass,
+    required this.visit,
     required this.confession,
     required this.preps,
     required this.pendingPreps,
@@ -22,7 +22,7 @@ class ServantSummaryCard extends StatelessWidget {
 
   final int sundaySchool;
   final int servantMeeting;
-  final int mass;
+  final int visit;
   final int confession;
   final int preps;
   final int pendingPreps;
@@ -80,8 +80,8 @@ class ServantSummaryCard extends StatelessWidget {
                 AppColors.success, AppIcons.servantMeeting),
           ),
           _row(
-            _attendance(AppStrings.mass, mass, AppColors.gold,
-                AppIcons.mass),
+            _attendance(AppStrings.servantVisit, visit, AppColors.gold,
+                AppIcons.visit),
             _attendance(AppStrings.confession, confession, AppColors.coral,
                 AppIcons.confession),
           ),

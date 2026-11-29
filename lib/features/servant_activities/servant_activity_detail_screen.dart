@@ -93,7 +93,7 @@ class _ServantActivityDetailScreenState
       _repo.prepsForServant(widget.servantId),
       marks('sunday_school'),
       marks('servant_meeting'),
-      marks('mass'),
+      marks('visit'),
       marks('confession'),
       // Preps the admin ticked by hand count like uploaded ones.
       marks('lesson_prep'),
@@ -114,7 +114,7 @@ class _ServantActivityDetailScreenState
       preps: results[0] as List<LessonPrep>,
       sundaySchool: results[1] as List<ServantAttendance>,
       servantMeeting: results[2] as List<ServantAttendance>,
-      mass: results[3] as List<ServantAttendance>,
+      visit: results[3] as List<ServantAttendance>,
       confession: results[4] as List<ServantAttendance>,
       prepMarks: results[5] as List<ServantAttendance>,
       yearDates: results[6] as List<DateTime>,
@@ -164,7 +164,7 @@ class _ServantActivityDetailScreenState
         marks: [
           ...data.sundaySchool,
           ...data.servantMeeting,
-          ...data.mass,
+          ...data.visit,
           ...data.confession,
           ...data.prepMarks,
         ],
@@ -219,7 +219,7 @@ class _ServantActivityDetailScreenState
     return ServantSummaryCard(
       sundaySchool: data.sundaySchool.length,
       servantMeeting: data.servantMeeting.length,
-      mass: data.mass.length,
+      visit: data.visit.length,
       confession: data.confession.length,
       // Accepted, or ticked by the admin: once per Saturday.
       preps: prepSaturdays(
@@ -304,7 +304,7 @@ class _ServantActivityDetailScreenState
                         sundaySchoolPresent: data.sundaySchoolFor(date) != null,
                         servantMeetingPresent:
                             data.servantMeetingFor(date) != null,
-                        massPresent: data.massFor(date) != null,
+                        visitPresent: data.visitFor(date) != null,
                         confessionPresent: data.confessionFor(date) != null,
                       ),
                     ),
@@ -401,7 +401,7 @@ class _AttendanceSessionCard extends StatelessWidget {
     this.activity = false,
     required this.sundaySchoolPresent,
     required this.servantMeetingPresent,
-    required this.massPresent,
+    required this.visitPresent,
     required this.confessionPresent,
   });
 
@@ -411,7 +411,7 @@ class _AttendanceSessionCard extends StatelessWidget {
   final bool activity;
   final bool sundaySchoolPresent;
   final bool servantMeetingPresent;
-  final bool massPresent;
+  final bool visitPresent;
   final bool confessionPresent;
 
   @override
@@ -477,8 +477,8 @@ class _AttendanceSessionCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ActivityMark(
-                    label: AppStrings.massShort,
-                    present: massPresent,
+                    label: AppStrings.visitShort,
+                    present: visitPresent,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -554,7 +554,7 @@ class _DetailData {
     required this.preps,
     required this.sundaySchool,
     required this.servantMeeting,
-    required this.mass,
+    required this.visit,
     required this.confession,
     required this.dates,
     this.prepMarks = const [],
@@ -575,7 +575,7 @@ class _DetailData {
   final List<LessonPrep> preps;
   final List<ServantAttendance> sundaySchool;
   final List<ServantAttendance> servantMeeting;
-  final List<ServantAttendance> mass;
+  final List<ServantAttendance> visit;
   final List<ServantAttendance> confession;
 
   /// Preps the admin ticked by hand («تحضير الدرس» marks).
@@ -596,7 +596,7 @@ class _DetailData {
       _find(sundaySchool, date);
   ServantAttendance? servantMeetingFor(DateTime date) =>
       _find(servantMeeting, date);
-  ServantAttendance? massFor(DateTime date) => _find(mass, date);
+  ServantAttendance? visitFor(DateTime date) => _find(visit, date);
   ServantAttendance? confessionFor(DateTime date) => _find(confession, date);
 
   ServantAttendance? _find(List<ServantAttendance> list, DateTime date) {

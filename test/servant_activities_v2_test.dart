@@ -39,7 +39,7 @@ ServantActivitySummary _summary(
   String name, {
   int ss = 0,
   int meeting = 0,
-  int mass = 0,
+  int visit = 0,
   int conf = 0,
   int preps = 0,
   int pending = 0,
@@ -52,7 +52,7 @@ ServantActivitySummary _summary(
       pendingPreps: pending,
       sundaySchoolCount: ss,
       servantMeetingCount: meeting,
-      massCount: mass,
+      visitCount: visit,
       confessionCount: conf,
       classesCount: classes,
     );
@@ -141,10 +141,10 @@ void main() {
 
   group('الخدام: sorting and the prep rate', () {
     final list = [
-      _summary('بولا', ss: 8, meeting: 8, mass: 8, conf: 8, preps: 8),
-      _summary('أندرو', ss: 2, meeting: 2, mass: 2, conf: 2, preps: 3,
+      _summary('بولا', ss: 8, meeting: 8, visit: 8, conf: 8, preps: 8),
+      _summary('أندرو', ss: 2, meeting: 2, visit: 2, conf: 2, preps: 3,
           pending: 1),
-      _summary('ابانوب', ss: 5, meeting: 5, mass: 5, conf: 5, preps: 5,
+      _summary('ابانوب', ss: 5, meeting: 5, visit: 5, conf: 5, preps: 5,
           pending: 2),
       _summary('خادم عام', classes: 0, preps: 1),
     ];
@@ -199,23 +199,23 @@ void main() {
       ServantAttendance(
         id: 'a1',
         servantId: 's1',
-        activityType: 'mass',
+        activityType: 'visit',
         date: date,
         recordedBy: 'admin',
       ),
     ]);
     final toggles = marks.beginAll(
       servantIds: ['s1', 's2', 's3'],
-      type: 'mass',
+      type: 'visit',
       date: date,
       recordedBy: 'admin',
     );
     expect(toggles.map((t) => t.servantId), ['s2', 's3']);
-    expect(marks.find('s2', 'mass'), isNotNull);
+    expect(marks.find('s2', 'visit'), isNotNull);
     expect(
       marks.beginAll(
         servantIds: ['s1', 's2', 's3'],
-        type: 'mass',
+        type: 'visit',
         date: date,
         recordedBy: 'admin',
       ),
@@ -254,7 +254,7 @@ void main() {
           ServantAttendance(
             id: 'm',
             servantId: 's',
-            activityType: 'mass',
+            activityType: 'visit',
             date: DateTime(2026, 11, 14),
             recordedBy: 'a',
           ),

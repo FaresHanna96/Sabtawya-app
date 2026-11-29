@@ -74,7 +74,7 @@ void main() {
       marks: [
         _m('a', 'sunday_school', sats[0]),
         _m('a', 'sunday_school', sats[1]),
-        _m('a', 'mass', sats[2]),
+        _m('a', 'visit', sats[2]),
         _m('a', 'sunday_school', sats[3]), // October, not counted
       ],
       preps: const [],
@@ -90,7 +90,7 @@ void main() {
       );
       expect(r.held, 3);
       expect(r.counts['sunday_school'], 2);
-      expect(r.counts['mass'], 1);
+      expect(r.counts['visit'], 1);
       final text = r.text('مينا سمير');
       expect(text, contains('مينا:'));
       expect(text, isNot(contains('سمير')));
