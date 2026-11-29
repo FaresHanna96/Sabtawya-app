@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../core/utils/phone.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -9,10 +8,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
-import '../../core/widgets/pill_tabs.dart';
-import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/utils/message_template.dart';
+import '../../core/utils/phone.dart';
+import '../../core/utils/whatsapp.dart';
 import '../../data/models/child.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/child_repository.dart';
@@ -20,6 +19,7 @@ import '../../data/repositories/event_repository.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
+import 'event_payments_view.dart';
 
 class EventDetailScreen extends StatefulWidget {
   const EventDetailScreen({super.key, required this.event});
@@ -30,54 +30,34 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
-class _EventDetailScreenState extends State<EventDetailScreen>
-    with SingleTickerProviderStateMixin {
+class _EventDetailScreenState extends State<EventDetailScreen> {
   static const _repository = EventRepository();
 
   final _sectionKey = GlobalKey<AsyncSectionState<List<ChildEventBalance>>>();
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 5, vsync: this);
-  }
+  /// What the list is showing.
+  final _filter = ValueNotifier<EventFilter>(EventFilter.all);
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _filter.dispose();
     super.dispose();
   }
 
   /// Collected so far, by payment method (`cash` / `tayo`).
   Map<String, Map<String, double>> _byChild = const {};
 
-  /// Cash / kitty totals for [ids] (every child when null).
-  Map<String, double> _methodSum([Iterable<String>? ids]) {
-    final sum = <String, double>{'cash': 0, 'tayo': 0};
-    for (final e in _byChild.entries) {
-      if (ids != null && !ids.contains(e.key)) continue;
-      sum['cash'] = sum['cash']! + (e.value['cash'] ?? 0);
-      sum['tayo'] = sum['tayo']! + (e.value['tayo'] ?? 0);
-    }
-    return sum;
-  }
-
   /// Who to ring for each child: his own number, else his mother's, else his
   /// father's. Children with no number at all are left out.
   Map<String, String> _phones = const {};
 
+  /// The same for WhatsApp, in its international form.
+  Map<String, String> _whatsapps = const {};
+
   /// The children of the list, for messaging their families.
   Map<String, Child> _childrenById = const {};
 
-  /// The balances on screen, for "رسالة للأهالي" on the tab being viewed.
+  /// The balances on screen, for "رسالة للأهالي" on the filter being viewed.
   List<ChildEventBalance> _lastBalances = const [];
-
-  /// "كاش 150  •  كيتي 50"
-  String _methodLine(Map<String, double> m) =>
-      '${AppStrings.paymentMethodCash} ${(m['cash'] ?? 0).toStringAsFixed(0)}'
-      '  •  ${AppStrings.paymentMethodTayo} '
-      '${(m['tayo'] ?? 0).toStringAsFixed(0)}';
 
   Future<List<ChildEventBalance>> _load() async {
     final balances = await _repository.balances(widget.event.id);
@@ -90,8 +70,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         if (n != null) phones[c.id] = n;
       }
       _phones = phones;
+      _whatsapps = {
+        for (final c in children)
+          if (WhatsApp.numberFor(c) case final n?) c.id: n,
+      };
     } catch (_) {
-      _phones = const {}; // the call button is an extra; never block the list
+      // The call and WhatsApp buttons are extras; never block the list.
+      _phones = const {};
+      _whatsapps = const {};
     }
     try {
       _byChild = await _repository.methodTotalsByChild(widget.event.id);
@@ -107,7 +93,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
 
   bool _exporting = false;
 
-  /// Asks which statuses to include (the tab being viewed is pre-ticked),
+  /// Asks which statuses to include (the filter being viewed is pre-ticked),
   /// then shares an Excel file with one sheet per chosen status.
   Future<void> _export() async {
     if (_exporting) return;
@@ -121,7 +107,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         showDragHandle: true,
         builder: (_) => _ExportStatusSheet(
           counts: ExcelService.eventTabCounts(balances),
-          initial: ExcelService.eventTabs[_tabController.index],
+          initial: _filter.value.exportTab,
         ),
       );
       if (picked == null || picked.isEmpty || !mounted) return;
@@ -166,19 +152,19 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     );
   }
 
-  /// Messages the families of the children on the tab being viewed: a
-  /// payment reminder (with what each still owes) on the tabs that owe, an
-  /// event reminder on the others.
+  /// Messages the families of the children on the filter being viewed: a
+  /// payment reminder (with what each still owes) where money is owed, an
+  /// event reminder for the paid and for those who have not booked.
   Future<void> _message() async {
-    final tabName = ExcelService.eventTabs[_tabController.index];
-    final filter = ExcelService.eventTabFilter[tabName] ?? (_) => true;
-    final shown = _lastBalances.where(filter).toList();
+    final filter = _filter.value;
+    final shown = _lastBalances.where(filter.matches).toList();
     final children = [
       for (final b in shown)
         if (_childrenById[b.childId] != null) _childrenById[b.childId]!,
     ];
-    final owes = shown.any((b) => b.remaining > 0) &&
-        tabName != AppStrings.paidInFull;
+    final asksMoney =
+        filter != EventFilter.paid && filter != EventFilter.notBooked;
+    final owes = asksMoney && shown.any((b) => b.remaining > 0);
     final names = {
       for (final c in context.read<SessionController>().myClasses)
         c.classId: c.className,
@@ -191,13 +177,46 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           eventTitle: widget.event.title,
           remainingByChild: {
             for (final b in shown)
-              if (b.remaining > 0) b.childId: b.remaining,
+              if (asksMoney && b.remaining > 0) b.childId: b.remaining,
           },
           preferredTemplate:
               owes ? kPaymentReminderTitle : kEventReminderTitle,
         ),
       ),
     );
+  }
+
+  /// «دفعة جديدة»: the payment dialog, limited to what is still owed
+  /// (read again, in case someone else took money meanwhile).
+  Future<void> _pay(ChildEventBalance balance) async {
+    var owed = 0.0;
+    final read = await Ui.runGuarded(context, () async {
+      final paid =
+          await _repository.payments(widget.event.id, balance.childId);
+      owed = balance.cost - paid.fold<double>(0, (s, p) => s + p.amount);
+    });
+    if (!read || !mounted) return;
+    if (owed <= 0) return _reload();
+    final result = await showDialog<NewPayment>(
+      context: context,
+      builder: (_) => AddPaymentDialog(
+        maxAmount: owed,
+        childName: balance.childName,
+      ),
+    );
+    if (result == null || !mounted) return;
+    await Ui.runGuarded(
+      context,
+      () => _repository.addPayment(
+        widget.event.id,
+        balance.childId,
+        result.amount,
+        paymentMethod: result.method,
+        notes: result.notes,
+      ),
+      successMessage: AppStrings.paymentSaved,
+    );
+    if (mounted) await _reload();
   }
 
   @override
@@ -268,517 +287,21 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               );
             }
 
-            final totalCollected =
-                balances.fold<double>(0, (s, b) => s + b.totalPaid);
-            final totalExpected =
-                balances.fold<double>(0, (s, b) => s + b.cost);
-
-            // Same rules as the counts and the Excel export.
-            List<ChildEventBalance> tab(String name) =>
-                balances.where(ExcelService.eventTabFilter[name]!).toList();
-            final partial = tab(AppStrings.partialPay);
-            final notPaid = tab(AppStrings.notPaidTab);
-            final fullPaid = tab(AppStrings.paidInFull);
-            // Booked the trip: reserved, started paying, or paid in full.
-            final booked = tab(AppStrings.bookedTab);
-
             final session = context.read<SessionController>();
-            String getClassName(String id) {
-              for (final c in session.myClasses) {
-                if (c.classId == id) return c.className;
-              }
-              return 'فصل غير معروف';
-            }
-
-            return Column(
-              children: [
-                // Summary card
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: _CollectionSummary(
-                    collected: totalCollected,
-                    expected: totalExpected,
-                    methods: _byChild.isNotEmpty
-                        ? _methodLine(_methodSum())
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // Filter tab bar with live counts
-                // All five fit on screen (no swiping): the count on top, a
-                // short label under it.
-                pillTabs(
-                  controller: _tabController,
-                  tabs: [
-                    _countTab(balances.length, AppStrings.all),
-                    _countTab(booked.length, AppStrings.bookedTab),
-                    _countTab(partial.length, AppStrings.partialPay),
-                    _countTab(fullPaid.length, AppStrings.paidInFull),
-                    _countTab(notPaid.length, AppStrings.notPaidTab),
-                  ],
-                ),
-                // Filtered list - rebuilds on tab change without reloading data
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: _tabController,
-                    builder: (context, _) {
-                      final List<ChildEventBalance> filtered;
-                      switch (_tabController.index) {
-                        case 1:
-                          filtered = booked;
-                        case 2:
-                          filtered = partial;
-                        case 3:
-                          filtered = fullPaid;
-                        case 4:
-                          filtered = notPaid;
-                        default:
-                          filtered = balances;
-                      }
-
-                      if (filtered.isEmpty) {
-                        return const Center(
-                          child: EmptyState(
-                            icon: Icons.payments_outlined,
-                            title: 'مفيش',
-                            body: '',
-                          ),
-                        );
-                      }
-
-                      final filteredExpected =
-                          filtered.fold<double>(0, (s, b) => s + b.cost);
-                      final filteredCollected =
-                          filtered.fold<double>(0, (s, b) => s + b.totalPaid);
-                      final filteredRemaining =
-                          filteredExpected - filteredCollected;
-
-                      final byClass = <String, List<ChildEventBalance>>{};
-                      for (final b in filtered) {
-                        (byClass[b.classId] ??= []).add(b);
-                      }
-                      final sortedClasses = byClass.entries.toList()
-                        ..sort((a, b) =>
-                            getClassName(a.key).compareTo(getClassName(b.key)));
-
-                      var row = 0;
-                      return AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          child: ListView(
-                            key: ValueKey(_tabController.index),
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                            children: [
-                              // Estimated payment summary for the filtered group
-                              if (_tabController.index > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  // Two short lines: totals, then cash / kitty for
-                                  // the children in this tab.
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text.rich(
-                                        TextSpan(
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.muted,
-                                          ),
-                                          children: [
-                                            const TextSpan(
-                                                text:
-                                                    '${AppStrings.collected} '),
-                                            TextSpan(
-                                              text: filteredCollected
-                                                  .toStringAsFixed(0),
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                color: AppColors.oliveText,
-                                              ),
-                                            ),
-                                            TextSpan(
-                                              text:
-                                                  ' من ${filteredExpected.toStringAsFixed(0)}',
-                                            ),
-                                            if (filteredRemaining > 0) ...[
-                                              const TextSpan(
-                                                  text:
-                                                      '  •  ${AppStrings.remaining} '),
-                                              TextSpan(
-                                                text: filteredRemaining
-                                                    .toStringAsFixed(0),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  color: AppColors.danger,
-                                                ),
-                                              ),
-                                            ],
-                                            const TextSpan(text: ' ج.م'),
-                                          ],
-                                        ),
-                                      ),
-                                      if (_byChild.isNotEmpty)
-                                        Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 2),
-                                          child: Text(
-                                            _methodLine(_methodSum(filtered
-                                                .map((b) => b.childId))),
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.muted,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              for (final entry in sortedClasses) ...[
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.only(bottom: 8, top: 4),
-                                  child: Text(
-                                    getClassName(entry.key),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.navy,
-                                    ),
-                                  ),
-                                ),
-                                ...entry.value.map(
-                                  (b) => staggered(
-                                    row++,
-                                    _BalanceRow(
-                                      balance: b,
-                                      onTap: () => _openPayments(b),
-                                      // A call button on every tab (no number,
-                                      // no button).
-                                      phone: _phones[b.childId],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                            ],
-                          ));
-                    },
-                  ),
-                ),
+            return EventPaymentsView(
+              balances: balances,
+              filter: _filter,
+              classes: [
+                for (final c in session.myClasses)
+                  (id: c.classId, name: c.className),
               ],
+              methodByChild: _byChild,
+              phones: _phones,
+              whatsapps: _whatsapps,
+              onOpen: _openPayments,
+              onPay: _pay,
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-/// A tab with the count big on top and a short label under it, so five of
-/// them share the screen width.
-Tab _countTab(int count, String label) => Tab(
-      height: 52,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '$count',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
-      ),
-    );
-
-// ---------------------------------------------------------------------------
-
-/// How much of the cost is collected: a ring with the %, the amount in big
-/// type, and what is still to collect (or that everything is in).
-class _CollectionSummary extends StatelessWidget {
-  const _CollectionSummary({
-    required this.collected,
-    required this.expected,
-    this.methods,
-  });
-
-  final double collected;
-  final double expected;
-
-  /// "كاش 54 • كيتي 5": how the money came in; null when not known yet.
-  final String? methods;
-
-  @override
-  Widget build(BuildContext context) {
-    final share = expected > 0 ? (collected / expected).clamp(0.0, 1.0) : 0.0;
-    final left = (expected - collected).clamp(0.0, double.infinity);
-    final done = expected > 0 && left <= 0;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: share),
-                        duration: const Duration(milliseconds: 900),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, __) => SizedBox.expand(
-                          child: CircularProgressIndicator(
-                            value: v,
-                            strokeWidth: 7,
-                            strokeCap: StrokeCap.round,
-                            color: done ? AppColors.success : AppColors.olive,
-                            backgroundColor:
-                                AppColors.navy.withValues(alpha: 0.1),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${(share * 100).round()}%',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        AppStrings.collected,
-                        style: TextStyle(fontSize: 12, color: AppColors.muted),
-                      ),
-                      // The collected amount counts up.
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: collected),
-                        duration: const Duration(milliseconds: 900),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, __) => Text(
-                          '${v.toStringAsFixed(0)} ج.م',
-                          style: const TextStyle(
-                            fontSize: 24,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.oliveText,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${AppStrings.expected}: ${expected.toStringAsFixed(0)} ج.م',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: (done ? AppColors.success : AppColors.danger)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    done
-                        ? AppStrings.allCollected
-                        : '${AppStrings.remaining}: ${left.toStringAsFixed(0)} ج.م',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: done ? AppColors.success : AppColors.danger,
-                    ),
-                  ),
-                ),
-                if (methods != null && methods!.isNotEmpty)
-                  Text(
-                    methods!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One child's line: an initial on the colour of their state, the name, how
-/// much of the cost is paid (a thin bar), and what is left.
-class _BalanceRow extends StatelessWidget {
-  const _BalanceRow({
-    required this.balance,
-    required this.onTap,
-    this.phone,
-  });
-
-  final ChildEventBalance balance;
-  final VoidCallback onTap;
-
-  /// When set, a call button is shown beside the row.
-  final String? phone;
-
-  @override
-  Widget build(BuildContext context) {
-    final isPaid = balance.remaining <= 0;
-    final isPartial = !isPaid && balance.totalPaid > 0;
-    final reservedOnly = balance.reserved && balance.totalPaid == 0;
-
-    final color = isPaid
-        ? AppColors.olive
-        : isPartial
-            ? AppColors.warning
-            : AppColors.danger;
-    final share = balance.cost > 0
-        ? (balance.totalPaid / balance.cost).clamp(0.0, 1.0)
-        : (isPaid ? 1.0 : 0.0);
-    final name = balance.childName.trim();
-
-    Widget chip(String text, Color c) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: c.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.readable(c),
-            ),
-          ),
-        );
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: color.withValues(alpha: 0.14),
-                child: Text(
-                  name.isEmpty ? '؟' : name.characters.first,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.readable(color),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      balance.childName,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: share,
-                              minHeight: 5,
-                              color: color,
-                              backgroundColor: color.withValues(alpha: 0.14),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${balance.totalPaid.toStringAsFixed(0)} / ${balance.cost.toStringAsFixed(0)}',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isPaid)
-                    chip(AppStrings.paidInFull, AppColors.olive)
-                  else
-                    chip(
-                      '${AppStrings.remaining}: ${balance.remaining.toStringAsFixed(0)}',
-                      color,
-                    ),
-                  if (reservedOnly) ...[
-                    const SizedBox(height: 4),
-                    chip(AppStrings.reservedBadge, AppColors.sky),
-                  ],
-                ],
-              ),
-              if (phone != null)
-                IconButton(
-                  icon: const Icon(Icons.call, size: 20),
-                  color: AppColors.success,
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints(minWidth: 36, minHeight: 36),
-                  tooltip: AppStrings.call,
-                  onPressed: () => callNumber(phone!),
-                )
-              else
-                const SizedBox(width: 4),
-              const Icon(AppIcons.forward, size: 18, color: AppColors.muted),
-            ],
-          ),
         ),
       ),
     );
@@ -901,9 +424,9 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
             _payments!.fold<double>(0, (s, p) => s + p.amount)
         : widget.balance.remaining;
 
-    final result = await showDialog<({double amount, String method})>(
+    final result = await showDialog<NewPayment>(
       context: context,
-      builder: (_) => _AddPaymentDialog(
+      builder: (_) => AddPaymentDialog(
         maxAmount: liveRemaining > 0 ? liveRemaining : 0,
       ),
     );
@@ -917,6 +440,7 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
         widget.balance.childId,
         result.amount,
         paymentMethod: result.method,
+        notes: result.notes,
       ),
       successMessage: AppStrings.paymentSaved,
     );
@@ -1115,16 +639,27 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
 // Add payment dialog
 // ---------------------------------------------------------------------------
 
-class _AddPaymentDialog extends StatefulWidget {
-  const _AddPaymentDialog({required this.maxAmount});
+/// What [AddPaymentDialog] returns.
+typedef NewPayment = ({double amount, String method, String notes});
+
+/// Asks for a payment's amount, method and optional note.
+class AddPaymentDialog extends StatefulWidget {
+  const AddPaymentDialog({
+    super.key,
+    required this.maxAmount,
+    this.childName,
+  });
 
   final double maxAmount;
 
+  /// Said under the title when the dialog opens from the list.
+  final String? childName;
+
   @override
-  State<_AddPaymentDialog> createState() => _AddPaymentDialogState();
+  State<AddPaymentDialog> createState() => _AddPaymentDialogState();
 }
 
-class _AddPaymentDialogState extends State<_AddPaymentDialog> {
+class _AddPaymentDialogState extends State<AddPaymentDialog> {
   final _amountController = TextEditingController();
   final _notesController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -1140,7 +675,17 @@ class _AddPaymentDialogState extends State<_AddPaymentDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text(AppStrings.addPayment),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(AppStrings.addPayment),
+          if (widget.childName != null)
+            Text(
+              widget.childName!,
+              style: const TextStyle(fontSize: 14, color: AppColors.muted),
+            ),
+        ],
+      ),
       content: Form(
         key: _formKey,
         child: Column(
@@ -1212,7 +757,11 @@ class _AddPaymentDialogState extends State<_AddPaymentDialog> {
           onPressed: () {
             if (!(_formKey.currentState?.validate() ?? false)) return;
             final amount = double.tryParse(_amountController.text.trim()) ?? 0;
-            Navigator.of(context).pop((amount: amount, method: _method));
+            Navigator.of(context).pop<NewPayment>((
+              amount: amount,
+              method: _method,
+              notes: _notesController.text.trim(),
+            ));
           },
           child: const Text(AppStrings.save),
         ),

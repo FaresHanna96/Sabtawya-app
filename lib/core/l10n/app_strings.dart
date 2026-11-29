@@ -1280,6 +1280,22 @@ class AppStrings {
   static const partialPay = 'بدأ الدفع';
   static const bookedTab = 'حاجزين';
   static const notPaidTab = 'ما دفعش';
+  static const nobodyHere = 'مفيش';
+  static const bookedNoPay = 'حاجز بدون دفع';
+  static const searchEventHint = 'دوّر باسم المخدوم';
+  static const bookAction = 'حجز';
+  static const tapToFilter = 'دوس على حالة عشان تشوف أصحابها';
+  static const payAction = 'دفعة جديدة';
+  static const nobodyBooked = 'لسه محدش حجز';
+  static String costEach(String amount) => 'الاشتراك $amount ج.م';
+  static String ofAmount(String amount) => 'من $amount ج.م';
+  static String leftShort(String amount) => 'باقي $amount';
+  static String paidAndLeft(String paid, String left) =>
+      'دفع\u00A0$paid  •  باقي\u00A0$left';
+  static String fromBooked(int n) => 'من $n حاجزين';
+  static const unknownClass = 'فصل غير معروف';
+  static String classHeading(String name) =>
+      name.startsWith('فصل') ? name : 'فصل $name';
 
   // ---------------------------------------------------------------- settings
   static const settingsTitle = 'الإعدادات';

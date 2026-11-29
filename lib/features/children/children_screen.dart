@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
-import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
 import '../../data/models/badges.dart';
@@ -179,7 +178,6 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
           : null,
       body: SafeArea(
         child: AsyncSection<List<Child>>(
-          loading: const SkeletonList(),
           key: _sectionKey,
           load: _load,
           builder: (context, all, reload) {
