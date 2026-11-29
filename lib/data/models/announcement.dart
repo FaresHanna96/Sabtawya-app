@@ -3,16 +3,28 @@ import 'parsers.dart';
 
 /// Who an announcement goes to.
 enum AnnouncementAudience {
-  all('all', AppStrings.audienceAll),
-  servants('servants', AppStrings.audienceServants),
-  general('general', AppStrings.audienceGeneral),
-  classes('classes', AppStrings.audienceClasses),
-  people('people', AppStrings.audiencePeople);
+  all('all', AppStrings.audienceAll, AppStrings.audienceAllHint),
+  servants(
+      'servants', AppStrings.audienceServants, AppStrings.audienceServantsHint),
+  general(
+      'general', AppStrings.audienceGeneral, AppStrings.audienceGeneralHint),
+  boys('boys', AppStrings.audienceBoys, AppStrings.audienceBoysHint),
+  girls('girls', AppStrings.audienceGirls, AppStrings.audienceGirlsHint),
+  classes(
+      'classes', AppStrings.audienceClasses, AppStrings.audienceClassesHint),
+  people('people', AppStrings.audiencePeople, AppStrings.audiencePeopleHint);
 
-  const AnnouncementAudience(this.value, this.label);
+  const AnnouncementAudience(this.value, this.label, this.hint);
 
   final String value;
   final String label;
+
+  /// One line under the label when choosing.
+  final String hint;
+
+  /// Chosen by the account's gender; general servants are added only when the
+  /// sender says so.
+  bool get isByGender => this == boys || this == girls;
 
   static AnnouncementAudience parse(String value) => values.firstWhere(
         (a) => a.value == value,
@@ -33,6 +45,7 @@ class Announcement {
     required this.readCount,
     this.senderName,
     this.servantNames = const <String>[],
+    this.includeGeneral = false,
   });
 
   final String id;
@@ -43,17 +56,36 @@ class Announcement {
 
   /// The servants chosen by name (audience `people`).
   final List<String> servantNames;
+
+  /// Whether general servants got a boys' / girls' announcement too.
+  final bool includeGeneral;
   final String? senderName;
   final DateTime createdAt;
   final int recipients;
   final int readCount;
 
-  /// "الكل" / "خدام الفصول" / "فصل 3 بنين، فصل 4 بنات" / "مينا، مريم و3 غيرهم".
-  String get audienceLabel => switch (audience) {
+  String get audienceLabel => describe(
+        audience,
+        classNames: classNames,
+        servantNames: servantNames,
+        includeGeneral: includeGeneral,
+      );
+
+  /// "كل الخدام" / "خدام البنات ومعاهم الخدام العامين" / "3 بنات، 4 بنات" /
+  /// "مينا، مريم و3 غيرهم". Used before sending and in the sent list.
+  static String describe(
+    AnnouncementAudience audience, {
+    List<String> classNames = const <String>[],
+    List<String> servantNames = const <String>[],
+    bool includeGeneral = false,
+  }) =>
+      switch (audience) {
         AnnouncementAudience.classes when classNames.isNotEmpty =>
           classNames.join('، '),
         AnnouncementAudience.people when servantNames.isNotEmpty =>
           namesSummary(servantNames),
+        _ when audience.isByGender && includeGeneral =>
+          AppStrings.withGeneral(audience.label),
         _ => audience.label,
       };
 
@@ -73,6 +105,7 @@ class Announcement {
         servantNames: map['servant_names'] is List
             ? [for (final n in map['servant_names'] as List) '$n']
             : const <String>[],
+        includeGeneral: map['include_general'] == true,
         senderName: asTextOrNull(map['sender_name']),
         createdAt: asDate(map['created_at']).toLocal(),
         recipients: asInt(map['recipients']),

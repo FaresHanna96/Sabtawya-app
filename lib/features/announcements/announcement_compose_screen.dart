@@ -5,7 +5,9 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
+import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/unsaved_changes_guard.dart';
 import '../../data/models/announcement.dart';
 import '../../data/models/profile.dart';
@@ -14,6 +16,7 @@ import '../../data/repositories/announcement_repository.dart';
 import '../../data/repositories/class_repository.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
+import 'audience_selector.dart';
 import 'servant_picker_sheet.dart';
 
 /// Writes and sends one announcement. Pops with true once it is sent.
@@ -36,8 +39,10 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _body = TextEditingController();
+  final _scroll = ScrollController();
   var _audience = AnnouncementAudience.all;
   final _classIds = <String>{};
+  bool _includeGeneral = false;
 
   /// The servants chosen by name, and the list they come from (loaded the
   /// first time it is needed).
@@ -49,11 +54,51 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
   void dispose() {
     _title.dispose();
     _body.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
+  List<Profile> get _chosenPeople => [
+        for (final p in _servants ?? const <Profile>[])
+          if (_servantIds.contains(p.id)) p,
+      ];
+
+  /// Who the current choice reaches, in words.
+  String _audienceText(List<SchoolClass> classes) => Announcement.describe(
+        _audience,
+        classNames: [
+          for (final c in classes)
+            if (_classIds.contains(c.id)) c.name,
+        ],
+        servantNames: [for (final p in _chosenPeople) p.fullName],
+        includeGeneral: _includeGeneral,
+      );
+
+  /// The line above the send button.
+  String _summary(List<SchoolClass> classes) {
+    if (_audience == AnnouncementAudience.classes && _classIds.isEmpty) {
+      return AppStrings.pickClassesFirst;
+    }
+    if (_audience == AnnouncementAudience.people && _servantIds.isEmpty) {
+      return AppStrings.pickPeopleFirst;
+    }
+    return AppStrings.announcementGoesTo(_audienceText(classes));
+  }
+
+  void _change(VoidCallback change) => setState(() {
+        change();
+        _dirty = true;
+      });
+
   Future<void> _send(List<SchoolClass> classes) async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      // The missing fields are at the top.
+      if (_scroll.hasClients) {
+        await _scroll.animateTo(0,
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+      return;
+    }
     if (_audience == AnnouncementAudience.classes && _classIds.isEmpty) {
       Ui.info(context, AppStrings.pickClassesFirst);
       return;
@@ -67,17 +112,7 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
       return;
     }
 
-    final audience = switch (_audience) {
-      AnnouncementAudience.classes => [
-          for (final c in classes)
-            if (_classIds.contains(c.id)) c.name,
-        ].join('، '),
-      AnnouncementAudience.people => Announcement.namesSummary([
-          for (final p in _servants ?? const <Profile>[])
-            if (_servantIds.contains(p.id)) p.fullName,
-        ]),
-      _ => _audience.label,
-    };
+    final audience = _audienceText(classes);
     final yes = await Ui.confirm(
       context,
       title: AppStrings.sendAnnouncement,
@@ -94,6 +129,7 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
         audience: _audience,
         classIds: _classIds.toList(),
         servantIds: _servantIds.toList(),
+        includeGeneral: _includeGeneral,
       );
     });
     if (!ok || !mounted) return;
@@ -125,10 +161,7 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
       selected: _servantIds,
     );
     if (picked == null || !mounted) return;
-    setState(() {
-      _servantIds = picked;
-      _dirty = true;
-    });
+    _change(() => _servantIds = picked);
   }
 
   @override
@@ -145,106 +178,113 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
             onChanged: () {
               if (!_dirty) setState(() => _dirty = true);
             },
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            child: Column(
               children: [
-                TextFormField(
-                  controller: _title,
-                  maxLength: 120,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.announcementTitleLabel,
+                // Not a lazy list: a field scrolled away must still be
+                // checked by the form.
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _messageCard(),
+                        const SizedBox(height: 12),
+                        _audienceCard(classes),
+                      ],
+                    ),
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? AppStrings.requiredField
-                      : null,
                 ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _body,
-                  maxLength: 2000,
-                  minLines: 5,
-                  maxLines: 12,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.announcementBodyLabel,
-                    alignLabelWithHint: true,
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? AppStrings.requiredField
-                      : null,
+                _sendBar(classes),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _messageCard() => SectionCard(
+        title: AppStrings.announcementMessageSection,
+        icon: Icons.edit_note_rounded,
+        child: Column(
+          children: [
+            TextFormField(
+              controller: _title,
+              maxLength: 120,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: AppStrings.announcementTitleLabel,
+              ),
+              validator: _required,
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _body,
+              maxLength: 2000,
+              minLines: 5,
+              maxLines: 12,
+              decoration: const InputDecoration(
+                labelText: AppStrings.announcementBodyLabel,
+                alignLabelWithHint: true,
+              ),
+              validator: _required,
+            ),
+          ],
+        ),
+      );
+
+  static String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? AppStrings.requiredField : null;
+
+  Widget _audienceCard(List<SchoolClass> classes) => SectionCard(
+        title: AppStrings.announcementAudience,
+        icon: Icons.group_rounded,
+        child: AudienceSelector(
+          audience: _audience,
+          onAudience: (a) {
+            if (a != _audience) _change(() => _audience = a);
+            // Nobody chosen yet: go straight to the list.
+            if (a == AnnouncementAudience.people && _servantIds.isEmpty) {
+              _pickPeople();
+            }
+          },
+          includeGeneral: _includeGeneral,
+          onIncludeGeneral: (on) => _change(() => _includeGeneral = on),
+          classes: [
+            for (final c in classes) ClassFilterOption(id: c.id, name: c.name),
+          ],
+          classIds: _classIds,
+          onToggleClass: (id) => _change(() {
+            if (!_classIds.remove(id)) _classIds.add(id);
+          }),
+          people: _chosenPeople,
+          onRemovePerson: (id) =>
+              _change(() => _servantIds = {..._servantIds}..remove(id)),
+          onPickPeople: _pickPeople,
+        ),
+      );
+
+  Widget _sendBar(List<SchoolClass> classes) => Material(
+        color: Colors.white,
+        elevation: 8,
+        shadowColor: Colors.black26,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _summary(classes),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  AppStrings.announcementAudience,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final a in AnnouncementAudience.values)
-                      ChoiceChip(
-                        label: Text(a.label),
-                        selected: _audience == a,
-                        onSelected: (_) {
-                          setState(() {
-                            _audience = a;
-                            _dirty = true;
-                          });
-                          // Nobody chosen yet: go straight to the list.
-                          if (a == AnnouncementAudience.people &&
-                              _servantIds.isEmpty) {
-                            _pickPeople();
-                          }
-                        },
-                      ),
-                  ],
-                ),
-                if (_audience == AnnouncementAudience.classes) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final c in classes)
-                        FilterChip(
-                          label: Text(c.name),
-                          selected: _classIds.contains(c.id),
-                          selectedColor: AppColors.sky.withValues(alpha: 0.2),
-                          onSelected: (on) => setState(() {
-                            on ? _classIds.add(c.id) : _classIds.remove(c.id);
-                            _dirty = true;
-                          }),
-                        ),
-                    ],
-                  ),
-                ],
-                if (_audience == AnnouncementAudience.people) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final p in _servants ?? const <Profile>[])
-                        if (_servantIds.contains(p.id))
-                          InputChip(
-                            label: Text(p.fullName),
-                            onDeleted: () => setState(() {
-                              _servantIds = {..._servantIds}..remove(p.id);
-                              _dirty = true;
-                            }),
-                          ),
-                      ActionChip(
-                        avatar: const Icon(Icons.person_search_rounded,
-                            size: 18),
-                        label: const Text(AppStrings.pickPeople),
-                        onPressed: _pickPeople,
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 24),
+                const SizedBox(height: 6),
                 FilledButton.icon(
                   onPressed: () => _send(classes),
                   icon: const Icon(Icons.send_rounded),
@@ -254,7 +294,5 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }

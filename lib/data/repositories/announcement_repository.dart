@@ -25,6 +25,7 @@ class AnnouncementRepository {
     required AnnouncementAudience audience,
     List<String> classIds = const <String>[],
     List<String> servantIds = const <String>[],
+    bool includeGeneral = false,
   }) async {
     try {
       final result = await Db.client.rpc('send_announcement',
@@ -34,6 +35,7 @@ class AnnouncementRepository {
             audience: audience,
             classIds: classIds,
             servantIds: servantIds,
+            includeGeneral: includeGeneral,
           ));
       final map = result is Map ? result : const <String, dynamic>{};
       return (map['recipients'] as num?)?.toInt() ?? 0;
@@ -42,15 +44,16 @@ class AnnouncementRepository {
     }
   }
 
-  /// The arguments of `send_announcement`. The chosen people are sent only for
-  /// that audience, so the other ones still work on a database that does not
-  /// have it yet.
+  /// The arguments of `send_announcement`. The chosen people and the general
+  /// servants switch are sent only for their own audiences, so the other ones
+  /// still work on a database that does not have them yet.
   static Map<String, Object> sendParams({
     required String title,
     required String body,
     required AnnouncementAudience audience,
     List<String> classIds = const <String>[],
     List<String> servantIds = const <String>[],
+    bool includeGeneral = false,
   }) =>
       {
         'p_title': title.trim(),
@@ -60,6 +63,7 @@ class AnnouncementRepository {
             audience == AnnouncementAudience.classes ? classIds : <String>[],
         if (audience == AnnouncementAudience.people)
           'p_servant_ids': servantIds,
+        if (audience.isByGender && includeGeneral) 'p_include_general': true,
       };
 
   /// Everyone who got [announcementId], those who have not read it first.

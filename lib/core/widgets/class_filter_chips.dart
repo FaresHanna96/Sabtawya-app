@@ -205,11 +205,15 @@ class ClassFilterGrid extends StatelessWidget {
     required this.classes,
     required this.selectedIds,
     required this.onToggle,
+    this.showAll = true,
   });
 
   final List<ClassFilterOption> classes;
   final Set<String> selectedIds;
   final ValueChanged<String?> onToggle;
+
+  /// False where nothing ticked means nothing, not every class.
+  final bool showAll;
 
   static final _pattern = RegExp(r'^\s*(\d+)\s*(ولاد|بنات)\s*$');
 
@@ -233,7 +237,7 @@ class ClassFilterGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         const gap = 6.0;
-        final columns = years.length + 1; // + "الكل"
+        final columns = years.length + (showAll ? 1 : 0); // + "الكل"
         final cell = (box.maxWidth - gap * (columns - 1)) / columns;
 
         Widget slot(Widget? child) =>
@@ -252,15 +256,16 @@ class ClassFilterGrid extends StatelessWidget {
         Widget row(bool boys) => Row(
               children: [
                 // "الكل" sits on the first row, an empty slot under it.
-                boys
-                    ? slot(_Cell(
-                        label: AppStrings.all,
-                        selected: selectedIds.isEmpty,
-                        onTap: () => onToggle(null),
-                      ))
-                    : slot(null),
-                for (final y in years) ...[
-                  const SizedBox(width: gap),
+                if (showAll)
+                  boys
+                      ? slot(_Cell(
+                          label: AppStrings.all,
+                          selected: selectedIds.isEmpty,
+                          onTap: () => onToggle(null),
+                        ))
+                      : slot(null),
+                for (final (i, y) in years.indexed) ...[
+                  if (showAll || i > 0) const SizedBox(width: gap),
                   cellFor(find(y, boys)),
                 ],
               ],
@@ -281,11 +286,12 @@ class ClassFilterGrid extends StatelessWidget {
         spacing: 8,
         runSpacing: 6,
         children: [
-          FilterChip(
-            label: const Text(AppStrings.all),
-            selected: selectedIds.isEmpty,
-            onSelected: (_) => onToggle(null),
-          ),
+          if (showAll)
+            FilterChip(
+              label: const Text(AppStrings.all),
+              selected: selectedIds.isEmpty,
+              onSelected: (_) => onToggle(null),
+            ),
           for (final c in classes)
             FilterChip(
               label: Text(c.name),
