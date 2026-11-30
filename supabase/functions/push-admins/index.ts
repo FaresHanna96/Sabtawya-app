@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { fcmRequest } from './message.ts';
 
 // Sends one stored notification (a row of `notifications`) to its user's
 // devices over FCM. Called by a database trigger (no JWT), so it only acts on
@@ -82,21 +83,14 @@ async function sendOne(
       Authorization: `Bearer ${bearer}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      message: {
-        ...target,
-        notification: { title, body },
-        // What a tap opens, and the unread count the service worker shows on
-        // the app icon.
-        data,
-        webpush: {
-          fcm_options: {
-            link: data.notification_id ? `/?n=${data.notification_id}` : '/',
-          },
-        },
-      },
-    }),
+    body: JSON.stringify(fcmRequest(target, title, body, data)),
   });
+}
+
+// Why FCM refused a send, for the function's logs. No device id in it.
+async function logFailure(res: Response): Promise<void> {
+  const reason = await res.text().catch(() => '');
+  console.error(`push: FCM ${res.status} ${reason.slice(0, 500)}`);
 }
 
 async function sendPush(
@@ -122,7 +116,10 @@ async function sendPush(
       // registered any more) removes an installation ID.
       if (res.ok) {
         sent++;
-      } else if (res.status === 404) {
+        continue;
+      }
+      await logFailure(res);
+      if (res.status === 404) {
         await supabase.from('device_tokens').delete().eq('token', token);
       }
       continue;
@@ -130,7 +127,10 @@ async function sendPush(
     res = await sendOne(url, bearer, { token }, title, body, data);
     if (res.ok) {
       sent++;
-    } else if (res.status === 404 || res.status === 400) {
+      continue;
+    }
+    await logFailure(res);
+    if (res.status === 404 || res.status === 400) {
       // The device is gone; forget its token.
       await supabase.from('device_tokens').delete().eq('token', token);
     }

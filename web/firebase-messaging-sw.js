@@ -38,8 +38,44 @@ self.addEventListener('notificationclick', function (event) {
   );
 });
 
-// Messages carry a `notification` block, so the browser displays them itself.
+// Messages carry a `notification` block, so Firebase displays them, except
+// while it finds the app visible: then it only tells the page (see below).
 firebase.messaging();
+
+// Safari allows no push without a notification: after a few it takes the
+// site's permission away, and nothing arrives any more, locked or not. So on
+// Apple's push service the ones Firebase keeps quiet are shown here.
+self.addEventListener('push', function (event) {
+  let payload = null;
+  try {
+    payload = event.data ? event.data.json() : null;
+  } catch (e) {
+    return;
+  }
+  const notification = payload && payload.notification;
+  if (!notification) return;
+  event.waitUntil(
+    Promise.all([
+      self.registration.pushManager.getSubscription(),
+      clients.matchAll({ type: 'window', includeUncontrolled: true }),
+    ]).then(function (found) {
+      const subscription = found[0];
+      const apple = subscription &&
+        new URL(subscription.endpoint).hostname.endsWith('.push.apple.com');
+      // The same test Firebase makes, so a push is never shown twice.
+      const quiet = found[1].some(function (c) {
+        return c.visibilityState === 'visible' &&
+          !c.url.startsWith('chrome-extension://');
+      });
+      if (!apple || !quiet) return null;
+      return self.registration.showNotification(notification.title || '', {
+        body: notification.body,
+        // What the tap handler above reads.
+        data: { FCM_MSG: payload },
+      });
+    }),
+  );
+});
 
 // Puts the unread count (sent with the push) on the home-screen icon, also
 // while the app is closed. Ignored where the Badging API does not exist.
