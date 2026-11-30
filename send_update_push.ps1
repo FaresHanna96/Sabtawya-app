@@ -5,13 +5,16 @@
 #   .\send_update_push.ps1                  send for the version in pubspec.yaml
 #   .\send_update_push.ps1 -DryRun          only say how many people it would reach
 #   .\send_update_push.ps1 -ReminderOnly    point the Friday reminder at it, send nothing now
+#   .\send_update_push.ps1 -Again           send it once more to everyone, in other words
+#                                           (after a release was fixed: the first notice
+#                                           would skip whoever already had it)
 #
 # build_web.ps1 runs this after every successful deploy (with -ReminderOnly for -NoPush).
 # It always points the weekly Friday reminder (notify_update_reminder) at this version for
 # four weeks. Sending twice for the same version is harmless: whoever already has that notice
 # is skipped.
 # Production only: the repo's supabase/ folder must be linked to the production project.
-param([switch]$DryRun, [switch]$ReminderOnly)
+param([switch]$DryRun, [switch]$ReminderOnly, [switch]$Again)
 
 $prodRef = "fxclufgfkvfrhdleyndf"
 $linked = (Get-Content "$PSScriptRoot\supabase\.temp\project-ref" -ErrorAction SilentlyContinue)
@@ -25,6 +28,9 @@ $ver = $verMatch.Groups[1].Value
 $build = $verMatch.Groups[2].Value
 $title = 'فيه تحديث جديد لسبتاوية ✨'
 $body = "دوس هنا ونزّل النسخة $ver. لازم التحديث عشان التطبيق يفضل شغال."
+if ($Again) {
+    $body = "اتصلّح التحديث: دوس هنا ونزّل النسخة $ver تاني. لو كان بيرجعلك شاشة التحديث، المرة دي هيخلص."
+}
 
 $select = @"
 select p.id, 'app_update', '$title', '$body'

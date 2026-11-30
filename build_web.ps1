@@ -1,4 +1,4 @@
-# Build and deploy sabtawya web app
+﻿# Build and deploy sabtawya web app
 # Run from project root: .\build_web.ps1
 # -Force: every phone below this build must update before it can be used.
 # -NoPush: do not send the "new version" notice to every user (send_update_push.ps1);
@@ -8,6 +8,11 @@ param([switch]$Force, [switch]$NoPush)
 
 $url = "https://fxclufgfkvfrhdleyndf.supabase.co"
 $key = "sb_publishable_5j2lzDrUoKL3RUlJTIBoag_fU8ClIuT"
+
+# Every release builds the APKs first, so the download page and the in-app
+# update always get this build, never one left from the last release.
+& "$PSScriptRoot\build_apk.ps1"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # --no-web-resources-cdn: the drawing engine comes from our site, so app-sw.js
 # can save it and the app opens without internet.
@@ -26,6 +31,26 @@ if ($LASTEXITCODE -eq 0) {
             exit 1
         }
         Copy-Item "$PSScriptRoot\$apk" "build/web/$apk" -Force
+    }
+
+    # The APKs must be this pubspec's build. version.json is stamped from
+    # pubspec, so an APK left over from the last release would be installed,
+    # still be below min_build, and send every phone round the forced update
+    # for ever (1.0.69 shipped like that). Flutter's split APKs carry
+    # versionCode = ABI*1000 + build; the files in the project root must be
+    # the ones that build wrote.
+    $wantBuild = [int](Select-String -Path "$PSScriptRoot\pubspec.yaml" -Pattern '^version:\s*\S+\+(\d+)').Matches[0].Groups[1].Value
+    $out = "$PSScriptRoot\build\app\outputs\flutter-apk"
+    $meta = Get-Content "$PSScriptRoot\build\app\outputs\apk\release\output-metadata.json" -ErrorAction SilentlyContinue | ConvertFrom-Json
+    foreach ($pair in @(@("sabtawya.apk", "app-arm64-v8a-release.apk"), @("sabtawya-armv7.apk", "app-armeabi-v7a-release.apk"))) {
+        $el = $meta.elements | Where-Object { $_.outputFile -eq $pair[1] }
+        $built = if ($el) { [int]$el.versionCode % 1000 } else { -1 }
+        $same = (Test-Path "$out\$($pair[1])") -and
+            ((Get-FileHash "$PSScriptRoot\$($pair[0])").Hash -eq (Get-FileHash "$out\$($pair[1])").Hash)
+        if ($built -ne $wantBuild -or -not $same) {
+            Write-Error "$($pair[0]) is not build $wantBuild (found $built): run build_apk.ps1 first."
+            exit 1
+        }
     }
 
     # version.json: what the app compares itself with (update banner) and what
@@ -58,12 +83,47 @@ if ($LASTEXITCODE -eq 0) {
     }
     $info | ConvertTo-Json -Depth 4 | Set-Content -Path build/web/version.json -Encoding ascii
 
+    # The download page reads version.json, but its built-in text is what shows
+    # before that loads or without it: write the same facts there too.
+    $months = 'يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'
+    $d = $apkFile.LastWriteTime
+    $page = [IO.File]::ReadAllText("$PWD\build\web\apk.html", [Text.Encoding]::UTF8)
+    $page = $page -replace '(<b id="fVer">)[^<]*', "`${1}$($info.version)"
+    $page = $page -replace '(<b id="fSize">)[^<]*', "`${1}$($info.size_mb) ميغابايت"
+    $page = $page -replace '(<b id="fDate">)[^<]*', "`${1}$($d.Day) $($months[$d.Month - 1]) $($d.Year)"
+    [IO.File]::WriteAllText("$PWD\build\web\apk.html", $page, (New-Object Text.UTF8Encoding $false))
+
     # Copy cache-control config so Vercel serves assets with proper headers
     Copy-Item vercel.json build/web/vercel.json -Force
     npx vercel deploy --prod --project sabtawya build/web
     # Free plan: 10 GB of deployment storage. Keep only the live deployment
     # and one backup (only after a successful deploy).
     if ($LASTEXITCODE -eq 0) {
+        # Before anyone is told: the live site must hand out exactly this
+        # build. version.json, each live APK's bytes and the download page's
+        # version are checked; any mismatch stops here, before the notice.
+        $live = Invoke-RestMethod "https://sabtawya.vercel.app/version.json?t=$([DateTimeOffset]::Now.ToUnixTimeSeconds())" -TimeoutSec 30
+        $problems = @()
+        if ($live.build -ne $info.build -or $live.version -ne $info.version) {
+            $problems += "version.json says $($live.version) build $($live.build)"
+        }
+        foreach ($abi in 'arm64', 'armv7') {
+            $tmp = Join-Path $env:TEMP "sabtawya-live-$abi.apk"
+            Invoke-WebRequest $info.apk.$abi.url -OutFile $tmp -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' }
+            $got = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
+            Remove-Item $tmp -ErrorAction SilentlyContinue
+            if ($got -ne $info.apk.$abi.sha256) { $problems += "the live $abi APK is not this build" }
+        }
+        $livePage = (Invoke-WebRequest "https://sabtawya.vercel.app/apk.html?t=$([DateTimeOffset]::Now.ToUnixTimeSeconds())" -UseBasicParsing).Content
+        if ($livePage -notmatch "<b id=`"fVer`">$([regex]::Escape($info.version))<") {
+            $problems += "apk.html does not show $($info.version)"
+        }
+        if ($problems.Count -gt 0) {
+            Write-Error ("Live site check failed, nobody was notified: " + ($problems -join '; '))
+            exit 1
+        }
+        Write-Host "Live site checked: version.json, both APKs and apk.html are $($info.version) (build $($info.build))."
+
         & "$PSScriptRoot\prune_vercel.ps1" -Project sabtawya
         # Every release points the Friday reminder at itself and tells every user:
         # a push and a bell entry that open the update (-NoPush: the reminder only).
