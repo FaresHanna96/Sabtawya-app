@@ -15,10 +15,17 @@ const _labels = [
 ];
 
 class _Harness extends StatefulWidget {
-  const _Harness({this.guarded = false, this.wide = false});
+  const _Harness({
+    this.guarded = false,
+    this.wide = false,
+    this.forms = false,
+  });
 
   final bool guarded;
   final bool wide;
+
+  /// The pages opened are forms, which hide the bar.
+  final bool forms;
 
   @override
   State<_Harness> createState() => _HarnessState();
@@ -32,6 +39,7 @@ class _HarnessState extends State<_Harness> {
         MaterialPageRoute<void>(
           builder: (_) => UnsavedChangesGuard(
             dirty: widget.guarded,
+            hidesShellBar: widget.forms,
             child: Scaffold(
               appBar: AppBar(title: const Text('sub')),
               body: Builder(
@@ -170,6 +178,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppNavBar), findsOneWidget);
     expect(find.text('sub'), findsOneWidget);
+  });
+
+  testWidgets('a form hides the bar until it closes', (tester) async {
+    await _pump(tester, const _Harness(forms: true));
+    expect(find.byType(AppNavBar), findsOneWidget);
+    await _tap(tester, 'open');
+    expect(find.text('sub'), findsOneWidget);
+    expect(find.byType(AppNavBar), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('tab 0'), findsOneWidget);
+    expect(find.byType(AppNavBar), findsOneWidget);
+  });
+
+  testWidgets('a bottom sheet over a form keeps the bar hidden',
+      (tester) async {
+    await _pump(tester, const _Harness(forms: true));
+    await _tap(tester, 'open');
+    showModalBottomSheet<void>(
+      context: tester.element(find.text('deeper')),
+      builder: (_) => const SizedBox(height: 80, child: Text('sheet')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('sheet'), findsOneWidget);
+    expect(find.byType(AppNavBar), findsNothing);
   });
 
   testWidgets('wide screens keep the side menu on pages', (tester) async {

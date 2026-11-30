@@ -9,6 +9,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/map_location.dart';
+import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/async_section.dart';
 import '../../data/models/child.dart';
@@ -30,10 +31,21 @@ import '../../core/widgets/date_picker.dart';
 /// already restricted by row level security, so a servant can only ever file a
 /// child under a class they are assigned to.
 class ChildFormScreen extends StatefulWidget {
-  const ChildFormScreen({super.key, this.child, this.initialClassId});
+  const ChildFormScreen({
+    super.key,
+    this.child,
+    this.initialClassId,
+    this.childRepository,
+    this.classRepository,
+  });
 
   final Child? child;
   final String? initialClassId;
+
+  /// Where children and classes come from. Default to the real ones; tests
+  /// give their own.
+  final ChildRepository? childRepository;
+  final ClassRepository? classRepository;
 
   bool get isEdit => child != null;
 
@@ -45,10 +57,23 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
   /// Something was changed and not saved yet: leaving asks first.
   bool _dirty = false;
 
-  static const _repository = ChildRepository();
-  static const _classes = ClassRepository();
+  late final ChildRepository _repository =
+      widget.childRepository ?? const ChildRepository();
+  late final ClassRepository _classes =
+      widget.classRepository ?? const ClassRepository();
 
   final _formKey = GlobalKey<FormState>();
+
+  /// A new child shows the essentials first; the rest (parents, church,
+  /// school, home, notes) opens on request. Editing shows everything.
+  late bool _extrasOpen = widget.isEdit;
+
+  /// Children already registered who look like the one being typed in,
+  /// checked once the name is left (a new child only).
+  final _nameFocus = FocusNode();
+  List<SimilarChild> _similar = const <SimilarChild>[];
+  String _similarFor = '';
+  int _similarAsk = 0;
 
   late final TextEditingController _name =
       TextEditingController(text: widget.child?.fullName ?? '');
@@ -91,10 +116,85 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
     _isDeacon = widget.child?.isDeacon ?? false;
     _birthDate = widget.child?.birthDate;
     _location = widget.child?.location;
+    if (!widget.isEdit) {
+      _nameFocus.addListener(() {
+        if (!_nameFocus.hasFocus) _checkSimilar();
+      });
+      _name.addListener(_forgetStaleSimilar);
+    }
   }
+
+  /// Looks for registered children like the one being added, once the name
+  /// is left. Quiet when offline: saving checks again anyway.
+  Future<void> _checkSimilar() async {
+    final name = _name.text.trim();
+    if (name.isEmpty || name == _similarFor || !_isArabicName(name)) return;
+    final ask = ++_similarAsk;
+    List<SimilarChild> found;
+    try {
+      final result = await _repository.similar([
+        SimilarQuery(
+          key: '',
+          name: name,
+          mobiles: [_mobile.text, _motherMobile.text, _fatherMobile.text],
+        ),
+      ]);
+      found = result[''] ?? const <SimilarChild>[];
+    } catch (_) {
+      return;
+    }
+    // Typed on since: this answer is for a name no longer there.
+    if (!mounted || ask != _similarAsk || _name.text.trim() != name) return;
+    setState(() {
+      _similarFor = name;
+      _similar = found;
+    });
+  }
+
+  void _forgetStaleSimilar() {
+    if (_similarFor.isEmpty || _name.text.trim() == _similarFor) return;
+    setState(() {
+      _similarFor = '';
+      _similar = const <SimilarChild>[];
+    });
+  }
+
+  static bool _isArabicName(String v) => RegExp(r'^[؀-ۿ\s]+$').hasMatch(v);
+
+  /// Whether this person may open [classId]'s children.
+  bool _canOpen(String classId) {
+    try {
+      final session = context.read<SessionController>();
+      return session.isAdmin ||
+          session.isGeneralServant ||
+          session.myClasses.any((c) => c.classId == classId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens a child already registered instead of adding this one again.
+  Future<void> _openExisting(String childId) =>
+      Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ChildProfileScreen(childId: childId),
+        ),
+      );
+
+  /// A check that fails in a section that is folded away: the form's own
+  /// validation only sees fields on screen.
+  bool get _hiddenProblem =>
+      !_extrasOpen &&
+      [
+        validateEgyptMobile(_motherMobile.text,
+            original: widget.child?.motherMobile),
+        validateEgyptMobile(_fatherMobile.text,
+            original: widget.child?.fatherMobile),
+      ].any((e) => e != null);
 
   @override
   void dispose() {
+    _nameFocus.dispose();
     for (final controller in <TextEditingController>[
       _name,
       _mobile,
@@ -238,14 +338,10 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
     }
     if (matches.isEmpty || !mounted) return true;
 
-    final session = context.read<SessionController>();
     final choice = await showSimilarChildrenDialog(
       context,
       matches,
-      canOpen: (classId) =>
-          session.isAdmin ||
-          session.isGeneralServant ||
-          session.myClasses.any((c) => c.classId == classId),
+      canOpen: _canOpen,
     );
     if (!mounted) return false;
     switch (choice) {
@@ -254,16 +350,18 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       case GoBack():
         return false;
       case OpenExisting(:final childId):
-        await Navigator.of(context).pushReplacement<void, void>(
-          MaterialPageRoute<void>(
-            builder: (_) => ChildProfileScreen(childId: childId),
-          ),
-        );
+        await _openExisting(childId);
         return false;
     }
   }
 
   Future<void> _save() async {
+    // Unfold a hidden section with a mistake in it, so the message shows.
+    if (_hiddenProblem) {
+      setState(() => _extrasOpen = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final classId = _classId;
     if (classId == null) {
@@ -384,9 +482,9 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
                   _group(AppStrings.personalInfo, Icons.badge_rounded, AppColors.navy, [
                     DropdownButtonFormField<String>(
                       initialValue: _classId,
-                      decoration: const InputDecoration(
-                        labelText: AppStrings.classLabel,
-                        prefixIcon: Icon(Icons.class_outlined),
+                      decoration: InputDecoration(
+                        label: _requiredLabel(AppStrings.classLabel),
+                        prefixIcon: const Icon(Icons.class_outlined),
                       ),
                       items: items
                           .map((item) => DropdownMenuItem<String>(
@@ -401,19 +499,27 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
                       validator: (value) =>
                           value == null ? AppStrings.selectClass : null,
                     ),
-                    _field(
-                      controller: _name,
-                      label: AppStrings.childName,
-                      icon: Icons.person_outline,
-                      validator: (value) {
-                        final v = value?.trim() ?? '';
-                        if (v.isEmpty) return AppStrings.childNameRequired;
-                        if (!RegExp(r'^[؀-ۿ\s]+$').hasMatch(v)) {
-                          return AppStrings.nameArabicOnly;
-                        }
-                        return null;
-                      },
-                      textCapitalization: TextCapitalization.words,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _field(
+                          controller: _name,
+                          label: AppStrings.childName,
+                          required: true,
+                          focusNode: _nameFocus,
+                          icon: Icons.person_outline,
+                          validator: (value) {
+                            final v = value?.trim() ?? '';
+                            if (v.isEmpty) return AppStrings.childNameRequired;
+                            if (!_isArabicName(v)) {
+                              return AppStrings.nameArabicOnly;
+                            }
+                            return null;
+                          },
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                        if (_similar.isNotEmpty) _similarHint(),
+                      ],
                     ),
                     _genderPicker(),
                     _birthDateField(),
@@ -422,6 +528,7 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
                       label: AppStrings.childMobile,
                       icon: Icons.phone_outlined,
                       isPhone: true,
+                      original: widget.child?.mobile,
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -459,65 +566,22 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
                       ),
                     ),
                   ]),
-                  _group(AppStrings.parentsInfo, Icons.family_restroom_rounded, AppColors.olive, [
-                    _field(
-                      controller: _motherMobile,
-                      label: AppStrings.motherMobile,
-                      icon: Icons.phone_outlined,
-                      isPhone: true,
+                  if (widget.isEdit)
+                    ..._extraGroups()
+                  else ...[
+                    _extrasToggle(),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _extrasOpen
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: _extraGroups(),
+                            )
+                          : const SizedBox(width: double.infinity),
                     ),
-                    _field(
-                      controller: _fatherMobile,
-                      label: AppStrings.fatherMobile,
-                      icon: Icons.phone_outlined,
-                      isPhone: true,
-                    ),
-                  ]),
-                  _group(AppStrings.churchInfo, Icons.church_rounded, AppColors.maroon, [
-                    _field(
-                      controller: _confessionFather,
-                      label: AppStrings.confessionFather,
-                      icon: Icons.church_outlined,
-                    ),
-                    if (_gender == Gender.boy)
-                      CheckboxListTile(
-                        value: _isDeacon,
-                        onChanged: (value) => setState(() {
-                          _dirty = true;
-                          _isDeacon = value ?? false;
-                        }),
-                        title: const Text(AppStrings.deacon),
-                        secondary:
-                            const Icon(Icons.volunteer_activism_outlined),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                      ),
-                  ]),
-                  _group(AppStrings.schoolInfo, Icons.school_rounded, AppColors.sky, [
-                    _field(
-                      controller: _school,
-                      label: AppStrings.school,
-                      icon: Icons.apartment_outlined,
-                    ),
-                    _field(
-                      controller: _address,
-                      label: AppStrings.address,
-                      icon: Icons.location_on_outlined,
-                    ),
-                    LocationEditor(
-                      value: _location,
-                      onChanged: (v) => setState(() {
-                        _dirty = true;
-                        _location = v;
-                      }),
-                    ),
-                    _field(
-                      controller: _notes,
-                      label: AppStrings.notes,
-                      icon: Icons.notes_outlined,
-                      maxLines: 3,
-                    ),
-                  ]),
+                  ],
                 ]),
               ),
             );
@@ -526,6 +590,179 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       ),
     );
   }
+
+  /// Everything past the essentials: parents, church, school, home, notes.
+  List<Widget> _extraGroups() => [
+        _group(AppStrings.parentsInfo, Icons.family_restroom_rounded,
+            AppColors.olive, [
+          _field(
+            controller: _motherMobile,
+            label: AppStrings.motherMobile,
+            icon: Icons.phone_outlined,
+            isPhone: true,
+            original: widget.child?.motherMobile,
+          ),
+          _field(
+            controller: _fatherMobile,
+            label: AppStrings.fatherMobile,
+            icon: Icons.phone_outlined,
+            isPhone: true,
+            original: widget.child?.fatherMobile,
+          ),
+        ]),
+        _group(AppStrings.churchInfo, Icons.church_rounded, AppColors.maroon, [
+          _field(
+            controller: _confessionFather,
+            label: AppStrings.confessionFather,
+            icon: Icons.church_outlined,
+          ),
+          if (_gender == Gender.boy)
+            CheckboxListTile(
+              value: _isDeacon,
+              onChanged: (value) => setState(() {
+                _dirty = true;
+                _isDeacon = value ?? false;
+              }),
+              title: const Text(AppStrings.deacon),
+              secondary: const Icon(Icons.volunteer_activism_outlined),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+        ]),
+        _group(AppStrings.schoolOnly, Icons.school_rounded, AppColors.sky, [
+          _field(
+            controller: _school,
+            label: AppStrings.school,
+            icon: Icons.apartment_outlined,
+          ),
+        ]),
+        _group(AppStrings.homeInfo, Icons.home_rounded, AppColors.coral, [
+          _field(
+            controller: _address,
+            label: AppStrings.address,
+            icon: Icons.location_on_outlined,
+          ),
+          LocationEditor(
+            value: _location,
+            onChanged: (v) => setState(() {
+              _dirty = true;
+              _location = v;
+            }),
+          ),
+        ]),
+        _group(AppStrings.notes, Icons.notes_rounded, AppColors.muted, [
+          _field(
+            controller: _notes,
+            label: AppStrings.notes,
+            icon: Icons.notes_outlined,
+            maxLines: 3,
+          ),
+        ]),
+      ];
+
+  /// The row that opens or folds the optional sections of a new child.
+  Widget _extrasToggle() {
+    final fg = AppColors.readable(AppColors.navy);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: AppColors.navy.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => setState(() => _extrasOpen = !_extrasOpen),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(Icons.playlist_add_rounded, color: fg),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppStrings.extraInfo,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        AppStrings.extraInfoHint,
+                        style:
+                            TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedRotation(
+                  turns: _extrasOpen ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(Icons.expand_more_rounded, color: fg),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Someone like this is registered already", under the name.
+  Widget _similarHint() {
+    final first = _similar.first;
+    final canOpen = _canOpen(first.classId);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.people_alt_outlined,
+              size: 20, color: AppColors.readable(AppColors.warning)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              AppStrings.similarChildHint(first.fullName, first.className),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: AppColors.readable(AppColors.warning),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (canOpen)
+            TextButton(
+              onPressed: () => _openExisting(first.childId),
+              child: const Text(AppStrings.similarChildOpen),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// A field label with a red star: it must be filled in.
+  static Widget _requiredLabel(String text) => Text.rich(
+        TextSpan(
+          text: text,
+          children: const [
+            TextSpan(
+              text: ' *',
+              style: TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _photoPicker() {
     // A throwaway child just for display, carrying the gender currently
@@ -685,47 +922,50 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       String title, IconData icon, Color color, List<Widget> children) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+      // A Material, not a coloured box, so the deacon tick's ripple shows.
+      child: Material(
+        color: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: color.withValues(alpha: 0.18)),
+          side: BorderSide(color: color.withValues(alpha: 0.18)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 18, color: color),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.readable(color),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ...children.map(
-              (child) => Padding(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: child,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 18, color: color),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.readable(color),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              ...children.map(
+                (child) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -737,33 +977,49 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
     required IconData icon,
     String? Function(String?)? validator,
     bool isPhone = false,
+    bool required = false,
+    String? original,
+    FocusNode? focusNode,
     String? helper,
     int maxLines = 1,
     TextCapitalization textCapitalization = TextCapitalization.none,
   }) {
+    final multiline = maxLines > 1;
     return TextFormField(
       controller: controller,
+      focusNode: focusNode,
       maxLines: maxLines,
       textCapitalization: textCapitalization,
-      keyboardType: isPhone ? TextInputType.phone : TextInputType.text,
+      keyboardType: isPhone
+          ? TextInputType.phone
+          : multiline
+              ? TextInputType.multiline
+              : TextInputType.text,
+      // "Next" on the keyboard moves on to the following field.
+      textInputAction:
+          multiline ? TextInputAction.newline : TextInputAction.next,
+      // Digits read left to right even in an Arabic form.
+      textDirection: isPhone ? TextDirection.ltr : null,
+      textAlign: isPhone ? TextAlign.right : TextAlign.start,
       inputFormatters: isPhone
           ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
           : null,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: required ? null : label,
+        label: required ? _requiredLabel(label) : null,
         helperText: helper,
-        prefixIcon: Icon(icon),
+        prefixIcon: multiline
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 44),
+                child: Icon(icon),
+              )
+            : Icon(icon),
+        // A tall box keeps its label at the top, not floating mid-way.
+        alignLabelWithHint: multiline,
       ),
-      validator: validator ?? (isPhone ? _validatePhone : null),
+      validator: validator ??
+          (isPhone ? (v) => validateEgyptMobile(v, original: original) : null),
     );
-  }
-
-  static String? _validatePhone(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return null;
-    return (text.length < 7 || text.length > 15)
-        ? AppStrings.mobileInvalid
-        : null;
   }
 }
 

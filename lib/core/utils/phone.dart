@@ -1,6 +1,7 @@
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/models/child.dart';
+import '../l10n/app_strings.dart';
 
 /// Opens the phone's dialer on [number] (spaces around it are ignored).
 Future<bool> callNumber(String number) =>
@@ -16,4 +17,17 @@ String? callNumberFor(Child? child) {
     if (t.isNotEmpty) return t;
   }
   return null;
+}
+
+final _egyptMobile = RegExp(r'^01[0125]\d{8}$');
+
+/// Checks a mobile number typed into a form: empty is fine (it is optional),
+/// and so is the number already stored ([original]), so an old number brought
+/// in from Excel never blocks saving the rest. Anything new must be an
+/// Egyptian mobile: 11 digits starting 010, 011, 012 or 015.
+String? validateEgyptMobile(String? value, {String? original}) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return null;
+  if (original != null && text == original.trim()) return null;
+  return _egyptMobile.hasMatch(text) ? null : AppStrings.mobileEgyptInvalid;
 }

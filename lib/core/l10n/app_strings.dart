@@ -416,8 +416,16 @@ class AppStrings {
   static const parentsInfo = 'بيانات الوالدين';
   static const churchInfo = 'البيانات الكنسية';
   static const schoolInfo = 'المدرسة والعنوان';
+  static const schoolOnly = 'المدرسة';
+  static const homeInfo = 'السكن';
+  static const extraInfo = 'بيانات إضافية (اختياري)';
+  static const extraInfoHint = 'الوالدين، الكنيسة، المدرسة، السكن، ملاحظات';
   static const childNameRequired = 'اسم المخدوم مطلوب';
   static const mobileInvalid = 'رقم الموبايل مش صح';
+  static const mobileEgyptInvalid = 'رقم موبايل مصري: 11 رقم يبدأ بـ 01';
+  static String similarChildHint(String name, String className) =>
+      'في مخدوم شبهه: $name — $className';
+  static const similarChildOpen = 'افتح';
   static const noChildren = 'مفيش مخدومين';
   static const noChildrenBody = 'ابدأ بإضافة مخدوم أو استيراد قائمة من Excel.';
   static const childSaved = 'اتحفظت بيانات المخدوم';
@@ -1423,7 +1431,12 @@ class AppStrings {
       'مفيش حاجة منسوخة. افتح خرائط جوجل وانسخ رابط المكان الأول.';
   static const locationPasteButton = 'لصق رابط من الحافظة';
   static const locationTypeInstead = 'أو اكتب الرابط أو الإحداثيات';
-  static const locationUseCurrentHint = 'لو إنت واقف قدام بيت المخدوم دلوقتي';
+  static const locationAtHomeTitle = 'إنت عند بيت المخدوم دلوقتي؟';
+  static const locationAtHomeBody = 'هنسجّل مكانك الحالي كموقع البيت.';
+  static const locationAtHomeConfirm = 'أيوه، أنا هناك';
+  static const locationHelp = 'إزاي؟';
+  static const locationHelpTitle = 'إزاي تجيب رابط الموقع';
+  static const locationChange = 'تغيير';
   static const locationHowTo =
       'من خرائط جوجل: اضغط على المكان، ثم شارك، ثم انسخ الرابط المختصر، وارجع هنا';
   static const locationEdit = 'تعديل الموقع';

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/widgets/unsaved_changes_guard.dart';
 
@@ -8,7 +9,9 @@ import '../../core/widgets/unsaved_changes_guard.dart';
 /// pages live in a navigator of their own, with the menu outside it.
 ///
 /// A page opened from anywhere inside [home] lands in that navigator, so
-/// screens need nothing special. Dialogs still go to the app's navigator and
+/// screens need nothing special. A form (a page with an
+/// [UnsavedChangesGuard]) gets the whole screen: the bar steps aside while it
+/// is on top. Dialogs still go to the app's navigator and
 /// cover the menu; bottom sheets open above it.
 class ShellFrame extends StatefulWidget {
   const ShellFrame({
@@ -40,7 +43,7 @@ class ShellFrame extends StatefulWidget {
 }
 
 class _ShellFrameState extends State<ShellFrame> {
-  late final _routes = _RouteStack(onPopped: _onPopped);
+  late final _routes = _RouteStack(onPopped: _onPopped, onChanged: _refresh);
   final _heroes = MaterialApp.createMaterialHeroController();
 
   /// The tab asked for while a page with unsaved changes is still open.
@@ -51,13 +54,35 @@ class _ShellFrameState extends State<ShellFrame> {
   void initState() {
     super.initState();
     UnsavedChangesGuard.kept.addListener(_forgetPending);
+    UnsavedChangesGuard.formRoutes.addListener(_refresh);
   }
 
   @override
   void dispose() {
     UnsavedChangesGuard.kept.removeListener(_forgetPending);
+    UnsavedChangesGuard.formRoutes.removeListener(_refresh);
     _heroes.dispose();
     super.dispose();
+  }
+
+  /// The pages changed: a form may have come up or gone. Routes are pushed and
+  /// forms built while a frame is being drawn, so wait for it to end.
+  void _refresh() {
+    if (!mounted) return;
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// A form fills the page on top: it gets the whole screen.
+  bool get _formOnTop {
+    final page = _routes.topPage;
+    return page != null && UnsavedChangesGuard.formRoutes.value.contains(page);
   }
 
   /// The person chose to keep editing: stay where they are.
@@ -99,7 +124,8 @@ class _ShellFrameState extends State<ShellFrame> {
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final bar = keyboard ? null : widget.bottomBar?.call(_select);
+    final bar =
+        keyboard || _formOnTop ? null : widget.bottomBar?.call(_select);
     final menu = widget.sideMenu?.call(_select);
 
     Widget pages = NavigatorPopHandler<Object?>(
@@ -155,31 +181,50 @@ class _ShellFrameState extends State<ShellFrame> {
 
 /// The pages open in the shell's navigator, newest last.
 class _RouteStack extends NavigatorObserver {
-  _RouteStack({required this.onPopped});
+  _RouteStack({required this.onPopped, required this.onChanged});
 
   final VoidCallback onPopped;
+  final VoidCallback onChanged;
   final _stack = <Route<dynamic>>[];
 
   int get length => _stack.length;
   Route<dynamic>? get top => _stack.lastOrNull;
 
+  /// The page on top, skipping bottom sheets and other pop-ups over it.
+  Route<dynamic>? get topPage => _stack.lastWhereOrNull((r) => r is PageRoute);
+
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _stack.add(route);
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.add(route);
+    onChanged();
+  }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _stack.remove(route);
+    onChanged();
     onPopped();
   }
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _stack.remove(route);
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    onChanged();
+  }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     final at = oldRoute == null ? -1 : _stack.indexOf(oldRoute);
     if (at >= 0 && newRoute != null) _stack[at] = newRoute;
+    onChanged();
+  }
+}
+
+extension<T> on List<T> {
+  T? lastWhereOrNull(bool Function(T) test) {
+    for (var i = length - 1; i >= 0; i--) {
+      if (test(this[i])) return this[i];
+    }
+    return null;
   }
 }
