@@ -4,10 +4,13 @@ import 'package:hive/hive.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/services/web_device_stub.dart'
+    if (dart.library.js_interop) '../../core/services/web_device_web.dart';
 import '../../core/services/web_pwa_stub.dart'
     if (dart.library.js_interop) '../../core/services/web_pwa_web.dart';
 import '../../core/theme/app_theme.dart';
 import '../../state/session_controller.dart';
+import '../auth/biometric_widgets.dart';
 
 /// The website's screen lock: this device's passkey (fingerprint, Face ID or
 /// the screen code) before the app shows. Off unless the servant turns it on.
@@ -52,6 +55,7 @@ class AppLockGate extends StatefulWidget {
     this.store = const AppLockStore(),
     this.check = checkPasskey,
     this.now = DateTime.now,
+    this.ios,
   });
 
   final Widget child;
@@ -61,6 +65,7 @@ class AppLockGate extends StatefulWidget {
   final AppLockStore store;
   final Future<bool> Function(String id) check;
   final DateTime Function() now;
+  final bool? ios;
 
   static const awayAllowed = Duration(minutes: 5);
 
@@ -174,6 +179,7 @@ class _AppLockGateState extends State<AppLockGate>
         if (covered && _locked)
           Positioned.fill(
             child: _LockScreen(
+              look: BiometricLook(ios: widget.ios ?? isIosBrowser),
               busy: _checking,
               failed: _failed,
               onOpen: _unlock,
@@ -187,12 +193,14 @@ class _AppLockGateState extends State<AppLockGate>
 
 class _LockScreen extends StatelessWidget {
   const _LockScreen({
+    required this.look,
     required this.busy,
     required this.failed,
     required this.onOpen,
     required this.onSignOut,
   });
 
+  final BiometricLook look;
   final bool busy;
   final bool failed;
   final VoidCallback onOpen;
@@ -237,8 +245,8 @@ class _LockScreen extends StatelessWidget {
                       foregroundColor: AppColors.navyDark,
                       minimumSize: const Size(220, 48),
                     ),
-                    icon: const Icon(Icons.fingerprint_rounded),
-                    label: const Text(AppStrings.appLockOpen),
+                    icon: Icon(look.icon),
+                    label: Text(look.unlock),
                   ),
                   const SizedBox(height: 8),
                   TextButton(

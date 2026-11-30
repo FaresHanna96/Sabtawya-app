@@ -14,6 +14,7 @@ import 'package:sabtawya/core/services/update_service.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/widgets/keep_awake.dart';
 import 'package:sabtawya/data/models/attendance.dart';
+import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/features/home/home_shell.dart';
 import 'package:sabtawya/features/home/launch_actions.dart';
 import 'package:sabtawya/features/home/more_entries.dart';
@@ -43,6 +44,9 @@ class _Session extends ChangeNotifier implements SessionController {
 
   @override
   String get displayName => 'خادم';
+
+  @override
+  Profile? get profile => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

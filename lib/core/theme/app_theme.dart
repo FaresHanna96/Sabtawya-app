@@ -22,6 +22,7 @@ class AppColors {
   /// Warm accents that sit beside the brand colours.
   static const Color gold = Color(0xFFE8A93B);
   static const Color coral = Color(0xFFE76F51);
+  static const Color orange = Color(0xFFEF7D00);
   static const Color sky = Color(0xFF4FA3D1);
 
   /// Soft backgrounds for icon badges and tinted panels.
@@ -50,6 +51,7 @@ class AppColors {
   static const Color skyText = Color(0xFF276E95);
   static const Color oliveText = Color(0xFF616C1E);
   static const Color warningText = Color(0xFF8B5C18);
+  static const Color orangeText = Color(0xFFA85400);
 
   /// [color] for text: its readable shade when it is one of the light brand
   /// colours, itself otherwise (navy, maroon, success, danger, muted and
@@ -60,6 +62,7 @@ class AppColors {
     if (color == sky) return skyText;
     if (color == olive) return oliveText;
     if (color == warning) return warningText;
+    if (color == orange) return orangeText;
     return color;
   }
 }

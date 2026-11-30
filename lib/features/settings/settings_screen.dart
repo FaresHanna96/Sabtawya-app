@@ -86,8 +86,10 @@ class SettingsScreen extends StatelessWidget {
               const CallerIdTile(),
               const NotificationsTile(),
               const InstallTile(),
-              const AppLockTile(),
             ]),
+            const SecurityGroup(
+              title: _GroupTitle(AppStrings.securityGroup),
+            ),
             if (session.isAdmin) ...[
               const _GroupTitle(AppStrings.absenceAlertSettings),
               const AbsenceAlertTile(),

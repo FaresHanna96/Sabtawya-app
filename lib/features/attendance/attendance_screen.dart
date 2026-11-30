@@ -19,7 +19,6 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/keep_awake.dart';
 import '../../core/widgets/motion.dart';
-import '../../core/widgets/skeleton.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/badges.dart';
 import '../../data/models/event.dart';
@@ -1179,7 +1178,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         body: AppStrings.noClassesAssignedBody,
       );
     }
-    if (_loading) return const SkeletonList();
+    if (_loading) return const LoadingView();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
 
     final sheet = _sheet;

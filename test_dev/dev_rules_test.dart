@@ -2343,7 +2343,7 @@ void main() {
           .length;
       expect(row['sunday_school'], count('sunday_school'));
       expect(row['servant_meeting'], count('servant_meeting'));
-      expect(row['mass'], count('mass'));
+      expect(row['visit'], count('visit'));
       expect(row['confession'], count('confession'));
 
       final preps = await _call(

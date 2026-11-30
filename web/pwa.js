@@ -1,5 +1,6 @@
 // What only the website needs from the browser: installing, keeping the screen
-// on, vibration, files shared to the app and the fingerprint / Face ID lock.
+// on, vibration, files shared to the app and the fingerprint / Face ID lock and
+// sign-in.
 // Loaded before the app so nothing the browser says early is missed. The Dart
 // side is lib/core/services/web_pwa_web.dart.
 window.sabtawyaPwa = (function () {
@@ -51,14 +52,73 @@ window.sabtawyaPwa = (function () {
   document.addEventListener('visibilitychange', holdScreen);
 
   // ── fingerprint / Face ID ─────────────────────────────────────────────────
-  // A passkey kept by this device, used only to open the screen lock: nothing
-  // is sent anywhere and nothing is checked by a server.
+  // Two uses of the phone's passkeys. The screen lock (passkeyCreate / Check):
+  // nothing is sent anywhere and nothing is checked by a server. Signing in
+  // (passkeyRegister / Assert): the server sends the challenge and checks the
+  // answer.
   function random(n) { return crypto.getRandomValues(new Uint8Array(n)); }
   function toText(buffer) {
     return btoa(String.fromCharCode.apply(null, new Uint8Array(buffer)));
   }
   function toBytes(text) {
     return Uint8Array.from(atob(text), function (c) { return c.charCodeAt(0); });
+  }
+  // The server writes bytes as base64url. Converted by hand: older Safari has
+  // no parseCreationOptionsFromJSON / toJSON.
+  function fromUrl(text) {
+    var base = text.replace(/-/g, '+').replace(/_/g, '/');
+    while (base.length % 4) base += '=';
+    return toBytes(base);
+  }
+  function toUrl(buffer) {
+    return toText(buffer).replace(/\+/g, '-').replace(/\//g, '_')
+      .replace(/=+$/, '');
+  }
+  function withBytes(credential) {
+    return Object.assign({}, credential, { id: fromUrl(credential.id) });
+  }
+  // What the server expects back (the W3C JSON form of a credential).
+  function toJson(c) {
+    var r = c.response;
+    var response = { clientDataJSON: toUrl(r.clientDataJSON) };
+    if (r.attestationObject) {
+      response.attestationObject = toUrl(r.attestationObject);
+      response.transports = r.getTransports ? r.getTransports() : [];
+    } else {
+      response.authenticatorData = toUrl(r.authenticatorData);
+      response.signature = toUrl(r.signature);
+      if (r.userHandle) response.userHandle = toUrl(r.userHandle);
+    }
+    var json = {
+      id: c.id,
+      rawId: toUrl(c.rawId),
+      type: c.type,
+      response: response,
+      clientExtensionResults: c.getClientExtensionResults
+        ? c.getClientExtensionResults() : {},
+    };
+    if (c.authenticatorAttachment) {
+      json.authenticatorAttachment = c.authenticatorAttachment;
+    }
+    return json;
+  }
+  // Runs a prompt and always answers with text: {"ok": …} or {"error": …}.
+  function answer(run) {
+    function failed(e) {
+      var name = e && e.name;
+      return JSON.stringify({
+        error: name === 'NotAllowedError' || name === 'AbortError'
+          ? 'cancelled'
+          : name === 'InvalidStateError' ? 'exists' : 'failed',
+      });
+    }
+    try {
+      return run().then(function (c) {
+        return c ? JSON.stringify({ ok: toJson(c) }) : failed();
+      }).catch(failed);
+    } catch (e) {
+      return Promise.resolve(failed(e));
+    }
   }
 
   return {
@@ -174,6 +234,28 @@ window.sabtawyaPwa = (function () {
         },
       }).then(function (c) { return c !== null; })
         .catch(function () { return false; });
+    },
+
+    passkeyRegister: function (options) {
+      return answer(function () {
+        var o = JSON.parse(options);
+        o.challenge = fromUrl(o.challenge);
+        o.user = withBytes(o.user);
+        if (o.excludeCredentials) {
+          o.excludeCredentials = o.excludeCredentials.map(withBytes);
+        }
+        return navigator.credentials.create({ publicKey: o });
+      });
+    },
+    passkeyAssert: function (options) {
+      return answer(function () {
+        var o = JSON.parse(options);
+        o.challenge = fromUrl(o.challenge);
+        if (o.allowCredentials) {
+          o.allowCredentials = o.allowCredentials.map(withBytes);
+        }
+        return navigator.credentials.get({ publicKey: o });
+      });
     },
   };
 })();

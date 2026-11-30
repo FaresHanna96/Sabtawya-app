@@ -118,6 +118,7 @@ class ServantSlot extends StatelessWidget {
     this.busy = false,
     this.semantics,
     this.enabled = true,
+    this.attention = false,
   });
 
   final String label;
@@ -130,6 +131,9 @@ class ServantSlot extends StatelessWidget {
   /// colour for تحضير).
   final Color color;
   final bool on;
+
+  /// Shown in [color] though not marked yet: something waits on it.
+  final bool attention;
   final bool busy;
   final VoidCallback onTap;
 
@@ -138,7 +142,8 @@ class ServantSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = on ? color : AppColors.muted;
+    final lit = on || attention;
+    final tint = lit ? color : AppColors.muted;
     if (!enabled) {
       return Semantics(
         label: semantics ?? label,
@@ -205,11 +210,11 @@ class ServantSlot extends StatelessWidget {
                 transformAlignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: on
+                  color: lit
                       ? statusTint(color, 0.16)
                       : AppColors.muted.withValues(alpha: 0.08),
                   border: Border.all(
-                    color: tint.withValues(alpha: on ? 0.6 : 0.25),
+                    color: tint.withValues(alpha: lit ? 0.6 : 0.25),
                     width: 1.4,
                   ),
                 ),
@@ -228,7 +233,7 @@ class ServantSlot extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
                     color: AppColors.readable(tint),
                   ),
                 ),

@@ -82,6 +82,7 @@ class Ui {
     required String title,
     String? message,
     String confirmLabel = AppStrings.confirm,
+    String cancelLabel = AppStrings.cancel,
     bool destructive = false,
   }) async {
     final result = await showDialog<bool>(
@@ -94,7 +95,7 @@ class Ui {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(AppStrings.cancel),
+            child: Text(cancelLabel),
           ),
           FilledButton(
             style: destructive

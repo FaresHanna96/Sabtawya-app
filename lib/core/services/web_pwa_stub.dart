@@ -5,6 +5,8 @@ library;
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 
+import 'passkey_reply.dart';
+
 /// True while the browser offers to install the website as an app.
 final ValueNotifier<bool> installAvailable = ValueNotifier<bool>(false);
 
@@ -30,3 +32,7 @@ bool firstReloadFor(int build) => false;
 Future<bool> passkeySupported() async => false;
 Future<String?> createPasskey(String name) async => null;
 Future<bool> checkPasskey(String id) async => false;
+Future<PasskeyReply> registerPasskey(Map<String, dynamic> options) async =>
+    const PasskeyReply.problem(PasskeyProblem.failed);
+Future<PasskeyReply> assertPasskey(Map<String, dynamic> options) async =>
+    const PasskeyReply.problem(PasskeyProblem.failed);

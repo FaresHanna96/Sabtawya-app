@@ -1090,6 +1090,7 @@ class AppStrings {
   static const servantMeetingShort = 'اجتماع الخدمة';
   static const submitLessonPrep = 'رفع تحضير الدرس';
   static const prepPending = 'قيد المراجعة';
+  static const olderUpdates = 'تحديثات قبل كده فاتتك';
   static const prepAccepted = 'مقبول';
   static const prepCommented = 'يوجد تعليق';
 
@@ -1139,7 +1140,7 @@ class AppStrings {
   static const prepReviewHint =
       'اكتب تعليقك وابعته للخادم يعدّل ويرسل تاني، أو اقبل التحضير ومعاه '
       'التعليق.';
-  static const prepSendBack = 'ابعته يتعدّل';
+  static const prepSendBack = 'إرسال للمراجعة والتعديل';
   static const prepAcceptWithComment = 'قبول مع التعليق';
   static const prepFixHint = 'عدّل الملفات حسب التعليق ثم أرسل للمراجعة تاني';
   static const prepResend = 'أرسل للمراجعة تاني';
@@ -1243,9 +1244,42 @@ class AppStrings {
       'يطلب البصمة أو الوش لما تفتح التطبيق، أو ترجعله بعد ٥ دقايق.';
   static const appLockedTitle = 'التطبيق مقفول';
   static const appLockOpen = 'افتح بالبصمة';
+  static const appLockOpenFace = 'افتح بالوش';
   static const appLockFailed =
       'ما اتفتحش. جرّب تاني، أو سجّل خروج وادخل بكلمة السر.';
   static const appLockNotChanged = 'ما اتغيّرش حاجة. جرّب تاني.';
+  static const appLockPasskeyName = 'قفل الشاشة';
+  static const passkeyLogin = 'الدخول بالبصمة';
+  static const passkeyHelp =
+      'تدخل من الموبايل ده بالبصمة أو الوش من غير كلمة السر.';
+  static const passkeyOfferYes = 'أيوه ضيفها';
+  static const passkeyOfferNo = 'مش دلوقتي';
+  static const passkeyLoginFace = 'الدخول بالوش';
+  static String passkeyHello(String name) => 'أهلاً يا $name';
+  static const passkeyHelloNoName = 'أهلاً بيك';
+  static const passkeyUsePassword = 'ادخل بكلمة السر';
+  static const passkeyWaiting = 'مستنيين البصمة…';
+  static const passkeyWaitingFace = 'مستنيين الوش…';
+  static const passkeyDone = 'تمام، ثانية واحدة…';
+  static const passkeyCancelled = 'اتلغى. دوس تاني لما تحب';
+  static const passkeySheetTitle = 'ادخل أسرع المرة الجاية';
+  static const passkeyBenefitNoPassword = 'من غير ما تفتكر كلمة السر';
+  static const passkeyBenefitPrivate = 'بصمتك بتفضل على موبايلك';
+  static const passkeyBenefitPrivateFace = 'وشك بيفضل على موبايلك';
+  static const passkeyLater = 'تقدر تضيفها بعدين من الإعدادات';
+  static const passkeyRetry = 'جرّب تاني';
+  static const passkeySheetClose = 'تمام';
+  static const passkeyOn = 'متفعّلة';
+  static const securityGroup = 'الأمان';
+  static const passkeyAdded = 'البصمة اتضافت';
+  static const passkeyRemoved = 'البصمة اتشالت';
+  static const passkeyNotThisOne =
+      'البصمة دي مش بتاعة الدخول. جرّب تاني واختار التانية، أو ادخل بكلمة السر.';
+  static const passkeyGone =
+      'البصمة دي ما بقتش شغالة. ادخل بكلمة السر وضيفها تاني.';
+  static const passkeyFailed = 'ما نفعش. جرّب تاني، أو ادخل بكلمة السر.';
+  static const passkeyTooMany =
+      'وصلت لأقصى عدد بصمات. شيل واحدة من موبايل تاني الأول.';
   static String sharedPickDate(int n) => n == 1
       ? 'الملف ده تحضير لأنهي سبت؟'
       : 'الملفات دي ($n) تحضير لأنهي سبت؟';
@@ -1280,6 +1314,31 @@ class AppStrings {
   static const partialPay = 'بدأ الدفع';
   static const bookedTab = 'حاجزين';
   static const notPaidTab = 'ما دفعش';
+  static const nobodyHere = 'مفيش';
+  static const nobodyHereBody = 'جرّب فلتر تاني أو امسح البحث';
+  static const bookedNoPay = 'حاجز بدون دفع';
+  static const searchEventHint = 'دوّر باسم المخدوم';
+  static const bookAction = 'حجز';
+  static const eventPrice = 'الاشتراك';
+  static String paymentsCount(int n) => 'المدفوعات ($n)';
+  static const tapAgainForAllBooked = 'دوس عليها تاني عشان ترجع لكل الحاجزين';
+  static const tapToFilter = 'دوس على حالة عشان تشوف أصحابها';
+  static const payAction = 'دفعة جديدة';
+  static const startPayAction = 'ابدأ الدفع';
+  static String payAllLeft(String amount) => 'الباقي كله ($amount)';
+  static String payHalf(String amount) => 'النص ($amount)';
+  static String leftOnThem(String amount) => 'الباقي عليه $amount ج.م';
+  static const allPaidCheer = 'دفع الاشتراك كله، شكرًا! 🎉';
+  static const nobodyBooked = 'لسه محدش حجز';
+  static String costEach(String amount) => 'الاشتراك $amount ج.م';
+  static String ofAmount(String amount) => 'من $amount ج.م';
+  static String leftShort(String amount) => 'باقي $amount';
+  static String paidAndLeft(String paid, String left) =>
+      'دفع\u00A0$paid  •  باقي\u00A0$left';
+  static String fromBooked(int n) => 'من $n حاجزين';
+  static const unknownClass = 'فصل غير معروف';
+  static String classHeading(String name) =>
+      name.startsWith('فصل') ? name : 'فصل $name';
 
   // ---------------------------------------------------------------- settings
   static const settingsTitle = 'الإعدادات';

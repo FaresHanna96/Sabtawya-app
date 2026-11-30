@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 
 import '../../core/config/app_version.dart';
 import '../../core/config/whats_new.dart';
+import '../../core/l10n/app_strings.dart';
 
 /// Remembers, on this phone, the newest build whose popup was already shown.
 class WhatsNewStore {
@@ -44,9 +45,9 @@ class WhatsNewStore {
   }
 }
 
-/// Shows the "what's new" popup once after an update. A phone that has not seen
-/// this build's notes yet gets them; afterwards (and on a build with no notes)
-/// nothing appears.
+/// Shows the "what's new" popup once after an update, with the notes of every
+/// release since the last one this phone saw, newest first. A phone with no
+/// record gets this build's notes only. Nothing appears when there are none.
 class WhatsNewPopup {
   const WhatsNewPopup._();
 
@@ -64,19 +65,35 @@ class WhatsNewPopup {
     // yet" too and stack a second popup.
     if (_checking) return;
     _checking = true;
-    final List<WhatsNewItem>? items;
+    final List<List<WhatsNewItem>> releases;
     try {
       final s = store ?? WhatsNewStore.instance;
       final seen = await s.seen();
       if (seen < 0 || seen >= build) return;
-      items = notes[build];
+      releases = missed(seen: seen, build: build, notes: notes);
       await s.markSeen(build);
     } finally {
       _checking = false;
     }
-    final shown = items;
-    if (shown == null || shown.isEmpty || !context.mounted) return;
-    await _dialog(context, shown);
+    if (releases.isEmpty || !context.mounted) return;
+    await _dialog(context, releases);
+  }
+
+  /// The notes of each build after [seen] up to [build], newest first; with
+  /// nothing [seen] (0), only [build]'s.
+  static List<List<WhatsNewItem>> missed({
+    required int seen,
+    required int build,
+    Map<int, List<WhatsNewItem>> notes = kWhatsNew,
+  }) {
+    final builds = [
+      for (final b in notes.keys)
+        if (b <= build && (seen > 0 ? b > seen : b == build)) b,
+    ]..sort((a, b) => b.compareTo(a));
+    return [
+      for (final b in builds)
+        if (notes[b]!.isNotEmpty) notes[b]!,
+    ];
   }
 
   /// Shows [build]'s notes on demand (المزيد's «جديد في سبتاوية»), whether or
@@ -88,7 +105,7 @@ class WhatsNewPopup {
   }) async {
     final items = notes[build];
     if (items == null || items.isEmpty) return false;
-    await _dialog(context, items);
+    await _dialog(context, [items]);
     return true;
   }
 
@@ -108,7 +125,7 @@ class WhatsNewPopup {
 
   static Future<void> _dialog(
     BuildContext context,
-    List<WhatsNewItem> shown,
+    List<List<WhatsNewItem>> releases,
   ) async {
     await showDialog<void>(
       context: context,
@@ -119,29 +136,50 @@ class WhatsNewPopup {
           child: ListView(
             shrinkWrap: true,
             children: [
-              for (final i in shown)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(i.icon, color: Theme.of(ctx).colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(i.title,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 2),
-                            Text(i.body),
-                          ],
+              for (final (r, release) in releases.indexed) ...[
+                // The newest first; the ones missed before it under a line.
+                if (r == 1)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            AppStrings.olderUpdates,
+                            style: Theme.of(ctx).textTheme.labelMedium,
+                          ),
                         ),
-                      ),
-                    ],
+                        const Expanded(child: Divider()),
+                      ],
+                    ),
                   ),
-                ),
+                for (final i in release)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(i.icon,
+                            color: Theme.of(ctx).colorScheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(i.title,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              Text(i.body),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

@@ -66,6 +66,20 @@ class PushService {
 
   static const _forgetWait = Duration(seconds: 5);
 
+  /// One more try after the connection dropped during registration.
+  static const _retryWait = Duration(seconds: 30);
+  Timer? _retry;
+  bool _retried = false;
+
+  /// A request that never got through (Safari says "Load failed", Chrome
+  /// "Failed to fetch"): the phone's connection, not a fault in the app.
+  @visibleForTesting
+  static bool isNetworkFailure(Object error) => RegExp(
+        'load failed|failed to fetch|networkerror|network request failed|'
+        'network connection was lost|clientexception|socketexception',
+        caseSensitive: false,
+      ).hasMatch('$error');
+
   /// An installation ID: 22 characters of base64url. A registration token is
   /// far longer and has a colon in it. The edge functions use the same rule to
   /// pick the field to send to.
@@ -160,7 +174,17 @@ class PushService {
   /// Why a browser could not register, on the stats page: it happens on
   /// people's own phones, where nobody can read the console.
   void _report(String step, Object error, StackTrace stack) {
+    if (isNetworkFailure(error)) {
+      _retryLater();
+      return;
+    }
     if (kIsWeb) ErrorReporter.report('push $step: $error', stack);
+  }
+
+  void _retryLater() {
+    if (_retried) return;
+    _retried = true;
+    _retry = Timer(_retryWait, () => unawaited(registerDevice()));
   }
 
   void _onRegistered(String id) {
@@ -217,6 +241,8 @@ class PushService {
   /// Firebase to stop delivering. Offline only the second can work; the server
   /// then drops the dead row at its next send. Never throws, never waits long.
   Future<void> forgetDevice({bool server = true}) async {
+    _retry?.cancel();
+    _retried = false;
     final saved = _saved;
     _saved = null;
     if (server && saved != null) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/config/whats_new.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/features/home/whats_new_popup.dart';
 
 const _notes = {
@@ -41,7 +42,7 @@ void main() {
 
   testWidgets('a build with no notes shows nothing but is remembered',
       (t) async {
-    final store = WhatsNewStore.memory(6);
+    final store = WhatsNewStore.memory(7);
     await _open(t, store, 8);
     expect(find.text('جديد في سبتاوية'), findsNothing);
     expect(await store.seen(), 8);
@@ -64,6 +65,53 @@ void main() {
     await t.tap(find.text('again'));
     await t.pumpAndSettle();
     expect(find.text('ميزة جديدة'), findsOneWidget);
+  });
+
+  const history = {
+    3: [WhatsNewItem(Icons.star, 'تالت', 'ش')],
+    5: [WhatsNewItem(Icons.star, 'خامس', 'ش')],
+    7: [WhatsNewItem(Icons.star, 'سابع', 'ش')],
+    9: [WhatsNewItem(Icons.star, 'تاسع', 'ش')],
+  };
+
+  List<String> titles(int seen, int build) => [
+        for (final release
+            in WhatsNewPopup.missed(seen: seen, build: build, notes: history))
+          release.single.title,
+      ];
+
+  test('an update from an old release lists every missed one, newest first',
+      () {
+    expect(titles(3, 7), ['سابع', 'خامس']);
+    expect(titles(1, 9), ['تاسع', 'سابع', 'خامس', 'تالت']);
+    // A build with no notes of its own still tells what was missed.
+    expect(titles(3, 8), ['سابع', 'خامس']);
+    // No record of an earlier one: this build's only.
+    expect(titles(0, 7), ['سابع']);
+    expect(titles(0, 8), isEmpty);
+    expect(titles(7, 7), isEmpty);
+  });
+
+  testWidgets('the popup shows the missed releases under a line', (t) async {
+    final store = WhatsNewStore.memory(3);
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (c) => TextButton(
+          onPressed: () => WhatsNewPopup.maybeShow(c,
+              build: 7, notes: history, store: store),
+          child: const Text('go'),
+        ),
+      ),
+    ));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.text('سابع'), findsOneWidget);
+    expect(find.text('خامس'), findsOneWidget);
+    expect(find.text('تالت'), findsNothing);
+    expect(find.text(AppStrings.olderUpdates), findsOneWidget);
+    expect(t.getTopLeft(find.text('سابع')).dy,
+        lessThan(t.getTopLeft(find.text('خامس')).dy));
+    expect(await store.seen(), 7);
   });
 
   test('latestWithNotes picks the newest build with notes, not above it', () {

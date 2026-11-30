@@ -28,6 +28,7 @@ import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/services/caller_id_service.dart';
 import '../../state/session_controller.dart';
+import '../auth/passkey_offer.dart';
 import '../attendance/attendance_screen.dart';
 import '../children/child_form_screen.dart';
 import '../children/children_screen.dart';
@@ -316,6 +317,7 @@ class _HomeShellState extends State<HomeShell>
       await WhatsNewPopup.maybeShow(context);
     }
     if (mounted) await _callerName();
+    if (mounted) await offerPasskey(context);
     if (mounted && await const QuickActionsHint().take() && mounted) {
       Ui.info(context, AppStrings.quickActionsHint);
     }

@@ -1130,6 +1130,9 @@ class _AttendanceTabState extends State<_AttendanceTab>
                         final lp = _find(servant.id, 'lesson_prep');
                         final look =
                             prepChipLook(prep, manualPresent: lp != null);
+                        // Sent but not approved yet (waiting, or sent
+                        // back for changes).
+                        final unapproved = prep != null && !prep.isAccepted;
                         ServantSlot slot(String type, String label,
                                 IconData icon, ServantAttendance? mark) =>
                             ServantSlot(
@@ -1153,9 +1156,14 @@ class _AttendanceTabState extends State<_AttendanceTab>
                             onOpen: () => _openDetail(servant),
                             slots: [
                               ServantSlot(
-                                label: AppStrings.chipPrep,
+                                label: unapproved
+                                    ? AppStrings.prepPending
+                                    : AppStrings.chipPrep,
                                 icon: look.icon,
-                                color: look.color,
+                                color: unapproved
+                                    ? AppColors.orange
+                                    : look.color,
+                                attention: unapproved,
                                 enabled: !_selectedIsActivity,
                                 // Marked only once accepted (or ticked by
                                 // hand); a waiting one is not done.

@@ -2,6 +2,7 @@
 /// safe when that script or the feature is missing: they are conveniences.
 library;
 
+import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:cross_file/cross_file.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
 import '../../data/services/web_photo_picker_web.dart' show browserFile;
+import 'passkey_reply.dart';
 
 @JS('sabtawyaPwa')
 external _Pwa? get _pwa;
@@ -27,6 +29,8 @@ extension type _Pwa(JSObject _) implements JSObject {
   external JSPromise<JSBoolean> passkeySupported();
   external JSPromise<JSString> passkeyCreate(String name);
   external JSPromise<JSBoolean> passkeyCheck(String id);
+  external JSPromise<JSString> passkeyRegister(String options);
+  external JSPromise<JSString> passkeyAssert(String options);
 }
 
 T _or<T>(T fallback, T Function(_Pwa pwa) run) {
@@ -101,6 +105,23 @@ Future<String?> createPasskey(String name) async {
   } catch (_) {
     return null;
   }
+}
+
+/// The sign-in passkey: [options] come from the server, and what the phone
+/// answers goes back to it. The prompt opens before anything is awaited.
+Future<PasskeyReply> registerPasskey(Map<String, dynamic> options) =>
+    _prompt((p) => p.passkeyRegister(jsonEncode(options)));
+
+Future<PasskeyReply> assertPasskey(Map<String, dynamic> options) =>
+    _prompt((p) => p.passkeyAssert(jsonEncode(options)));
+
+Future<PasskeyReply> _prompt(
+    JSPromise<JSString> Function(_Pwa pwa) run) async {
+  try {
+    final pwa = _pwa;
+    if (pwa != null) return PasskeyReply.parse((await run(pwa).toDart).toDart);
+  } catch (_) {}
+  return const PasskeyReply.problem(PasskeyProblem.failed);
 }
 
 Future<bool> checkPasskey(String id) async {

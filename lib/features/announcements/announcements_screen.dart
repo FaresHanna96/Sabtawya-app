@@ -5,7 +5,6 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/motion.dart';
-import '../../core/widgets/skeleton.dart';
 import '../../data/models/announcement.dart';
 import '../../data/repositories/announcement_repository.dart';
 import 'announcement_card.dart';
@@ -76,7 +75,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       body: SafeArea(
         child: AsyncSection<List<Announcement>>(
           key: _sectionKey,
-          loading: const SkeletonList(),
           load: _repository.sent,
           builder: (context, items, reload) {
             if (items.isEmpty) {
