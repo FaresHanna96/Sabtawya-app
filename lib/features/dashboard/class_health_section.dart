@@ -270,32 +270,34 @@ class ClassHealthDetail extends StatelessWidget {
             ),
           )
         else ...[
-        Row(
-          children: [
-            Icon(Icons.circle, size: 12, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                c.className,
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          Row(
+            children: [
+              Icon(Icons.circle, size: 12, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  c.className,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-            Text(
-              c.score == null
-                  ? ClassHealthSection.labelOf(c.level)
-                  : '${c.score}% • ${ClassHealthSection.labelOf(c.level)}',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.readable(color)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${AppStrings.healthServants}: ${c.servantsCount} • '
-          '${AppStrings.healthChildren}: ${c.activeChildren}',
-          style: const TextStyle(fontSize: 12, color: AppColors.muted),
-        ),
+              Text(
+                c.score == null
+                    ? ClassHealthSection.labelOf(c.level)
+                    : '${c.score}% • ${ClassHealthSection.labelOf(c.level)}',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.readable(color)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${AppStrings.healthServants}: ${c.servantsCount} • '
+            '${AppStrings.healthChildren}: ${c.activeChildren}',
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
         ],
         const SizedBox(height: 12),
         for (final r in c.reasons)
@@ -312,7 +314,23 @@ class ClassHealthDetail extends StatelessWidget {
               ],
             ),
           ),
-        if (c.reasons.isNotEmpty) const Divider(height: 24),
+        if (c.reasons.isNotEmpty && !inClass) const Divider(height: 24),
+        // On the class page the verdict and reasons are enough at a glance;
+        // the four measures open under «التفاصيل».
+        if (inClass) _Fold(children: _bars(c)) else ..._bars(c),
+        if (onOpenClass != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onOpenClass,
+            icon: const Icon(Icons.class_outlined, size: 18),
+            label: const Text(AppStrings.openClass),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _bars(ClassHealth c) => [
         _Bar(
           label: AppStrings.healthPresent,
           value: c.childrenAttendance == null
@@ -346,14 +364,63 @@ class ClassHealthDetail extends StatelessWidget {
               : ClassHealth.share(c.absentFollowed, c.absent2plus),
           good: 1,
         ),
-        if (onOpenClass != null) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: onOpenClass,
-            icon: const Icon(Icons.class_outlined, size: 18),
-            label: const Text(AppStrings.openClass),
+      ];
+}
+
+/// «التفاصيل»: a quiet toggle that opens [children] under it, and closes
+/// them again.
+class _Fold extends StatefulWidget {
+  const _Fold({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  State<_Fold> createState() => _FoldState();
+}
+
+class _FoldState extends State<_Fold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnimatedSize(
+          duration: Duration(milliseconds: still ? 0 : 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _open
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: widget.children,
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _open = !_open),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.navy,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            icon: AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: Duration(milliseconds: still ? 0 : 200),
+              child: const Icon(Icons.expand_more_rounded, size: 20),
+            ),
+            label: Text(
+              _open ? AppStrings.hideDetails : AppStrings.showDetails,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
-        ],
+        ),
       ],
     );
   }

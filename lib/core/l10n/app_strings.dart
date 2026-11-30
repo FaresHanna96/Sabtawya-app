@@ -44,7 +44,8 @@ class AppStrings {
   static const quickBirthdayMonth = 'عيد ميلاده الشهر ده';
   static const quickMissingInfo = 'بيانات ناقصة';
   static const allBadges = 'كل الأوسمة';
-  static const badgeFilterLoadFailed = 'مقدرناش نحمّل الأوسمة دلوقتي. جرّب تاني.';
+  static const badgeFilterLoadFailed =
+      'مقدرناش نحمّل الأوسمة دلوقتي. جرّب تاني.';
   static const active = 'نشط';
   static const inactive = 'غير نشط';
   static const optional = 'اختياري';
@@ -111,8 +112,7 @@ class AppStrings {
   static const emailRequired = 'البريد الإلكتروني مطلوب';
   static const emailInvalid = 'صيغة البريد الإلكتروني مش صح';
   static const passwordRequired = 'كلمة المرور مطلوبة';
-  static const invalidCredentials =
-      'البريد الإلكتروني أو كلمة المرور مش صح';
+  static const invalidCredentials = 'البريد الإلكتروني أو كلمة المرور مش صح';
   static const accountInactiveTitle = 'الحساب لسه متفعّلش';
   static const accountInactiveBody =
       'حسابك اتعمل بس لسه مستني أمين الخدمة يفعّله. كلّمه علشان يفعّله.';
@@ -122,8 +122,7 @@ class AppStrings {
   static const accountRejectedTitle = 'الطلب اترفض';
   static const accountRejectedBody =
       'طلب التسجيل بتاعك اترفض. كلّم أمين الخدمة تعرف التفاصيل.';
-  static const signUpSuccess =
-      'حسابك اتعمل — مستني موافقة أمين الخدمة';
+  static const signUpSuccess = 'حسابك اتعمل — مستني موافقة أمين الخدمة';
   static const logoutAndRetry = 'الخروج والمحاولة بحساب آخر';
   static const confirmLogout = 'عايز تسجّل خروج؟';
   static String confirmLogoutPending(int n) =>
@@ -171,15 +170,24 @@ class AppStrings {
   static const classHealthHow = 'الفصل ماشي إزاي؟';
   static const addNewChild = 'ضيف مخدوم جديد للفصل';
   static const classAttendanceHistory = 'حضور الفصل كل سبت';
-  static const classAttendanceHistoryHint = 'شوف مين حضر كل سبت من أول السنة';
   static const addNewChildHint = 'اسمه وتاريخ ميلاده ورقم أهله';
+  // The class page's short action labels, under round icons.
+  static const quickHistory = 'حضور كل سبت';
+  static const quickMessage = 'رسالة للأهالي';
+  static const quickContacts = 'أرقام الأهالي';
+  static const quickAddChild = 'مخدوم جديد';
+  static const showDetails = 'التفاصيل';
+  static const hideDetails = 'إخفاء التفاصيل';
 
   /// "3 مخدومين" for 3 to 10, "15 مخدوم" otherwise, as said in Egyptian.
   static String _count(int n, String few, String many) =>
       '$n ${n >= 3 && n <= 10 ? few : many}';
   static String childrenInClass(int n) => _count(n, 'مخدومين', 'مخدوم');
-  static String servantsInClass(int n) =>
-      n == 1 ? 'خادم واحد' : n == 2 ? 'خادمين' : _count(n, 'خدام', 'خادم');
+  static String servantsInClass(int n) => n == 1
+      ? 'خادم واحد'
+      : n == 2
+          ? 'خادمين'
+          : _count(n, 'خدام', 'خادم');
   static String boysCountText(int n) => _count(n, 'ولاد', 'ولد');
   static String girlsCountText(int n) => _count(n, 'بنات', 'بنت');
   static String classChildrenCount(int n) => 'المخدومين · $n';
@@ -236,8 +244,7 @@ class AppStrings {
   static String missingOnChild(String fields) => 'ناقص: $fields';
   static const missingEditChild = 'كمّل البيانات';
   static const noClassesAssigned = 'لسه ما اتعيّنش ليك أي فصل';
-  static const noClassesAssignedBody =
-      'كلّم أمين الخدمة يعيّنك على فصل.';
+  static const noClassesAssignedBody = 'كلّم أمين الخدمة يعيّنك على فصل.';
   static const quickActions = 'إجراءات سريعة';
 
   // ----------------------------------------------------------------- classes
@@ -315,15 +322,18 @@ class AppStrings {
   static const servantsWithoutClass = 'خدام بلا فصل';
   static const servantsWithoutClassTitle = 'خدام لسه من غير فصل';
   static const classHasNoServant = 'مفيش خادم في الفصل ده لسه';
-  static String servantsCountOf(int n) =>
-      n == 1 ? 'خادم واحد' : '$n خدام';
+  static String servantsCountOf(int n) => n == 1 ? 'خادم واحد' : '$n خدام';
   static const allCollected = 'اتحصّل المبلغ كله';
-  static const noServantsHint = 'مفيش خدام في الفصل ده لسه. أمين الخدمة هو اللي بيعيّن الخدام.';
+  static const noServantsHint =
+      'مفيش خدام في الفصل ده لسه. أمين الخدمة هو اللي بيعيّن الخدام.';
   static const classFollowUp = 'متابعة الفصل';
   static String pointsOf(int n) => '$n طايو';
   static const followAbsent = 'غياب متكرر';
   static const followBirthdays = 'أعياد الشهر';
   static const followMissing = 'بيانات ناقصة';
+  static const followAbsentHint = 'غابوا سبتين أو أكتر ورا بعض';
+  static const followBirthdaysHint = 'عيد ميلادهم الشهر ده';
+  static const followMissingHint = 'ناقصهم تاريخ الميلاد';
   static const championsTitle = 'أبطال الالتزام';
   static const tierCommitted = 'ملتزم';
   static const tierGold = 'ملتزم ذهبي';
@@ -496,6 +506,7 @@ class AppStrings {
   static String saturdayDetail(String date, int came, int of, int pct) =>
       'سبت $date: حضر $came من $of ($pct%)';
   static String attendedOn(String date) => 'حضروا سبت $date';
+
   /// Percentage points from the Saturday before, with both numbers.
   static String pointsChange(int diff, int from, int to) => diff == 0
       ? 'زي السبت اللي قبله ($to%)'
@@ -533,7 +544,8 @@ class AppStrings {
   static const notFollowedUp = 'لسه ما اتفتقدش';
   static const markFollowedUp = 'تم الافتقاد';
   static const noAbsences = 'مفيش غياب متكرر';
-  static const noAbsencesBody = 'كل المخدومين حضروا الفترة اللي فاتت. ربنا يبارك';
+  static const noAbsencesBody =
+      'كل المخدومين حضروا الفترة اللي فاتت. ربنا يبارك';
   static String updateAvailable(String v) => 'فيه إصدار جديد ($v)';
   static const updateNow = 'حدّث دلوقتي';
   static String visitBy(String name) => 'بواسطة $name';
@@ -730,11 +742,9 @@ class AppStrings {
   static const servantBadgeMeeting = 'اجتماع ثابت';
   static const servantBadgeConfession = 'قلب نقي';
   static const servantBadgeVisit = 'خادم مفتقد';
-  static const servantBadgeFaithfulRule =
-      'خدمة وتحضير متبعت 4 سبوت ورا بعض';
+  static const servantBadgeFaithfulRule = 'خدمة وتحضير متبعت 4 سبوت ورا بعض';
   static const servantBadgeGreatPrepRule = '5 تحضيرات اتقبلت';
-  static const servantBadgeMeetingRule =
-      'اجتماع الخدام كل سبت في شهر كامل';
+  static const servantBadgeMeetingRule = 'اجتماع الخدام كل سبت في شهر كامل';
   static const servantBadgeConfessionRule = 'اعتراف كل شهر، 3 شهور ورا بعض';
   static const servantBadgeVisitRule = 'افتقاد كل شهر، 3 شهور ورا بعض';
   static const badgeEarnedShort = 'اتاخد ✓';
@@ -777,6 +787,7 @@ class AppStrings {
   static const topLevelReached = 'وصلت لأعلى مستوى';
   static String saturdaysInARow(int n) => '$n سبوت';
   static const inARow = 'ورا بعض';
+
   /// «الأول» for a boy, «الأولى» for a girl.
   static String rankInClass(int rank, {bool girl = false}) => switch (rank) {
         1 => girl ? 'الأولى' : 'الأول',
@@ -893,6 +904,7 @@ class AppStrings {
   static const breakPostponeHint = 'الدروس اللي بعده كلها تتأخر أسبوع.';
   static const breakCancelTitle = 'الدرس يتلغى';
   static const breakCancelHint = 'باقي الدروس في مواعيدها.';
+
   /// A holiday that does not postpone is simply a day without a lesson; a نشاط
   /// ترفيهي says whether its lesson was cancelled or moved.
   static String breakSummary(
@@ -1033,8 +1045,7 @@ class AppStrings {
   static const clearAllConfirmBody =
       'كل علامات الحضور على الشاشة هتتمسح. مفيش حاجة هتتحفظ غير لما تضغط حفظ.';
   static const unsavedChanges = 'تغييرات غير محفوظة';
-  static const unsavedChangesBody =
-      'عندك تغييرات ما اتحفظتش. تخرج وتتجاهلها؟';
+  static const unsavedChangesBody = 'عندك تغييرات ما اتحفظتش. تخرج وتتجاهلها؟';
   static const discard = 'تجاهل';
   static const lastModifiedBy = 'آخر تعديل بواسطة';
   static const attendanceYears = 'سنوات الحضور';
@@ -1189,10 +1200,12 @@ class AppStrings {
   static String myAttendanceOf(int came, int held) => 'حضرت $came من $held';
   static const removeFileTitle = 'حذف هذا الملف من التحضير؟';
   static const couldNotLoad = 'ما قدرناش نحمّل';
-  static const uploadNeedsInternet = 'رفع التحضير يحتاج إنترنت. حاول تاني لما يرجع الاتصال.';
+  static const uploadNeedsInternet =
+      'رفع التحضير يحتاج إنترنت. حاول تاني لما يرجع الاتصال.';
   static String uploadingProgress(int done, int total) => 'رفع $done من $total';
-  static String uploadFailedSome(int n) =>
-      n == 1 ? 'ملف واحد ما اترفعش — جرّب تاني' : '$n ملفات ما اترفعوش — جرّب تاني';
+  static String uploadFailedSome(int n) => n == 1
+      ? 'ملف واحد ما اترفعش — جرّب تاني'
+      : '$n ملفات ما اترفعوش — جرّب تاني';
   static const pendingPreps = 'تحضيرات قيد المراجعة';
 
   // -------------------------------------------------------------- competitions
@@ -1210,8 +1223,7 @@ class AppStrings {
   static const noCompetitionsBody = 'ضيف مسابقة أسبوعية علشان تبدأ.';
   static const noCompetitionsViewer = 'لسه مفيش مسابقات اتسجلت.';
   static const noScoresYet = 'لسه مفيش درجات';
-  static const noScoresYetBody =
-      'الترتيب بيظهر بعد ما تتسجل درجات أول مسابقة.';
+  static const noScoresYetBody = 'الترتيب بيظهر بعد ما تتسجل درجات أول مسابقة.';
   static const competitionToday = 'النهارده';
   static const competitionUpcoming = 'جاية';
   static String competitionsCountLabel(int n) =>
@@ -1226,8 +1238,7 @@ class AppStrings {
   static const exportSelected = 'تصدير المحدد';
   static const mark = 'الدرجة';
   static const competitionTitleRequired = 'عنوان المسابقة مطلوب';
-  static const confirmDeleteCompetition =
-      'تحذف المسابقة دي وكل علاماتها؟';
+  static const confirmDeleteCompetition = 'تحذف المسابقة دي وكل علاماتها؟';
 
   // ------------------------------------------------------------------- events
   static const events = 'نشاطات ترفيهية';
@@ -1312,9 +1323,8 @@ class AppStrings {
   static const passkeyFailed = 'ما نفعش. جرّب تاني، أو ادخل بكلمة السر.';
   static const passkeyTooMany =
       'وصلت لأقصى عدد بصمات. شيل واحدة من موبايل تاني الأول.';
-  static String sharedPickDate(int n) => n == 1
-      ? 'الملف ده تحضير لأنهي سبت؟'
-      : 'الملفات دي ($n) تحضير لأنهي سبت؟';
+  static String sharedPickDate(int n) =>
+      n == 1 ? 'الملف ده تحضير لأنهي سبت؟' : 'الملفات دي ($n) تحضير لأنهي سبت؟';
   static const sharedNotForYou = 'رفع التحضير لخدام الفصول بس.';
   static const sharedNoDates = 'مفيش سبت قريب ترفع له التحضير.';
   static String bookingFor(String title) => 'حجز: $title';

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_widgets.dart';
 
-/// «متابعة الفصل»: one tinted chip per thing that needs a look in this class
-/// (repeated absence, birthdays this month, missing details), each with its
-/// count. The committed children («أبطال الالتزام») are in the ranking card.
-/// A chip at zero is left out; with all three at zero nothing shows. A tap
-/// opens the matching screen for this class.
+/// «متابعة الفصل»: one card, one row per thing that needs a look in this
+/// class (repeated absence, birthdays this month, missing details): what it
+/// is, a line on who, and the count. The committed children («أبطال
+/// الالتزام») are in the ranking card. A row at zero is left out; with all
+/// three at zero nothing shows. A tap opens the matching screen for this
+/// class.
 class ClassFollowUpStrip extends StatelessWidget {
   const ClassFollowUpStrip({
     super.key,
@@ -31,64 +33,63 @@ class ClassFollowUpStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isEmpty) return const SizedBox.shrink();
-    final tiles = <Widget>[
+    final rows = <Widget>[
       if (absent > 0)
-        _Tile(
+        _Row(
           icon: Icons.phone_in_talk_rounded,
           count: absent,
           label: AppStrings.followAbsent,
+          hint: AppStrings.followAbsentHint,
           color: AppColors.coral,
           onTap: onAbsent,
         ),
       if (birthdays > 0)
-        _Tile(
+        _Row(
           icon: Icons.cake_rounded,
           count: birthdays,
           label: AppStrings.followBirthdays,
+          hint: AppStrings.followBirthdaysHint,
           color: AppColors.gold,
           onTap: onBirthdays,
         ),
       if (missing > 0)
-        _Tile(
+        _Row(
           icon: Icons.edit_note_rounded,
           count: missing,
           label: AppStrings.followMissing,
+          hint: AppStrings.followMissingHint,
           color: AppColors.sky,
           onTap: onMissing,
         ),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text(
-            AppStrings.classFollowUp,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-        ),
-        // Equal tiles on one row: the count first, then what it is.
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < tiles.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: tiles[i]),
-              ],
-            ],
-          ),
-        ),
-      ],
+    return SectionCard(
+      title: AppStrings.classFollowUp,
+      icon: Icons.notifications_active_outlined,
+      accent: AppColors.coral,
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 56,
+                color: AppColors.navy.withValues(alpha: 0.07),
+              ),
+            rows[i],
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({
+class _Row extends StatelessWidget {
+  const _Row({
     required this.icon,
     required this.count,
     required this.label,
+    required this.hint,
     required this.color,
     required this.onTap,
   });
@@ -96,51 +97,72 @@ class _Tile extends StatelessWidget {
   final IconData icon;
   final int count;
   final String label;
+  final String hint;
   final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final text = AppColors.readable(color);
-    return Material(
-      color: color.withValues(alpha: 0.13),
-      borderRadius: BorderRadius.circular(16),
+    final ink = AppColors.readable(color);
+    return Semantics(
+      button: true,
+      label: '$label: $count. $hint',
+      excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 18, color: text),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: text,
-                    ),
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.13),
+                    shape: BoxShape.circle,
                   ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: text,
+                  child: Icon(icon, size: 19, color: ink),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        hint,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.3,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(AppIcons.forward, size: 20, color: AppColors.muted),
+              ],
+            ),
           ),
         ),
       ),

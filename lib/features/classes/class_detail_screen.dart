@@ -406,35 +406,37 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   sliver: SliverList.list(
                     children: [
+                      // The class, its counts and this Saturday, in one card.
                       FadeSlideIn(
                         index: 0,
-                        child: _hero(overview, widget.embedded ? menu : null),
+                        child: _hero(
+                          overview,
+                          widget.embedded ? menu : null,
+                          footer: _saturday(data, overview),
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      FadeSlideIn(index: 1, child: _saturday(data, overview)),
+                      const SizedBox(height: 14),
+                      // A light row of round icons, not a row of cards.
                       FadeSlideIn(
-                        index: 2,
+                        index: 1,
                         child: _actions(
                           canMessage: canManage,
+                          // The general servant reads the children only.
+                          canAdd: !isGeneralServant,
                           onMessage: () => _messageFamilies(
                               visible, overview.classId, overview.className),
                         ),
                       ),
                       const SizedBox(height: 14),
                       FadeSlideIn(
-                        index: 3,
+                        index: 2,
                         child: ClassSectionSwitch(
                           about: _about,
                           children: overview.activeChildren,
                           onChanged: (about) => setState(() => _about = about),
                         ),
                       ),
-                      // Says what it does, in words, above the children.
-                      if (!isGeneralServant && !_about) ...[
-                        const SizedBox(height: 10),
-                        AddChildCard(onTap: _addChild),
-                      ],
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                     ],
                   ),
                 ),
@@ -475,18 +477,18 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                     ),
                   ),
                 if (!_about)
-                SliverToBoxAdapter(
-                  child: ChildFilterBar(
-                    filter: _filter,
-                    searchController: _searchController,
-                    resultCount: visible.length,
-                    totalCount: totalVisible,
-                    // A class of only girls (or only boys) needs no gender chips.
-                    showGender:
-                        overview.boysCount > 0 && overview.girlsCount > 0,
-                    onChanged: (next) => setState(() => _filter = next),
+                  SliverToBoxAdapter(
+                    child: ChildFilterBar(
+                      filter: _filter,
+                      searchController: _searchController,
+                      resultCount: visible.length,
+                      totalCount: totalVisible,
+                      // A class of only girls (or only boys) needs no gender chips.
+                      showGender:
+                          overview.boysCount > 0 && overview.girlsCount > 0,
+                      onChanged: (next) => setState(() => _filter = next),
+                    ),
                   ),
-                ),
                 if (!_about && visible.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -517,7 +519,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                           absentStreak: streak?.absentStreak ?? 0,
                           onTap: () => _openChild(child),
                           // Call or WhatsApp from the row, or swipe it.
-                          onContact: () => showChildContactSheet(context, child),
+                          onContact: () =>
+                              showChildContactSheet(context, child),
                         );
                         // Only the first screenful slides in; rows further
                         // down appear at once so scrolling never waits.
@@ -535,9 +538,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     );
   }
 
-  /// The class at a glance: patron, name (when embedded, with the menu) and
-  /// the counts, in one card.
-  Widget _hero(ClassOverview overview, Widget? menu) {
+  /// The class at a glance: patron, name (when embedded, with the menu), the
+  /// counts in one quiet line, and [footer] (this Saturday) under a hairline.
+  Widget _hero(ClassOverview overview, Widget? menu, {Widget? footer}) {
     final mixed = overview.boysCount > 0 && overview.girlsCount > 0;
     final noServant = overview.isActive && overview.servantsCount == 0;
     final isAdmin = context.read<SessionController>().isAdmin;
@@ -619,43 +622,37 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       if (menu != null) menu,
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  // The class in a few words, each one a soft pill.
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _HeroFact(
-                        icon: Icons.groups_rounded,
-                        text: AppStrings.childrenInClass(
-                            overview.activeChildren),
-                      ),
+                  const SizedBox(height: 10),
+                  // The class in a few words, on one quiet line.
+                  Text(
+                    [
+                      AppStrings.childrenInClass(overview.activeChildren),
                       if (mixed) ...[
-                        _HeroFact(
-                          icon: Icons.boy_rounded,
-                          text: AppStrings.boysCountText(overview.boysCount),
-                        ),
-                        _HeroFact(
-                          icon: Icons.girl_rounded,
-                          text: AppStrings.girlsCountText(overview.girlsCount),
-                        ),
+                        AppStrings.boysCountText(overview.boysCount),
+                        AppStrings.girlsCountText(overview.girlsCount),
                       ],
-                      if (noServant)
-                        _HeroFact(
-                          icon: Icons.person_off_rounded,
-                          text: AppStrings.classHasNoServant,
-                          warning: true,
-                          // The admin can fix it from here.
-                          onTap: isAdmin ? () => _addServant(overview) : null,
-                        )
-                      else
-                        _HeroFact(
-                          icon: Icons.volunteer_activism_rounded,
-                          text: AppStrings.servantsInClass(
-                              overview.servantsCount),
-                        ),
-                    ],
+                      if (!noServant)
+                        AppStrings.servantsInClass(overview.servantsCount),
+                    ].join('  ·  '),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: onNavy.withValues(alpha: 0.85),
+                    ),
                   ),
+                  // The one fact worth a pill: a class with no servant.
+                  if (noServant) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _HeroFact(
+                        icon: Icons.person_off_rounded,
+                        text: AppStrings.classHasNoServant,
+                        // The admin can fix it from here.
+                        onTap: isAdmin ? () => _addServant(overview) : null,
+                      ),
+                    ),
+                  ],
                   if (overview.description != null &&
                       overview.description!.trim().isNotEmpty) ...[
                     const SizedBox(height: 10),
@@ -668,6 +665,15 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       ),
                     ),
                   ],
+                  if (footer != null) ...[
+                    const SizedBox(height: 12),
+                    Divider(
+                      height: 1,
+                      color: onNavy.withValues(alpha: 0.14),
+                    ),
+                    const SizedBox(height: 10),
+                    footer,
+                  ],
                 ],
               ),
             ),
@@ -677,32 +683,41 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     );
   }
 
-  /// «هذا السبت»: recorded (who came) or not yet (with the button), and when
-  /// it is not known, the last Saturday on record.
+  /// «هذا السبت», for the foot of the navy header: recorded (who came) or
+  /// not yet (with the button), and when it is not known, the last Saturday
+  /// on record.
   Widget _saturday(_ClassDetail data, ClassOverview overview) {
     final week = data.week;
     if (week != null && overview.isActive) {
       final date = week.date;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: ClassSaturdayStatus(
-          recorded: week.week.recorded,
-          day: '${date.day} ${AppDateUtils.monthName(date.month)}',
-          present: week.week.present,
-          children: week.week.children,
-          onRecord: _takeAttendance,
-        ),
+      return ClassSaturdayStatus(
+        recorded: week.week.recorded,
+        day: '${date.day} ${AppDateUtils.monthName(date.month)}',
+        present: week.week.present,
+        children: week.week.children,
+        onRecord: _takeAttendance,
+        onDark: true,
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: InfoRow(
-        label: AppStrings.lastAttendance,
-        value: overview.lastSessionDate == null
-            ? AppStrings.noAttendanceYet
-            : AppDateUtils.formatDayDate(overview.lastSessionDate!),
-        icon: Icons.event_available_outlined,
-      ),
+    final last = overview.lastSessionDate == null
+        ? AppStrings.noAttendanceYet
+        : AppDateUtils.formatDayDate(overview.lastSessionDate!);
+    final quiet = Colors.white.withValues(alpha: 0.8);
+    return Row(
+      children: [
+        Icon(Icons.event_available_outlined, size: 18, color: quiet),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            '${AppStrings.lastAttendance}: $last',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: quiet,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -758,45 +773,59 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
         ),
       );
 
+  /// The page's quick actions as one light row of round icons: the class's
+  /// Saturdays so far (taking attendance is the «الحضور» tab, or the button on
+  /// this Saturday's line), a message to the families, their numbers, and a
+  /// new child, the one filled in.
   Widget _actions({
     required bool canMessage,
+    required bool canAdd,
     required VoidCallback onMessage,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The class's Saturdays so far; taking attendance is the «الحضور» tab
-        // (or «سجّل الحضور» on this Saturday's line when it is not done).
-        ClassHistoryCard(onTap: _openHistory),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            if (canMessage) ...[
-              Expanded(
-                child: _ActionTile(
-                  icon: Icons.sms_outlined,
-                  label: AppStrings.actionMessage,
-                  onTap: onMessage,
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              // The families' numbers as a contacts file, for this class.
-              child: _ActionTile(
-                icon: Icons.contacts_rounded,
-                label: AppStrings.actionContacts,
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        ContactsExportScreen(classId: widget.classId),
-                  ),
-                ),
-              ),
-            ),
-          ],
+    var i = 0;
+    final actions = <Widget>[
+      ClassQuickAction(
+        icon: Icons.history_rounded,
+        label: AppStrings.quickHistory,
+        semanticLabel: AppStrings.classAttendanceHistory,
+        color: AppColors.navyLight,
+        index: i++,
+        onTap: _openHistory,
+      ),
+      if (canMessage)
+        ClassQuickAction(
+          icon: Icons.forum_rounded,
+          label: AppStrings.quickMessage,
+          color: AppColors.success,
+          index: i++,
+          onTap: onMessage,
         ),
-      ],
+      // The families' numbers as a contacts file, for this class.
+      ClassQuickAction(
+        icon: Icons.contacts_rounded,
+        label: AppStrings.quickContacts,
+        color: AppColors.gold,
+        index: i++,
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => ContactsExportScreen(classId: widget.classId),
+          ),
+        ),
+      ),
+      if (canAdd)
+        ClassQuickAction(
+          icon: Icons.person_add_alt_1_rounded,
+          label: AppStrings.quickAddChild,
+          semanticLabel: AppStrings.addNewChild,
+          color: AppColors.success,
+          primary: true,
+          index: i++,
+          onTap: _addChild,
+        ),
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final a in actions) Expanded(child: a)],
     );
   }
 
@@ -950,32 +979,27 @@ class _Ring extends StatelessWidget {
       );
 }
 
-/// One fact about the class on the navy header, in words («10 مخدومين»).
-/// [warning] makes it stand out; [onTap] makes it a button.
+/// The gold warning pill on the navy header («الفصل ده مالوش خادم»);
+/// [onTap] makes it a button.
 class _HeroFact extends StatelessWidget {
   const _HeroFact({
     required this.icon,
     required this.text,
-    this.warning = false,
     this.onTap,
   });
 
   final IconData icon;
   final String text;
-  final bool warning;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final ink = warning ? AppColors.navyDark : Colors.white;
+    const ink = AppColors.navyDark;
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: warning ? AppColors.gold : Colors.white.withValues(alpha: 0.14),
+        color: AppColors.gold,
         borderRadius: BorderRadius.circular(20),
-        border: warning
-            ? null
-            : Border.all(color: Colors.white.withValues(alpha: 0.16)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -985,7 +1009,7 @@ class _HeroFact extends StatelessWidget {
           Flexible(
             child: Text(
               text,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: ink,
@@ -994,7 +1018,7 @@ class _HeroFact extends StatelessWidget {
           ),
           if (onTap != null) ...[
             const SizedBox(width: 4),
-            Icon(Icons.add_circle_rounded, size: 16, color: ink),
+            const Icon(Icons.add_circle_rounded, size: 16, color: ink),
           ],
         ],
       ),
@@ -1006,51 +1030,6 @@ class _HeroFact extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: pill,
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.navyTint,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            children: [
-              Icon(icon, size: 22, color: AppColors.navy),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1.25,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.navy,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

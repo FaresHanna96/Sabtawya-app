@@ -66,7 +66,8 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
 
   /// A new child shows the essentials first; the rest (parents, church,
   /// school, home, notes) opens on request. Editing shows everything.
-  late bool _extrasOpen = widget.isEdit;
+  /// The optional sections start open; a new child's form can fold them.
+  bool _extrasOpen = true;
 
   /// Children already registered who look like the one being typed in,
   /// checked once the name is left (a new child only).

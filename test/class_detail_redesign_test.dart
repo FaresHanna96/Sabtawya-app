@@ -66,14 +66,17 @@ ClassServant _servant(String id, String name) => ClassServant(
 
 void main() {
   group('ClassFollowUpStrip', () {
-    testWidgets('shows only the tiles with something to look at',
+    testWidgets('one row per thing to look at, with who and how many',
         (tester) async {
       await tester.pumpWidget(_rtl(_strip(absent: 3, birthdays: 2)));
+      await tester.pumpAndSettle();
       expect(find.text(AppStrings.classFollowUp), findsOneWidget);
       expect(find.text(AppStrings.followAbsent), findsOneWidget);
+      expect(find.text(AppStrings.followAbsentHint), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text(AppStrings.followBirthdays), findsOneWidget);
       expect(find.text(AppStrings.followMissing), findsNothing);
+      expect(find.text(AppStrings.followMissingHint), findsNothing);
     });
 
     testWidgets('everything at zero shows nothing at all', (tester) async {
@@ -99,15 +102,15 @@ void main() {
 
   group('ChildTile', () {
     testWidgets('«غاب N» from 2 Saturdays up', (tester) async {
-      await tester.pumpWidget(_rtl(
-          ChildTile(child: _child(), onTap: () {}, absentStreak: 3)));
+      await tester.pumpWidget(
+          _rtl(ChildTile(child: _child(), onTap: () {}, absentStreak: 3)));
       expect(find.text(AppStrings.absentFor(3)), findsOneWidget);
     });
 
     testWidgets('no pill for one missed Saturday or an inactive child',
         (tester) async {
-      await tester.pumpWidget(_rtl(
-          ChildTile(child: _child(), onTap: () {}, absentStreak: 1)));
+      await tester.pumpWidget(
+          _rtl(ChildTile(child: _child(), onTap: () {}, absentStreak: 1)));
       expect(find.textContaining('غاب'), findsNothing);
       await tester.pumpWidget(_rtl(ChildTile(
           child: _child(active: false), onTap: () {}, absentStreak: 4)));
@@ -204,8 +207,8 @@ void main() {
       ),
     )));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text(AppStrings.classWeekAttendance('21 نوفمبر')),
-        findsOneWidget);
+    expect(
+        find.text(AppStrings.classWeekAttendance('21 نوفمبر')), findsOneWidget);
     expect(find.text(AppStrings.presentOutOf(7, 10)), findsOneWidget);
     expect(find.text('70%'), findsOneWidget);
   });
@@ -352,8 +355,7 @@ void main() {
           gamePoints: points,
         );
 
-    testWidgets('the class by points, the opened child marked',
-        (tester) async {
+    testWidgets('the class by points, the opened child marked', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
@@ -374,7 +376,9 @@ void main() {
       expect(find.text('باسم'), findsOneWidget);
       // Ties share a place: both 70s are 2nd.
       expect(find.text('2'), findsNWidgets(2));
-      expect(find.text(AppStrings.rankingPointsNote(AppStrings.practicePoints())), findsOneWidget);
+      expect(
+          find.text(AppStrings.rankingPointsNote(AppStrings.practicePoints())),
+          findsOneWidget);
     });
 
     testWidgets('nobody with points: the empty state', (tester) async {

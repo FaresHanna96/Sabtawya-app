@@ -7,6 +7,9 @@ import '../dashboard/weekly_attendance_chart.dart';
 
 /// "اتسجّل حضور سبت 21 نوفمبر" with who came ("حضر 8 من 10", 80%), or
 /// "لم يُسجَّل بعد" with a button to do it.
+///
+/// [onDark] draws it for the class's navy header: no box of its own, light
+/// text, and a gold button.
 class ClassSaturdayStatus extends StatelessWidget {
   const ClassSaturdayStatus({
     super.key,
@@ -15,7 +18,10 @@ class ClassSaturdayStatus extends StatelessWidget {
     required this.onRecord,
     this.present,
     this.children,
+    this.onDark = false,
   });
+
+  final bool onDark;
 
   final bool recorded;
   final String day;
@@ -28,22 +34,30 @@ class ClassSaturdayStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = recorded ? AppColors.success : AppColors.warning;
+    // On navy: a light green tick, a gold clock, white words.
+    final mark =
+        onDark ? (recorded ? const Color(0xFF8FE0AE) : AppColors.gold) : color;
+    final words = onDark ? Colors.white : AppColors.readable(color);
+    final quiet =
+        onDark ? Colors.white.withValues(alpha: 0.75) : AppColors.muted;
+    final box = BoxDecoration(
+      color: onDark ? null : color.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(12),
+    );
     final total = children ?? 0;
     if (recorded && present != null && total > 0) {
       final pct = present! / total * 100;
       final level = WeeklyAttendanceChart.levelColor(pct);
       return Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        padding:
+            onDark ? EdgeInsets.zero : const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: box,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(Icons.check_circle_rounded, size: 18, color: color),
+                Icon(Icons.check_circle_rounded, size: 18, color: mark),
                 const SizedBox(width: 8),
                 // What the bar is: this Saturday's attendance.
                 Expanded(
@@ -54,7 +68,7 @@ class ClassSaturdayStatus extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.readable(color),
+                      color: words,
                     ),
                   ),
                 ),
@@ -62,10 +76,10 @@ class ClassSaturdayStatus extends StatelessWidget {
                 // «حضر 8 من 10 · 80%»: who came, in words, then the share.
                 Text(
                   AppStrings.presentOutOf(present!, total),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.muted,
+                    color: quiet,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -74,7 +88,7 @@ class ClassSaturdayStatus extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.readable(level),
+                    color: onDark ? Colors.white : AppColors.readable(level),
                   ),
                 ),
               ],
@@ -93,7 +107,9 @@ class ClassSaturdayStatus extends StatelessWidget {
                 builder: (_, v, __) => LinearProgressIndicator(
                   value: v,
                   minHeight: 4,
-                  backgroundColor: AppColors.navy.withValues(alpha: 0.08),
+                  backgroundColor: onDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : AppColors.navy.withValues(alpha: 0.08),
                   valueColor: AlwaysStoppedAnimation(level),
                 ),
               ),
@@ -103,11 +119,10 @@ class ClassSaturdayStatus extends StatelessWidget {
       );
     }
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: onDark
+          ? EdgeInsets.zero
+          : const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
+      decoration: box,
       child: Row(
         children: [
           Icon(
@@ -115,7 +130,7 @@ class ClassSaturdayStatus extends StatelessWidget {
                 ? Icons.check_circle_rounded
                 : Icons.pending_actions_rounded,
             size: 18,
-            color: color,
+            color: mark,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -126,11 +141,24 @@ class ClassSaturdayStatus extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.readable(color),
+                color: words,
               ),
             ),
           ),
-          if (!recorded)
+          if (!recorded && onDark)
+            FilledButton(
+              onPressed: onRecord,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.gold,
+                foregroundColor: AppColors.navyDark,
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                textStyle:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+              child: const Text(AppStrings.recordNow),
+            )
+          else if (!recorded)
             TextButton(
               onPressed: onRecord,
               style: TextButton.styleFrom(

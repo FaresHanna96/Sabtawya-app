@@ -69,7 +69,9 @@ class ClassServantsCard extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                onAdd == null ? AppStrings.noServantsHint : AppStrings.noServants,
+                onAdd == null
+                    ? AppStrings.noServantsHint
+                    : AppStrings.noServants,
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
             )

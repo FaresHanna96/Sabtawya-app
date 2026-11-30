@@ -129,21 +129,21 @@ Future<void> _save(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('a new child shows the essentials, the rest opens on request',
+  testWidgets('a new child shows every section open, and can fold the extras',
       (tester) async {
     await _open(tester);
 
     expect(find.text(AppStrings.personalInfo), findsOneWidget);
     expect(find.text(AppStrings.extraInfo), findsOneWidget);
-    expect(find.text(AppStrings.parentsInfo), findsNothing);
-    expect(find.text(AppStrings.homeInfo), findsNothing);
-
-    await tester.tap(find.text(AppStrings.extraInfo));
-    await tester.pumpAndSettle();
     expect(find.text(AppStrings.parentsInfo), findsOneWidget);
     expect(find.text(AppStrings.churchInfo), findsOneWidget);
     expect(find.byIcon(Icons.school_rounded), findsOneWidget);
     expect(find.text(AppStrings.homeInfo), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.extraInfo));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.parentsInfo), findsNothing);
+    expect(find.text(AppStrings.homeInfo), findsNothing);
   });
 
   testWidgets('editing shows every section, notes in a card of its own',
@@ -189,8 +189,6 @@ void main() {
       (tester) async {
     final repo = await _open(tester);
     await tester.enterText(_fieldLabelled(AppStrings.childName), 'مينا');
-    await tester.tap(find.text(AppStrings.extraInfo));
-    await tester.pumpAndSettle();
     await tester.enterText(_fieldLabelled(AppStrings.motherMobile), '0123');
     // Fold it again, then save.
     await tester.tap(find.text(AppStrings.extraInfo));
