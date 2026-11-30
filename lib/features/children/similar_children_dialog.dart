@@ -32,6 +32,7 @@ Future<SimilarChoice> showSimilarChildrenDialog(
   BuildContext context,
   List<SimilarChild> matches, {
   required bool Function(String classId) canOpen,
+  String Function(String childId)? openLabel,
 }) async {
   final choice = await showDialog<SimilarChoice>(
     context: context,
@@ -65,7 +66,8 @@ Future<SimilarChoice> showSimilarChildrenDialog(
                       ? TextButton(
                           onPressed: () => Navigator.of(context)
                               .pop(OpenExisting(m.childId)),
-                          child: const Text(AppStrings.similarOpen),
+                          child: Text(openLabel?.call(m.childId) ??
+                              AppStrings.similarOpen),
                         )
                       : null,
                 ),

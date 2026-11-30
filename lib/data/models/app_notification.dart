@@ -25,7 +25,8 @@ class AppNotification {
   /// What it is about: a servant, a child or a class, depending on [kind].
   final String? refId;
 
-  /// The child an 'absence_child' entry is about (its [refId] is the class).
+  /// The child an 'absence_child' or 'first_visit' entry is about (its [refId]
+  /// is the class).
   final String? childId;
 
   bool get isRead => readAt != null;

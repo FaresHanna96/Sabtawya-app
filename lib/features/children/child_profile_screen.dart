@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -33,6 +35,7 @@ import '../badges/child_badges_card.dart';
 import '../badges/class_order_screen.dart';
 import '../competitions/competition_detail_screen.dart';
 import '../events/event_detail_screen.dart';
+import '../search/recent_children.dart';
 import '../dashboard/weekly_attendance_chart.dart';
 import 'change_history_card.dart';
 import 'child_attendance_log.dart';
@@ -73,6 +76,10 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
 
   final _sectionKey = GlobalKey<AsyncSectionState<_ProfileData>>();
 
+  /// This opening is on the search's recent list already (reloads are not
+  /// another opening).
+  bool _remembered = false;
+
   Future<_ProfileData> _load() async {
     // Read before the first await, while the context is certainly mounted.
     final session = context.read<SessionController>();
@@ -83,6 +90,10 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
     final child = await _children.byId(widget.childId);
     if (child == null) {
       throw AppFailure('مش لاقيين المخدوم');
+    }
+    if (!_remembered) {
+      _remembered = true;
+      unawaited(RecentChildren.instance.record(child.id));
     }
 
     // Trips and competitions: extras on نظرة عامة, left out when they fail.

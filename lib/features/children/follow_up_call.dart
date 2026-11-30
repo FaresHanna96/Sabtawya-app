@@ -11,13 +11,15 @@ import '../../data/repositories/child_repository.dart';
 /// same way the child's profile does: the last visit on the child, plus an
 /// entry in the visit history. Returns true when something was saved.
 ///
-/// [child] is loaded when not given. [absentStreak] only words the note.
+/// [child] is loaded when not given. [absentStreak] only words the note;
+/// [note] replaces it.
 Future<bool> logFollowUp(
   BuildContext context, {
   required String childId,
   required String childName,
   int? absentStreak,
   Child? child,
+  String? note,
 }) async {
   const children = ChildRepository();
   final type = await showModalBottomSheet<String>(
@@ -50,9 +52,10 @@ Future<bool> logFollowUp(
   );
   if (type == null || !context.mounted) return false;
   final today = AppDateUtils.dateOnly(DateTime.now());
-  final note = absentStreak == null
-      ? AppStrings.followUpNoteGeneric
-      : AppStrings.followUpNote(absentStreak);
+  final text = note ??
+      (absentStreak == null
+          ? AppStrings.followUpNoteGeneric
+          : AppStrings.followUpNote(absentStreak));
   return Ui.runGuarded(
     context,
     () async {
@@ -60,16 +63,16 @@ Future<bool> logFollowUp(
       if (current != null) {
         await children.update(current.withVisits(
           phoneVisitDate: type == 'phone' ? today : current.lastPhoneVisitDate,
-          phoneVisitNotes: type == 'phone' ? note : current.lastPhoneVisitNotes,
+          phoneVisitNotes: type == 'phone' ? text : current.lastPhoneVisitNotes,
           homeVisitDate: type == 'home' ? today : current.lastHomeVisitDate,
-          homeVisitNotes: type == 'home' ? note : current.lastHomeVisitNotes,
+          homeVisitNotes: type == 'home' ? text : current.lastHomeVisitNotes,
         ));
       }
       await children.recordVisitLog(
         childId: childId,
         visitType: type,
         visitDate: today,
-        notes: note,
+        notes: text,
       );
     },
     successMessage: AppStrings.saved,

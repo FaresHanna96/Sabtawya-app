@@ -390,6 +390,13 @@ class AppStrings {
   // ---------------------------------------------------------------- children
   static const childrenTitle = 'المخدومين';
   static const addChild = 'إضافة مخدوم';
+
+  // «+ طفل جديد» on the attendance sheet.
+  static const sheetNewChild = 'طفل جديد';
+  static const motherMobileRequired = 'اكتب موبايل الأم';
+  static const similarMarkPresent = 'علّمه حاضر';
+  static String quickAdded(String name) =>
+      '$name اتعلّم حاضر. دوس «حفظ الحضور» عشان يتسجّل';
   static const editChild = 'تعديل بيانات المخدوم';
   static const childProfile = 'ملف المخدوم';
   static const childName = 'اسم المخدوم';
@@ -496,6 +503,8 @@ class AppStrings {
       'كان $previous٪ وبقى $recent٪';
   static const searchEverything = 'ابحث عن مخدوم أو فصل أو خادم';
   static const searchHint = 'اكتب حرفين على الأقل';
+  static const recentChildren = 'آخر مخدومين فتحتهم';
+  static const recentChildrenClear = 'مسح';
   static const activityReport = 'الممارسات الروحية';
   static const activityByClass = 'الحضور حسب الممارسة';
   static const saturdaysHeld = 'السبوت حتى الآن';
@@ -533,6 +542,7 @@ class AppStrings {
   static const followUpHow = 'كيف تم افتقاد';
   static const followUpNoteGeneric = 'افتقاد بعد غياب ورا بعض';
   static const logCall = 'سجّل افتقاد';
+  static const firstVisitNote = 'افتقاد بعد أول مرة حضور';
   static const absenceAlertSettings = 'تنبيهات الغياب';
   static const followUpPhone = 'مكالمة تليفون';
   static const followUpHome = 'زيارة منزلية';

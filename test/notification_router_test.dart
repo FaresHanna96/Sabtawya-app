@@ -171,6 +171,7 @@ void main() {
         'ch');
     await _screen<ChildProfileScreen>(_n('child_added', ref: 'ch'));
     await _screen<ChildProfileScreen>(_n('absence_child', ref: 'c', child: 'ch'));
+    await _screen<ChildProfileScreen>(_n('first_visit', ref: 'c', child: 'ch'));
   });
 
   test('follow-up and missing-data lists are filtered to the class', () async {

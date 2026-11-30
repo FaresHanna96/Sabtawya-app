@@ -43,10 +43,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   /// The notification's own button: write the follow-up down without opening
   /// the child first.
   Future<void> _logCall(AppNotification n) async {
+    final first = n.kind == 'first_visit';
     final saved = await logFollowUp(
       context,
       childId: n.childId!,
-      childName: n.body.split(' غاب ').first,
+      // The database writes the name first: «مينا غاب …», «مينا (فصل …)».
+      childName: n.body.split(first ? ' (فصل ' : ' غاب ').first,
+      note: first ? AppStrings.firstVisitNote : null,
     );
     if (!saved || !mounted) return;
     if (!n.isRead) {
@@ -144,7 +147,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 style: const TextStyle(fontSize: 12),
                               ),
                         isThreeLine: true,
-                        trailing: n.kind == 'absence_child' && n.childId != null
+                        trailing: (n.kind == 'absence_child' ||
+                                    n.kind == 'first_visit') &&
+                                n.childId != null
                             ? TextButton.icon(
                                 onPressed: () => _logCall(n),
                                 icon: const Icon(Icons.call_rounded, size: 18),
@@ -226,6 +231,7 @@ class _ReadSwipe extends StatelessWidget {
       'missing_info' => (Icons.rule_rounded, AppColors.gold),
       'absence_followup' => (Icons.volunteer_activism_rounded, AppColors.coral),
       'absence_child' => (Icons.person_off_rounded, AppColors.coral),
+      'first_visit' => (Icons.waving_hand_rounded, AppColors.olive),
       'class_removed' => (Icons.person_remove_rounded, AppColors.coral),
       'event_today' => (Icons.event_available_rounded, AppColors.gold),
       'lesson_prep_reminder' => (Icons.auto_stories_rounded, AppColors.navy),

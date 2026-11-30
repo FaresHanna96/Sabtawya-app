@@ -25,6 +25,19 @@ import 'location_editor.dart';
 import 'similar_children_dialog.dart';
 import '../../core/widgets/date_picker.dart';
 
+/// The short form opened from an attendance sheet: name, gender and the
+/// mother's mobile only. Saving closes it with the [Child].
+class QuickAdd {
+  const QuickAdd({required this.classes, required this.onSheet});
+
+  /// The classes the child may join (id -> name). With one, it is not asked.
+  final Map<String, String> classes;
+
+  /// Children already on the sheet: picking one of them as a look-alike closes
+  /// the form with that child instead of adding it again.
+  final List<Child> onSheet;
+}
+
 /// Add or edit a child.
 ///
 /// The class dropdown is populated through the class repository, which is
@@ -37,7 +50,11 @@ class ChildFormScreen extends StatefulWidget {
     this.initialClassId,
     this.childRepository,
     this.classRepository,
+    this.quickAdd,
   });
+
+  /// Not null: the short form of the attendance sheet (a new child only).
+  final QuickAdd? quickAdd;
 
   final Child? child;
   final String? initialClassId;
@@ -113,6 +130,10 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
   void initState() {
     super.initState();
     _classId = widget.child?.classId ?? widget.initialClassId;
+    final quick = widget.quickAdd;
+    if (quick != null && quick.classes.length == 1) {
+      _classId = quick.classes.keys.first;
+    }
     _gender = widget.child?.gender ?? Gender.boy;
     _isDeacon = widget.child?.isDeacon ?? false;
     _birthDate = widget.child?.birthDate;
@@ -162,8 +183,17 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
 
   static bool _isArabicName(String v) => RegExp(r'^[؀-ۿ\s]+$').hasMatch(v);
 
+  /// The child on the open attendance sheet with this id, in the short form.
+  Child? _onSheet(String childId) {
+    for (final c in widget.quickAdd?.onSheet ?? const <Child>[]) {
+      if (c.id == childId) return c;
+    }
+    return null;
+  }
+
   /// Whether this person may open [classId]'s children.
   bool _canOpen(String classId) {
+    if (widget.quickAdd?.classes.containsKey(classId) ?? false) return true;
     try {
       final session = context.read<SessionController>();
       return session.isAdmin ||
@@ -174,13 +204,24 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
     }
   }
 
-  /// Opens a child already registered instead of adding this one again.
-  Future<void> _openExisting(String childId) =>
-      Navigator.of(context).pushReplacement<void, void>(
-        MaterialPageRoute<void>(
-          builder: (_) => ChildProfileScreen(childId: childId),
-        ),
-      );
+  /// Opens a child already registered instead of adding this one again. One
+  /// on the open attendance sheet goes back to the sheet to be marked.
+  Future<void> _openExisting(String childId) async {
+    final listed = _onSheet(childId);
+    if (listed != null) {
+      Navigator.of(context).pop(listed);
+      return;
+    }
+    await Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChildProfileScreen(childId: childId),
+      ),
+    );
+  }
+
+  /// A look-alike's button: "mark present" for a child on the open sheet.
+  String _openLabel(String childId, String otherwise) =>
+      _onSheet(childId) == null ? otherwise : AppStrings.similarMarkPresent;
 
   /// A check that fails in a section that is folded away: the form's own
   /// validation only sees fields on screen.
@@ -343,6 +384,7 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       context,
       matches,
       canOpen: _canOpen,
+      openLabel: (id) => _openLabel(id, AppStrings.similarOpen),
     );
     if (!mounted) return false;
     switch (choice) {
@@ -413,6 +455,13 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       },
     );
 
+    if (saved && mounted && widget.quickAdd != null) {
+      // The sheet says what happened; the counters follow.
+      final session = context.read<SessionController>();
+      Navigator.of(context).pop(stored);
+      await session.refreshClasses();
+      return;
+    }
     if (saved && mounted) {
       final code = stored?.code;
       Ui.success(
@@ -429,12 +478,16 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final quick = widget.quickAdd;
     return UnsavedChangesGuard(
       dirty: _dirty,
       child: Scaffold(
         appBar: AppBar(
-          title:
-              Text(widget.isEdit ? AppStrings.editChild : AppStrings.addChild),
+          title: Text(quick != null
+              ? AppStrings.sheetNewChild
+              : widget.isEdit
+                  ? AppStrings.editChild
+                  : AppStrings.addChild),
         ),
         // The save button stays in reach however far down the form is.
         bottomNavigationBar: SafeArea(
@@ -447,150 +500,199 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
             ),
           ),
         ),
-        body: AsyncSection<List<SchoolClass>>(
-          load: () => _classes.list(),
-          enableRefresh: false,
-          builder: (context, classes, reload) {
-            if (_classId == null && classes.isNotEmpty) {
-              _classId = classes.first.id;
-            }
-            // An archived class (or one the servant no longer serves) may be
-            // missing from the list; a dropdown whose value has no matching item
-            // throws, so keep the child's current class as an extra entry.
-            final items = <SchoolClass>[...classes];
-            final currentId = _classId;
-            if (currentId != null && !items.any((c) => c.id == currentId)) {
-              if (widget.isEdit) {
-                items.add(SchoolClass(
-                  id: currentId,
-                  name: AppStrings.classLabel,
-                  sortOrder: 0,
-                  isActive: false,
-                ));
-              } else {
-                _classId = items.isEmpty ? null : items.first.id;
-              }
-            }
-            return Form(
-              key: _formKey,
-              onChanged: () {
-                if (!_dirty) setState(() => _dirty = true);
-              },
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                children: staggerAll([
-                  _photoPicker(),
-                  _group(AppStrings.personalInfo, Icons.badge_rounded, AppColors.navy, [
-                    DropdownButtonFormField<String>(
-                      initialValue: _classId,
-                      decoration: InputDecoration(
-                        label: _requiredLabel(AppStrings.classLabel),
-                        prefixIcon: const Icon(Icons.class_outlined),
-                      ),
-                      items: items
-                          .map((item) => DropdownMenuItem<String>(
-                                value: item.id,
-                                child: Text(item.name),
-                              ))
-                          .toList(),
-                      onChanged: (value) => setState(() {
-                        _dirty = true;
-                        _classId = value;
-                      }),
-                      validator: (value) =>
-                          value == null ? AppStrings.selectClass : null,
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _field(
-                          controller: _name,
-                          label: AppStrings.childName,
-                          required: true,
-                          focusNode: _nameFocus,
-                          icon: Icons.person_outline,
-                          validator: (value) {
-                            final v = value?.trim() ?? '';
-                            if (v.isEmpty) return AppStrings.childNameRequired;
-                            if (!_isArabicName(v)) {
-                              return AppStrings.nameArabicOnly;
-                            }
-                            return null;
-                          },
-                          textCapitalization: TextCapitalization.words,
-                        ),
-                        if (_similar.isNotEmpty) _similarHint(),
-                      ],
-                    ),
-                    _genderPicker(),
-                    _birthDateField(),
-                    _field(
-                      controller: _mobile,
-                      label: AppStrings.childMobile,
-                      icon: Icons.phone_outlined,
-                      isPhone: true,
-                      original: widget.child?.mobile,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.navy.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.tag,
-                              size: 20, color: AppColors.muted),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (widget.child?.code?.isNotEmpty ?? false)
-                                      ? '${AppStrings.childCode}: ${widget.child!.code!}'
-                                      : '${AppStrings.childCode}: ${AppStrings.childCodePending}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13.5),
-                                ),
-                                const Text(
-                                  AppStrings.childCodeHint,
-                                  style: TextStyle(
-                                      fontSize: 11.5, color: AppColors.muted),
-                                ),
-                              ],
-                            ),
+        body: quick != null
+            ? _quickForm(quick)
+            : AsyncSection<List<SchoolClass>>(
+              load: () => _classes.list(),
+              enableRefresh: false,
+              builder: (context, classes, reload) {
+                if (_classId == null && classes.isNotEmpty) {
+                  _classId = classes.first.id;
+                }
+                // An archived class (or one the servant no longer serves) may be
+                // missing from the list; a dropdown whose value has no matching item
+                // throws, so keep the child's current class as an extra entry.
+                final items = <SchoolClass>[...classes];
+                final currentId = _classId;
+                if (currentId != null && !items.any((c) => c.id == currentId)) {
+                  if (widget.isEdit) {
+                    items.add(SchoolClass(
+                      id: currentId,
+                      name: AppStrings.classLabel,
+                      sortOrder: 0,
+                      isActive: false,
+                    ));
+                  } else {
+                    _classId = items.isEmpty ? null : items.first.id;
+                  }
+                }
+                return Form(
+                  key: _formKey,
+                  onChanged: () {
+                    if (!_dirty) setState(() => _dirty = true);
+                  },
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    children: staggerAll([
+                      _photoPicker(),
+                      _group(AppStrings.personalInfo, Icons.badge_rounded, AppColors.navy, [
+                        DropdownButtonFormField<String>(
+                          initialValue: _classId,
+                          decoration: InputDecoration(
+                            label: _requiredLabel(AppStrings.classLabel),
+                            prefixIcon: const Icon(Icons.class_outlined),
                           ),
-                        ],
-                      ),
-                    ),
-                  ]),
-                  if (widget.isEdit)
-                    ..._extraGroups()
-                  else ...[
-                    _extrasToggle(),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topCenter,
-                      child: _extrasOpen
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: _extraGroups(),
-                            )
-                          : const SizedBox(width: double.infinity),
-                    ),
-                  ],
-                ]),
-              ),
-            );
-          },
-        ),
+                          items: items
+                              .map((item) => DropdownMenuItem<String>(
+                                    value: item.id,
+                                    child: Text(item.name),
+                                  ))
+                              .toList(),
+                          onChanged: (value) => setState(() {
+                            _dirty = true;
+                            _classId = value;
+                          }),
+                          validator: (value) =>
+                              value == null ? AppStrings.selectClass : null,
+                        ),
+                        _nameBox(),
+                        _genderPicker(),
+                        _birthDateField(),
+                        _field(
+                          controller: _mobile,
+                          label: AppStrings.childMobile,
+                          icon: Icons.phone_outlined,
+                          isPhone: true,
+                          original: widget.child?.mobile,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.navy.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.tag,
+                                  size: 20, color: AppColors.muted),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (widget.child?.code?.isNotEmpty ?? false)
+                                          ? '${AppStrings.childCode}: ${widget.child!.code!}'
+                                          : '${AppStrings.childCode}: ${AppStrings.childCodePending}',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5),
+                                    ),
+                                    const Text(
+                                      AppStrings.childCodeHint,
+                                      style: TextStyle(
+                                          fontSize: 11.5, color: AppColors.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ]),
+                      if (widget.isEdit)
+                        ..._extraGroups()
+                      else ...[
+                        _extrasToggle(),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: _extrasOpen
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: _extraGroups(),
+                                )
+                              : const SizedBox(width: double.infinity),
+                        ),
+                      ],
+                    ]),
+                  ),
+                );
+              },
+            ),
       ),
     );
   }
+
+  Widget _quickForm(QuickAdd quick) {
+    return Form(
+      key: _formKey,
+      onChanged: () {
+        if (!_dirty) setState(() => _dirty = true);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _group(AppStrings.personalInfo, Icons.badge_rounded, AppColors.navy, [
+            if (quick.classes.length > 1)
+              DropdownButtonFormField<String>(
+                initialValue: _classId,
+                decoration: InputDecoration(
+                  label: _requiredLabel(AppStrings.classLabel),
+                  prefixIcon: const Icon(Icons.class_outlined),
+                ),
+                items: [
+                  for (final c in quick.classes.entries)
+                    DropdownMenuItem(value: c.key, child: Text(c.value)),
+                ],
+                onChanged: (value) => setState(() {
+                  _dirty = true;
+                  _classId = value;
+                }),
+                validator: (value) =>
+                    value == null ? AppStrings.selectClass : null,
+              ),
+            _nameBox(),
+            _genderPicker(),
+            _field(
+              controller: _motherMobile,
+              label: AppStrings.motherMobile,
+              icon: Icons.phone_outlined,
+              isPhone: true,
+              required: true,
+              validator: (v) => (v?.trim() ?? '').isEmpty
+                  ? AppStrings.motherMobileRequired
+                  : validateEgyptMobile(v),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  /// The name, with the "someone like this is registered" hint under it.
+  Widget _nameBox() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field(
+            controller: _name,
+            label: AppStrings.childName,
+            required: true,
+            focusNode: _nameFocus,
+            icon: Icons.person_outline,
+            validator: (value) {
+              final v = value?.trim() ?? '';
+              if (v.isEmpty) return AppStrings.childNameRequired;
+              if (!_isArabicName(v)) return AppStrings.nameArabicOnly;
+              return null;
+            },
+            textCapitalization: TextCapitalization.words,
+          ),
+          if (_similar.isNotEmpty) _similarHint(),
+        ],
+      );
 
   /// Everything past the essentials: parents, church, school, home, notes.
   List<Widget> _extraGroups() => [
@@ -742,7 +844,8 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
           if (canOpen)
             TextButton(
               onPressed: () => _openExisting(first.childId),
-              child: const Text(AppStrings.similarChildOpen),
+              child: Text(
+                  _openLabel(first.childId, AppStrings.similarChildOpen)),
             ),
         ],
       ),

@@ -14,6 +14,7 @@ import '../../core/services/connectivity_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/app_failure.dart';
+import '../../core/utils/arabic_sort.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
@@ -21,6 +22,7 @@ import '../../core/widgets/keep_awake.dart';
 import '../../core/widgets/motion.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/badges.dart';
+import '../../data/models/child.dart';
 import '../../data/models/event.dart';
 import '../../data/models/school_class.dart';
 import '../../data/repositories/attendance_repository.dart';
@@ -33,6 +35,7 @@ import '../../state/session_controller.dart';
 import '../events/event_detail_screen.dart' show showChildPaymentSheet;
 import '../badges/badge_earned_dialog.dart';
 import '../children/child_filters.dart';
+import '../children/child_form_screen.dart';
 import '../children/child_profile_screen.dart';
 import 'attendance_draft.dart';
 import 'attendance_swipe.dart';
@@ -960,6 +963,81 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
+  // ── a child who is not on the list yet ─────────────────────────────────
+
+  /// The sheets a new child may join: not locked, and the day takes
+  /// attendance. The general servant adds no children.
+  List<AttendanceSheet> get _sheetsForNewChild {
+    if (_isBreakDay || context.read<SessionController>().isGeneralServant) {
+      return const <AttendanceSheet>[];
+    }
+    return [
+      for (final s in _sheets)
+        if (!s.session.isLocked) s,
+    ];
+  }
+
+  /// «+ طفل جديد»: the short child form, then the child is on this sheet,
+  /// ticked مدارس الأحد and not saved yet. The sheet is not read again, so
+  /// the other unsaved marks stay.
+  Future<void> _addChild() async {
+    final open = _sheetsForNewChild;
+    if (open.isEmpty) return;
+    final classIds = {for (final s in open) s.session.classId};
+    final child = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (_) => ChildFormScreen(
+          quickAdd: QuickAdd(
+            classes: {
+              for (final c in _classes)
+                if (classIds.contains(c.classId)) c.classId: c.className,
+            },
+            onSheet: [
+              for (var i = 0; i < _entries.length; i++)
+                if (classIds.contains(_entrySheet[i].session.classId))
+                  _entries[i].child,
+            ],
+          ),
+        ),
+      ),
+    );
+    if (child is! Child || !mounted) return;
+    _showNewChild(child);
+  }
+
+  void _showNewChild(Child child) {
+    final year = _year;
+    var at = _entries.indexWhere((e) => e.child.id == child.id);
+    if (at < 0) {
+      final s =
+          _sheets.indexWhere((sh) => sh.session.classId == child.classId);
+      if (s < 0 || year == null) return;
+      final sheet = _sheets[s];
+      final entry =
+          AttendanceEntry.from(child: child, record: null, year: year);
+      // Where the alphabet puts the name within its class.
+      var within = sheet.entries.indexWhere(
+        (e) => ArabicSort.compare(e.child.fullName, child.fullName) > 0,
+      );
+      if (within < 0) within = sheet.entries.length;
+      at = within +
+          _sheets.take(s).fold<int>(0, (n, sh) => n + sh.entries.length);
+      sheet.entries.insert(within, entry);
+      _entries.insert(at, entry);
+      _entrySheet.insert(at, sheet);
+      _original.insert(at, entry.clone());
+    }
+    if (!_canEditSheet(_entrySheet[at])) return;
+    setState(() {
+      _entries[at].sundaySchool = true;
+      // A search that hides the child would look like nothing happened.
+      _search.clear();
+      _query = '';
+    });
+    _queueDraft();
+    Ui.info(context, AppStrings.quickAdded(child.fullName));
+  }
+
   /// The class a session belongs to, for naming it in an error.
   String _classNameOfSession(String sessionId) {
     for (final sheet in _sheets) {
@@ -1524,6 +1602,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: 8),
               _finder(),
             ],
+            if (_sheetsForNewChild.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('quickAddChild'),
+                  onPressed: _addChild,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                  label: const Text(AppStrings.sheetNewChild),
+                ),
+              ),
           ],
         ),
       ),

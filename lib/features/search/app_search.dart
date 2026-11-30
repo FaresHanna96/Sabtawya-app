@@ -11,15 +11,23 @@ import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../children/child_profile_screen.dart';
 import '../classes/class_detail_screen.dart';
+import 'recent_children.dart';
 
 /// Search from the top bar: children (name, mobile, code), classes and, for
 /// an admin, servants. Spelling variants are ignored (أ/ا, ى/ي, ة/ه).
 class AppSearchDelegate extends SearchDelegate<void> {
-  AppSearchDelegate({required this.classes, required this.isAdmin})
-      : super(searchFieldLabel: AppStrings.searchEverything);
+  AppSearchDelegate({
+    required this.classes,
+    required this.isAdmin,
+    RecentChildren? recent,
+  })  : recent = recent ?? RecentChildren.instance,
+        super(searchFieldLabel: AppStrings.searchEverything);
 
   final List<ClassOverview> classes;
   final bool isAdmin;
+
+  /// The children opened last, listed while the box is empty.
+  final RecentChildren recent;
 
   // Loaded once per search, then filtered as the user types.
   late final Future<(List<Child>, List<Profile>)> _data = (
@@ -75,6 +83,13 @@ class AppSearchDelegate extends SearchDelegate<void> {
 
   Widget _results(BuildContext context) {
     final q = ArabicSort.key(query);
+    if (query.trim().isEmpty) {
+      return _Recent(
+        recent: recent,
+        children: () async => (await _data).$1,
+        tile: (c) => _childTile(context, c),
+      );
+    }
     if (q.length < 2) {
       return const _Hint(text: AppStrings.searchHint);
     }
@@ -128,27 +143,7 @@ class AppSearchDelegate extends SearchDelegate<void> {
             ],
             if (kids.isNotEmpty) ...[
               _Section(title: '${AppStrings.childrenNav} (${kids.length})'),
-              for (final c in kids)
-                ListTile(
-                  leading: Icon(
-                    c.gender == Gender.boy ? Icons.boy : Icons.girl,
-                    color: c.gender == Gender.boy
-                        ? AppColors.sky
-                        : AppColors.coral,
-                  ),
-                  title: Text(c.fullName),
-                  subtitle: Text(
-                    [
-                      _className(c.classId),
-                      if ((c.code ?? '').isNotEmpty) c.code,
-                    ].whereType<String>().join(' • '),
-                  ),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ChildProfileScreen(childId: c.id),
-                    ),
-                  ),
-                ),
+              for (final c in kids) _childTile(context, c),
             ],
             if (serv.isNotEmpty) ...[
               const _Section(title: AppStrings.servantsTitle),
@@ -173,6 +168,103 @@ class AppSearchDelegate extends SearchDelegate<void> {
       },
     );
   }
+
+  Widget _childTile(BuildContext context, Child c) => ListTile(
+        leading: Icon(
+          c.gender == Gender.boy ? Icons.boy : Icons.girl,
+          color: c.gender == Gender.boy ? AppColors.sky : AppColors.coral,
+        ),
+        title: Text(c.fullName),
+        subtitle: Text(
+          [
+            _className(c.classId),
+            if ((c.code ?? '').isNotEmpty) c.code,
+          ].whereType<String>().join(' • '),
+        ),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => ChildProfileScreen(childId: c.id),
+          ),
+        ),
+      );
+}
+
+/// What the empty search shows: the children opened last, with a way to clear
+/// them. With none (or none this person can still see) it is the usual hint.
+class _Recent extends StatefulWidget {
+  const _Recent({
+    required this.recent,
+    required this.children,
+    required this.tile,
+  });
+
+  final RecentChildren recent;
+  final Future<List<Child>> Function() children;
+  final Widget Function(Child) tile;
+
+  @override
+  State<_Recent> createState() => _RecentState();
+}
+
+class _RecentState extends State<_Recent> {
+  late Future<List<Child>> _listed = _load();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.recent.changes.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    widget.recent.changes.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() => setState(() {
+        _listed = _load();
+      });
+
+  /// The recent ids as children, newest first. The children are only read
+  /// when there is something to show.
+  Future<List<Child>> _load() async {
+    final ids = await widget.recent.ids();
+    if (ids.isEmpty) return const [];
+    final byId = {for (final c in await widget.children()) c.id: c};
+    return [
+      for (final id in ids)
+        if (byId[id] case final child?) child,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Child>>(
+        future: _listed,
+        builder: (context, snap) {
+          final list = snap.data ?? const <Child>[];
+          if (list.isEmpty) return const _Hint(text: AppStrings.searchHint);
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: _Section(title: AppStrings.recentChildren),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8, top: 8),
+                    child: TextButton(
+                      onPressed: widget.recent.clear,
+                      child: const Text(AppStrings.recentChildrenClear),
+                    ),
+                  ),
+                ],
+              ),
+              for (final c in list) widget.tile(c),
+            ],
+          );
+        },
+      );
 }
 
 class _Section extends StatelessWidget {
