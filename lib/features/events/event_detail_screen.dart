@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../messages/parent_messages_screen.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
-import '../../core/utils/message_template.dart';
 import '../../core/utils/phone.dart';
 import '../../core/utils/whatsapp.dart';
-import '../../data/models/child.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/event_repository.dart';
@@ -56,17 +53,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// The same for WhatsApp, in its international form.
   Map<String, String> _whatsapps = const {};
 
-  /// The children of the list, for messaging their families.
-  Map<String, Child> _childrenById = const {};
-
-  /// The balances on screen, for "رسالة للأهالي" on the filter being viewed.
-  List<ChildEventBalance> _lastBalances = const [];
-
   Future<List<ChildEventBalance>> _load() async {
     final balances = await _repository.balances(widget.event.id);
     try {
       final children = await const ChildRepository().all();
-      _childrenById = {for (final c in children) c.id: c};
       final phones = <String, String>{};
       for (final c in children) {
         final n = callNumberFor(c);
@@ -87,7 +77,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (_) {
       _byChild = const {}; // the split is an extra; never block the list
     }
-    _lastBalances = balances;
     return balances;
   }
 
@@ -152,40 +141,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     );
   }
 
-  /// Messages the families of the children on the filter being viewed: a
-  /// payment reminder (with what each still owes) where money is owed, an
-  /// event reminder for the paid and for those who have not booked.
-  Future<void> _message() async {
-    final filter = _filter.value;
-    final shown = _lastBalances.where(filter.matches).toList();
-    final children = [
-      for (final b in shown)
-        if (_childrenById[b.childId] != null) _childrenById[b.childId]!,
-    ];
-    final asksMoney =
-        filter != EventFilter.paid && filter != EventFilter.notBooked;
-    final owes = asksMoney && shown.any((b) => b.remaining > 0);
-    final names = {
-      for (final c in context.read<SessionController>().myClasses)
-        c.classId: c.className,
-    };
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ParentMessagesScreen(
-          children: children,
-          classNames: names,
-          eventTitle: widget.event.title,
-          remainingByChild: {
-            for (final b in shown)
-              if (asksMoney && b.remaining > 0) b.childId: b.remaining,
-          },
-          preferredTemplate:
-              owes ? kPaymentReminderTitle : kEventReminderTitle,
-        ),
-      ),
-    );
-  }
-
   /// «دفعة جديدة»: the payment dialog, limited to what is still owed
   /// (read again, in case someone else took money meanwhile).
   Future<void> _pay(ChildEventBalance balance) async {
@@ -236,11 +191,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: AppStrings.parentMessages,
-            onPressed: _message,
-            icon: const Icon(Icons.chat_outlined),
-          ),
           IconButton(
             tooltip: AppStrings.exportEvent,
             onPressed: _exporting ? null : _export,
