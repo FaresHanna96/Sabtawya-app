@@ -11,6 +11,7 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/motion.dart';
 import '../../data/models/child.dart';
+import '../../data/models/class_health.dart';
 import '../../data/models/profile.dart';
 import '../../data/models/reports.dart';
 import '../../data/models/school_class.dart';
@@ -32,9 +33,12 @@ import '../children/child_form_screen.dart';
 import '../children/child_profile_screen.dart';
 import '../children/child_tile.dart';
 import '../children/contacts_export_screen.dart';
+import '../dashboard/class_health_section.dart';
+import '../excel/import_children_screen.dart';
 import '../servants/servant_assignments_screen.dart' show addServantToClass;
 import 'class_follow_up_strip.dart';
 import 'class_form_screen.dart';
+import 'class_page_actions.dart';
 import 'class_saturday_status.dart';
 import 'class_servants_card.dart';
 import 'patron_avatar.dart';
@@ -71,6 +75,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
 
   ChildFilter _filter = const ChildFilter();
 
+  /// «أخبار الفصل» (the default) instead of the children.
+  bool _about = true;
+
   @override
   void initState() {
     super.initState();
@@ -90,13 +97,15 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
 
   // Five independent reads, side by side.
   Future<_ClassDetail> _load() async {
-    final (overview, servants, children, streaks, week, points) = await (
+    final (overview, servants, children, streaks, week, points, health) =
+        await (
       _classes.overviewById(widget.classId),
       _classes.servantsOfClass(widget.classId),
       _children.byClass(widget.classId, includeInactive: true),
       _loadStreaks(),
       _loadWeek(),
       _loadPoints(),
+      _loadHealth(),
     ).wait;
     if (overview == null) {
       throw AppFailure(AppStrings.noPermission);
@@ -108,7 +117,31 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
       streaks: streaks,
       week: week,
       points: points,
+      health: health,
     );
+  }
+
+  /// This class's health, as in متابعة الفصول: a hint for «أخبار الفصل», null
+  /// on failure.
+  Future<ClassHealth?> _loadHealth() async {
+    try {
+      final yearId = context.read<SessionController>().currentYear?.id;
+      if (yearId == null) return null;
+      const reports = ReportRepository();
+      final (health, scores) = await (
+        reports.classHealth(yearId),
+        reports.classScores(yearId),
+      ).wait;
+      final joined = ClassHealth.joinAttendance(health, {
+        for (final s in scores) s.classId: s.percentage,
+      });
+      for (final h in joined) {
+        if (h.classId == widget.classId) return h;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Each child's game points, to order the champions with equal runs; a
@@ -181,6 +214,15 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ChildProfileScreen(childId: child.id),
+      ),
+    );
+    await _reload();
+  }
+
+  Future<void> _importChildren() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ImportChildrenScreen(initialClassId: widget.classId),
       ),
     );
     await _reload();
@@ -312,6 +354,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                   iconColor: widget.embedded ? Colors.white : null,
                   onSelected: (action) => switch (action) {
                     _ClassAction.edit => _edit(overview.asClass),
+                    _ClassAction.import => _importChildren(),
                     _ClassAction.archive => _toggleArchive(overview),
                     _ClassAction.delete => _delete(overview),
                   },
@@ -320,6 +363,12 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       value: _ClassAction.edit,
                       child: Text(AppStrings.editClass),
                     ),
+                    // The general servant reads the children only.
+                    if (!isGeneralServant)
+                      const PopupMenuItem<_ClassAction>(
+                        value: _ClassAction.import,
+                        child: Text(AppStrings.importChildren),
+                      ),
                     if (isAdmin)
                       PopupMenuItem<_ClassAction>(
                         value: _ClassAction.archive,
@@ -371,66 +420,61 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                               visible, overview.classId, overview.className),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      FadeSlideIn(index: 3, child: _followUp(data)),
+                      const SizedBox(height: 14),
                       FadeSlideIn(
-                        index: 4,
-                        child: _servants(data.servants, overview),
+                        index: 3,
+                        child: ClassSectionSwitch(
+                          about: _about,
+                          children: overview.activeChildren,
+                          onChanged: (about) => setState(() => _about = about),
+                        ),
                       ),
-                      // The first three on a run, «عرض الكل» for the rest.
-                      if (ClassChampionsCard.championsOf(data.streaks.values)
-                          .isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        FadeSlideIn(
-                          index: 5,
-                          child: ClassChampionsCard(
+                      // Says what it does, in words, above the children.
+                      if (!isGeneralServant && !_about) ...[
+                        const SizedBox(height: 10),
+                        AddChildCard(onTap: _addChild),
+                      ],
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+                if (_about)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                    sliver: SliverList.list(
+                      children: [
+                        // How the class is doing, first and in words.
+                        if (data.health != null) ...[
+                          SectionCard(
+                            title: AppStrings.classHealthHow,
+                            icon: Icons.monitor_heart_outlined,
+                            accent:
+                                ClassHealthSection.colorOf(data.health!.level),
+                            child: ClassHealthDetail(
+                              health: data.health!,
+                              inClass: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        _followUp(data),
+                        _servants(data.servants, overview),
+                        // The first three on a run, «عرض الكل» for the rest.
+                        if (ClassChampionsCard.championsOf(data.streaks.values)
+                            .isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          ClassChampionsCard(
                             points: data.points,
                             champions: ClassChampionsCard.championsOf(
                                 data.streaks.values,
                                 points: data.points),
                             onSeeAll: () => _openChampions(overview),
                           ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Text(
-                            AppStrings.childrenTitle,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.navy.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              '${overview.activeChildren}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          if (!isGeneralServant)
-                            TextButton.icon(
-                              onPressed: _addChild,
-                              icon: const Icon(Icons.person_add_alt, size: 18),
-                              label: const Text(AppStrings.addChild),
-                            ),
                         ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                if (!_about)
                 SliverToBoxAdapter(
                   child: ChildFilterBar(
                     filter: _filter,
@@ -443,7 +487,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                     onChanged: (next) => setState(() => _filter = next),
                   ),
                 ),
-                if (visible.isEmpty)
+                if (!_about && visible.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
@@ -458,7 +502,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       ),
                     ),
                   )
-                else
+                else if (!_about)
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                     sliver: SliverList.separated(
@@ -495,37 +539,11 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
   /// the counts, in one card.
   Widget _hero(ClassOverview overview, Widget? menu) {
     final mixed = overview.boysCount > 0 && overview.girlsCount > 0;
+    final noServant = overview.isActive && overview.servantsCount == 0;
+    final isAdmin = context.read<SessionController>().isAdmin;
     const onNavy = Colors.white;
-    final stats = <_HeroStat>[
-      _HeroStat(
-        label: AppStrings.childrenCount,
-        value: overview.activeChildren,
-        icon: Icons.groups_rounded,
-        color: AppColors.oliveLight,
-      ),
-      if (mixed) ...[
-        _HeroStat(
-          label: AppStrings.boys,
-          value: overview.boysCount,
-          icon: Icons.boy_rounded,
-          color: const Color(0xFF8FD0F2),
-        ),
-        _HeroStat(
-          label: AppStrings.girls,
-          value: overview.girlsCount,
-          icon: Icons.girl_rounded,
-          color: const Color(0xFFFFA58F),
-        ),
-      ],
-      _HeroStat(
-        label: AppStrings.servantsCount,
-        value: overview.servantsCount,
-        icon: Icons.volunteer_activism_rounded,
-        color: AppColors.gold,
-      ),
-    ];
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -536,19 +554,14 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
         ),
         child: Stack(
           children: [
-            // Soft rings behind the content, for depth.
+            // A soft ring behind the content, for depth.
             PositionedDirectional(
               top: -40,
               start: -30,
-              child: _Ring(size: 130, alpha: 0.07),
-            ),
-            PositionedDirectional(
-              bottom: -50,
-              end: -20,
-              child: _Ring(size: 150, alpha: 0.06),
+              child: _Ring(size: 120, alpha: 0.07),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -558,66 +571,46 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       Hero(
                         tag: patronHeroTag(overview.classId),
                         child: Container(
-                          padding: const EdgeInsets.all(3),
+                          padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
                                 color: AppColors.gold.withValues(alpha: 0.9),
                                 width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
                           ),
                           child: PatronAvatar(
-                              photoPath: overview.patronPhotoPath, size: 64),
+                              photoPath: overview.patronPhotoPath, size: 50),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (widget.embedded) ...[
+                            if (widget.embedded)
                               Text(
                                 overview.className,
                                 style: const TextStyle(
-                                  fontSize: 20,
+                                  fontSize: 19,
                                   fontWeight: FontWeight.w800,
                                   color: onNavy,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                            ],
-                            Row(
-                              children: [
-                                const Icon(Icons.auto_awesome_rounded,
-                                    size: 13, color: AppColors.gold),
-                                const SizedBox(width: 5),
-                                Text(
-                                  AppStrings.patronSaint,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: onNavy.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
+                            // The patron saint's name on its own.
                             Text(
                               overview.patronName ?? AppStrings.noPatron,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: widget.embedded ? 15 : 19,
-                                fontWeight: FontWeight.w800,
-                                height: 1.25,
+                                fontSize: widget.embedded ? 13 : 15,
+                                fontWeight: widget.embedded
+                                    ? FontWeight.w600
+                                    : FontWeight.w800,
+                                height: 1.3,
                                 color: onNavy.withValues(
-                                    alpha:
-                                        overview.patronName == null ? 0.6 : 1),
+                                    alpha: overview.patronName == null
+                                        ? 0.65
+                                        : 0.92),
                               ),
                             ),
                           ],
@@ -626,37 +619,46 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       if (menu != null) menu,
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  // The counts sit in one frosted strip.
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.14)),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < stats.length; i++) ...[
-                            if (i > 0)
-                              VerticalDivider(
-                                width: 1,
-                                thickness: 1,
-                                indent: 4,
-                                endIndent: 4,
-                                color: Colors.white.withValues(alpha: 0.18),
-                              ),
-                            stats[i],
-                          ],
-                        ],
+                  const SizedBox(height: 12),
+                  // The class in a few words, each one a soft pill.
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _HeroFact(
+                        icon: Icons.groups_rounded,
+                        text: AppStrings.childrenInClass(
+                            overview.activeChildren),
                       ),
-                    ),
+                      if (mixed) ...[
+                        _HeroFact(
+                          icon: Icons.boy_rounded,
+                          text: AppStrings.boysCountText(overview.boysCount),
+                        ),
+                        _HeroFact(
+                          icon: Icons.girl_rounded,
+                          text: AppStrings.girlsCountText(overview.girlsCount),
+                        ),
+                      ],
+                      if (noServant)
+                        _HeroFact(
+                          icon: Icons.person_off_rounded,
+                          text: AppStrings.classHasNoServant,
+                          warning: true,
+                          // The admin can fix it from here.
+                          onTap: isAdmin ? () => _addServant(overview) : null,
+                        )
+                      else
+                        _HeroFact(
+                          icon: Icons.volunteer_activism_rounded,
+                          text: AppStrings.servantsInClass(
+                              overview.servantsCount),
+                        ),
+                    ],
                   ),
                   if (overview.description != null &&
                       overview.description!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
                       overview.description!,
                       style: TextStyle(
@@ -763,23 +765,13 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton.icon(
-          onPressed: _takeAttendance,
-          icon: const Icon(Icons.fact_check_outlined, size: 18),
-          label: const Text(AppStrings.attendanceTitle),
-        ),
+        // The class's Saturdays so far; taking attendance is the «الحضور» tab
+        // (or «سجّل الحضور» on this Saturday's line when it is not done).
+        ClassHistoryCard(onTap: _openHistory),
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(
-              child: _ActionTile(
-                icon: Icons.history,
-                label: AppStrings.actionHistory,
-                onTap: _openHistory,
-              ),
-            ),
             if (canMessage) ...[
-              const SizedBox(width: 10),
               Expanded(
                 child: _ActionTile(
                   icon: Icons.sms_outlined,
@@ -787,8 +779,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                   onTap: onMessage,
                 ),
               ),
+              const SizedBox(width: 10),
             ],
-            const SizedBox(width: 10),
             Expanded(
               // The families' numbers as a contacts file, for this class.
               child: _ActionTile(
@@ -835,7 +827,77 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
   }
 }
 
-enum _ClassAction { edit, archive, delete }
+/// «أخبار الفصل» | «المخدومين · N»: the two halves of a class page, as one
+/// soft pill that slides under the open one.
+@visibleForTesting
+class ClassSectionSwitch extends StatelessWidget {
+  const ClassSectionSwitch({
+    super.key,
+    required this.about,
+    required this.children,
+    required this.onChanged,
+  });
+
+  final bool about;
+  final int children;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    Widget half(String label, bool value) {
+      final on = about == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: InkWell(
+            onTap: on ? null : () => onChanged(value),
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: Duration(milliseconds: still ? 0 : 220),
+              curve: Curves.easeOut,
+              constraints: const BoxConstraints(minHeight: 44),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? AppColors.navy : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                  color: on ? Colors.white : AppColors.muted,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: AppColors.navy.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        children: [
+          // The class's news first: it is what the page opens on.
+          half(AppStrings.aboutClass, true),
+          half(AppStrings.classChildrenCount(children), false),
+        ],
+      ),
+    );
+  }
+}
+
+enum _ClassAction { edit, import, archive, delete }
 
 class _Week {
   const _Week(this.date, this.week);
@@ -852,7 +914,11 @@ class _ClassDetail {
     required this.streaks,
     this.week,
     this.points = const {},
+    this.health,
   });
+
+  /// The class's health score and its parts; null when unknown.
+  final ClassHealth? health;
 
   /// childId -> game points.
   final Map<String, int> points;
@@ -884,48 +950,62 @@ class _Ring extends StatelessWidget {
       );
 }
 
-class _HeroStat extends StatelessWidget {
-  const _HeroStat({
-    required this.label,
-    required this.value,
+/// One fact about the class on the navy header, in words («10 مخدومين»).
+/// [warning] makes it stand out; [onTap] makes it a button.
+class _HeroFact extends StatelessWidget {
+  const _HeroFact({
     required this.icon,
-    required this.color,
+    required this.text,
+    this.warning = false,
+    this.onTap,
   });
 
-  final String label;
-  final int value;
   final IconData icon;
-  final Color color;
+  final String text;
+  final bool warning;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
+    final ink = warning ? AppColors.navyDark : Colors.white;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: warning ? AppColors.gold : Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: warning
+            ? null
+            : Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Numbers count up when the screen opens.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 20, color: color),
-              const SizedBox(width: 6),
-              AnimatedCount(
-                value: value,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
+          Icon(icon, size: 16, color: ink),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: ink,
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: Colors.white70),
-          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.add_circle_rounded, size: 16, color: ink),
+          ],
         ],
+      ),
+    );
+    if (onTap == null) return pill;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: pill,
       ),
     );
   }
@@ -959,10 +1039,11 @@ class _ActionTile extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12.5,
+                  height: 1.25,
                   fontWeight: FontWeight.w700,
                   color: AppColors.navy,
                 ),

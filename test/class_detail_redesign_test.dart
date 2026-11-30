@@ -9,6 +9,7 @@ import 'package:sabtawya/features/badges/champions_entry_screen.dart';
 import 'package:sabtawya/features/badges/class_champions.dart';
 import 'package:sabtawya/features/badges/class_order_screen.dart';
 import 'package:sabtawya/features/children/child_tile.dart';
+import 'package:sabtawya/features/classes/class_detail_screen.dart';
 import 'package:sabtawya/features/classes/class_follow_up_strip.dart';
 import 'package:sabtawya/features/classes/class_saturday_status.dart';
 import 'package:sabtawya/features/classes/class_servants_card.dart';
@@ -151,6 +152,46 @@ void main() {
     });
   });
 
+  group('ClassSectionSwitch', () {
+    testWidgets('names both halves, the children with their count',
+        (tester) async {
+      await tester.pumpWidget(_rtl(ClassSectionSwitch(
+        about: false,
+        children: 12,
+        onChanged: (_) {},
+      )));
+      expect(find.text(AppStrings.classChildrenCount(12)), findsOneWidget);
+      expect(find.text(AppStrings.aboutClass), findsOneWidget);
+    });
+
+    testWidgets('a tap on the other half switches, the open one does nothing',
+        (tester) async {
+      final picked = <bool>[];
+      await tester.pumpWidget(_rtl(ClassSectionSwitch(
+        about: false,
+        children: 12,
+        onChanged: picked.add,
+      )));
+      await tester.tap(find.text(AppStrings.classChildrenCount(12)));
+      await tester.tap(find.text(AppStrings.aboutClass));
+      expect(picked, [true]);
+    });
+
+    testWidgets('large text on a narrow phone still fits', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_rtl(SizedBox(
+        width: 280,
+        child: ClassSectionSwitch(
+          about: true,
+          children: 120,
+          onChanged: (_) {},
+        ),
+      )));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('the attendance bar says what it is', (tester) async {
     await tester.pumpWidget(_rtl(SizedBox(
       width: 360,
@@ -165,7 +206,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(AppStrings.classWeekAttendance('21 نوفمبر')),
         findsOneWidget);
-    expect(find.text('7/10'), findsOneWidget);
+    expect(find.text(AppStrings.presentOutOf(7, 10)), findsOneWidget);
     expect(find.text('70%'), findsOneWidget);
   });
 

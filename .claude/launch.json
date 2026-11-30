@@ -41,6 +41,13 @@
       "runtimeArgs": ["-m", "http.server", "8094", "--directory", "D:\\Projects\\sabtawya\\build\\web_local"],
       "port": 8094,
       "autoPort": false
+    },
+    {
+      "name": "dev-static-2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8096", "--directory", "D:\\Projects\\sabtawya\\build\\web_dev"],
+      "port": 8096,
+      "autoPort": false
     }
   ]
 }

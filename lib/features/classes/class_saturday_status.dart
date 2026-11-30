@@ -5,7 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/motion.dart';
 import '../dashboard/weekly_attendance_chart.dart';
 
-/// "اتسجّل حضور 21 نوفمبر" with who came ("حضر 8 من 10", 80%), or
+/// "اتسجّل حضور سبت 21 نوفمبر" with who came ("حضر 8 من 10", 80%), or
 /// "لم يُسجَّل بعد" with a button to do it.
 class ClassSaturdayStatus extends StatelessWidget {
   const ClassSaturdayStatus({
@@ -59,12 +59,11 @@ class ClassSaturdayStatus extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // "8/10 • 80%": who came out of the class, then the share.
+                // «حضر 8 من 10 · 80%»: who came, in words, then the share.
                 Text(
-                  '$present/$total',
-                  textDirection: TextDirection.ltr,
+                  AppStrings.presentOutOf(present!, total),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.muted,
                   ),

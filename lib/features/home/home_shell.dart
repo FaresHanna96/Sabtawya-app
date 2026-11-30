@@ -31,12 +31,10 @@ import '../../state/session_controller.dart';
 import '../auth/passkey_offer.dart';
 import '../attendance/attendance_screen.dart';
 import '../children/child_form_screen.dart';
-import '../children/children_screen.dart';
 import '../sync/sync_screen.dart';
 import '../classes/classes_screen.dart';
 import '../dashboard/admin_dashboard_screen.dart';
 import '../dashboard/servant_dashboard_screen.dart';
-import '../excel/import_children_screen.dart';
 import '../servant_activities/admin_servant_activities_screen.dart';
 import '../servant_activities/my_activities_screen.dart';
 import '../servant_activities/lesson_prep_screen.dart';
@@ -369,7 +367,7 @@ class _HomeShellState extends State<HomeShell>
   }
 
   /// The attendance tab's place in the bottom bar (the same for every role).
-  static const _attendanceTab = 3;
+  static const _attendanceTab = 2;
 
   void _selectTab(int index) {
     if (index == _index) return;
@@ -434,15 +432,6 @@ class _HomeShellState extends State<HomeShell>
         color: AppColors.gold,
         motion: _TabMotion.swing,
         child: const ClassesScreen(),
-      ),
-      const _Tab(
-        id: HomeTab.children,
-        label: AppStrings.childrenNav,
-        icon: Icons.diversity_3_outlined,
-        selectedIcon: Icons.diversity_3,
-        color: AppColors.sky,
-        motion: _TabMotion.pop,
-        child: ChildrenScreen(),
       ),
       const _Tab(
         id: HomeTab.attendance,
@@ -556,10 +545,9 @@ class _HomeShellState extends State<HomeShell>
         builder: (context) => Scaffold(
               key: _homeKey,
               appBar: AppBar(
-                // The classes tab and the admin's servants tab continue the
-                // header with their own strip, which carries the rounded edge.
-                shape: current.child is ClassesScreen ||
-                        current.child is AdminServantActivitiesScreen
+                // The admin's servants tab continues the header with its own
+                // strip, which carries the rounded edge.
+                shape: current.child is AdminServantActivitiesScreen
                     ? const Border()
                     : null,
                 title: Text(current.label == AppStrings.dashboard
@@ -578,18 +566,6 @@ class _HomeShellState extends State<HomeShell>
                     ),
                   ),
                   const NotificationsBell(),
-                  // A class servant may import into their own class too (the import
-                  // screen offers only their classes; the policies enforce it).
-                  if (_index == 2 && !isGeneralServant)
-                    IconButton(
-                      tooltip: AppStrings.importChildren,
-                      icon: const Icon(Icons.upload_file),
-                      onPressed: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ImportChildrenScreen(),
-                        ),
-                      ),
-                    ),
                   IconButton(
                     tooltip: AppStrings.refresh,
                     icon: const Icon(Icons.refresh),

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دمج الفصول والمخدومين</title>
+<style>
+:root{
+  --navy:#1B3A6B;--navy-dark:#12284A;--navy-light:#3D63A0;--olive:#8A9A2B;--olive-tint:#F1F4DC;--olive-text:#5E6B14;
+  --gold:#E8A93B;--gold-tint:#FDF3DE;--gold-text:#906211;--coral:#E76F51;--coral-tint:#FCE9E3;--coral-text:#B93919;
+  --sky:#4FA3D1;--sky-tint:#E3F1F9;--sky-text:#276E95;--success:#2E7D4F;--success-tint:#E3F3EA;--danger:#B3261E;
+  --muted:#5F6673;--surface:#F7F7FB;--card:#fff;--line:#E6E8F0;--page:#E9ECF3;--ink:#16213a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:"Cairo","Segoe UI","Tahoma",system-ui,sans-serif;line-height:1.55}
+header.top{background:linear-gradient(135deg,var(--navy-dark),var(--navy-light));color:#fff;padding:24px 20px 20px}
+header.top h1{margin:0 0 4px;font-size:24px}
+header.top p{margin:0;opacity:.88;max-width:760px}
+section{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;justify-content:center;padding:30px 16px}
+.notes{flex:1 1 300px;max-width:430px}
+.notes h2{margin:0 0 6px;font-size:20px;color:var(--navy)}
+.notes ul{padding-inline-start:20px;margin:8px 0}.notes li{margin:5px 0}
+.notes .try{margin-top:12px;font-size:13px;background:var(--sky-tint);color:var(--sky-text);padding:8px 12px;border-radius:12px}
+.phone{width:360px;height:740px;background:var(--surface);border-radius:34px;border:9px solid #1d2438;box-shadow:0 18px 50px rgba(10,20,50,.28);overflow:hidden;flex:none;position:relative;display:flex;flex-direction:column}
+.cap{font-size:12px;font-weight:800;text-align:center;color:var(--muted);margin-top:8px}
+/* header */
+.hdr{background:var(--navy);color:#fff;padding:14px 14px 14px;border-radius:0 0 22px 22px;flex:none}
+.hdr .t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;margin-bottom:10px}
+.hdr .t .sp{flex:1}
+.ibtn{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:15px;cursor:pointer}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:8px 12px;color:var(--ink)}
+.search input{border:0;outline:0;flex:1;font:inherit;font-size:14px;background:none}
+.scroll{flex:1;overflow-y:auto;padding:12px 12px 90px}
+/* class strip */
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.cls{flex:none;width:104px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:8px 8px 7px;cursor:pointer;position:relative;transition:transform .15s,border-color .15s,box-shadow .15s}
+.cls:active{transform:scale(.96)}
+.cls .bar{height:5px;border-radius:4px;margin-bottom:7px}
+.cls .n{font-weight:800;font-size:13px;white-space:nowrap}
+.cls .c{font-size:11.5px;color:var(--muted)}
+.cls .hd{display:flex;align-items:center;gap:4px}.cls .hd .n{flex:1}.cls .ring{flex:none}
+.cls.on{border-color:var(--navy);box-shadow:0 4px 14px rgba(27,58,107,.18)}
+.cls.all .n{font-size:14px}
+/* class summary */
+.sum{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px;overflow:hidden;position:relative}
+.sum .stripe{position:absolute;inset:0 0 auto 0;height:5px}
+.sum .row1{display:flex;align-items:center;gap:10px;margin-top:4px}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.sum h3{margin:0;font-size:16px}
+.sum .sub{font-size:12px;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px}
+.p-sky{background:var(--sky-tint);color:var(--sky-text)}.p-coral{background:var(--coral-tint);color:var(--coral-text)}
+.p-olive{background:var(--olive-tint);color:var(--olive-text)}.p-gold{background:var(--gold-tint);color:var(--gold-text)}
+.p-success{background:var(--success-tint);color:var(--success)}
+.acts{display:flex;gap:8px}
+.btn{flex:1;text-align:center;font-weight:800;font-size:13px;border-radius:12px;padding:9px 6px;cursor:pointer}
+.btn.pri{background:var(--success);color:#fff}
+.btn.sec{background:var(--surface);color:var(--navy);border:1px solid var(--line)}
+/* chips */
+.chips{display:flex;gap:6px;overflow-x:auto;margin:2px 0 10px;scrollbar-width:none}
+.chip{flex:none;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.count{font-size:12px;color:var(--muted);margin:0 4px 6px;display:flex}
+.count .sp{flex:1}
+/* children */
+.grp{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;margin:12px 4px 6px;color:var(--navy)}
+.grp i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.grp .sp{flex:1;height:1px;background:var(--line)}
+.kid{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 10px;margin-bottom:7px}
+.kid .av{width:38px;height:38px;font-size:14px}
+.kid .nm{font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px}
+.kid .ls{font-size:11.5px;color:var(--muted)}
+.kid .sp{flex:1}
+.call{width:34px;height:34px;border-radius:50%;background:var(--success-tint);color:var(--success);display:grid;place-items:center;font-size:15px}
+.flag{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;line-height:1.6}
+/* fab + bottom */
+.fab{position:absolute;bottom:84px;left:14px;background:var(--navy);color:#fff;font-weight:800;font-size:14px;border-radius:18px;padding:12px 16px;box-shadow:0 8px 20px rgba(27,58,107,.35);cursor:pointer}
+.nav{position:absolute;bottom:8px;left:8px;right:8px;background:#fff;border-radius:24px;border:1px solid var(--line);box-shadow:0 6px 18px rgba(27,58,107,.14);display:flex;padding:6px 4px}
+.nav div{flex:1;text-align:center;font-size:10.5px;color:var(--muted);font-weight:700}
+.nav div b{display:block;font-size:18px;line-height:1.5;margin:0 10px 1px;border-radius:14px}
+.nav .on{color:var(--gold-text)}
+.nav .on b{background:var(--gold-tint)}
+.empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:0 0 10px;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.cc:hover{box-shadow:0 6px 18px rgba(27,58,107,.12)}.cc:active{transform:scale(.97)}
+.cc .band{height:46px;position:relative}
+.cc .band .av{position:absolute;bottom:-18px;right:10px;width:40px;height:40px;border:3px solid #fff;font-size:15px}
+.cc .band svg{position:absolute;top:8px;left:8px;background:#fff;border-radius:50%}
+.cc .in{padding:22px 10px 0}
+.cc .n{font-weight:800;font-size:14.5px}
+.cc .s{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc .pills{margin:7px 0 0;gap:4px}.cc .pill{font-size:10.5px;padding:2px 7px}
+.overview{display:flex;gap:6px;margin:0 2px 10px;font-size:12.5px;color:var(--muted);font-weight:700}
+.back{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:20px;cursor:pointer}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;margin:2px 0 10px}
+.seg div{flex:1;text-align:center;font-weight:800;font-size:13px;padding:6px 0;border-radius:999px;cursor:pointer;color:var(--muted)}
+.seg .on{background:var(--navy);color:#fff}
+.hbar{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:7px 0}
+.hbar span:first-child{width:88px}.hbar .tr{flex:1;height:8px;background:var(--line);border-radius:6px;overflow:hidden}.hbar .tr i{display:block;height:100%;border-radius:6px}
+.srv{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:700}.srv:last-child{border:0}
+.srv .av{width:30px;height:30px;font-size:12px;background:var(--navy-light)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>دمج «الفصول» و«المخدومين» في تاب واحد</h1>
+  <p>الفصل هو الأساس والمخدومين جواه. نموذج محلي للتجربة بس، مش في التطبيق. الشريط اللي تحت بقى ٥ تابات بدل ٦. البيانات كلها وهمية.</p>
+</header>
+
+<section>
+  <div class="notes">
+    <h2>للأمين والخادم العام: «الفصول» هي الأساس</h2>
+    <ul>
+      <li>التاب بيفتح على <b>الفصول</b>: كارت لكل فصل بلونه وشفيعه وخدامه ودايرة صحته، وعدد مخدوميه واللي غايبين.</li>
+      <li>اضغط على فصل تدخل <b>صفحة الفصل</b>، وجواها <b>المخدومين</b> بالفلاتر (غايب، عيد ميلاده، بيانات ناقصة).</li>
+      <li>جوه الفصل «عن الفصل»: الصحة والخدام والمتابعة (اللي في صفحة الفصل النهارده).</li>
+      <li><b>البحث فوق</b> بيدوّر على أي مخدوم في كل الفصول من غير ما تدخل فصل.</li>
+      <li>زرار «+»: برّه «فصل جديد» (للأمين)، وجوه الفصل «مخدوم جديد».</li>
+      <li>تاب «المخدومين» وتاب «صحة الفصول» اتشالوا.</li>
+    </ul>
+    <div class="try">جرّب: اضغط على فصل، ارجع بالسهم، أو اكتب اسم في البحث.</div>
+  </div>
+  <div>
+    <div class="phone" id="admin"></div>
+    <div class="cap">أمين الخدمة</div>
+  </div>
+</section>
+
+<section>
+  <div class="notes">
+    <h2>لخادم الفصل: «فصلي»</h2>
+    <ul>
+      <li>بيفتح <b>على صفحة فصله</b> على طول، من غير قائمة فصول.</li>
+      <li>لو عنده أكتر من فصل يشوف كروت فصوله بس الأول.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="phone" id="servant"></div>
+    <div class="cap">خادم فصل واحد</div>
+  </div>
+</section>
+
+<script>
+const CLASSES=[
+  {id:'g3b',name:'تالتة ولاد',saint:'مارمرقس',color:'#4FA3D1',health:86,servants:'مينا، بيتر',last:'السبت ٢٨/١١'},
+  {id:'g3g',name:'تالتة بنات',saint:'العدرا',color:'#E76F51',health:74,servants:'مريم، ماريان',last:'السبت ٢٨/١١'},
+  {id:'g4b',name:'رابعة ولاد',saint:'مارجرجس',color:'#8A9A2B',health:62,servants:'كيرلس',last:'السبت ٢١/١١'},
+  {id:'g4g',name:'رابعة بنات',saint:'القديسة دميانة',color:'#E8A93B',health:91,servants:'سارة، نردين',last:'السبت ٢٨/١١'},
+  {id:'g5b',name:'خامسة ولاد',saint:'الأنبا أنطونيوس',color:'#3D63A0',health:58,servants:'أندرو',last:'السبت ٢٨/١١'},
+  {id:'g5g',name:'خامسة بنات',saint:'القديسة مارينا',color:'#C2477A',health:80,servants:'مونيكا',last:'السبت ٢٨/١١'},
+];
+const B=['يوسف','مارك','بيشوي','ديفيد','جورج','أنطون','فادي','كيرلس','مايكل','رامي'];
+const G=['مريم','كارين','ماريا','جوليا','ساندرا','مارينا','فيرينا','دميانة','نانسي','ريتا'];
+const FAM=['سمير','عادل','ماهر','نبيل','رأفت','هاني','وجيه','عماد'];
+const KIDS=[];
+CLASSES.forEach((c,ci)=>{
+  const pool=c.id.endsWith('b')?B:G;
+  for(let i=0;i<6;i++){
+    const n=pool[(i*3+ci)%pool.length]+' '+FAM[(i+ci*2)%FAM.length];
+    const k=(i*7+ci*3)%10;
+    KIDS.push({name:n,cls:c.id,absent:k<2?k+2:0,bday:k===4,missing:k===6,last:k<2?'آخر حضور من '+(k+2)+' أسابيع':'آخر حضور السبت اللي فات'});
+  }
+});
+KIDS.sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+const FILTERS=[['all','الكل'],['absent','غايب ٢+'],['bday','عيد ميلاده الشهر ده'],['missing','بيانات ناقصة']];
+const ring=(v,color,size=26)=>{const r=size/2-3,c=2*Math.PI*r;return `<svg width="${size}" height="${size}" class="ring" aria-label="صحة ${v}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#E6E8F0" stroke-width="3.5"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>`};
+const hcol=v=>v>=80?'#2E7D4F':v>=65?'#E8A93B':'#E76F51';
+const byId=id=>CLASSES.find(c=>c.id===id);
+
+function kidRow(k){const c=byId(k.cls);
+  return `<div class="kid"><div class="av" style="background:${c.color}">${k.name[0]}</div><div><div class="nm">${k.name}${k.bday?'<span class="flag p-gold">🎂</span>':''}${k.missing?'<span class="flag p-sky">ناقص</span>':''}</div><div class="ls" style="${k.absent?'color:var(--coral-text);font-weight:700':''}">${k.last}</div></div><span class="sp"></span><span class="call">📞</span></div>`}
+const initial=c=>c.saint.split(' ').pop()[0];
+function phone(el,opts){
+  const mine=opts.only?[byId(opts.only)]:CLASSES;
+  const st={cls:mine.length===1?mine[0].id:null,q:'',f:'all',seg:'kids'};
+  function render(){
+    const sel=st.cls?byId(st.cls):null;
+    const canBack=sel&&mine.length>1;
+    const label=opts.only?'فصلي':'الفصول';
+    let html=`<div class="hdr"><div class="t">${canBack?'<span class="back" data-back>›</span>':''}${sel?sel.name:label}<span class="sp"></span>${sel?'<span class="ibtn" title="رسالة للأهالي، تعديل الفصل">⋮</span>':''}</div>
+      <div class="search">🔍<input placeholder="${sel?'دوّر في '+sel.name+'…':'دوّر على مخدوم في كل الفصول…'}" value="${st.q}"></div></div><div class="scroll">`;
+    if(!sel){
+      if(st.q){
+        const kids=KIDS.filter(k=>k.name.includes(st.q));
+        html+=`<div class="count"><span>${kids.length} نتيجة في كل الفصول</span></div>`;
+        if(!kids.length) html+=`<div class="empty">مفيش نتايج</div>`;
+        CLASSES.forEach(c=>{const l=kids.filter(k=>k.cls===c.id);if(!l.length)return;
+          html+=`<div class="grp"><i style="background:${c.color}"></i>${c.name} · ${l.length}<span class="sp"></span></div>`+l.map(kidRow).join('')});
+      }else{
+        const abs=KIDS.filter(k=>k.absent).length;
+        html+=`<div class="overview"><span>${CLASSES.length} فصول</span>·<span>${KIDS.length} مخدوم</span>·<span style="color:var(--coral-text)">${abs} محتاجين افتقاد</span></div><div class="grid">`;
+        mine.forEach(c=>{const ks=KIDS.filter(k=>k.cls===c.id),a=ks.filter(k=>k.absent).length;
+          html+=`<div class="cc" data-c="${c.id}"><div class="band" style="background:linear-gradient(135deg,${c.color},${c.color}cc)">${ring(c.health,hcol(c.health),30).replace('class="ring"','')}<div class="av" style="background:${c.color}">${initial(c)}</div></div>
+            <div class="in"><div class="n">${c.name}</div><div class="s">${c.saint} · ${c.servants}</div>
+            <div class="pills"><span class="pill p-sky">${ks.length} مخدوم</span>${a?`<span class="pill p-coral">${a} غايب</span>`:'<span class="pill p-success">✓ كله تمام</span>'}</div></div></div>`});
+        html+=`</div>`;
+      }
+    }else{
+      const ks=KIDS.filter(k=>k.cls===sel.id),abs=ks.filter(k=>k.absent).length;
+      html+=`<div class="sum"><div class="stripe" style="background:${sel.color}"></div>
+        <div class="row1"><div class="av" style="background:${sel.color}">${initial(sel)}</div>
+        <div style="flex:1"><h3>${sel.name}</h3><div class="sub">شفيعه ${sel.saint} · ${sel.servants}</div></div>
+        <div style="text-align:center">${ring(sel.health,hcol(sel.health),40).replace('class="ring"','')}<div class="sub" style="font-size:10.5px">صحة ${sel.health}</div></div></div>
+        <div class="pills"><span class="pill p-sky">${ks.length} مخدوم</span><span class="pill p-olive">آخر حضور ${sel.last.replace('السبت ','')}</span>${abs?`<span class="pill p-coral">${abs} محتاجين افتقاد</span>`:''}</div>
+        <div class="acts"><div class="btn pri">✓ سجّل حضور السبت</div></div></div>
+        <div class="seg"><div class="${st.seg==='kids'?'on':''}" data-s="kids">المخدومين · ${ks.length}</div><div class="${st.seg==='about'?'on':''}" data-s="about">عن الفصل</div></div>`;
+      if(st.seg==='kids'){
+        let kids=ks; if(st.q) kids=kids.filter(k=>k.name.includes(st.q)); if(st.f!=='all') kids=kids.filter(k=>k[st.f]);
+        html+=`<div class="chips">${FILTERS.map(([k,l])=>`<span class="chip ${st.f===k?'on':''}" data-f="${k}">${l}</span>`).join('')}</div>
+          <div class="count"><span>${kids.length} من ${ks.length}</span><span class="sp"></span><span>أ-ي</span></div>`;
+        html+=kids.length?kids.map(kidRow).join(''):`<div class="empty">مفيش نتايج</div>`;
+      }else{
+        const parts=[['حضور الأطفال',sel.health+6],['تسجيل الحضور',100],['التحضير',sel.health-8],['الافتقاد',sel.health-15]];
+        html+=`<div class="sum"><h3 style="font-size:14px;margin-bottom:4px">صحة الفصل ${sel.health}/100</h3>${parts.map(([n,v])=>{v=Math.max(10,Math.min(100,v));return `<div class="hbar"><span>${n}</span><span class="tr"><i style="width:${v}%;background:${hcol(v)}"></i></span><b>${v}</b></div>`}).join('')}</div>
+          <div class="sum"><h3 style="font-size:14px;margin-bottom:4px">الخدام</h3>${sel.servants.split('، ').map(n=>`<div class="srv"><div class="av">${n[0]}</div>${n}<span class="sp"></span><span class="call">📞</span></div>`).join('')}</div>
+          <div class="sum"><h3 style="font-size:14px;margin-bottom:4px">المتابعة</h3><div class="sub">${abs?abs+' غايبين سبتين أو أكتر. افتح «متابعة الغياب».':'مفيش حد محتاج افتقاد دلوقتي.'}</div></div>`;
+      }
+    }
+    const fab=sel?'＋ مخدوم':(opts.only?'':'＋ فصل');
+    html+=`</div>${fab?`<div class="fab">${fab}</div>`:''}
+      <div class="nav"><div><b>⌂</b>الرئيسية</div><div class="on"><b>🎓</b>${label}</div><div><b>✓</b>الحضور</div><div><b>👥</b>${opts.only?'تحضيراتي':'متابعة الخدام'}</div><div><b>▦</b>المزيد</div></div>`;
+    el.innerHTML=html;
+    const inp=el.querySelector('input');
+    inp.addEventListener('input',e=>{st.q=e.target.value.trim();const pos=e.target.selectionStart;render();const n=el.querySelector('input');n.focus();n.setSelectionRange(pos,pos)});
+    el.querySelectorAll('.cc').forEach(x=>x.onclick=()=>{st.cls=x.dataset.c;st.q='';st.f='all';st.seg='kids';render();el.querySelector('.scroll').scrollTop=0});
+    el.querySelectorAll('[data-back]').forEach(x=>x.onclick=()=>{st.cls=null;st.q='';render()});
+    el.querySelectorAll('.chip').forEach(x=>x.onclick=()=>{st.f=x.dataset.f;render()});
+    el.querySelectorAll('[data-s]').forEach(x=>x.onclick=()=>{st.seg=x.dataset.s;render()});
+  }
+  render();
+}
+phone(document.getElementById('admin'),{});
+phone(document.getElementById('servant'),{only:'g4g'});
+</script>
+</body>
+</html>

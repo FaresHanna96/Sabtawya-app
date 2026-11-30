@@ -7,7 +7,7 @@ import '../../core/utils/haptics.dart';
 import 'more_entries.dart';
 
 /// The bottom bar's tabs, as far as their shortcuts care.
-enum HomeTab { home, classes, children, attendance, activities, more }
+enum HomeTab { home, classes, attendance, activities, more }
 
 /// One line of a tab's shortcut sheet.
 class QuickAction {
@@ -71,12 +71,12 @@ List<QuickAction> quickActionsFor(HomeTab tab, MoreRole role) {
       ];
   return switch (tab) {
     HomeTab.home => const [_search, _notifications],
-    HomeTab.classes => [_search, ...pages(['committed'])],
-    HomeTab.children => [
+    // The children live inside the classes, so their shortcuts are here.
+    HomeTab.classes => [
         _search,
         // The general servant reads the children but does not add them.
         if (role != MoreRole.generalServant) _addChild,
-        ...pages(['birthdays', 'missingInfo']),
+        ...pages(['committed', 'birthdays', 'missingInfo']),
       ],
     HomeTab.attendance => pages(['attendanceHistory', 'absence']),
     HomeTab.activities => pages(['preps']),

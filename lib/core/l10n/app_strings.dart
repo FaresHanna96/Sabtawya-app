@@ -40,7 +40,7 @@ class AppStrings {
   static const noData = 'مفيش بيانات';
   static const all = 'الكل';
   static const badgeFilter = 'وسام';
-  static const quickAbsent = 'غايب';
+  static const quickAbsent = 'محتاج افتقاد';
   static const quickBirthdayMonth = 'عيد ميلاده الشهر ده';
   static const quickMissingInfo = 'بيانات ناقصة';
   static const allBadges = 'كل الأوسمة';
@@ -155,9 +155,34 @@ class AppStrings {
   static const lastAttendance = 'آخر سبت للحضور';
   static String classRecordedOn(String day) => 'اتسجّل حضور $day';
   static String classNotRecordedOn(String day) => 'لسه ما اتسجّلش حضور $day';
-  static String classWeekAttendance(String day) => 'حضور سبت $day';
+  static String classWeekAttendance(String day) => 'اتسجّل حضور سبت $day';
+  static String presentOutOf(int present, int total) =>
+      'حضر $present من $total';
   static const recordNow = 'سجّل الحضور';
   static const classNeedsServant = 'محتاج خادم';
+  static const allChildren = 'كل المخدومين';
+  static const allChildrenHint = 'كل الفصول، بالفلاتر والبحث';
+  static String needFollowUpCount(int n) => '$n محتاجين افتقاد';
+  static const notRecordedShort = 'ما اتسجلش';
+  static String recordSaturday(String day) => 'سجّل حضور $day';
+  static String absentCount(int n) => '$n غايب';
+  static const allGood = '✓ تمام';
+  static const aboutClass = 'أخبار الفصل';
+  static const classHealthHow = 'الفصل ماشي إزاي؟';
+  static const addNewChild = 'ضيف مخدوم جديد للفصل';
+  static const classAttendanceHistory = 'حضور الفصل كل سبت';
+  static const classAttendanceHistoryHint = 'شوف مين حضر كل سبت من أول السنة';
+  static const addNewChildHint = 'اسمه وتاريخ ميلاده ورقم أهله';
+
+  /// "3 مخدومين" for 3 to 10, "15 مخدوم" otherwise, as said in Egyptian.
+  static String _count(int n, String few, String many) =>
+      '$n ${n >= 3 && n <= 10 ? few : many}';
+  static String childrenInClass(int n) => _count(n, 'مخدومين', 'مخدوم');
+  static String servantsInClass(int n) =>
+      n == 1 ? 'خادم واحد' : n == 2 ? 'خادمين' : _count(n, 'خدام', 'خادم');
+  static String boysCountText(int n) => _count(n, 'ولاد', 'ولد');
+  static String girlsCountText(int n) => _count(n, 'بنات', 'بنت');
+  static String classChildrenCount(int n) => 'المخدومين · $n';
   static const healthShort = 'صحة الفصل';
   static String healthChipTooltip(int score) =>
       'صحة الفصل $score من 100: من حضور الأطفال وتسجيل الحضور والتحضير والافتقاد';
@@ -237,7 +262,7 @@ class AppStrings {
   static const noPatron = 'لسه ما اتحدّدش شفيع';
   static const childrenCount = 'عدد المخدومين';
   static const servantsCount = 'عدد الخدام';
-  static const assignedServants = 'الخدام المعينون';
+  static const assignedServants = 'خدام الفصل';
   static const servantIsMe = 'أنت';
   static const servantInactive = 'غير مفعّل';
   static const selectClass = 'اختر الفصل';
@@ -322,9 +347,8 @@ class AppStrings {
   static String prepDoneOf(int n, int total) => '$n من $total';
   static const cameLastSaturday = 'حضر السبت اللي فات';
   static const neverCame = 'لسه ما حضرش';
-  static const actionHistory = 'السجل';
-  static const actionMessage = 'رسالة';
-  static const actionContacts = 'جهات الاتصال';
+  static const actionMessage = 'رسالة للأهالي';
+  static const actionContacts = 'أرقام الأهالي';
   static const servantNameRequired = 'اسم الخادم مطلوب';
 
   // ------------------------------------------------------------- assignments
@@ -838,9 +862,9 @@ class AppStrings {
   static const tourMoreTitle = 'التقارير والتقويم';
   static const tourMoreBody =
       'في «المزيد»: التقارير، سجل الحضور، التقويم والمسابقات. وفيه بحث يوصلك لأي حاجة بسرعة.';
-  static const tourClassesTitle = 'صحة كل فصل';
+  static const tourClassesTitle = 'الفصول ومخدومينها';
   static const tourClassesBody =
-      'تاب الفصول بيوريك كل فصل: ماشيين كويس ولا محتاجين دعم، حضور السبت، التحضير، ولو الفصل محتاج خادم.';
+      'تاب الفصول فيه كل فصل وحالته، واضغط على الفصل تلاقي مخدومينه جوّاه. و«كل المخدومين» فوق بيجمعهم كلهم.';
   static const backToAttendance = 'ارجع احفظ';
   static const noSearchMatch = 'مفيش مخدوم بالبحث ده';
   static const backToTop = 'إلى أعلى';
@@ -1529,10 +1553,10 @@ class AppStrings {
       'كل الفصول ماشية كويس السنة دي. ربنا يبارك تعبكم!';
   static const healthServants = 'الخدام';
   static const healthChildren = 'الأطفال النشطين';
-  static const healthTaken = 'الحضور المسجّل';
+  static const healthTaken = 'سبوت اتسجّل حضورها';
   static const healthPresent = 'نسبة الحضور';
-  static const healthPrep = 'التحضير المرفوع';
-  static const healthFollowUp = 'الغائبين اللي اتعمل لهم افتقاد';
+  static const healthPrep = 'التحضيرات اللي اتبعتت';
+  static const healthFollowUp = 'الغايبين اللي اتسأل عليهم';
   static String outOf(int a, int b) => '$a من $b';
   static const healthGood = 'ماشيين كويس';
   static const healthToFollow = 'محتاجين متابعة';

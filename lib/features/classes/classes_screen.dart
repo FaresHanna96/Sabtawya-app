@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +8,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/class_colors.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
-import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/skeleton.dart';
@@ -19,19 +20,20 @@ import '../../data/repositories/report_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
+import '../children/children_screen.dart';
 import '../dashboard/class_health_section.dart';
 import 'class_detail_screen.dart';
-import 'class_saturday_status.dart';
-import 'class_health_tab.dart';
 import 'class_form_screen.dart';
 import 'patron_avatar.dart';
 
 export '../../core/theme/class_colors.dart' show classColourIndex;
 export 'class_saturday_status.dart' show ClassSaturdayStatus;
 
-/// The class list (active classes). An admin sees every class; a servant
-/// sees only the classes assigned to them, which the policies enforce. A
-/// servant with a single class sees that class's page here instead of a list.
+/// The «الفصول» tab: the classes as cards, and the children inside each
+/// class's page («كل المخدومين» on top lists them all). An admin sees every
+/// class; a servant sees only the classes assigned to them, which the
+/// policies enforce. A servant with a single class sees that class's page
+/// here instead of the cards.
 class ClassesScreen extends StatefulWidget {
   const ClassesScreen({super.key, this.showAppBar = false});
 
@@ -49,26 +51,12 @@ class ClassesScreen extends StatefulWidget {
   State<ClassesScreen> createState() => _ClassesScreenState();
 }
 
-class _ClassesScreenState extends State<ClassesScreen>
-    with SingleTickerProviderStateMixin {
+class _ClassesScreenState extends State<ClassesScreen> {
   static const _repository = ClassRepository();
 
   static const _reports = ReportRepository();
 
   final _sectionKey = GlobalKey<AsyncSectionState<_ClassesData>>();
-
-  /// The list, and متابعة الفصول (moved here from the home page).
-  late final TabController _tabs = TabController(length: 2, vsync: this)
-    ..addListener(() {
-      // The add button belongs to the list only.
-      if (!_tabs.indexIsChanging && mounted) setState(() {});
-    });
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
 
   /// The classes, then for each what its card says beyond the counts: this
   /// Saturday's attendance, the health score, and (the admin) whether a prep
@@ -143,15 +131,14 @@ class _ClassesScreenState extends State<ClassesScreen>
     if (mounted) await context.read<SessionController>().refreshClasses();
   }
 
-  /// Reloads on the way back only when something was saved meanwhile (every
-  /// save marks the data changed), so just looking at a class costs nothing.
-  Future<void> _open(ClassOverview overview) async {
+  /// Opens [screen], and reloads on the way back only when something was
+  /// saved meanwhile (every save marks the data changed), so just looking
+  /// costs nothing.
+  Future<void> _push(Widget screen) async {
     final session = context.read<SessionController>();
     final before = session.dataVersion;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ClassDetailScreen(classId: overview.classId),
-      ),
+      MaterialPageRoute<void>(builder: (_) => screen),
     );
     if (mounted && session.dataVersion != before) await _reload();
   }
@@ -167,48 +154,13 @@ class _ClassesScreenState extends State<ClassesScreen>
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     final isAdmin = session.isAdmin;
-    final isGeneralServant = session.isGeneralServant;
-    final everyClass = isAdmin || isGeneralServant;
-
-    final tabBar = pillTabs(
-      controller: _tabs,
-      onDark: true,
-      tabs: [
-        Tab(
-          text: everyClass ? AppStrings.classesTitle : AppStrings.myClasses,
-        ),
-        Tab(
-          text: everyClass
-              ? AppStrings.classHealthTitle
-              : AppStrings.myClassHealthTitle,
-        ),
-      ],
-    );
+    final everyClass = isAdmin || session.isGeneralServant;
 
     // A servant with one class gets that class itself: a list holding one
-    // card would only be a tap in the way.
+    // card would only be a tap in the way. Its children are on that page.
     final onlyClass = ClassesScreen.onlyClass(
       everyClass: everyClass,
       mine: session.myClasses,
-    );
-
-    final list = _buildList(isAdmin, isGeneralServant);
-
-    // Each page keeps its state (and its loaded data) while the other shows.
-    final pages = TabBarView(
-      controller: _tabs,
-      children: [
-        _KeepAlive(
-          child: onlyClass == null
-              ? list
-              : ClassDetailScreen(
-                  key: ValueKey(onlyClass.classId),
-                  classId: onlyClass.classId,
-                  embedded: true,
-                ),
-        ),
-        const _KeepAlive(child: ClassHealthTab()),
-      ],
     );
 
     return Scaffold(
@@ -216,26 +168,18 @@ class _ClassesScreenState extends State<ClassesScreen>
           ? AppBar(
               title: Text(
                   everyClass ? AppStrings.classesTitle : AppStrings.myClasses),
-              bottom: tabBar,
             )
           : null,
       body: SafeArea(
-        child: widget.showAppBar
-            ? pages
-            : Column(
-                children: [
-                  // The header's lower part: it carries the rounded edge.
-                  Material(
-                    color: Theme.of(context).appBarTheme.backgroundColor ??
-                        Theme.of(context).colorScheme.primary,
-                    borderRadius: AppTheme.headerRadius,
-                    child: tabBar,
-                  ),
-                  Expanded(child: pages),
-                ],
-              ),
+        child: onlyClass != null
+            ? ClassDetailScreen(
+                key: ValueKey(onlyClass.classId),
+                classId: onlyClass.classId,
+                embedded: true,
+              )
+            : _buildGrid(isAdmin: isAdmin, everyClass: everyClass),
       ),
-      floatingActionButton: isAdmin && _tabs.index == 0
+      floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
               heroTag: null,
               onPressed: _add,
@@ -246,7 +190,7 @@ class _ClassesScreenState extends State<ClassesScreen>
     );
   }
 
-  Widget _buildList(bool isAdmin, bool isGeneralServant) {
+  Widget _buildGrid({required bool isAdmin, required bool everyClass}) {
     return AsyncSection<_ClassesData>(
       loading: const SkeletonList(),
       key: _sectionKey,
@@ -259,12 +203,10 @@ class _ClassesScreenState extends State<ClassesScreen>
               const SizedBox(height: 40),
               EmptyState(
                 icon: Icons.class_outlined,
-                title: (isAdmin || isGeneralServant)
+                title: everyClass
                     ? AppStrings.noClasses
                     : AppStrings.noClassesAssigned,
-                body: (isAdmin || isGeneralServant)
-                    ? null
-                    : AppStrings.noClassesAssignedBody,
+                body: everyClass ? null : AppStrings.noClassesAssignedBody,
                 action: isAdmin
                     ? FilledButton.icon(
                         onPressed: _add,
@@ -277,52 +219,76 @@ class _ClassesScreenState extends State<ClassesScreen>
           );
         }
 
-        return ListView.separated(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, isAdmin ? 96 : 24),
-          itemCount: classes.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) => FadeSlideIn(
-            index: index,
-            child: ClassCard(
-              overview: classes[index],
-              accent: classAccent(classes[index].classId),
+        ClassCard card(ClassOverview c) => ClassCard(
+              overview: c,
+              accent: classAccent(c.classId),
               saturday: data.saturday,
-              facts:
-                  data.facts[classes[index].classId] ?? const ClassCardFacts(),
-              onRecord: () => _record(classes[index].classId, data.saturday),
-              onTap: () => _open(classes[index]),
-            ),
-          ),
+              facts: data.facts[c.classId] ?? const ClassCardFacts(),
+              onRecord: () => _record(c.classId, data.saturday),
+              onTap: () => _push(ClassDetailScreen(classId: c.classId)),
+            );
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // Two cards side by side on a phone, more on a wide screen.
+            final columns = constraints.maxWidth >= 900
+                ? 4
+                : constraints.maxWidth >= 600
+                    ? 3
+                    : 2;
+            final rows = <List<ClassOverview>>[
+              for (var i = 0; i < classes.length; i += columns)
+                classes.sublist(i, math.min(i + columns, classes.length)),
+            ];
+            return RefreshIndicator(
+              onRefresh: _reload,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(16, 12, 16, isAdmin ? 96 : 24),
+                children: [
+                  FadeSlideIn(
+                    child: AllChildrenRow(
+                      children: classes
+                          .where((c) => c.isActive)
+                          .fold(0, (sum, c) => sum + c.activeChildren),
+                      absent: data.facts.values
+                          .fold(0, (sum, f) => sum + (f.absent ?? 0)),
+                      onTap: () =>
+                          _push(const ChildrenScreen(showAppBar: true)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final (r, row) in rows.indexed) ...[
+                    if (r > 0) const SizedBox(height: 10),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < columns; i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(
+                              child: i < row.length
+                                  ? FadeSlideIn(
+                                      index: r * columns + i + 1,
+                                      child: card(row[i]),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         );
       },
     );
   }
 }
 
-/// Keeps a sub-tab's page alive while the other one is on screen.
-class _KeepAlive extends StatefulWidget {
-  const _KeepAlive({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_KeepAlive> createState() => _KeepAliveState();
-}
-
-class _KeepAliveState extends State<_KeepAlive>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
-  }
-}
-
-/// The list, the Saturday the cards are about, and what each card says
-/// beyond the counts (class id -> facts).
 class _ClassesData {
   const _ClassesData({
     required this.classes,
@@ -338,7 +304,13 @@ class _ClassesData {
 /// What one class card shows beyond the class's own counts. Every part may
 /// be unknown (null): its line is then left off the card.
 class ClassCardFacts {
-  const ClassCardFacts({this.week, this.score, this.level, this.prepSent});
+  const ClassCardFacts({
+    this.week,
+    this.score,
+    this.level,
+    this.prepSent,
+    this.absent,
+  });
 
   /// This Saturday's session; null when the class did not meet then.
   final ClassWeek? week;
@@ -350,6 +322,9 @@ class ClassCardFacts {
   /// A lesson prep was sent for this Saturday; null when not known (not the
   /// admin, a day with no lesson, or the class did not meet).
   final bool? prepSent;
+
+  /// Children absent two Saturdays or more in a row; null when not known.
+  final int? absent;
 }
 
 /// Puts the loaded parts together per class. [prepClasses] null means the
@@ -370,6 +345,7 @@ Map<String, ClassCardFacts> classCardFacts({
         week: weeks[id],
         score: byHealth[id]?.score,
         level: byHealth[id]?.level,
+        absent: byHealth[id]?.absent2plus,
         prepSent: prepClasses == null || noLesson || weeks[id] == null
             ? null
             : prepClasses.contains(id),
@@ -377,8 +353,81 @@ Map<String, ClassCardFacts> classCardFacts({
   };
 }
 
-/// One class: who it is, how many children and servants, its health, and
-/// how this Saturday went (attendance taken, who came, prep sent).
+/// «كل المخدومين»: every child of every class, with their filters, one tap
+/// away from the classes.
+@visibleForTesting
+class AllChildrenRow extends StatelessWidget {
+  const AllChildrenRow({
+    super.key,
+    required this.children,
+    required this.absent,
+    required this.onTap,
+  });
+
+  final int children;
+
+  /// Absent two Saturdays or more, over every class.
+  final int absent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.skyTint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.diversity_3_rounded,
+                    color: AppColors.skyText),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${AppStrings.allChildren} · $children',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      absent > 0
+                          ? AppStrings.needFollowUpCount(absent)
+                          : AppStrings.allChildrenHint,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight:
+                            absent > 0 ? FontWeight.w700 : FontWeight.w400,
+                        color:
+                            absent > 0 ? AppColors.coralText : AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(AppIcons.forward, color: AppColors.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One class in the grid: its colour, patron, name and health, then only
+/// what needs a look (no servant, this Saturday not recorded, absences).
 @visibleForTesting
 class ClassCard extends StatelessWidget {
   const ClassCard({
@@ -401,144 +450,137 @@ class ClassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final week = facts.week;
-    // Boys and girls only say something in a mixed class.
-    final mixed = overview.boysCount > 0 && overview.girlsCount > 0;
-    final noServant = overview.isActive && overview.servantsCount == 0;
+    final active = overview.isActive;
+    final noServant = active && overview.servantsCount == 0;
+    final notRecorded = active && week != null && !week.recorded;
+    final absent = facts.absent;
     return Card(
       clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 5,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [accent, accent.withValues(alpha: 0.4)],
-                ),
+            // The colour band, with the patron sitting on its edge.
+            SizedBox(
+              height: 64,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    bottom: 20,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: AlignmentDirectional.topStart,
+                          end: AlignmentDirectional.bottomEnd,
+                          colors: [accent, accent.withValues(alpha: 0.7)],
+                        ),
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    start: 10,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        // Flies into the class page when the card is opened.
+                        child: Hero(
+                          tag: patronHeroTag(overview.classId),
+                          child: PatronAvatar(
+                              photoPath: overview.patronPhotoPath, size: 40),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (active && facts.score != null && facts.level != null)
+                    PositionedDirectional(
+                      end: 8,
+                      top: 7,
+                      child: HealthRing(
+                        score: facts.score!,
+                        level: facts.level!,
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      // Flies into the class page when the card is opened.
-                      Hero(
-                        tag: patronHeroTag(overview.classId),
-                        child: PatronAvatar(
-                            photoPath: overview.patronPhotoPath, size: 42),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              overview.className,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            if (overview.patronName != null)
-                              Text(
-                                overview.patronName!,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.maroon,
-                                ),
-                              ),
-                            // Under the name, where the words have room.
-                            if (overview.isActive &&
-                                facts.score != null &&
-                                facts.level != null) ...[
-                              const SizedBox(height: 6),
-                              HealthScoreChip(
-                                score: facts.score!,
-                                level: facts.level!,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (!overview.isActive)
-                        const StatusBadge(isActive: false),
-                      const Icon(AppIcons.forward, color: AppColors.muted),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _Pill(
-                        icon: Icons.groups_outlined,
-                        value: '${overview.activeChildren}',
-                        label: AppStrings.pillChildren,
-                      ),
-                      if (mixed) ...[
-                        _Pill(
-                          icon: Icons.boy,
-                          value: '${overview.boysCount}',
-                          label: AppStrings.boys,
-                          color: AppColors.navyLight,
-                        ),
-                        _Pill(
-                          icon: Icons.girl,
-                          value: '${overview.girlsCount}',
-                          label: AppStrings.girls,
-                          color: AppColors.olive,
-                        ),
-                      ],
-                      if (noServant)
-                        const Expanded(child: _NeedsServant())
-                      else
-                        _Pill(
-                          icon: Icons.volunteer_activism_outlined,
-                          value: '${overview.servantsCount}',
-                          label: AppStrings.pillServants,
-                        ),
-                    ],
-                  ),
-                  // Only what still needs doing: once the Saturday is recorded
-                  // the card says nothing more (the class page has the numbers).
-                  if (week != null && overview.isActive) ...[
-                    if (!week.recorded) ...[
-                      const SizedBox(height: 10),
-                      ClassSaturdayStatus(
-                      recorded: week.recorded,
-                      day: '${saturday.day} '
-                          '${AppDateUtils.monthName(saturday.month)}',
-                      present: week.present,
-                      children: week.children,
-                      onRecord: onRecord,
-                    ),
-                    ],
-                  ] else if (overview.lastSessionDate != null) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.event_available_outlined,
-                          size: 14,
-                          color: AppColors.muted,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${AppStrings.lastAttendance}: '
-                          '${AppDateUtils.formatDate(overview.lastSessionDate!)}',
+                        child: Text(
+                          overview.className,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ],
+                      ),
+                      if (!active) const StatusBadge(isActive: false),
+                    ],
+                  ),
+                  if (overview.patronName != null)
+                    Text(
+                      overview.patronName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.maroon,
+                      ),
                     ),
-                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      _Tag(
+                        text: '${overview.activeChildren} '
+                            '${AppStrings.pillChildren}',
+                        color: AppColors.sky,
+                      ),
+                      if (noServant)
+                        const _Tag(
+                          text: AppStrings.classNeedsServant,
+                          color: AppColors.danger,
+                          icon: Icons.person_off_outlined,
+                        ),
+                      if (notRecorded)
+                        _Tag(
+                          text: AppStrings.notRecordedShort,
+                          color: AppColors.gold,
+                          icon: Icons.how_to_reg_outlined,
+                          onTap: onRecord,
+                          tooltip: AppStrings.recordSaturday(
+                            '${saturday.day} '
+                            '${AppDateUtils.monthName(saturday.month)}',
+                          ),
+                        ),
+                      if (active && absent != null)
+                        absent > 0
+                            ? _Tag(
+                                text: AppStrings.absentCount(absent),
+                                color: AppColors.coral,
+                              )
+                            : const _Tag(
+                                text: AppStrings.allGood,
+                                color: AppColors.success,
+                              ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -549,65 +591,50 @@ class ClassCard extends StatelessWidget {
   }
 }
 
-/// "● 78 صحة" in the colour of the class's health level.
+/// The health score in a small ring, in the colour of its level; the words
+/// («ماشيين كويس») are for screen readers and the tooltip.
 @visibleForTesting
-class HealthScoreChip extends StatelessWidget {
-  const HealthScoreChip({super.key, required this.score, required this.level});
+class HealthRing extends StatelessWidget {
+  const HealthRing({super.key, required this.score, required this.level});
 
   final int score;
   final HealthLevel level;
 
-  /// A face for each level, so the colour is not the only signal.
-  static IconData iconOf(HealthLevel level) => switch (level) {
-        HealthLevel.green => Icons.sentiment_satisfied_alt_rounded,
-        HealthLevel.amber => Icons.visibility_outlined,
-        HealthLevel.red => Icons.volunteer_activism_outlined,
-      };
-
   @override
   Widget build(BuildContext context) {
     final color = ClassHealthSection.colorOf(level);
-    // In words first («محتاجين دعم»), as متابعة الفصول says it; the score
-    // out of 100 stays beside it, smaller, for whoever wants the number.
     final label = ClassHealthSection.labelOf(level);
     return Tooltip(
-      message: AppStrings.healthChipTooltip(score),
+      message: '$label · ${AppStrings.healthChipTooltip(score)}',
       child: Semantics(
         label: '${AppStrings.healthShort}: $label، $score/100',
         excludeSemantics: true,
         child: Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(8, 3, 10, 3),
-          decoration: BoxDecoration(
-            color: statusTint(color),
-            borderRadius: BorderRadius.circular(20),
+          width: 36,
+          height: 36,
+          padding: const EdgeInsets.all(3),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Icon(iconOf(level), size: 15, color: color),
-              const SizedBox(width: 5),
-              // Shrinks a little rather than overflow next to a long name.
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.readable(color),
-                    ),
-                  ),
+              Positioned.fill(
+                child: CircularProgressIndicator(
+                  value: score.clamp(0, 100) / 100,
+                  strokeWidth: 3.5,
+                  color: color,
+                  backgroundColor: AppColors.navy.withValues(alpha: 0.08),
                 ),
               ),
-              const SizedBox(width: 5),
               Text(
-                '$score/100',
+                '$score',
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.readable(color).withValues(alpha: 0.75),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.readable(color),
                 ),
               ),
             ],
@@ -618,81 +645,63 @@ class HealthScoreChip extends StatelessWidget {
   }
 }
 
-/// In place of the servants count when a class has none.
-class _NeedsServant extends StatelessWidget {
-  const _NeedsServant();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Icon(Icons.person_off_outlined, size: 16, color: AppColors.danger),
-        SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            AppStrings.classNeedsServant,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppColors.danger,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.color = AppColors.navy,
+/// A small coloured label on a class card; tappable when [onTap] is given.
+class _Tag extends StatelessWidget {
+  const _Tag({
+    required this.text,
+    required this.color,
+    this.icon,
+    this.onTap,
+    this.tooltip,
   });
 
-  final IconData icon;
-  final String value;
-
-  /// Says what the number counts; an icon alone was not enough to tell.
-  final String label;
+  final String text;
   final Color color;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Semantics(
-        label: '$label $value',
-        excludeSemantics: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 4),
-                Text(
-                  value,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.readable(color),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              label,
+    final ink = AppColors.readable(color);
+    Widget tag = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: statusTint(color, 0.16),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: ink),
+            const SizedBox(width: 3),
+          ],
+          Flexible(
+            child: Text(
+              text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: ink,
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+    if (onTap != null) {
+      tag = Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: tag,
+        ),
+      );
+    }
+    return tooltip == null ? tag : Tooltip(message: tooltip!, child: tag);
   }
 }

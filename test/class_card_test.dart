@@ -24,7 +24,8 @@ ClassOverview _class({
       servantsCount: servants,
     );
 
-ClassHealth _health(String id, {int servants = 2}) => ClassHealth(
+ClassHealth _health(String id, {int servants = 2, int absent = 0}) =>
+    ClassHealth(
       classId: id,
       className: id,
       servantsCount: servants,
@@ -35,7 +36,7 @@ ClassHealth _health(String id, {int servants = 2}) => ClassHealth(
       prepExpected: 4,
       prepSubmitted: 4,
       prepAccepted: 4,
-      absent2plus: 0,
+      absent2plus: absent,
       absentFollowed: 0,
       attendancePct: 80,
     );
@@ -59,8 +60,9 @@ Future<void> _pump(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           body: SingleChildScrollView(
+            // About the width of one card of two on a phone.
             child: SizedBox(
-              width: 360,
+              width: 170,
               child: ClassCard(
                 overview: overview,
                 accent: Colors.blue,
@@ -124,102 +126,124 @@ void main() {
     });
   });
 
+  test('classCardFacts carries the absences from the health', () {
+    final facts = classCardFacts(
+      weeks: const {},
+      health: [_health('a', absent: 3)],
+      prepClasses: null,
+      noLesson: false,
+    );
+    expect(facts['a']!.absent, 3);
+  });
+
   group('ClassCard', () {
-    testWidgets('a girls class: no boys and girls pills', (tester) async {
-      await _pump(tester, _class(), const ClassCardFacts());
-      expect(find.text(AppStrings.boys), findsNothing);
-      expect(find.text(AppStrings.girls), findsNothing);
-      expect(find.text(AppStrings.pillChildren), findsOneWidget);
-      expect(find.text(AppStrings.pillServants), findsOneWidget);
-    });
-
-    testWidgets('a mixed class shows boys and girls', (tester) async {
+    testWidgets('shows the name and the number of children', (tester) async {
       await _pump(tester, _class(boys: 4, girls: 6), const ClassCardFacts());
-      expect(find.text(AppStrings.boys), findsOneWidget);
-      expect(find.text(AppStrings.girls), findsOneWidget);
-    });
-
-    testWidgets('no servant: «محتاج خادم» in place of the count',
-        (tester) async {
-      await _pump(tester, _class(servants: 0), const ClassCardFacts());
-      expect(find.text(AppStrings.classNeedsServant), findsOneWidget);
-      expect(find.text(AppStrings.pillServants), findsNothing);
-    });
-
-    testWidgets('the health score shows as a chip', (tester) async {
-      await _pump(
-        tester,
-        _class(),
-        const ClassCardFacts(score: 78, level: HealthLevel.amber),
-      );
-      expect(find.byType(HealthScoreChip), findsOneWidget);
-      // Said in words, the number out of 100 beside it.
-      expect(find.text(AppStrings.healthToFollow), findsOneWidget);
-      expect(find.text('78/100'), findsOneWidget);
-      expect(find.byIcon(HealthScoreChip.iconOf(HealthLevel.amber)),
-          findsOneWidget);
+      expect(find.text('6 بنات'), findsOneWidget);
+      expect(find.text('10 ${AppStrings.pillChildren}'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    for (final (level, words) in [
-      (HealthLevel.green, AppStrings.healthGood),
-      (HealthLevel.amber, AppStrings.healthToFollow),
-      (HealthLevel.red, AppStrings.healthNeedsSupport),
-    ]) {
-      testWidgets('$level reads «$words» and fits the card', (tester) async {
-        await _pump(
-          tester,
-          _class(),
-          ClassCardFacts(score: 38, level: level),
-        );
-        expect(find.text(words), findsOneWidget);
+    testWidgets('no servant: «محتاج خادم»', (tester) async {
+      await _pump(tester, _class(servants: 0), const ClassCardFacts());
+      expect(find.text(AppStrings.classNeedsServant), findsOneWidget);
+    });
+
+    testWidgets('a servant: no «محتاج خادم»', (tester) async {
+      await _pump(tester, _class(), const ClassCardFacts());
+      expect(find.text(AppStrings.classNeedsServant), findsNothing);
+    });
+
+    for (final level in HealthLevel.values) {
+      testWidgets('the health ring for $level fits the card', (tester) async {
+        await _pump(tester, _class(), ClassCardFacts(score: 38, level: level));
+        expect(find.byType(HealthRing), findsOneWidget);
+        expect(find.text('38'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
 
-    testWidgets('recorded: nothing more to say on the card', (tester) async {
-      await _pump(
-        tester,
-        _class(),
-        ClassCardFacts(week: _week('c1'), prepSent: true),
-      );
-      // No «اتسجّل حضور» wording: the numbers say it.
-      expect(find.text(AppStrings.classRecordedOn('21 نوفمبر')), findsNothing);
-      // The numbers are on the class page, not on the card.
-      expect(find.text('8/10'), findsNothing);
-      expect(find.text('80%'), findsNothing);
-      expect(tester.takeException(), isNull);
-      expect(find.text(AppStrings.recordNow), findsNothing);
+    testWidgets('absences: «N غايب», none: «✓ تمام», unknown: nothing',
+        (tester) async {
+      await _pump(tester, _class(), const ClassCardFacts(absent: 2));
+      expect(find.text(AppStrings.absentCount(2)), findsOneWidget);
+      await _pump(tester, _class(), const ClassCardFacts(absent: 0));
+      expect(find.text(AppStrings.allGood), findsOneWidget);
+      await _pump(tester, _class(), const ClassCardFacts());
+      expect(find.text(AppStrings.allGood), findsNothing);
     });
 
-    testWidgets('not recorded: the button, and no prep yet', (tester) async {
+    testWidgets('recorded: no «ما اتسجلش»', (tester) async {
+      await _pump(tester, _class(), ClassCardFacts(week: _week('c1')));
+      expect(find.text(AppStrings.notRecordedShort), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('not recorded: «ما اتسجلش» opens the attendance',
+        (tester) async {
       var recorded = 0;
       await _pump(
         tester,
         _class(),
-        ClassCardFacts(
-          week: _week('c1', present: 0, recorded: false),
-          prepSent: false,
-        ),
+        ClassCardFacts(week: _week('c1', present: 0, recorded: false)),
         onRecord: () => recorded++,
       );
-      expect(find.text(AppStrings.prepNotSent), findsNothing);
-      await tester.tap(find.text(AppStrings.recordNow));
+      await tester.tap(find.text(AppStrings.notRecordedShort));
       expect(recorded, 1);
     });
 
-    testWidgets('prep unknown: no prep line at all', (tester) async {
-      await _pump(tester, _class(), ClassCardFacts(week: _week('c1')));
-      expect(find.text(AppStrings.prepNotSent), findsNothing);
-    });
-
-    testWidgets('an archived class shows no health chip', (tester) async {
+    testWidgets('an archived class shows no ring and no follow-up',
+        (tester) async {
       await _pump(
         tester,
         _class(active: false),
-        const ClassCardFacts(score: 40, level: HealthLevel.red),
+        const ClassCardFacts(score: 40, level: HealthLevel.red, absent: 3),
       );
-      expect(find.byType(HealthScoreChip), findsNothing);
+      expect(find.byType(HealthRing), findsNothing);
+      expect(find.text(AppStrings.absentCount(3)), findsNothing);
+    });
+
+    testWidgets('large text still fits', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(
+        tester,
+        _class(servants: 0),
+        ClassCardFacts(
+          score: 90,
+          level: HealthLevel.green,
+          absent: 12,
+          week: _week('c1', recorded: false),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('AllChildrenRow', () {
+    Future<void> pumpRow(WidgetTester tester, int absent, VoidCallback onTap) =>
+        tester.pumpWidget(MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: AllChildrenRow(children: 80, absent: absent, onTap: onTap),
+            ),
+          ),
+        ));
+
+    testWidgets('counts everyone and who needs a visit, and opens',
+        (tester) async {
+      var opened = 0;
+      await pumpRow(tester, 9, () => opened++);
+      expect(find.text('${AppStrings.allChildren} · 80'), findsOneWidget);
+      expect(find.text(AppStrings.needFollowUpCount(9)), findsOneWidget);
+      await tester.tap(find.byType(AllChildrenRow));
+      expect(opened, 1);
+    });
+
+    testWidgets('nobody absent: the hint instead', (tester) async {
+      await pumpRow(tester, 0, () {});
+      expect(find.text(AppStrings.allChildrenHint), findsOneWidget);
     });
   });
 }

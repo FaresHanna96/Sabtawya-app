@@ -117,9 +117,10 @@ void main() {
 
     test('each tab offers its own, by role', () {
       expect(ids(HomeTab.home, MoreRole.servant), ['search', 'notifications']);
-      expect(ids(HomeTab.classes, MoreRole.admin), ['search', 'committed']);
-      expect(ids(HomeTab.children, MoreRole.servant),
-          ['search', 'addChild', 'birthdays', 'missingInfo']);
+      expect(ids(HomeTab.classes, MoreRole.admin),
+          ['search', 'addChild', 'committed', 'birthdays', 'missingInfo']);
+      expect(ids(HomeTab.classes, MoreRole.servant),
+          ['search', 'addChild', 'committed', 'birthdays', 'missingInfo']);
       expect(ids(HomeTab.attendance, MoreRole.admin),
           ['attendanceHistory', 'absence']);
       expect(ids(HomeTab.activities, MoreRole.admin), ['preps']);
@@ -127,7 +128,7 @@ void main() {
     });
 
     test('nobody is offered what their role does not have', () {
-      expect(ids(HomeTab.children, MoreRole.generalServant),
+      expect(ids(HomeTab.classes, MoreRole.generalServant),
           isNot(contains('addChild')));
       expect(ids(HomeTab.activities, MoreRole.servant), isEmpty);
       for (final role in MoreRole.values) {
@@ -147,8 +148,8 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () async => chosen = await showQuickActions(
               context,
-              title: 'المخدومين',
-              actions: quickActionsFor(HomeTab.children, MoreRole.admin),
+              title: 'الفصول',
+              actions: quickActionsFor(HomeTab.classes, MoreRole.admin),
             ),
             child: const Text('open'),
           ),
@@ -173,8 +174,8 @@ void main() {
       var firstClosed = false;
       showQuickActions(
         page,
-        title: 'المخدومين',
-        actions: quickActionsFor(HomeTab.children, MoreRole.admin),
+        title: 'الفصول',
+        actions: quickActionsFor(HomeTab.classes, MoreRole.admin),
       ).then((chosen) => firstClosed = chosen == null);
       await tester.pumpAndSettle();
       showQuickActions(
@@ -184,7 +185,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(firstClosed, isTrue);
-      expect(find.text('المخدومين'), findsNothing);
+      expect(find.text('الفصول'), findsNothing);
       expect(find.text('الحضور'), findsOneWidget);
 
       // One close is enough to be back on the page.

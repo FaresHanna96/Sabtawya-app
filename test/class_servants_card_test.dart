@@ -47,7 +47,7 @@ void main() {
     ]));
     await tester.pumpAndSettle();
 
-    expect(find.text('الخدام المعينون'), findsOneWidget);
+    expect(find.text('خدام الفصل'), findsOneWidget);
     expect(find.text('3'), findsOneWidget); // the count
     expect(find.byType(ServantRow), findsNWidgets(3));
     expect(find.text('ناهد يسرى شوقى'), findsOneWidget);

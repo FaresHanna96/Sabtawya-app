@@ -211,7 +211,16 @@ class _Line extends StatelessWidget {
 /// its page. In a sheet on tap, or straight in «متابعة فصلي» for a servant
 /// with one class.
 class ClassHealthDetail extends StatelessWidget {
-  const ClassHealthDetail({super.key, required this.health, this.onOpenClass});
+  const ClassHealthDetail({
+    super.key,
+    required this.health,
+    this.onOpenClass,
+    this.inClass = false,
+  });
+
+  /// On the class's own page: the name and counts are already in its header,
+  /// so the card opens with the verdict in big words instead.
+  final bool inClass;
 
   final ClassHealth health;
 
@@ -226,6 +235,41 @@ class ClassHealthDetail extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (inClass)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: statusTint(color),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Icon(HealthLevelIcon.of(c.level), color: color, size: 26),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    ClassHealthSection.labelOf(c.level),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.readable(color),
+                    ),
+                  ),
+                ),
+                if (c.score != null)
+                  Text(
+                    '${c.score}/100',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.readable(color),
+                    ),
+                  ),
+              ],
+            ),
+          )
+        else ...[
         Row(
           children: [
             Icon(Icons.circle, size: 12, color: color),
@@ -252,6 +296,7 @@ class ClassHealthDetail extends StatelessWidget {
           '${AppStrings.healthChildren}: ${c.activeChildren}',
           style: const TextStyle(fontSize: 12, color: AppColors.muted),
         ),
+        ],
         const SizedBox(height: 12),
         for (final r in c.reasons)
           Padding(
@@ -371,4 +416,15 @@ class _Bar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A face for each health level, so the colour is not the only signal.
+class HealthLevelIcon {
+  const HealthLevelIcon._();
+
+  static IconData of(HealthLevel level) => switch (level) {
+        HealthLevel.green => Icons.sentiment_satisfied_alt_rounded,
+        HealthLevel.amber => Icons.visibility_outlined,
+        HealthLevel.red => Icons.volunteer_activism_outlined,
+      };
 }
