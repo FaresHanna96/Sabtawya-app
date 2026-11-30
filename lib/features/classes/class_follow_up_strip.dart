@@ -66,14 +66,16 @@ class ClassFollowUpStrip extends StatelessWidget {
       title: AppStrings.classFollowUp,
       icon: Icons.notifications_active_outlined,
       accent: AppColors.coral,
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      // Same inset as the header, so the title badge, the row icons and the
+      // counts all line up on one edge.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
               Divider(
                 height: 1,
-                indent: 56,
+                indent: 48,
                 color: AppColors.navy.withValues(alpha: 0.07),
               ),
             rows[i],
@@ -114,7 +116,7 @@ class _Row extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               children: [
                 Container(
