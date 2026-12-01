@@ -70,6 +70,20 @@ class PushService {
   /// at sign-out.
   String? _saved;
 
+  /// Whether the server holds this device's row now, for the diagnostics
+  /// screen. Null when it cannot be told (no token yet, offline).
+  Future<bool?> serverKnowsDevice() async {
+    final saved = _saved;
+    if (saved == null) return null;
+    try {
+      final rows =
+          await Db.from('device_tokens').select('token').eq('token', saved);
+      return (rows as List).isNotEmpty;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static const _forgetWait = Duration(seconds: 5);
 
   /// One more try after the connection dropped during registration.

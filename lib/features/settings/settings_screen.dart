@@ -13,6 +13,7 @@ import '../profile/my_profile_screen.dart';
 import 'absence_alert_tile.dart';
 import 'caller_id_tile.dart';
 import 'notifications_tile.dart';
+import 'push_diagnostics_screen.dart';
 import 'web_app_tiles.dart';
 
 /// Asks first (warning about changes still waiting to sync), then signs out.
@@ -85,6 +86,7 @@ class SettingsScreen extends StatelessWidget {
             _GroupCard(children: [
               const CallerIdTile(),
               const NotificationsTile(),
+              const PushDiagnosticsTile(),
               const InstallTile(),
             ]),
             const SecurityGroup(

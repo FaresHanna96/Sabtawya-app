@@ -53,29 +53,71 @@ self.addEventListener('push', function (event) {
     return;
   }
   const notification = payload && payload.notification;
-  if (!notification) return;
+  if (!notification) {
+    event.waitUntil(logPush({ result: 'no-notification-block' }));
+    return;
+  }
   event.waitUntil(
     Promise.all([
       self.registration.pushManager.getSubscription(),
       clients.matchAll({ type: 'window', includeUncontrolled: true }),
     ]).then(function (found) {
       const subscription = found[0];
-      const apple = subscription &&
+      const apple = !!subscription &&
         new URL(subscription.endpoint).hostname.endsWith('.push.apple.com');
       // The same test Firebase makes, so a push is never shown twice.
       const quiet = found[1].some(function (c) {
         return c.visibilityState === 'visible' &&
           !c.url.startsWith('chrome-extension://');
       });
-      if (!apple || !quiet) return null;
+      const entry = { apple: apple, windows: found[1].length, visible: quiet };
+      if (!apple || !quiet) {
+        // Firebase decides: it shows the notification unless a window is
+        // visible.
+        entry.result = quiet ? 'left-to-page' : 'left-to-firebase';
+        return logPush(entry);
+      }
       return self.registration.showNotification(notification.title || '', {
         body: notification.body,
         // What the tap handler above reads.
         data: { FCM_MSG: payload },
-      });
+      }).then(
+        function () {
+          entry.result = 'shown-by-worker';
+          return logPush(entry);
+        },
+        function (error) {
+          entry.result = 'show-failed: ' + error;
+          return logPush(entry);
+        },
+      );
     }),
   );
 });
+
+// The last pushes this worker saw, kept for «تشخيص الإشعارات» in the settings:
+// what happened to a notification on an iPhone cannot be read from anywhere
+// else. Never breaks a push.
+const PUSH_LOG = 'sabtawya-pushlog';
+const PUSH_LOG_KEY = '/__pushlog';
+const PUSH_LOG_SIZE = 10;
+
+function logPush(entry) {
+  entry.at = new Date().toISOString();
+  if (typeof caches === 'undefined') return Promise.resolve();
+  return caches.open(PUSH_LOG).then(function (cache) {
+    return cache.match(PUSH_LOG_KEY).then(function (saved) {
+      return (saved ? saved.json() : Promise.resolve([])).catch(function () {
+        return [];
+      });
+    }).then(function (list) {
+      list.unshift(entry);
+      return cache.put(PUSH_LOG_KEY, new Response(
+        JSON.stringify(list.slice(0, PUSH_LOG_SIZE)),
+      ));
+    });
+  }).catch(function () {});
+}
 
 // Puts the unread count (sent with the push) on the home-screen icon, also
 // while the app is closed. Ignored where the Badging API does not exist.

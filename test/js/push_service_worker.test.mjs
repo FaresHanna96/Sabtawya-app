@@ -23,7 +23,7 @@ const MESSAGE = {
 
 // Runs the worker with a fake browser, delivers one push and returns what it
 // did itself (the Firebase SDK is faked away).
-async function push(payload, { endpoint = APPLE, windows = [] } = {}) {
+async function push(payload, { endpoint = APPLE, windows = [], failShow = false } = {}) {
   const listeners = {};
   const shown = [];
   const badges = [];
@@ -36,6 +36,7 @@ async function push(payload, { endpoint = APPLE, windows = [] } = {}) {
         getSubscription: async () => (endpoint ? { endpoint } : null),
       },
       showNotification: async (title, options) => {
+        if (failShow) throw new Error('refused');
         shown.push({ title, options });
       },
     },
@@ -45,8 +46,17 @@ async function push(payload, { endpoint = APPLE, windows = [] } = {}) {
     },
   };
   const messaging = () => ({});
+  const store = {};
+  const caches = {
+    open: async () => ({
+      match: async (k) => (store[k] ? { json: async () => JSON.parse(store[k]) } : undefined),
+      put: async (k, r) => { store[k] = await r.text(); },
+    }),
+  };
   vm.runInNewContext(SOURCE, {
     self,
+    caches,
+    Response,
     clients: { matchAll: async () => windows },
     importScripts() {},
     firebase: { initializeApp() {}, messaging },
@@ -62,7 +72,7 @@ async function push(payload, { endpoint = APPLE, windows = [] } = {}) {
   };
   for (const fn of listeners.push ?? []) fn(event);
   await Promise.all(waiting);
-  return { shown, badges };
+  return { shown, badges, log: store['/__pushlog'] ? JSON.parse(store['/__pushlog']) : [] };
 }
 
 test('iPhone with the app counted as visible: the notification is shown', async () => {
@@ -107,4 +117,19 @@ test('nothing to show: no notification block, no data or unreadable data', async
 test('the unread count still goes on the app icon', async () => {
   const { badges } = await push(MESSAGE, { windows: [HIDDEN] });
   assert.deepEqual(badges, [3]);
+});
+
+test('every push is written to the log the diagnostics screen reads', async () => {
+  const a = await push(MESSAGE, { windows: [VISIBLE] });
+  assert.equal(a.log[0].result, 'shown-by-worker');
+  assert.equal(a.log[0].apple, true);
+  const b = await push(MESSAGE, { windows: [] });
+  assert.equal(b.log[0].result, 'left-to-firebase');
+  const c = await push({ data: { badge: '1' } }, { windows: [] });
+  assert.equal(c.log[0].result, 'no-notification-block');
+});
+
+test('a refused notification is logged, and the push is not broken', async () => {
+  const { log } = await push(MESSAGE, { windows: [VISIBLE], failShow: true });
+  assert.match(log[0].result, /^show-failed/);
 });
