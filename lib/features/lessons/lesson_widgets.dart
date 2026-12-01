@@ -6,10 +6,66 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import 'break_style.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../../data/models/attendance.dart';
 import '../../data/models/lesson.dart';
 import '../../data/repositories/lesson_repository.dart';
+import '../../data/repositories/servant_activity_repository.dart';
 import '../../state/session_controller.dart';
+import '../servant_activities/lesson_prep_screen.dart';
+
+/// The grades of the classes this person serves (not the grades they browse).
+Set<int> ownGradesOf(SessionController session) => {
+      for (final c in session.myClasses)
+        if (LessonProgramme.gradeOf(c.className) case final g?) g,
+    };
+
+/// Opens the lesson prep for [grade]'s class on [date]: the Saturday's session
+/// of that class, where the servant uploads the prep.
+Future<void> openLessonPrepFor(
+  BuildContext context, {
+  required int grade,
+  required DateTime date,
+}) async {
+  final session = context.read<SessionController>();
+  final classIds = [
+    for (final c in session.myClasses)
+      if (LessonProgramme.gradeOf(c.className) == grade) c.classId,
+  ];
+  final iso = AppDateUtils.toIsoDate(date);
+  try {
+    final sessions =
+        await const ServantActivityRepository().sessionsForClasses(
+      classIds,
+      yearId: session.currentYear?.id,
+    );
+    AttendanceSession? match;
+    for (final s in sessions) {
+      if (classIds.contains(s.classId) &&
+          AppDateUtils.toIsoDate(s.sessionDate) == iso) {
+        match = s;
+        break;
+      }
+    }
+    if (!context.mounted) return;
+    final found = match;
+    if (found == null) {
+      Ui.info(context, AppStrings.noSessionForLesson);
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonPrepScreen(
+          sessionId: found.id,
+          sessionDate: found.sessionDate,
+        ),
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) Ui.error(context, e);
+  }
+}
 
 /// The grades whose lessons a person prepares: their classes' grades, or all
 /// four for أمين الخدمة and خادم عام (who serve every class).
@@ -110,6 +166,7 @@ class _LessonOfDayState extends State<LessonOfDay> {
               grades: grades,
               programme: programme,
               showExtras: widget.showExtras,
+              ownGrades: ownGradesOf(session),
             ),
           ),
         );
@@ -128,6 +185,7 @@ class LessonBlock extends StatelessWidget {
     required this.programme,
     this.showExtras = true,
     this.showDate = true,
+    this.ownGrades = const {},
   });
 
   final DateTime date;
@@ -138,6 +196,14 @@ class LessonBlock extends StatelessWidget {
 
   /// The date line on top; the programme page draws its own header.
   final bool showDate;
+
+  /// The grades this person serves: their «صف» tag opens the lesson prep.
+  final Set<int> ownGrades;
+
+  VoidCallback? _prepTap(BuildContext context, int grade) =>
+      ownGrades.contains(grade)
+          ? () => openLessonPrepFor(context, grade: grade, date: date)
+          : null;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +234,11 @@ class LessonBlock extends StatelessWidget {
           },
         if (lessons.values.where((l) => l != null).length == 1)
           for (final entry in lessons.entries.where((e) => e.value != null))
-            LessonSingle(grade: entry.key, lesson: entry.value!)
+            LessonSingle(
+              grade: entry.key,
+              lesson: entry.value!,
+              onTap: _prepTap(context, entry.key),
+            )
         else
         for (final entry in lessons.entries.where((e) => e.value != null))
           LessonRow(
@@ -176,6 +246,7 @@ class LessonBlock extends StatelessWidget {
             lesson: entry.value!,
             last: entry.key ==
                 lessons.entries.where((e) => e.value != null).last.key,
+            onTap: _prepTap(context, entry.key),
           ),
         if (showExtras && extras?.pulpit != null)
           InfoRow(
@@ -203,11 +274,15 @@ class LessonRow extends StatelessWidget {
     required this.grade,
     required this.lesson,
     required this.last,
+    this.onTap,
   });
 
   final int grade;
   final Lesson lesson;
   final bool last;
+
+  /// Set for the servant's own grade: the tag opens the lesson prep.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -224,20 +299,13 @@ class LessonRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
+          _GradeTag(
+            label: AppStrings.gradeLabel(grade),
+            onTap: onTap,
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.olive.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              AppStrings.gradeLabel(grade),
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.oliveText,
-              ),
-            ),
+            radius: 7,
+            fontSize: 11.5,
+            tint: 0.14,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -291,14 +359,75 @@ class LessonRow extends StatelessWidget {
   }
 }
 
+/// The «صف N» tag of a lesson. With [onTap] it is a button that opens the
+/// lesson prep; without, it is only a label.
+class _GradeTag extends StatelessWidget {
+  const _GradeTag({
+    required this.label,
+    required this.onTap,
+    required this.padding,
+    required this.radius,
+    required this.fontSize,
+    required this.tint,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  final double fontSize;
+
+  /// The opacity of the olive background.
+  final double tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.olive.withValues(alpha: tint),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          color: AppColors.oliveText,
+        ),
+      ),
+    );
+    if (onTap == null) return tag;
+    return Tooltip(
+      message: AppStrings.submitLessonPrep,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
+          onTap: onTap,
+          child: tag,
+        ),
+      ),
+    );
+  }
+}
+
 /// A lone lesson (a servant's own grade) with room to read: the «صف 3» tag
 /// and its page on one line, the title in a larger size, and the teaching
 /// aids as a labelled button (an unlabelled paperclip says nothing when it is
 /// the only thing there).
 class LessonSingle extends StatelessWidget {
-  const LessonSingle({super.key, required this.grade, required this.lesson});
+  const LessonSingle({
+    super.key,
+    required this.grade,
+    required this.lesson,
+    this.onTap,
+  });
 
   final int grade;
+
+  /// Set for the servant's own grade: the tag opens the lesson prep.
+  final VoidCallback? onTap;
   final Lesson lesson;
 
   @override
@@ -315,21 +444,14 @@ class LessonSingle extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
+              _GradeTag(
+                label: AppStrings.gradeLabel(grade),
+                onTap: onTap,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.olive.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  AppStrings.gradeLabel(grade),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.oliveText,
-                  ),
-                ),
+                radius: 8,
+                fontSize: 12,
+                tint: 0.18,
               ),
               if (lesson.page != null) ...[
                 const SizedBox(width: 8),

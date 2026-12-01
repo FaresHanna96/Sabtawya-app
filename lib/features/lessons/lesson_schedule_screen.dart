@@ -226,6 +226,7 @@ class _LessonScheduleScreenState extends State<LessonScheduleScreen> {
                                   grades: grades,
                                   programme: programme,
                                   showDate: false,
+                                  ownGrades: ownGradesOf(session),
                                 ),
                               ],
                             ),

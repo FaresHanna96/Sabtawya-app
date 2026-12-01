@@ -71,4 +71,27 @@ void main() {
     );
     expect(find.text('أنا ناجح'), findsOneWidget);
   });
+
+  testWidgets('the grade tag opens the prep only when it is given a tap',
+      (t) async {
+    var taps = 0;
+    await _pump(
+      t,
+      LessonRow(
+        grade: 5,
+        lesson: _l(5, 'أرميا', 108),
+        last: true,
+        onTap: () => taps++,
+      ),
+    );
+    await t.tap(find.text(AppStrings.gradeLabel(5)));
+    expect(taps, 1);
+
+    await _pump(
+      t,
+      LessonRow(grade: 5, lesson: _l(5, 'أرميا', 108), last: true),
+    );
+    await t.tap(find.text(AppStrings.gradeLabel(5)));
+    expect(taps, 1);
+  });
 }

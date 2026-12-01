@@ -1184,6 +1184,7 @@ class AppStrings {
   static const lessonPrep = 'تحضير الدرس';
   static const servantMeetingShort = 'اجتماع الخدمة';
   static const submitLessonPrep = 'رفع تحضير الدرس';
+  static const noSessionForLesson = 'مفيش جلسة للفصل ده في السبت ده.';
   static const prepPending = 'قيد المراجعة';
   static const olderUpdates = 'تحديثات قبل كده فاتتك';
   static const prepAccepted = 'مقبول';

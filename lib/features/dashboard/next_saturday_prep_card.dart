@@ -404,6 +404,7 @@ class _NextSaturdaySectionState extends State<NextSaturdaySection> {
                 grades: grades,
                 programme: programme,
                 showDate: false,
+                ownGrades: ownGradesOf(session),
               );
             }
             return NextSaturdayCard(
