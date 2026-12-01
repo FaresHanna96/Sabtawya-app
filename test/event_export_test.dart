@@ -66,7 +66,11 @@ void main() {
     for (final tab in ExcelService.eventTabs) {
       expect(build(tab).tables.keys.toList(), [tab]);
     }
-    expect(ExcelService.eventTabs.length, 6);
+    expect(ExcelService.eventTabs, [
+      AppStrings.all,
+      AppStrings.bookedTab,
+      AppStrings.tripNotBooked,
+    ]);
   });
 
   test('each sheet holds the children of its tab plus header and totals', () {

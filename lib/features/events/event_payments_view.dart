@@ -36,6 +36,9 @@ enum EventFilter {
       this == booked || this == noPay || this == partial || this == paid;
 
   bool matches(ChildEventBalance b) => ExcelService.eventTabFilter[label]!(b);
+
+  /// The export tab that holds this filter: a payment state is inside حاجزين.
+  String get exportTab => inBooked ? AppStrings.bookedTab : label;
 }
 
 String _money(double v) => v.toStringAsFixed(0);

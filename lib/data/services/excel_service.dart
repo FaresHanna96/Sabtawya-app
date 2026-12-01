@@ -1034,14 +1034,12 @@ class ExcelService {
 
   // ------------------------------------------------------------ event export
 
-  /// The filters of the event screen, in its order: everyone, the booked and
-  /// their three payment states, then those who have not booked.
+  /// The tabs offered in the export, in order: everyone, the booked, then
+  /// those who have not booked. The payment states of the booked are on the
+  /// screen only.
   static const eventTabs = <String>[
     AppStrings.all,
     AppStrings.bookedTab,
-    AppStrings.bookedNoPay,
-    AppStrings.partialPay,
-    AppStrings.paidInFull,
     AppStrings.tripNotBooked,
   ];
 
@@ -1087,7 +1085,7 @@ class ExcelService {
         return byClass != 0 ? byClass : a.childName.compareTo(b.childName);
       });
 
-    final chosen = eventTabs.where(tabs.contains).toList();
+    final chosen = eventTabFilter.keys.where(tabs.contains).toList();
     if (chosen.isEmpty) chosen.add(AppStrings.all);
 
     final book = Excel.createExcel();
