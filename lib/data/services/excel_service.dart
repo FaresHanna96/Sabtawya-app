@@ -1034,13 +1034,15 @@ class ExcelService {
 
   // ------------------------------------------------------------ event export
 
-  /// The tabs of the event screen, in order.
+  /// The filters of the event screen, in its order: everyone, the booked and
+  /// their three payment states, then those who have not booked.
   static const eventTabs = <String>[
     AppStrings.all,
     AppStrings.bookedTab,
+    AppStrings.bookedNoPay,
     AppStrings.partialPay,
     AppStrings.paidInFull,
-    AppStrings.notPaidTab,
+    AppStrings.tripNotBooked,
   ];
 
   /// How many children fall under each of [eventTabs].
@@ -1049,15 +1051,16 @@ class ExcelService {
           e.key: balances.where(e.value).length,
       };
 
-  /// Which children each tab of the event screen holds. Shared by the screen,
-  /// its counts and the export, so they always agree. A child who reserved
-  /// without paying is both حاجزين and لم يدفع (the full amount is owed).
+  /// Which children each filter of the event screen holds. Shared by the
+  /// screen (its lists and counts) and the export, so they always agree. A
+  /// child who reserved without paying is حاجزين and حاجز بدون دفع.
   static final eventTabFilter = <String, bool Function(ChildEventBalance)>{
     AppStrings.all: (_) => true,
-    AppStrings.bookedTab: (b) => b.totalPaid > 0 || b.reserved,
+    AppStrings.bookedTab: (b) => b.isBooked,
+    AppStrings.bookedNoPay: (b) => b.isBooked && !b.isPaid,
     AppStrings.partialPay: (b) => b.totalPaid > 0 && b.remaining > 0,
     AppStrings.paidInFull: (b) => b.totalPaid > 0 && b.remaining <= 0,
-    AppStrings.notPaidTab: (b) => b.totalPaid == 0,
+    AppStrings.tripNotBooked: (b) => !b.isBooked,
   };
 
   /// A trip's payments: one sheet for each chosen status ([tabs], from
@@ -1070,11 +1073,13 @@ class ExcelService {
     required String Function(String classId) classNameOf,
     List<String> tabs = const [AppStrings.all],
   }) {
-    String status(ChildEventBalance b) => b.totalPaid == 0
-        ? (b.reserved ? AppStrings.reservedUnpaidStatus : AppStrings.notPaidTab)
-        : b.remaining <= 0
-            ? AppStrings.paidInFull
-            : AppStrings.partialPay;
+    String status(ChildEventBalance b) => !b.isBooked
+        ? AppStrings.tripNotBooked
+        : b.totalPaid == 0
+            ? AppStrings.bookedNoPay
+            : b.remaining <= 0
+                ? AppStrings.paidInFull
+                : AppStrings.partialPay;
 
     final sorted = [...balances]..sort((a, b) {
         final byClass =

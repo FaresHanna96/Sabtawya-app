@@ -105,7 +105,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         showDragHandle: true,
         builder: (_) => _ExportStatusSheet(
           counts: ExcelService.eventTabCounts(balances),
-          initial: _filter.value.exportTab,
+          initial: _filter.value.label,
         ),
       );
       if (picked == null || picked.isEmpty || !mounted) return;

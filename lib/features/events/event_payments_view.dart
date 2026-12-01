@@ -17,34 +17,25 @@ import '../../data/services/excel_service.dart';
 import 'payment_status.dart';
 
 /// What the page can list: everyone, the booked (and, inside them, how far
-/// their payment is) or those who have not booked.
+/// their payment is) or those who have not booked. Each one's [label] is also
+/// its tab in the Excel export, which holds the same children.
 enum EventFilter {
-  all(AppStrings.all, AppStrings.all),
-  booked(AppStrings.bookedTab, AppStrings.bookedTab),
-  notBooked(AppStrings.tripNotBooked, AppStrings.notPaidTab),
-  noPay(AppStrings.bookedNoPay, AppStrings.notPaidTab),
-  partial(AppStrings.partialPay, AppStrings.partialPay),
-  paid(AppStrings.paidInFull, AppStrings.paidInFull);
+  all(AppStrings.all),
+  booked(AppStrings.bookedTab),
+  notBooked(AppStrings.tripNotBooked),
+  noPay(AppStrings.bookedNoPay),
+  partial(AppStrings.partialPay),
+  paid(AppStrings.paidInFull);
 
-  const EventFilter(this.label, this.exportTab);
+  const EventFilter(this.label);
 
   final String label;
-
-  /// The closest of [ExcelService.eventTabs], pre-ticked when exporting.
-  final String exportTab;
 
   /// The booked, or one of their payment states.
   bool get inBooked =>
       this == booked || this == noPay || this == partial || this == paid;
 
-  bool matches(ChildEventBalance b) => switch (this) {
-        all => true,
-        booked => b.isBooked,
-        notBooked => !b.isBooked,
-        noPay => b.isBooked && !b.isPaid,
-        // Same rules as the Excel export.
-        partial || paid => ExcelService.eventTabFilter[exportTab]!(b),
-      };
+  bool matches(ChildEventBalance b) => ExcelService.eventTabFilter[label]!(b);
 }
 
 String _money(double v) => v.toStringAsFixed(0);
