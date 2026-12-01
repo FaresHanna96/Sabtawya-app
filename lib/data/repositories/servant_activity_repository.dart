@@ -20,7 +20,7 @@ class ServantActivityRepository {
       'reviewed_by, reviewed_at, created_at, shared_at, '
       'servant_lesson_prep_photos(id, prep_id, storage_path, created_at), '
       'attendance_sessions!inner(session_date, classes(name)), '
-      'profiles!servant_lesson_preps_servant_id_fkey(full_name)';
+      'profiles!servant_lesson_preps_servant_id_fkey(full_name, gender, role)';
 
   // ----------------------------------------------------------------- servant
 

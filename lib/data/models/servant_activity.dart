@@ -1,4 +1,6 @@
+import 'child.dart';
 import 'parsers.dart';
+import 'profile.dart';
 
 /// Lesson prep submission by a servant for a specific attendance session.
 class LessonPrep {
@@ -16,6 +18,8 @@ class LessonPrep {
     this.createdAt,
     this.sharedAt,
     this.className,
+    this.servantGender,
+    this.servantRole = AppRole.servant,
   });
 
   final String id;
@@ -38,6 +42,11 @@ class LessonPrep {
   /// The class of the Saturday it was prepared for (its grade picks the
   /// lesson it is shared under).
   final String? className;
+
+  /// The servant's account gender and role, for «خدام الولاد» / «خدام البنات»
+  /// in «التحضيرات»; null when the account never said.
+  final Gender? servantGender;
+  final AppRole servantRole;
 
   bool get isShared => sharedAt != null;
 
@@ -72,6 +81,8 @@ class LessonPrep {
       className: asTextOrNull(
         (session?['classes'] as Map<String, dynamic>?)?['name'],
       ),
+      servantGender: Gender.tryParse(asTextOrNull(profile?['gender'])),
+      servantRole: AppRole.fromWire(profile?['role']),
     );
   }
 }
