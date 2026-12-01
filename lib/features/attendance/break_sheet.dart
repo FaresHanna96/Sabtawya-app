@@ -74,8 +74,11 @@ class BreakSheet extends StatefulWidget {
 class _BreakSheetState extends State<BreakSheet> {
   late LessonBreakKind? _kind =
       widget.current?.kind ?? LessonBreakKind.activity;
-  late bool _shift = widget.current?.shift ?? true;
-  late bool _taken = widget.current?.attendanceTaken ?? false;
+  /// An activity has no answer until the admin gives one: a saved activity
+  /// keeps its answers, a new one starts with none (null).
+  bool get _savedActivity => widget.current?.kind == LessonBreakKind.activity;
+  late bool? _shift = _savedActivity ? widget.current!.shift : null;
+  late bool? _taken = _savedActivity ? widget.current!.attendanceTaken : null;
   late LessonBreakReason? _picked = widget.current?.reason;
   late String? _feast = _savedFeast();
   late final _text = TextEditingController(
@@ -107,12 +110,19 @@ class _BreakSheetState extends State<BreakSheet> {
         _ => null,
       };
 
-  /// A normal day, or a kind with its whole reason.
-  bool get _complete {
-    if (_kind == null) return true;
+  /// A kind that needs a reason and does not have its reason yet.
+  bool get _needsReason {
+    if (_kind == null) return false;
     final reason = _reason;
-    return reason != null && (!reason.needsDetail || _detail != null);
+    return reason == null || (reason.needsDetail && _detail == null);
   }
+
+  /// An activity that has not said what happens to the lesson and attendance.
+  bool get _needsAnswers =>
+      _kind == LessonBreakKind.activity && (_shift == null || _taken == null);
+
+  /// A normal day, or a kind with its whole reason and answers.
+  bool get _complete => !_needsReason && !_needsAnswers;
 
   /// Typing stops at the limit; a longer paste into a shorter text is cut.
   static TextEditingValue _withinLimit(
@@ -440,7 +450,7 @@ class _BreakSheetState extends State<BreakSheet> {
                         color: AppColors.navy,
                         title: AppStrings.breakPostponeTitle,
                         hint: AppStrings.breakPostponeHint,
-                        selected: _shift,
+                        selected: _shift == true,
                         onTap: () => setState(() => _shift = true),
                       ),
                       _choice(
@@ -449,7 +459,7 @@ class _BreakSheetState extends State<BreakSheet> {
                         color: AppColors.coral,
                         title: AppStrings.breakCancelTitle,
                         hint: AppStrings.breakCancelHint,
-                        selected: !_shift,
+                        selected: _shift == false,
                         onTap: () => setState(() => _shift = false),
                       ),
                       if (_kind == LessonBreakKind.activity) ...[
@@ -466,7 +476,7 @@ class _BreakSheetState extends State<BreakSheet> {
                           color: AppColors.success,
                           title: AppStrings.breakAttendanceTakenTitle,
                           hint: AppStrings.breakAttendanceTakenHint,
-                          selected: _taken,
+                          selected: _taken == true,
                           onTap: () => setState(() => _taken = true),
                         ),
                         _choice(
@@ -475,14 +485,14 @@ class _BreakSheetState extends State<BreakSheet> {
                           color: AppColors.muted,
                           title: AppStrings.breakAttendanceNotTakenTitle,
                           hint: AppStrings.breakAttendanceNotTakenHint,
-                          selected: !_taken,
+                          selected: _taken == false,
                           onTap: () => setState(() => _taken = false),
                         ),
                       ],
                     ],
                     if (_kind != null &&
                         widget.hasRecords &&
-                        !(_kind == LessonBreakKind.activity && _taken))
+                        !(_kind == LessonBreakKind.activity && _taken == true))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(
@@ -504,10 +514,12 @@ class _BreakSheetState extends State<BreakSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!_complete)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
                       child: Text(
-                        AppStrings.breakNeedReason,
+                        _needsReason
+                            ? AppStrings.breakNeedReason
+                            : AppStrings.breakNeedAnswers,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: AppColors.muted),
                       ),
@@ -520,9 +532,10 @@ class _BreakSheetState extends State<BreakSheet> {
                               // A holiday's lesson is just not given.
                               shift: _kind == LessonBreakKind.holiday
                                   ? false
-                                  : _shift,
+                                  : (_shift ?? true),
                               attendanceTaken:
-                                  _kind == LessonBreakKind.activity && _taken,
+                                  _kind == LessonBreakKind.activity &&
+                                      (_taken ?? false),
                               // Both null on a normal day.
                               reason: _reason,
                               reasonDetail: _detail,

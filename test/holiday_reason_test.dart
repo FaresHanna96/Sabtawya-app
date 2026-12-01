@@ -53,6 +53,13 @@ Finder _reason(LessonBreakReason r) =>
 Future<void> _save(WidgetTester tester) =>
     _tap(tester, find.text(AppStrings.save));
 
+/// A نشاط ترفيهي asks what happens to the lesson and to the attendance: both
+/// are answered by the admin, not offered by default.
+Future<void> _answerActivity(WidgetTester tester) async {
+  await _tap(tester, find.byKey(const ValueKey('breakPostpone')));
+  await _tap(tester, find.byKey(const ValueKey('breakAttendanceNotTaken')));
+}
+
 void main() {
   group('the title of a no-lesson day', () {
     LessonBreak day(
@@ -166,6 +173,7 @@ void main() {
       testWidgets('${reason.label} needs nothing more', (tester) async {
         await _open(tester);
         await _tap(tester, _reason(reason));
+        await _answerActivity(tester);
         await _save(tester);
         expect(_result?.kind, LessonBreakKind.activity);
         expect(_result?.reason, reason);
@@ -185,6 +193,70 @@ void main() {
           find.byKey(const ValueKey('breakReasonText')), 'امتحانات');
       await tester.pump();
       await _tap(tester, find.text(AppStrings.breakActivity));
+      await _answerActivity(tester);
+      expect(_canSave(tester), isTrue);
+    });
+  });
+
+  group('a نشاط ترفيهي has no answer until the admin gives one', () {
+    testWidgets('the lesson and attendance are asked, none chosen',
+        (tester) async {
+      await _open(tester);
+      await _tap(tester, _reason(LessonBreakReason.trip));
+      expect(_canSave(tester), isFalse);
+      expect(find.text(AppStrings.breakNeedAnswers), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('breakPostpone')));
+      expect(_canSave(tester), isFalse);
+      await _tap(tester, find.byKey(const ValueKey('breakAttendanceTaken')));
+      expect(_canSave(tester), isTrue);
+      expect(find.text(AppStrings.breakNeedAnswers), findsNothing);
+      await _save(tester);
+      expect(_result?.shift, isTrue);
+      expect(_result?.attendanceTaken, isTrue);
+    });
+
+    testWidgets('a reason still comes first, then the answers',
+        (tester) async {
+      await _open(tester);
+      await _tap(tester, _reason(LessonBreakReason.trip));
+      await _tap(tester, find.byKey(const ValueKey('breakPostpone')));
+      await _tap(tester, find.byKey(const ValueKey('breakAttendanceNotTaken')));
+      await _tap(tester, _reason(LessonBreakReason.party));
+      expect(_canSave(tester), isTrue);
+      await _save(tester);
+      expect(_result?.reason, LessonBreakReason.party);
+    });
+
+    testWidgets('a saved نشاط ترفيهي keeps its answers', (tester) async {
+      await _open(
+        tester,
+        current: const LessonBreak(
+          kind: LessonBreakKind.activity,
+          shift: false,
+          reason: LessonBreakReason.trip,
+        ),
+      );
+      expect(_canSave(tester), isTrue);
+      await _save(tester);
+      expect(_result?.shift, isFalse);
+      expect(_result?.attendanceTaken, isFalse);
+    });
+
+    testWidgets('switching from إجازة asks the answers again',
+        (tester) async {
+      await _open(
+        tester,
+        current: const LessonBreak(
+          kind: LessonBreakKind.holiday,
+          shift: false,
+          reason: LessonBreakReason.other,
+          reasonDetail: 'امتحانات',
+        ),
+      );
+      expect(_canSave(tester), isTrue);
+      await _tap(tester, find.text(AppStrings.breakActivity));
+      expect(_canSave(tester), isFalse);
+      await _answerActivity(tester);
       expect(_canSave(tester), isTrue);
     });
   });
@@ -208,6 +280,7 @@ void main() {
         expect(_canSave(tester), isFalse);
         await tester.enterText(field, '  امتحانات  ');
         await tester.pump();
+        if (kind == AppStrings.breakActivity) await _answerActivity(tester);
         await _save(tester);
         expect(_result?.reason, LessonBreakReason.other);
         expect(_result?.reasonDetail, 'امتحانات');
@@ -241,6 +314,7 @@ void main() {
     await tester.enterText(field, 'ا' * kBreakReasonMaxLength);
     await tester.enterText(field, 'ا' * (kBreakReasonMaxLength + 1));
     await tester.pump();
+    await _answerActivity(tester);
     await _save(tester);
     expect(_result?.reasonDetail?.runes.length, kBreakReasonMaxLength);
   });
@@ -294,6 +368,7 @@ void main() {
     final field = find.byKey(const ValueKey('breakReasonText'));
     await tester.enterText(field, 'ب' * (kBreakReasonMaxLength + 5));
     await tester.pump();
+    await _answerActivity(tester);
     await _save(tester);
     expect(_result?.reasonDetail, 'ب' * kBreakReasonMaxLength);
   });

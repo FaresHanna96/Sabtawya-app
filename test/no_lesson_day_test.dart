@@ -42,11 +42,13 @@ AttendanceEntry _entry(String id, {bool mass = false}) => AttendanceEntry.from(
       ),
     );
 
-/// Opens the sheet from a button and hands back what it returned.
+/// Opens the sheet from a button and hands back what it returned. With
+/// [closes] false the sheet is expected to stay open (save is blocked).
 Future<BreakChoice?> _open(
   WidgetTester tester, {
   LessonBreak? current,
   bool hasRecords = false,
+  bool closes = true,
   required Future<void> Function() interact,
 }) async {
   // The sheet is taller than the default test screen.
@@ -82,12 +84,15 @@ Future<BreakChoice?> _open(
   await tester.pumpAndSettle();
   await interact();
   await tester.pumpAndSettle();
-  expect(closed, isTrue);
+  if (closes) expect(closed, isTrue);
   return result;
 }
 
-/// Gives the reason a kind of day needs (typed: both kinds offer it), then saves.
-Future<void> _save(WidgetTester tester) async {
+bool _canSave(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.byType(FilledButton)).onPressed != null;
+
+/// Gives the reason a kind of day needs (typed: both kinds offer it).
+Future<void> _giveReason(WidgetTester tester) async {
   final other = find.byKey(const ValueKey('breakReason_other'));
   if (other.evaluate().isNotEmpty) {
     await tester.tap(other);
@@ -95,6 +100,32 @@ Future<void> _save(WidgetTester tester) async {
     await tester.enterText(
         find.byKey(const ValueKey('breakReasonText')), 'سبب');
     await tester.pump();
+  }
+}
+
+/// What a نشاط ترفيهي does to the lesson and to the attendance.
+Future<void> _answer(
+  WidgetTester tester, {
+  required bool postpone,
+  required bool taken,
+}) async {
+  await tester.tap(
+      find.byKey(ValueKey(postpone ? 'breakPostpone' : 'breakCancel')));
+  await tester.pump();
+  await tester.tap(find.byKey(
+      ValueKey(taken ? 'breakAttendanceTaken' : 'breakAttendanceNotTaken')));
+  await tester.pump();
+}
+
+/// Gives the reason, then (for a نشاط ترفيهي) the two answers, then saves.
+Future<void> _save(
+  WidgetTester tester, {
+  bool postpone = true,
+  bool taken = false,
+}) async {
+  await _giveReason(tester);
+  if (find.byKey(const ValueKey('breakPostpone')).evaluate().isNotEmpty) {
+    await _answer(tester, postpone: postpone, taken: taken);
   }
   await tester.tap(find.text(AppStrings.save));
 }
@@ -120,20 +151,24 @@ void main() {
   });
 
   group('attendance on a نشاط ترفيهي', () {
-    testWidgets('is not taken by default', (tester) async {
-      final c = await _open(tester, interact: () async {
+    testWidgets('nothing is taken by default: save waits for the answer',
+        (tester) async {
+      await _open(tester, closes: false, interact: () async {
         expect(find.text(AppStrings.breakAttendanceQuestion), findsOneWidget);
-        await _save(tester);
+        await _giveReason(tester);
+        await tester.tap(find.byKey(const ValueKey('breakPostpone')));
+        await tester.pump();
+        expect(_canSave(tester), isFalse);
+        expect(find.text(AppStrings.breakNeedAnswers), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('breakAttendanceNotTaken')));
+        await tester.pump();
+        expect(_canSave(tester), isTrue);
       });
-      expect(c?.kind, LessonBreakKind.activity);
-      expect(c?.attendanceTaken, isFalse);
     });
 
     testWidgets('can be taken and counted', (tester) async {
       final c = await _open(tester, interact: () async {
-        await tester.tap(find.text(AppStrings.breakAttendanceTakenTitle));
-        await tester.pump();
-        await _save(tester);
+        await _save(tester, taken: true);
       });
       expect(c?.attendanceTaken, isTrue);
     });
@@ -171,7 +206,7 @@ void main() {
           await tester.tap(find.text(AppStrings.breakAttendanceTakenTitle));
           await tester.pump();
           expect(find.text(AppStrings.breakHasRecords), findsNothing);
-          await _save(tester);
+          await _save(tester, taken: true);
         },
       );
     });
@@ -195,14 +230,22 @@ void main() {
   });
 
   group('the lesson after a break', () {
-    testWidgets('is postponed by default and the choice is explained',
-        (tester) async {
-      final c = await _open(tester, interact: () async {
+    testWidgets('is not postponed until the admin says so', (tester) async {
+      await _open(tester, closes: false, interact: () async {
         expect(find.text(AppStrings.breakPostponeTitle), findsOneWidget);
         expect(find.text(AppStrings.breakCancelTitle), findsOneWidget);
-        await _save(tester);
+        await _giveReason(tester);
+        await tester.tap(find.byKey(const ValueKey('breakAttendanceNotTaken')));
+        await tester.pump();
+        expect(_canSave(tester), isFalse);
       });
-      expect(c?.shift, isTrue);
+    });
+
+    testWidgets('can be cancelled instead', (tester) async {
+      final c = await _open(tester, interact: () async {
+        await _save(tester, postpone: false);
+      });
+      expect(c?.shift, isFalse);
     });
 
     testWidgets('can go back to postponing after cancelling', (tester) async {
@@ -253,15 +296,26 @@ void main() {
   });
 
   group('the admin marks a Saturday', () {
-    testWidgets('as نشاط ترفيهي, postponing the lessons by default',
+    testWidgets('as نشاط ترفيهي, nothing is answered by default',
+        (tester) async {
+      await _open(tester, closes: false, interact: () async {
+        expect(find.text(AppStrings.breakWhatNext), findsOneWidget);
+        // A normal day is offered only when the day is already a break.
+        expect(find.text(AppStrings.breakNone), findsNothing);
+        await _giveReason(tester);
+        expect(_canSave(tester), isFalse);
+        expect(find.text(AppStrings.breakNeedAnswers), findsOneWidget);
+      });
+    });
+
+    testWidgets('as نشاط ترفيهי with the answers, the lessons are postponed',
         (tester) async {
       final c = await _open(tester, interact: () async {
         await _save(tester);
       });
       expect(c?.kind, LessonBreakKind.activity);
       expect(c?.shift, isTrue);
-      // A normal day is offered only when the day is already a break.
-      expect(find.text(AppStrings.breakNone), findsNothing);
+      expect(c?.attendanceTaken, isFalse);
     });
 
     testWidgets('as إجازة: no lesson question, the lessons stay in place',
@@ -314,6 +368,24 @@ void main() {
         expect(find.text(AppStrings.breakWhatNext), findsOneWidget);
         await _save(tester);
       });
+    });
+
+    testWidgets('a saved نشاط ترفيهي keeps the answers it was given',
+        (tester) async {
+      final c = await _open(
+        tester,
+        current: const LessonBreak(
+          kind: LessonBreakKind.activity,
+          shift: false,
+          reason: LessonBreakReason.trip,
+        ),
+        interact: () async {
+          expect(_canSave(tester), isTrue);
+          await tester.tap(find.text(AppStrings.save));
+        },
+      );
+      expect(c?.shift, isFalse);
+      expect(c?.attendanceTaken, isFalse);
     });
 
     testWidgets('back to a normal day', (tester) async {

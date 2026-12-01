@@ -935,6 +935,8 @@ class AppStrings {
   static const breakReasonOther = 'حاجة تانية';
   static const breakFeastHint = 'أنهي عيد؟';
   static const breakNeedReason = 'اختار السبب علشان تحفظ';
+  static const breakNeedAnswers =
+      'اختار إيه اللي يحصل للدرس وللحضور علشان تحفظ';
   static const breakReasonTextHint = 'اكتب السبب';
   static const breakHoliday = 'إجازة';
   static const breakActivity = 'نشاط ترفيهي';
