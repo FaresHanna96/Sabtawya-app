@@ -88,8 +88,7 @@ void main() {
           'نشاط ترفيهي: يوم ترفيهي');
       expect(LessonBreakReason.fromWire('fun_day'), LessonBreakReason.funDay);
       expect(
-        day(LessonBreakKind.holiday, LessonBreakReason.other, 'امتحانات')
-            .title,
+        day(LessonBreakKind.holiday, LessonBreakReason.other, 'امتحانات').title,
         'إجازة: امتحانات',
       );
     });
@@ -215,8 +214,7 @@ void main() {
       expect(_result?.attendanceTaken, isTrue);
     });
 
-    testWidgets('a reason still comes first, then the answers',
-        (tester) async {
+    testWidgets('a reason still comes first, then the answers', (tester) async {
       await _open(tester);
       await _tap(tester, _reason(LessonBreakReason.trip));
       await _tap(tester, find.byKey(const ValueKey('breakPostpone')));
@@ -242,8 +240,7 @@ void main() {
       expect(_result?.attendanceTaken, isFalse);
     });
 
-    testWidgets('switching from إجازة asks the answers again',
-        (tester) async {
+    testWidgets('switching from إجازة asks the answers again', (tester) async {
       await _open(
         tester,
         current: const LessonBreak(
@@ -289,21 +286,21 @@ void main() {
   }
 
   group('عيد', () {
-      testWidgets('needs a feast from the list', (tester) async {
-        await _open(tester);
-        await _tap(tester, find.text(AppStrings.breakHoliday));
-        await _tap(tester, _reason(LessonBreakReason.feast));
-        expect(_canSave(tester), isFalse);
-        for (final feast in kCopticFeasts) {
-          expect(find.text(feast), findsOneWidget);
-        }
-        expect(find.text(AppStrings.breakNeedReason), findsOneWidget);
-        await _tap(tester, find.text('عيد الميلاد'));
-        expect(find.text(AppStrings.breakNeedReason), findsNothing);
-        await _save(tester);
-        expect(_result?.reason, LessonBreakReason.feast);
-        expect(_result?.reasonDetail, 'عيد الميلاد');
-      });
+    testWidgets('needs a feast from the list', (tester) async {
+      await _open(tester);
+      await _tap(tester, find.text(AppStrings.breakHoliday));
+      await _tap(tester, _reason(LessonBreakReason.feast));
+      expect(_canSave(tester), isFalse);
+      for (final feast in kCopticFeasts) {
+        expect(find.text(feast), findsOneWidget);
+      }
+      expect(find.text(AppStrings.breakNeedReason), findsOneWidget);
+      await _tap(tester, find.text('عيد الميلاد'));
+      expect(find.text(AppStrings.breakNeedReason), findsNothing);
+      await _save(tester);
+      expect(_result?.reason, LessonBreakReason.feast);
+      expect(_result?.reasonDetail, 'عيد الميلاد');
+    });
   });
 
   testWidgets('the typed reason stops at what the database takes',
@@ -317,6 +314,32 @@ void main() {
     await _answerActivity(tester);
     await _save(tester);
     expect(_result?.reasonDetail?.runes.length, kBreakReasonMaxLength);
+  });
+
+  testWidgets('a sheet cut off below shows a cue until the end is in view',
+      (tester) async {
+    await _open(tester);
+    tester.view.physicalSize = const Size(800, 700);
+    await tester.pumpAndSettle();
+    final cue = find.byIcon(Icons.keyboard_arrow_down_rounded);
+    expect(cue, findsOneWidget);
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(cue, findsNothing);
+  });
+
+  testWidgets('typing a reason keeps the cue while more is below',
+      (tester) async {
+    await _open(tester);
+    // Narrow enough that the words scroll inside the box.
+    tester.view.physicalSize = const Size(240, 500);
+    await tester.pumpAndSettle();
+    await _tap(tester, _reason(LessonBreakReason.other));
+    await tester.enterText(find.byKey(const ValueKey('breakReasonText')),
+        'امتحانات ' * 10);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
   });
 
   testWidgets('حفظ stays in view on a small phone, with large text',
@@ -406,8 +429,7 @@ void main() {
   testWidgets('a day saved without a reason asks for one', (tester) async {
     await _open(
       tester,
-      current:
-          const LessonBreak(kind: LessonBreakKind.holiday, shift: false),
+      current: const LessonBreak(kind: LessonBreakKind.holiday, shift: false),
     );
     expect(_canSave(tester), isFalse);
   });
@@ -415,8 +437,7 @@ void main() {
   testWidgets('a normal day asks no reason', (tester) async {
     await _open(
       tester,
-      current:
-          const LessonBreak(kind: LessonBreakKind.holiday, shift: false),
+      current: const LessonBreak(kind: LessonBreakKind.holiday, shift: false),
     );
     await _tap(tester, find.text(AppStrings.breakNone));
     expect(find.text(AppStrings.breakReasonTitle), findsNothing);
