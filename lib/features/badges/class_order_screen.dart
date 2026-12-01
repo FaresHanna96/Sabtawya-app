@@ -34,7 +34,7 @@ class ClassOrderScreen extends StatelessWidget {
   Future<List<LeaderboardRow>> _load(BuildContext context) async {
     final yearId = context.read<SessionController>().currentYear?.id;
     if (yearId == null) return const <LeaderboardRow>[];
-    return const BadgeRepository().leaderboard(yearId: yearId, classId: classId);
+    return const BadgeRepository().ranking(yearId: yearId, classId: classId);
   }
 
   @override

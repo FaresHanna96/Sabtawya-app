@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/ranking.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/pill_tabs.dart';
@@ -283,7 +284,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   ) =>
       monthly.where((r) => AppDateUtils.isSameDay(r.monthStart, month)).toList()
         ..sort((a, b) =>
-            _byPoints(a.total, a.percentage, b.total, b.percentage));
+            compareStanding(a.total, a.percentage, b.total, b.percentage));
 
   @override
   Widget build(BuildContext context) {
@@ -484,8 +485,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           )
           .toList()
-        ..sort((a, b) =>
-            _byPoints(a.points, a.percentage, b.points, b.percentage));
+        ..sort((a, b) => compareStanding(
+            a.points, a.percentage, b.points, b.percentage));
     } else {
       scores = _aggregateChildren(data);
     }
@@ -768,14 +769,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _standings(List<_ChildScore> all, {required double topPadding}) {
     final grouped = _severalClasses;
     final sorted = [...all]..sort(
-        (a, b) => _byPoints(a.points, a.percentage, b.points, b.percentage),
+        (a, b) =>
+            compareStanding(a.points, a.percentage, b.points, b.percentage),
       );
 
-    final rankOf = <String, int>{};
-    final counters = <String, int>{};
+    // Places restart in each class when several are on screen.
+    final byClass = <String, List<_ChildScore>>{};
     for (final r in sorted) {
-      final key = grouped ? r.classId : '';
-      rankOf[r.childId] = counters[key] = (counters[key] ?? 0) + 1;
+      (byClass[grouped ? r.classId : ''] ??= []).add(r);
+    }
+    final rankOf = <String, int>{};
+    for (final list in byClass.values) {
+      final places = sharedPlaces<_ChildScore>(
+        list,
+        (a, b) => a.points == b.points && a.percentage == b.percentage,
+      );
+      for (var i = 0; i < list.length; i++) {
+        rankOf[list[i].childId] = places[i];
+      }
     }
 
     final q = _query.trim();
@@ -858,7 +869,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           const SizedBox(height: 12),
           if (podium.isNotEmpty) ...[
-            _Podium(top: podium, onOpen: _openChild),
+            _Podium(
+              top: podium,
+              ranks: [for (final r in podium) rankOf[r.childId]!],
+              onOpen: _openChild,
+            ),
             const SizedBox(height: 12),
           ],
           if (shown.isEmpty)
@@ -1088,7 +1103,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
     }).toList()
       ..sort((a, b) =>
-          _byPoints(a.points, a.percentage, b.points, b.percentage));
+          compareStanding(a.points, a.percentage, b.points, b.percentage));
   }
 
   /// Classes' standings over the Saturdays inside the chosen range.
@@ -1177,13 +1192,6 @@ class _ClassScore {
 @visibleForTesting
 double overallAttendancePct(int attended, int held) =>
     held > 0 ? attended / held * 100 : 0;
-
-/// Children: most طايو first, attendance % breaking ties (as «في الفصل» on
-/// the profile).
-int _byPoints(int a, double pa, int b, double pb) {
-  final byPoints = b.compareTo(a);
-  return byPoints != 0 ? byPoints : pb.compareTo(pa);
-}
 
 /// Classes: best attendance first, points breaking ties.
 int _byAttendance(double pa, int a, double pb, int b) {
@@ -1315,9 +1323,16 @@ class _StatTile extends StatelessWidget {
 /// The three best children: 2nd, 1st, 3rd, the winner in the middle on the
 /// tallest step.
 class _Podium extends StatelessWidget {
-  const _Podium({required this.top, required this.onOpen});
+  const _Podium({
+    required this.top,
+    required this.ranks,
+    required this.onOpen,
+  });
 
   final List<_ChildScore> top;
+
+  /// The place of each of [top]; children who share one stand level.
+  final List<int> ranks;
   final void Function(String childId) onOpen;
 
   @override
@@ -1328,22 +1343,23 @@ class _Podium extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _step(1, 78),
+          _step(1),
           const SizedBox(width: 8),
-          _step(0, 104),
+          _step(0),
           const SizedBox(width: 8),
-          _step(2, 62),
+          _step(2),
         ],
       ),
     );
   }
 
-  Widget _step(int i, double height) {
+  Widget _step(int i) {
     final r = top[i];
-    final color = switch (i) {
-      0 => AppColors.gold,
-      1 => AppColors.navyLight,
-      _ => AppColors.olive,
+    final rank = ranks[i];
+    final (color, height) = switch (rank) {
+      1 => (AppColors.gold, 104.0),
+      2 => (AppColors.navyLight, 78.0),
+      _ => (AppColors.olive, 62.0),
     };
     return Expanded(
       child: InkWell(
@@ -1352,9 +1368,11 @@ class _Podium extends StatelessWidget {
         child: Column(
           children: [
             Icon(
-              i == 0 ? Icons.emoji_events_rounded : Icons.workspace_premium,
+              rank == 1
+                  ? Icons.emoji_events_rounded
+                  : Icons.workspace_premium,
               color: color,
-              size: i == 0 ? 34 : 28,
+              size: rank == 1 ? 34 : 28,
             ),
             const SizedBox(height: 4),
             Directionality(
@@ -1382,7 +1400,7 @@ class _Podium extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '${i + 1}',
+                    '$rank',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,

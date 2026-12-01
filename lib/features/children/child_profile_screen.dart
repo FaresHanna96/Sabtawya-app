@@ -154,7 +154,7 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
       yearId == null
           ? Future<List<LeaderboardRow>?>.value(null)
           : _badges
-              .leaderboard(yearId: yearId, classId: child.classId)
+              .ranking(yearId: yearId, classId: child.classId)
               .then<List<LeaderboardRow>?>((r) => r)
               .catchError((Object _) => null),
     ).wait;

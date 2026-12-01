@@ -3,6 +3,7 @@ import '../../core/utils/app_failure.dart';
 import '../models/badges.dart';
 import '../models/reports.dart';
 import '../supabase/db.dart';
+import 'report_repository.dart';
 
 /// The children's badges and class rankings, worked out by the database from
 /// the attendance (child_badges, class_leaderboard). Row level security keeps
@@ -41,7 +42,21 @@ class BadgeRepository {
   }) =>
       _badges({'p_year': yearId, 'p_class': classId});
 
-  /// The class ranking, best first: the whole year, or from [from] on
+  /// «ترتيب الفصل»: this year's [leaderboard] ordered by طايو, then
+  /// attendance % ([LeaderboardRow.ranked]).
+  Future<List<LeaderboardRow>> ranking({
+    required String yearId,
+    required String classId,
+  }) async {
+    final (rows, reports) = await (
+      leaderboard(yearId: yearId, classId: classId),
+      const ReportRepository()
+          .childYearReports(yearId: yearId, classId: classId),
+    ).wait;
+    return LeaderboardRow.ranked(rows, reports);
+  }
+
+  /// The class's طايو, most first: the whole year, or from [from] on
   /// (the first of the month for «الشهر ده»).
   Future<List<LeaderboardRow>> leaderboard({
     required String yearId,

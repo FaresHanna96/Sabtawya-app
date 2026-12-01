@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/ranking.dart';
 import '../models/attendance.dart';
 import '../models/child.dart';
 import '../models/competition.dart';
@@ -692,12 +693,26 @@ class ExcelService {
     Map<String, int>? sessionsHeldByChild,
   }) {
     final (book, sheet) = _book(AppStrings.overallReport);
-    // Most طايو first, then attendance, then name: the rank within each class.
+    int heldOf(ChildYearReport r) =>
+        sessionsHeldByChild?[r.childId] ?? r.sessionsTotal;
+    double pctOf(ChildYearReport r) => heldOf(r) > 0
+        ? r.sessionsAttended / heldOf(r) * 100
+        : r.percentage;
+
+    // Most طايو first, then attendance: the rank within each class. Names
+    // only order the lines of children who share one.
     final ranked = [...report]..sort((a, b) {
-        if (a.total != b.total) return b.total.compareTo(a.total);
-        final byPct = b.percentage.compareTo(a.percentage);
-        return byPct != 0 ? byPct : a.childName.compareTo(b.childName);
+        final byStanding =
+            compareStanding(a.total, pctOf(a), b.total, pctOf(b));
+        return byStanding != 0
+            ? byStanding
+            : a.childName.compareTo(b.childName);
       });
+    final places = _placesByClass<ChildYearReport>(
+      ranked,
+      classOf: (r) => r.className,
+      tied: (a, b) => a.total == b.total && pctOf(a) == pctOf(b),
+    );
     _writeByClass<ChildYearReport>(
       book,
       sheet,
@@ -715,12 +730,11 @@ class ExcelService {
       ],
       rows: ranked,
       classOf: (r) => r.className,
-      cells: (row, i) {
-        final held = sessionsHeldByChild?[row.childId] ?? row.sessionsTotal;
-        final pct =
-            held > 0 ? row.sessionsAttended / held * 100 : row.percentage;
+      cells: (row, _) {
+        final held = heldOf(row);
+        final pct = pctOf(row);
         return <CellValue?>[
-          IntCellValue(i + 1),
+          IntCellValue(places[row]!),
           _text(row.className),
           _text(row.childName),
           _text(row.gender.label),
@@ -767,7 +781,14 @@ class ExcelService {
   /// order the screen shows (most طايو first), so rank is the position.
   static List<int> childScoresWorkbook(List<ChildScoreRow> rows) {
     final (book, sheet) = _book(AppStrings.overallReport);
+    double pctOf(ChildScoreRow r) =>
+        r.total > 0 ? r.attended / r.total * 100 : 0;
     // [rows] come best first: rank restarts at 1 in each class.
+    final places = _placesByClass<ChildScoreRow>(
+      rows,
+      classOf: (r) => r.className,
+      tied: (a, b) => a.points == b.points && pctOf(a) == pctOf(b),
+    );
     _writeByClass<ChildScoreRow>(
       book,
       sheet,
@@ -782,14 +803,14 @@ class ExcelService {
       ],
       rows: rows,
       classOf: (r) => r.className,
-      cells: (row, i) => <CellValue?>[
-        IntCellValue(i + 1),
+      cells: (row, _) => <CellValue?>[
+        IntCellValue(places[row]!),
         _text(row.className),
         _text(row.childName),
         IntCellValue(row.attended),
         IntCellValue(row.total),
         IntCellValue(row.points),
-        DoubleCellValue(row.total > 0 ? row.attended / row.total * 100 : 0),
+        DoubleCellValue(pctOf(row)),
       ],
     );
     return _encode(book);
@@ -1205,6 +1226,26 @@ class ExcelService {
   /// there is more than one class each class also gets a sheet of its own.
   /// [cells] gets each row and its position inside its class (for a rank
   /// that restarts per class). Rows keep their order inside a class.
+  /// Each row's place within its class, for [rows] already best first.
+  static Map<T, int> _placesByClass<T>(
+    List<T> rows, {
+    required String Function(T row) classOf,
+    required bool Function(T a, T b) tied,
+  }) {
+    final groups = <String, List<T>>{};
+    for (final row in rows) {
+      (groups[classOf(row)] ??= <T>[]).add(row);
+    }
+    final result = Map<T, int>.identity();
+    for (final group in groups.values) {
+      final places = sharedPlaces<T>(group, tied);
+      for (var i = 0; i < group.length; i++) {
+        result[group[i]] = places[i];
+      }
+    }
+    return result;
+  }
+
   static void _writeByClass<T>(
     Excel book,
     Sheet main, {

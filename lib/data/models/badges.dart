@@ -1,4 +1,6 @@
+import '../../core/utils/ranking.dart';
 import 'parsers.dart';
+import 'reports.dart';
 
 /// The children's badges, as the database names them (child_badges).
 /// The order is the order the grid shows them in.
@@ -87,6 +89,7 @@ class LeaderboardRow {
     required this.attendancePoints,
     required this.badgesEarned,
     required this.gamePoints,
+    this.attendancePct = 0,
   });
 
   final String childId;
@@ -97,6 +100,9 @@ class LeaderboardRow {
   /// Attendance points + [kBadgeBonus] per badge.
   final int gamePoints;
 
+  /// Saturdays came over Saturdays held this year; filled in by [ranked].
+  final double attendancePct;
+
   factory LeaderboardRow.fromMap(Map<String, dynamic> map) => LeaderboardRow(
         childId: asText(map['child_id']),
         childName: asText(map['child_name']),
@@ -105,15 +111,43 @@ class LeaderboardRow {
         gamePoints: asInt(map['game_points']),
       );
 
-  /// 1-based place of [childId] in [rows] (already best first); ties share
-  /// a place. Null when the child is not in the list.
+  /// [rows] with each child's attendance % from [reports], best first by
+  /// [compareStanding]. A child with no report counts as 0%.
+  static List<LeaderboardRow> ranked(
+    List<LeaderboardRow> rows,
+    Iterable<ChildYearReport> reports,
+  ) {
+    // Worked out as the reports screen does, not the view's rounded %.
+    final pct = {
+      for (final r in reports)
+        if (r.sessionsTotal > 0)
+          r.childId: r.sessionsAttended / r.sessionsTotal * 100,
+    };
+    return [
+      for (final r in rows)
+        LeaderboardRow(
+          childId: r.childId,
+          childName: r.childName,
+          attendancePoints: r.attendancePoints,
+          badgesEarned: r.badgesEarned,
+          gamePoints: r.gamePoints,
+          attendancePct: pct[r.childId] ?? 0,
+        ),
+    ]..sort((a, b) => compareStanding(
+        a.gamePoints, a.attendancePct, b.gamePoints, b.attendancePct));
+  }
+
+  /// 1-based place of [childId] in [rows] (already best first); children
+  /// equal in طايو and attendance % share a place. Null when the child is not
+  /// in the list.
   static int? rankOf(List<LeaderboardRow> rows, String childId) {
-    int? rank;
-    for (var i = 0; i < rows.length; i++) {
-      if (i == 0 || rows[i].gamePoints != rows[i - 1].gamePoints) rank = i + 1;
-      if (rows[i].childId == childId) return rank;
-    }
-    return null;
+    final at = rows.indexWhere((r) => r.childId == childId);
+    if (at < 0) return null;
+    return sharedPlaces<LeaderboardRow>(
+      rows,
+      (a, b) =>
+          a.gamePoints == b.gamePoints && a.attendancePct == b.attendancePct,
+    )[at];
   }
 }
 
