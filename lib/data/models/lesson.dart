@@ -11,8 +11,42 @@ enum LessonBreakKind {
   final String wire;
   final String label;
 
+  /// The reasons أمين الخدمة picks from for this kind of day, as listed.
+  List<LessonBreakReason> get reasons => switch (this) {
+        holiday => const [
+            LessonBreakReason.feast,
+            LessonBreakReason.other,
+          ],
+        activity => const [
+            LessonBreakReason.party,
+            LessonBreakReason.trip,
+            LessonBreakReason.funDay,
+            LessonBreakReason.other,
+          ],
+      };
+
   static LessonBreakKind fromWire(Object? v) =>
       v == 'activity' ? LessonBreakKind.activity : LessonBreakKind.holiday;
+}
+
+/// The reason أمين الخدمة gives for such a day.
+enum LessonBreakReason {
+  feast('feast', AppStrings.breakReasonFeast),
+  trip('trip', AppStrings.breakReasonTrip),
+  party('party', AppStrings.breakReasonParty),
+  funDay('fun_day', AppStrings.breakReasonFunDay),
+  other('other', AppStrings.breakReasonOther);
+
+  const LessonBreakReason(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  /// Says nothing alone: a feast is named, «حاجة تانية» is typed.
+  bool get needsDetail => this == feast || this == other;
+
+  static LessonBreakReason? fromWire(Object? v) =>
+      values.where((r) => r.wire == v).firstOrNull;
 }
 
 /// A Saturday with no lesson.
@@ -21,9 +55,29 @@ class LessonBreak {
     required this.kind,
     required this.shift,
     this.attendanceTaken = false,
+    this.reason,
+    this.reasonDetail,
   });
 
   final LessonBreakKind kind;
+
+  /// Null for a day saved without one (before reasons, or by an older app).
+  final LessonBreakReason? reason;
+
+  /// The feast's name, or the words typed for «حاجة تانية».
+  final String? reasonDetail;
+
+  /// The reason in words: the feast, the typed text, or the reason's name.
+  String? get why {
+    final words = reason == null || reason!.needsDetail
+        ? reasonDetail
+        : reason!.label;
+    return words == null || words.isEmpty ? null : words;
+  }
+
+  /// «إجازة: عيد الصليب», or just the kind. The database words its notices the
+  /// same way (lesson_break_title).
+  String get title => why == null ? kind.label : '${kind.label}: $why';
 
   /// A نشاط ترفيهي whose children's attendance IS taken: the day counts for
   /// the children like a normal day. Never true for an إجازة.
@@ -120,6 +174,7 @@ class LessonProgramme {
     this._breaks = const <String, bool>{},
     this._breakKinds = const <String, LessonBreakKind>{},
     this._attendanceTakenDays = const <String>{},
+    this._saved = const <String, LessonBreak>{},
   ]);
 
   static const empty =
@@ -140,6 +195,9 @@ class LessonProgramme {
   /// The نشاط ترفيهي weeks whose children's attendance is taken (same keys).
   final Set<String> _attendanceTakenDays;
 
+  /// Those weeks as read, for the reason given (same keys).
+  final Map<String, LessonBreak> _saved;
+
   static String keyOf(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
@@ -156,6 +214,20 @@ class LessonProgramme {
       _breaks.containsKey(keyOf(saturday))
           ? (_breakKinds[keyOf(saturday)] ?? LessonBreakKind.holiday)
           : null;
+
+  /// Everything about [saturday]'s break; null for a normal week.
+  LessonBreak? breakInfoOn(DateTime saturday) {
+    final shift = breakOn(saturday);
+    if (shift == null) return null;
+    final saved = _saved[keyOf(saturday)];
+    return LessonBreak(
+      kind: breakKindOn(saturday)!,
+      shift: shift,
+      attendanceTaken: attendanceTakenOn(saturday),
+      reason: saved?.reason,
+      reasonDetail: saved?.reasonDetail,
+    );
+  }
 
   bool get isEmpty => _lessons.isEmpty;
 

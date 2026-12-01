@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/config/coptic_feasts.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/haptics.dart';
 import '../../data/repositories/lesson_repository.dart';
+import '../lessons/break_style.dart';
 
 /// What the admin chose for a Saturday: [kind] null is a normal lesson day.
 class BreakChoice {
@@ -11,17 +15,25 @@ class BreakChoice {
     required this.kind,
     required this.shift,
     this.attendanceTaken = false,
+    this.reason,
+    this.reasonDetail,
   });
 
   final LessonBreakKind? kind;
+
+  /// Always given with a [kind].
+  final LessonBreakReason? reason;
+
+  /// The feast or the typed words; null for a reason that says it all.
+  final String? reasonDetail;
   final bool shift;
 
   /// A نشاط ترفيهي whose children's attendance is taken and counted.
   final bool attendanceTaken;
 }
 
-/// "فيه درس السبت ده؟": a normal day, إجازة or نشاط ترفيهي, and what happens
-/// to the lesson (postponed a week, or cancelled). The one place both the
+/// "فيه درس السبت ده؟": a normal day, إجازة or نشاط ترفيهي with the reason for
+/// it, and what happens to the lesson (postponed a week, or cancelled). The one place both the
 /// attendance screen and the lessons tab use. Null when closed without saving.
 Future<BreakChoice?> showBreakSheet(
   BuildContext context, {
@@ -64,6 +76,223 @@ class _BreakSheetState extends State<BreakSheet> {
       widget.current?.kind ?? LessonBreakKind.activity;
   late bool _shift = widget.current?.shift ?? true;
   late bool _taken = widget.current?.attendanceTaken ?? false;
+  late LessonBreakReason? _picked = widget.current?.reason;
+  late String? _feast = _savedFeast();
+  late final _text = TextEditingController(
+    text: widget.current?.reason == LessonBreakReason.other
+        ? widget.current?.reasonDetail
+        : null,
+  );
+
+  /// The saved feast, unless it has since left the list.
+  String? _savedFeast() {
+    final saved = widget.current?.reasonDetail;
+    return kCopticFeasts.contains(saved) ? saved : null;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// The picked reason, while the kind of day offers it.
+  LessonBreakReason? get _reason =>
+      (_kind?.reasons.contains(_picked) ?? false) ? _picked : null;
+
+  String? get _detail => switch (_reason) {
+        LessonBreakReason.feast => _feast,
+        LessonBreakReason.other =>
+          _text.text.trim().isEmpty ? null : _text.text.trim(),
+        _ => null,
+      };
+
+  /// A normal day, or a kind with its whole reason.
+  bool get _complete {
+    if (_kind == null) return true;
+    final reason = _reason;
+    return reason != null && (!reason.needsDetail || _detail != null);
+  }
+
+  /// Typing stops at the limit; a longer paste into a shorter text is cut.
+  static TextEditingValue _withinLimit(
+    TextEditingValue old,
+    TextEditingValue next,
+  ) {
+    if (next.text.runes.length <= kBreakReasonMaxLength) return next;
+    if (old.text.runes.length >= kBreakReasonMaxLength) return old;
+    final cut =
+        String.fromCharCodes(next.text.runes.take(kBreakReasonMaxLength));
+    return TextEditingValue(
+      text: cut,
+      selection: TextSelection.collapsed(offset: cut.length),
+    );
+  }
+
+  /// A compact choice card, two to a row: the reasons and the feasts.
+  Widget _tile({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required bool selected,
+    required VoidCallback onTap,
+  }) =>
+      Semantics(
+        key: key,
+        button: true,
+        selected: selected,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: selected ? 0.14 : 0.04),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? color : AppColors.muted.withValues(alpha: 0.2),
+              width: 1.6,
+            ),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                Haptics.select();
+                onTap();
+              },
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: selected ? 0.9 : 0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        selected ? Icons.check_rounded : icon,
+                        size: 19,
+                        color:
+                            selected ? Colors.white : AppColors.readable(color),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.3,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /// [tiles] two to a row, each pair the same height.
+  Widget _grid(List<Widget> tiles) => Column(
+        children: [
+          for (var i = 0; i < tiles.length; i += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: tiles[i]),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: i + 1 < tiles.length
+                          ? tiles[i + 1]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+
+  static Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 8),
+        child: Text(
+          text,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        ),
+      );
+
+  /// «السبب إيه؟», then what the chosen reason still needs.
+  Widget _reasonFields() {
+    final color = breakColor(_kind!);
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(AppStrings.breakReasonTitle),
+          _grid([
+            for (final reason in _kind!.reasons)
+              _tile(
+                key: ValueKey('breakReason_${reason.wire}'),
+                icon: breakReasonIcon(reason),
+                label: reason.label,
+                color: color,
+                selected: _reason == reason,
+                onTap: () => setState(() => _picked = reason),
+              ),
+          ]),
+          if (_reason == LessonBreakReason.feast) ...[
+            _heading(AppStrings.breakFeastHint),
+            _grid([
+              for (final feast in kCopticFeasts)
+                _tile(
+                  key: ValueKey('breakFeast_$feast'),
+                  icon: feastIcon(feast),
+                  label: feast,
+                  color: color,
+                  selected: _feast == feast,
+                  onTap: () => setState(() => _feast = feast),
+                ),
+            ]),
+          ],
+          if (_reason == LessonBreakReason.other)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextField(
+                key: const ValueKey('breakReasonText'),
+                controller: _text,
+                // Ready to type, unless the words are already there.
+                autofocus: _text.text.isEmpty,
+                // Counted in code points, as the database counts them.
+                inputFormatters: [
+                  TextInputFormatter.withFunction(_withinLimit),
+                ],
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  hintText: AppStrings.breakReasonTextHint,
+                  prefixIcon: const Icon(Icons.edit_rounded),
+                  counterText:
+                      '${_text.text.runes.length}/$kBreakReasonMaxLength',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   /// A tinted, rounded choice: [selected] shows the check and the border.
   Widget _choice({
@@ -140,125 +369,168 @@ class _BreakSheetState extends State<BreakSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Padding(
+        // Above the keyboard, for the typed reason.
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              AppStrings.breakSheetTitle,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              AppDateUtils.formatDayDate(widget.date),
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
-            ),
-            const SizedBox(height: 12),
-            if (widget.current != null)
-              _choice(
-                icon: Icons.menu_book_rounded,
-                color: AppColors.olive,
-                title: AppStrings.breakNone,
-                hint: AppStrings.breakNoneHint,
-                selected: _kind == null,
-                onTap: () => setState(() => _kind = null),
-              ),
-            _choice(
-              icon: Icons.celebration_rounded,
-              color: AppColors.gold,
-              title: AppStrings.breakActivity,
-              hint: AppStrings.breakActivityHint,
-              selected: _kind == LessonBreakKind.activity,
-              onTap: () => setState(() => _kind = LessonBreakKind.activity),
-            ),
-            _choice(
-              icon: Icons.beach_access_rounded,
-              color: AppColors.sky,
-              title: AppStrings.breakHoliday,
-              hint: AppStrings.breakHolidayHint,
-              selected: _kind == LessonBreakKind.holiday,
-              onTap: () => setState(() => _kind = LessonBreakKind.holiday),
-            ),
-            // A holiday is simply no lesson that day: nothing to ask. Only an
-            // activity asks what becomes of the lesson (and about attendance).
-            if (_kind == LessonBreakKind.activity) ...[
-              const SizedBox(height: 6),
-              const Text(
-                AppStrings.breakWhatNext,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              _choice(
-                key: const ValueKey('breakPostpone'),
-                icon: Icons.east_rounded,
-                color: AppColors.navy,
-                title: AppStrings.breakPostponeTitle,
-                hint: AppStrings.breakPostponeHint,
-                selected: _shift,
-                onTap: () => setState(() => _shift = true),
-              ),
-              _choice(
-                key: const ValueKey('breakCancel'),
-                icon: Icons.block_rounded,
-                color: AppColors.coral,
-                title: AppStrings.breakCancelTitle,
-                hint: AppStrings.breakCancelHint,
-                selected: !_shift,
-                onTap: () => setState(() => _shift = false),
-              ),
-              if (_kind == LessonBreakKind.activity) ...[
-                const SizedBox(height: 6),
-                const Text(
-                  AppStrings.breakAttendanceQuestion,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      AppStrings.breakSheetTitle,
+                      style:
+                          TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppDateUtils.formatDayDate(widget.date),
+                      style:
+                          const TextStyle(fontSize: 13, color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 12),
+                    if (widget.current != null)
+                      _choice(
+                        icon: Icons.menu_book_rounded,
+                        color: AppColors.olive,
+                        title: AppStrings.breakNone,
+                        hint: AppStrings.breakNoneHint,
+                        selected: _kind == null,
+                        onTap: () => setState(() => _kind = null),
+                      ),
+                    _choice(
+                      icon: Icons.celebration_rounded,
+                      color: AppColors.gold,
+                      title: AppStrings.breakActivity,
+                      hint: AppStrings.breakActivityHint,
+                      selected: _kind == LessonBreakKind.activity,
+                      onTap: () =>
+                          setState(() => _kind = LessonBreakKind.activity),
+                    ),
+                    _choice(
+                      icon: Icons.beach_access_rounded,
+                      color: AppColors.sky,
+                      title: AppStrings.breakHoliday,
+                      hint: AppStrings.breakHolidayHint,
+                      selected: _kind == LessonBreakKind.holiday,
+                      onTap: () =>
+                          setState(() => _kind = LessonBreakKind.holiday),
+                    ),
+                    if (_kind != null) _reasonFields(),
+                    // A holiday is simply no lesson that day: only an activity also asks
+                    // what becomes of the lesson (and about attendance).
+                    if (_kind == LessonBreakKind.activity) ...[
+                      const SizedBox(height: 6),
+                      const Text(
+                        AppStrings.breakWhatNext,
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 8),
+                      _choice(
+                        key: const ValueKey('breakPostpone'),
+                        icon: Icons.east_rounded,
+                        color: AppColors.navy,
+                        title: AppStrings.breakPostponeTitle,
+                        hint: AppStrings.breakPostponeHint,
+                        selected: _shift,
+                        onTap: () => setState(() => _shift = true),
+                      ),
+                      _choice(
+                        key: const ValueKey('breakCancel'),
+                        icon: Icons.block_rounded,
+                        color: AppColors.coral,
+                        title: AppStrings.breakCancelTitle,
+                        hint: AppStrings.breakCancelHint,
+                        selected: !_shift,
+                        onTap: () => setState(() => _shift = false),
+                      ),
+                      if (_kind == LessonBreakKind.activity) ...[
+                        const SizedBox(height: 6),
+                        const Text(
+                          AppStrings.breakAttendanceQuestion,
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 8),
+                        _choice(
+                          key: const ValueKey('breakAttendanceTaken'),
+                          icon: Icons.how_to_reg_rounded,
+                          color: AppColors.success,
+                          title: AppStrings.breakAttendanceTakenTitle,
+                          hint: AppStrings.breakAttendanceTakenHint,
+                          selected: _taken,
+                          onTap: () => setState(() => _taken = true),
+                        ),
+                        _choice(
+                          key: const ValueKey('breakAttendanceNotTaken'),
+                          icon: Icons.person_off_rounded,
+                          color: AppColors.muted,
+                          title: AppStrings.breakAttendanceNotTakenTitle,
+                          hint: AppStrings.breakAttendanceNotTakenHint,
+                          selected: !_taken,
+                          onTap: () => setState(() => _taken = false),
+                        ),
+                      ],
+                    ],
+                    if (_kind != null &&
+                        widget.hasRecords &&
+                        !(_kind == LessonBreakKind.activity && _taken))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          AppStrings.breakHasRecords,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.warningText,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                _choice(
-                  key: const ValueKey('breakAttendanceTaken'),
-                  icon: Icons.how_to_reg_rounded,
-                  color: AppColors.success,
-                  title: AppStrings.breakAttendanceTakenTitle,
-                  hint: AppStrings.breakAttendanceTakenHint,
-                  selected: _taken,
-                  onTap: () => setState(() => _taken = true),
-                ),
-                _choice(
-                  key: const ValueKey('breakAttendanceNotTaken'),
-                  icon: Icons.person_off_rounded,
-                  color: AppColors.muted,
-                  title: AppStrings.breakAttendanceNotTakenTitle,
-                  hint: AppStrings.breakAttendanceNotTakenHint,
-                  selected: !_taken,
-                  onTap: () => setState(() => _taken = false),
-                ),
-              ],
-            ],
-            if (_kind != null &&
-                widget.hasRecords &&
-                !(_kind == LessonBreakKind.activity && _taken))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  AppStrings.breakHasRecords,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.warningText,
-                    fontWeight: FontWeight.w700,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!_complete)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        AppStrings.breakNeedReason,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
+                    ),
+                  FilledButton(
+                    onPressed: !_complete
+                        ? null
+                        : () => Navigator.of(context).pop(BreakChoice(
+                              kind: _kind,
+                              // A holiday's lesson is just not given.
+                              shift: _kind == LessonBreakKind.holiday
+                                  ? false
+                                  : _shift,
+                              attendanceTaken:
+                                  _kind == LessonBreakKind.activity && _taken,
+                              // Both null on a normal day.
+                              reason: _reason,
+                              reasonDetail: _detail,
+                            )),
+                    child: const Text(AppStrings.save),
                   ),
-                ),
+                ],
               ),
-            const SizedBox(height: 4),
-            FilledButton(
-              onPressed: () => Navigator.of(context)
-                  .pop(BreakChoice(
-                kind: _kind,
-                // A holiday asks nothing: its lesson is just not given.
-                shift: _kind == LessonBreakKind.holiday ? false : _shift,
-                attendanceTaken: _kind == LessonBreakKind.activity && _taken,
-              )),
-              child: const Text(AppStrings.save),
             ),
           ],
         ),

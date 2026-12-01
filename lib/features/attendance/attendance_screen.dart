@@ -175,6 +175,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               shift: picked.shift,
               kind: picked.kind,
               attendanceTaken: picked.attendanceTaken,
+              reason: picked.reason,
+              reasonDetail: picked.reasonDetail,
             ),
       successMessage: AppStrings.saved,
     );
@@ -1698,6 +1700,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Widget _breakLine() {
     final counted = !_isBreakDay;
     final tone = counted ? AppColors.success : AppColors.warning;
+    final title = _break?.title ?? LessonBreakKind.holiday.label;
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 2, 2),
       decoration: BoxDecoration(
@@ -1719,10 +1722,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
                 counted
-                    ? AppStrings.activityCountedBanner
-                    : AppStrings.breakDayBanner(
-                        (_break?.kind ?? LessonBreakKind.holiday).label,
-                      ),
+                    ? AppStrings.activityCountedBanner(title)
+                    : AppStrings.breakDayBanner(title),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,

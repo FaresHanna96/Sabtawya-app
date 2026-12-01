@@ -925,8 +925,17 @@ class AppStrings {
   static const backToTop = 'إلى أعلى';
 
   // A Saturday with no lesson, or a save with nobody ticked.
-  static String breakDayBanner(String reason) =>
-      'السبت ده $reason: مفيش درس ومش بيتسجّل حضور.';
+  static String breakDayBanner(String title) =>
+      'السبت ده $title — مفيش درس ومش بيتسجّل حضور.';
+  static const breakReasonTitle = 'السبب إيه؟';
+  static const breakReasonFeast = 'عيد';
+  static const breakReasonTrip = 'رحلة';
+  static const breakReasonParty = 'حفلة';
+  static const breakReasonFunDay = 'يوم ترفيهي';
+  static const breakReasonOther = 'حاجة تانية';
+  static const breakFeastHint = 'أنهي عيد؟';
+  static const breakNeedReason = 'اختار السبب علشان تحفظ';
+  static const breakReasonTextHint = 'اكتب السبب';
   static const breakHoliday = 'إجازة';
   static const breakActivity = 'نشاط ترفيهي';
   static const breakNone = 'يوم درس عادي';
@@ -960,11 +969,11 @@ class AppStrings {
   static const breakAttendanceNotTakenTitle = 'مش هيتسجّل';
   static const breakAttendanceNotTakenHint =
       'اليوم ده بيطلع من كل حسابات الأطفال.';
-  static const activityCountedBanner =
-      'نشاط ترفيهي: مفيش درس، لكن الحضور بيتسجّل وبيتحسب.';
+  static String activityCountedBanner(String title) =>
+      '$title — مفيش درس، لكن الحضور بيتسجّل وبيتحسب.';
   static const activityDayTag = 'نشاط';
-  static const activityServantsBanner =
-      'نشاط ترفيهي: حضور الخدام بيتسجّل وبيتحسب زي أي سبت، لكن مفيش تحضير.';
+  static String activityServantsBanner(String title) =>
+      '$title — حضور الخدام بيتسجّل وبيتحسب زي أي سبت، لكن مفيش تحضير.';
   static const changeSaturday = 'تغيير حالة السبت';
   static const noLessonThisSaturday = 'لا درس هذا السبت';
   static const breakHasRecords =

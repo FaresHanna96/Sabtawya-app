@@ -81,17 +81,10 @@ class _LessonScheduleScreenState extends State<LessonScheduleScreen> {
   /// أمين الخدمة: the same sheet as the attendance screen: normal day,
   /// إجازة or نشاط ترفيهي, and whether the lesson is postponed or cancelled.
   Future<void> _setBreak(LessonProgramme programme, DateTime day) async {
-    final kind = programme.breakKindOn(day);
     final picked = await showBreakSheet(
       context,
       date: day,
-      current: kind == null
-          ? null
-          : LessonBreak(
-              kind: kind,
-              shift: programme.breakOn(day) ?? true,
-              attendanceTaken: programme.attendanceTakenOn(day),
-            ),
+      current: programme.breakInfoOn(day),
     );
     if (picked == null || !mounted) return;
     await _change(() => picked.kind == null
@@ -101,6 +94,8 @@ class _LessonScheduleScreenState extends State<LessonScheduleScreen> {
             shift: picked.shift,
             kind: picked.kind,
             attendanceTaken: picked.attendanceTaken,
+            reason: picked.reason,
+            reasonDetail: picked.reasonDetail,
           ));
   }
 
@@ -223,7 +218,6 @@ class _LessonScheduleScreenState extends State<LessonScheduleScreen> {
                                   upcoming: isUpcoming,
                                   past: isPast,
                                   broken: brk != null,
-                                  breakKind: programme.breakKindOn(day),
                                 ),
                                 const SizedBox(height: 10),
                                 LessonBlock(
@@ -286,17 +280,14 @@ class _DayHeader extends StatelessWidget {
     required this.upcoming,
     required this.past,
     required this.broken,
-    this.breakKind,
   });
 
   final DateTime day;
   final String? slotLabel;
   final bool upcoming;
   final bool past;
+  /// A no-lesson day: the panel under the header says what it is.
   final bool broken;
-
-  /// Why there is no lesson (a chip instead of the generic «بلا درس»).
-  final LessonBreakKind? breakKind;
 
   @override
   Widget build(BuildContext context) {
@@ -355,14 +346,7 @@ class _DayHeader extends StatelessWidget {
         ),
         if (upcoming)
           _Badge(AppStrings.lessonUpcoming, AppColors.gold)
-        else if (broken)
-          _Badge(
-            breakKind?.label ?? AppStrings.lessonNoClass,
-            breakKind == LessonBreakKind.activity
-                ? AppColors.gold
-                : AppColors.coral,
-          )
-        else if (past)
+        else if (past && !broken)
           const Icon(Icons.check_circle_outline_rounded,
               size: 18, color: AppColors.muted),
       ],

@@ -4,7 +4,8 @@ import '../../core/utils/app_failure.dart';
 import '../models/lesson.dart';
 
 // The break types live with the programme; callers keep importing them from here.
-export '../models/lesson.dart' show LessonBreak, LessonBreakKind;
+export '../models/lesson.dart'
+    show LessonBreak, LessonBreakKind, LessonBreakReason;
 import '../models/parsers.dart';
 import '../services/photo_service.dart';
 import '../supabase/db.dart';
@@ -37,6 +38,7 @@ class LessonRepository {
           for (final e in found.entries)
             if (e.value.attendanceTaken) e.key,
         },
+        found,
       );
     } catch (e) {
       throw AppFailure.from(e);
@@ -63,27 +65,33 @@ class LessonRepository {
   /// taken on them.
   Future<Map<String, LessonBreak>> breaks() async {
     try {
-      List<Map<String, dynamic>> data;
-      try {
-        data = rows(await Db.from(Db.tLessonBreaks)
-            .select('break_date, shift, kind, attendance_taken'));
-      } catch (_) {
+      // Newest first: each later list is what an older database has.
+      const columns = [
+        'break_date, shift, kind, attendance_taken, reason, reason_detail',
+        // Before the reason: no day names one.
+        'break_date, shift, kind, attendance_taken',
+        // Before «الحضور بيتحسب»: no day takes attendance.
+        'break_date, shift, kind',
+        // Before the kind column: every break a holiday.
+        'break_date, shift',
+      ];
+      List<Map<String, dynamic>>? data;
+      for (final wanted in columns) {
         try {
-          // A database from before «الحضور بيتحسب»: no day takes attendance.
-          data = rows(await Db.from(Db.tLessonBreaks)
-              .select('break_date, shift, kind'));
+          data = rows(await Db.from(Db.tLessonBreaks).select(wanted));
+          break;
         } catch (_) {
-          // A database from before the kind column: every break a holiday.
-          data = rows(await Db.from(Db.tLessonBreaks)
-              .select('break_date, shift'));
+          if (wanted == columns.last) rethrow;
         }
       }
       return {
-        for (final row in data)
+        for (final row in data!)
           asText(row['break_date']): LessonBreak(
             kind: LessonBreakKind.fromWire(row['kind']),
             shift: asBool(row['shift'], true),
             attendanceTaken: asBool(row['attendance_taken']),
+            reason: LessonBreakReason.fromWire(row['reason']),
+            reasonDetail: asTextOrNull(row['reason_detail']),
           ),
       };
     } catch (e) {
@@ -141,6 +149,8 @@ class LessonRepository {
     required bool shift,
     LessonBreakKind? kind,
     bool attendanceTaken = false,
+    LessonBreakReason? reason,
+    String? reasonDetail,
   }) async {
     try {
       await Db.from(Db.tLessonBreaks).upsert(<String, dynamic>{
@@ -150,6 +160,10 @@ class LessonRepository {
         // Only a نشاط ترفيهي can take attendance.
         'attendance_taken':
             attendanceTaken && kind == LessonBreakKind.activity,
+        if (reason != null) ...{
+          'reason': reason.wire,
+          'reason_detail': reasonDetail,
+        },
       }, onConflict: 'break_date');
     } catch (e) {
       throw AppFailure.from(e);

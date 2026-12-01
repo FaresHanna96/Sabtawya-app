@@ -86,6 +86,19 @@ Future<BreakChoice?> _open(
   return result;
 }
 
+/// Gives the reason a kind of day needs (typed: both kinds offer it), then saves.
+Future<void> _save(WidgetTester tester) async {
+  final other = find.byKey(const ValueKey('breakReason_other'));
+  if (other.evaluate().isNotEmpty) {
+    await tester.tap(other);
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('breakReasonText')), 'سبب');
+    await tester.pump();
+  }
+  await tester.tap(find.text(AppStrings.save));
+}
+
 void main() {
   group('saving with nobody ticked asks first', () {
     test('nobody present', () {
@@ -110,7 +123,7 @@ void main() {
     testWidgets('is not taken by default', (tester) async {
       final c = await _open(tester, interact: () async {
         expect(find.text(AppStrings.breakAttendanceQuestion), findsOneWidget);
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
       expect(c?.kind, LessonBreakKind.activity);
       expect(c?.attendanceTaken, isFalse);
@@ -120,7 +133,7 @@ void main() {
       final c = await _open(tester, interact: () async {
         await tester.tap(find.text(AppStrings.breakAttendanceTakenTitle));
         await tester.pump();
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
       expect(c?.attendanceTaken, isTrue);
     });
@@ -137,7 +150,7 @@ void main() {
           await tester.tap(find.text(AppStrings.breakHoliday));
           await tester.pump();
           expect(find.text(AppStrings.breakAttendanceQuestion), findsNothing);
-          await tester.tap(find.text(AppStrings.save));
+          await _save(tester);
         },
       );
       expect(c?.kind, LessonBreakKind.holiday);
@@ -158,7 +171,7 @@ void main() {
           await tester.tap(find.text(AppStrings.breakAttendanceTakenTitle));
           await tester.pump();
           expect(find.text(AppStrings.breakHasRecords), findsNothing);
-          await tester.tap(find.text(AppStrings.save));
+          await _save(tester);
         },
       );
     });
@@ -187,7 +200,7 @@ void main() {
       final c = await _open(tester, interact: () async {
         expect(find.text(AppStrings.breakPostponeTitle), findsOneWidget);
         expect(find.text(AppStrings.breakCancelTitle), findsOneWidget);
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
       expect(c?.shift, isTrue);
     });
@@ -198,7 +211,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.text(AppStrings.breakPostponeTitle));
         await tester.pump();
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
       expect(c?.shift, isTrue);
     });
@@ -213,7 +226,7 @@ void main() {
           await tester.tap(find.text(AppStrings.breakNone));
           await tester.pump();
           expect(find.text(AppStrings.breakCancelTitle), findsNothing);
-          await tester.tap(find.text(AppStrings.save));
+          await _save(tester);
         },
       );
       expect(c?.kind, isNull);
@@ -243,7 +256,7 @@ void main() {
     testWidgets('as نشاط ترفيهي, postponing the lessons by default',
         (tester) async {
       final c = await _open(tester, interact: () async {
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
       expect(c?.kind, LessonBreakKind.activity);
       expect(c?.shift, isTrue);
@@ -260,7 +273,7 @@ void main() {
         expect(find.text(AppStrings.breakWhatNext), findsNothing);
         expect(find.text(AppStrings.breakPostponeTitle), findsNothing);
         expect(find.text(AppStrings.breakCancelTitle), findsNothing);
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
       expect(c?.kind, LessonBreakKind.holiday);
       expect(c?.shift, isFalse);
@@ -273,7 +286,7 @@ void main() {
         current: const LessonBreak(kind: LessonBreakKind.holiday, shift: true),
         interact: () async {
           expect(find.text(AppStrings.breakWhatNext), findsNothing);
-          await tester.tap(find.text(AppStrings.save));
+          await _save(tester);
         },
       );
       expect(c?.kind, LessonBreakKind.holiday);
@@ -288,7 +301,7 @@ void main() {
         hasRecords: true,
         interact: () async {
           expect(find.text(AppStrings.breakHasRecords), findsOneWidget);
-          await tester.tap(find.text(AppStrings.save));
+          await _save(tester);
         },
       );
     });
@@ -299,7 +312,7 @@ void main() {
         await tester.tap(find.text(AppStrings.breakActivity));
         await tester.pump();
         expect(find.text(AppStrings.breakWhatNext), findsOneWidget);
-        await tester.tap(find.text(AppStrings.save));
+        await _save(tester);
       });
     });
 
@@ -315,7 +328,7 @@ void main() {
           expect(find.text(AppStrings.breakHasRecords), findsOneWidget);
           await tester.tap(find.text(AppStrings.breakNone));
           await tester.pump();
-          await tester.tap(find.text(AppStrings.save));
+          await _save(tester);
         },
       );
       expect(c, isNotNull);

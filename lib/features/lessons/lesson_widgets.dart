@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'lesson_materials_sheet.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import 'break_style.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../data/models/lesson.dart';
@@ -158,20 +159,13 @@ class LessonBlock extends StatelessWidget {
           const SizedBox(height: 8),
         ],
         if (!hasAny)
-          Text(
-            switch (programme.breakOn(date)) {
-              final shift? => AppStrings.breakSummary(
-                  (programme.breakKindOn(date) ?? LessonBreakKind.holiday)
-                      .label,
-                  holiday: (programme.breakKindOn(date) ??
-                          LessonBreakKind.holiday) ==
-                      LessonBreakKind.holiday,
-                  postponed: shift,
-                ),
-              null => AppStrings.noLessonThisWeek,
-            },
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
-          ),
+          switch (programme.breakInfoOn(date)) {
+            final info? => BreakNotice(info),
+            null => const Text(
+                AppStrings.noLessonThisWeek,
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+          },
         if (lessons.values.where((l) => l != null).length == 1)
           for (final entry in lessons.entries.where((e) => e.value != null))
             LessonSingle(grade: entry.key, lesson: entry.value!)
@@ -384,6 +378,75 @@ class LessonSingle extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A no-lesson Saturday: its reason large, then its kind and what happens to
+/// the lesson. A day with no reason says the second line only.
+class BreakNotice extends StatelessWidget {
+  const BreakNotice(this.info, {super.key});
+
+  final LessonBreak info;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = breakColor(info.kind);
+    final why = info.why;
+    final summary = AppStrings.breakSummary(
+      info.kind.label,
+      holiday: info.kind == LessonBreakKind.holiday,
+      postponed: info.shift,
+    );
+    return Container(
+      // The whole width of its card.
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(breakIcon(info), color: AppColors.readable(color)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (why != null)
+                  Text(
+                    why,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.35,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                Text(
+                  summary,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    fontWeight:
+                        why == null ? FontWeight.w800 : FontWeight.w600,
+                    color: why == null ? null : AppColors.muted,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

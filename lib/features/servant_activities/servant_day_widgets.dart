@@ -366,7 +366,10 @@ class ActivityDayTag extends StatelessWidget {
 /// The friendly note on a نشاط ترفيهي in «حضور الخدام»: servants are marked
 /// as usual, there is just no prep.
 class ActivityDayBanner extends StatelessWidget {
-  const ActivityDayBanner({super.key});
+  const ActivityDayBanner({super.key, this.title = AppStrings.breakActivity});
+
+  /// «نشاط ترفيهي», with its reason when one was given.
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -383,7 +386,7 @@ class ActivityDayBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              AppStrings.activityServantsBanner,
+              AppStrings.activityServantsBanner(title),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,

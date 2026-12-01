@@ -172,7 +172,10 @@ void main() {
         const Column(children: [ActivityDayBanner(), ActivityDayTag()]),
         scale: 1.6,
       ));
-      expect(find.text(AppStrings.activityServantsBanner), findsOneWidget);
+      expect(
+          find.text(
+              AppStrings.activityServantsBanner(AppStrings.breakActivity)),
+          findsOneWidget);
       expect(find.text(AppStrings.activityDayTag), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

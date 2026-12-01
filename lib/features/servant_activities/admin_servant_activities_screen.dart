@@ -17,6 +17,7 @@ import '../../core/widgets/skeleton.dart';
 import '../../data/models/profile.dart';
 import '../../data/models/servant_activity.dart';
 import '../../data/repositories/class_repository.dart';
+import '../../data/repositories/lesson_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../../data/services/excel_service.dart';
@@ -406,9 +407,19 @@ class _AttendanceTabState extends State<_AttendanceTab>
   /// the prep slot is greyed out.
   Set<String> _activityDays = const {};
 
+  /// The no-lesson Saturdays, for the reason the banner names.
+  Map<String, LessonBreak> _breaks = const {};
+
   bool get _selectedIsActivity =>
       _selectedDate != null &&
       _activityDays.contains(AppDateUtils.toIsoDate(_selectedDate!));
+
+  /// «نشاط ترفيهي» on the selected Saturday, with its reason.
+  String get _activityTitle =>
+      (_selectedDate == null
+              ? null
+              : _breaks[AppDateUtils.toIsoDate(_selectedDate!)]?.title) ??
+      AppStrings.breakActivity;
 
   /// The marks of the Saturday shown; a tap flips one at once (see
   /// [ServantMarks]) and only that chip waits for the server.
@@ -597,10 +608,15 @@ class _AttendanceTabState extends State<_AttendanceTab>
                 .activityDatesForYear(yearId)
                 .catchError((Object _) => const <DateTime>[])
             : Future.value(<DateTime>[]),
+        // Only for the reason: without it the banner names just the kind.
+        const LessonRepository()
+            .breaks()
+            .catchError((Object _) => const <String, LessonBreak>{}),
       ]);
       final activity = {
         for (final d in results[3] as List<DateTime>) AppDateUtils.toIsoDate(d),
       };
+      final breaks = results[4] as Map<String, LessonBreak>;
       final dates = results[0] as List<DateTime>;
       final servants = results[1] as List<Profile>;
       final assignments = results[2] as List<ClassServant>;
@@ -625,6 +641,7 @@ class _AttendanceTabState extends State<_AttendanceTab>
       setState(() {
         _sessionDates = dates;
         _activityDays = activity;
+        _breaks = breaks;
         _servants = servants;
         _classOf = classOf;
         _classIdOf = classIdOf;
@@ -1060,9 +1077,9 @@ class _AttendanceTabState extends State<_AttendanceTab>
             ),
           ),
         if (_selectedIsActivity)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: ActivityDayBanner(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: ActivityDayBanner(title: _activityTitle),
           ),
         if (context.read<SessionController>().myClasses.length > 1)
           Padding(
