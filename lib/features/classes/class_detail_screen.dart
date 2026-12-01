@@ -114,7 +114,10 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
       overview: overview,
       servants: servants,
       children: children,
-      streaks: streaks,
+      streaks: streaks ?? const {},
+      // Unknown runs leave the absence chip narrowing nothing, not everything.
+      absentIds:
+          streaks == null ? null : ChildFilter.absentIdsOf(streaks.values),
       week: week,
       points: points,
       health: health,
@@ -184,17 +187,18 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
         ),
       );
 
-  /// The runs are a hint on top of the page: a failure leaves them out rather
-  /// than breaking the class screen.
-  Future<Map<String, ChildStreak>> _loadStreaks() async {
+  /// The runs are a hint on top of the page: a failure leaves them out (null)
+  /// rather than breaking the class screen.
+  Future<Map<String, ChildStreak>?> _loadStreaks() async {
     try {
       final yearId = context.read<SessionController>().currentYear?.id;
-      if (yearId == null) return const {};
+      if (yearId == null) return null;
       final list = await const ReportRepository()
-          .streaks(yearId: yearId, classId: widget.classId);
+          // From one missed Saturday, for the «غاب N» pill and its chip.
+          .streaks(yearId: yearId, classId: widget.classId, minAbsent: 1);
       return {for (final s in list) s.childId: s};
     } catch (_) {
-      return const {};
+      return null;
     }
   }
 
@@ -339,10 +343,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
         load: _load,
         builder: (context, data, reload) {
           final overview = data.overview;
-          final visible = _filter.apply(data.children);
-          final totalVisible = data.children
-              .where((child) => _filter.includeInactive || child.isActive)
-              .length;
+          final visible =
+              _filter.apply(data.children, absentIds: data.absentIds);
+          final totalVisible = _filter.poolSize(data.children);
 
           // أمين الخدمة manages the class; a servant of this class can edit it
           // (the database allows exactly that) but not archive or delete it.
@@ -941,6 +944,7 @@ class _ClassDetail {
     required this.servants,
     required this.children,
     required this.streaks,
+    this.absentIds,
     this.week,
     this.points = const {},
     this.health,
@@ -956,6 +960,9 @@ class _ClassDetail {
   final _Week? week;
 
   final Map<String, ChildStreak> streaks;
+
+  /// Who the «محتاج افتقاد» chip shows; null when the runs could not be read.
+  final Set<String>? absentIds;
 
   final ClassOverview overview;
   final List<ClassServant> servants;

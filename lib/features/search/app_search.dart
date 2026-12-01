@@ -107,7 +107,7 @@ class AppSearchDelegate extends SearchDelegate<void> {
         final kids = children
             .where((c) =>
                 hit(c.fullName) ||
-                (c.code ?? '').toLowerCase().contains(q) ||
+                c.matchesCode(query) ||
                 [c.mobile, c.motherMobile, c.fatherMobile]
                     .any((m) => (m ?? '').contains(q)))
             .take(30)

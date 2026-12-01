@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -46,15 +48,11 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
   Set<String>? _badgeHolders;
 
   /// Every child's attendance streak (last present date, Saturdays missed in
-  /// a row), by child id: one query after the list opens. Null until it
-  /// arrives; the «غايب» chip and the «حضر ...» line wait for it.
+  /// a row), by child id: read again with each load of the list, so saved
+  /// attendance shows. Null until it first arrives; the absence chip and the
+  /// «حضر ...» line wait for it.
   Map<String, ChildStreak>? _streaks;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadStreaks());
-  }
   List<ChildBadge>? _schoolBadges;
 
   /// The classes chosen; empty is all of them.
@@ -69,8 +67,10 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
   // Inactive children are fetched only while the toggle is on; the filter
   // then narrows in memory so the other chips stay instant.
   Future<List<Child>> _load() async {
+    // Beside the list, not before it: the names do not wait for the runs.
+    unawaited(_loadStreaks());
     final all = await _repository.all(
-      includeInactive: _filter.includeInactive,
+      includeInactive: _filter.inactiveOnly,
       // One class: let the database narrow it. Several: narrow here.
       classId: _classFilter.length == 1 ? _classFilter.first : null,
     );
@@ -104,7 +104,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
   }
 
   Future<void> _loadStreaks() async {
-    if (_streaks != null || !mounted) return;
+    if (!mounted) return;
     final yearId = context.read<SessionController>().currentYear?.id;
     if (yearId == null) return;
     try {
@@ -184,13 +184,8 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
             final visible = _filter.apply(all,
                 holders: _badgeHolders, absentIds: _streaks == null
                     ? null
-                    : {
-                        for (final s in _streaks!.values)
-                          if (s.absentStreak >= 2) s.childId,
-                      });
-            final totalVisible = all
-                .where((child) => _filter.includeInactive || child.isActive)
-                .length;
+                    : ChildFilter.absentIdsOf(_streaks!.values));
+            final totalVisible = _filter.poolSize(all);
 
             return Column(
               children: [
@@ -207,10 +202,13 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                   onChanged: (next) {
                     final badgeChanged = next.badge != _filter.badge;
                     final refetch =
-                        next.includeInactive != _filter.includeInactive;
+                        next.inactiveOnly != _filter.inactiveOnly;
                     setState(() => _filter = next);
                     if (badgeChanged) _pickBadge(next.badge);
-                    if (next.quick == QuickFilter.absent) _loadStreaks();
+                    // An earlier read failed: the chip asks again.
+                    if (_streaks == null && next.quick == QuickFilter.absent) {
+                      _loadStreaks();
+                    }
                     // Turning inactive children on needs them fetched.
                     if (refetch) _reload();
                   },
@@ -237,7 +235,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                                       onPressed: () {
                                         _searchController.clear();
                                         final refetch =
-                                            _filter.includeInactive;
+                                            _filter.inactiveOnly;
                                         setState(() =>
                                             _filter = const ChildFilter());
                                         if (refetch) _reload();

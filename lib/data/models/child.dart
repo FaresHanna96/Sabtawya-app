@@ -308,22 +308,35 @@ class Child {
         isActive: true,
       );
 
-  /// Whether [query] is found in the child's name, code, mobile, parents,
-  /// father of confession or school. Letter variants match each other
+  /// Whether [query] is this child's whole code: "c221" or "221" for C221,
+  /// never a part of it ("c22").
+  bool matchesCode(String query) {
+    final own = ArabicSort.key(code ?? '');
+    if (own.isEmpty) return false;
+    final q = ArabicSort.key(query);
+    return q == own || q == own.replaceFirst(RegExp(r'^\D+'), '');
+  }
+
+  /// Whether [query] is the child's code ([matchesCode]) or is found in the
+  /// name, mobile, parents, father of confession or school. Letter variants
+  /// match each other
   /// (أ إ آ / ا, ة / ه, ى / ي) and diacritics are ignored, so "احمد" finds
-  /// "أحمد"; mobiles also match with or without the leading 0 / spaces.
+  /// "أحمد"; a query that is a number also matches the mobile with or without
+  /// the leading 0 / spaces. Digits next to letters (a code, "c221") are never
+  /// read as part of a phone number.
   bool matches(String query) {
     final q = ArabicSort.key(query);
     if (q.isEmpty) return true;
     bool has(String? text) =>
         text != null && ArabicSort.key(text).contains(q);
-    final digits = query.replaceAll(RegExp(r'\D'), '');
+    final isNumber = RegExp(r'^[\d\s()+-]+$').hasMatch(query);
+    final digits = isNumber ? query.replaceAll(RegExp(r'\D'), '') : '';
     bool phone(String? number) =>
         digits.length >= 3 &&
         number != null &&
         number.replaceAll(RegExp(r'\D'), '').contains(digits);
     return has(fullName) ||
-        has(code) ||
+        matchesCode(query) ||
         phone(mobile) ||
         has(mobile) ||
         has(motherName) ||

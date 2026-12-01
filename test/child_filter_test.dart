@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/data/models/badges.dart';
 import 'package:sabtawya/data/models/child.dart';
+import 'package:sabtawya/data/models/reports.dart';
 import 'package:sabtawya/features/children/child_filters.dart';
 
 Child _child({
@@ -45,10 +46,13 @@ void main() {
       expect(result.map((child) => child.fullName), ['مريم', 'مينا']);
     });
 
-    test('includes inactive children when asked', () {
-      final result = const ChildFilter(includeInactive: true).apply(roster);
+    test('the inactive chip shows only the inactive children', () {
+      const filter = ChildFilter(inactiveOnly: true);
 
-      expect(result.length, 3);
+      expect(filter.apply(roster).map((child) => child.fullName), ['كيرلس']);
+      expect(filter.poolSize(roster), 1);
+      expect(const ChildFilter().poolSize(roster), 2);
+      expect(filter.isNarrowing, isTrue);
     });
 
     test('filters by gender', () {
@@ -66,11 +70,14 @@ void main() {
           'مريم');
     });
 
+    final ages = [
+      _child(name: 'مينا', birthDate: DateTime(2016, 1, 1)),
+      _child(name: 'مريم', birthDate: DateTime(2012, 1, 1)),
+      _child(name: 'كيرلس'),
+    ];
+
     test('sorts by age, oldest last, and children with no birth date last', () {
-      final result = const ChildFilter(
-        sort: ChildSort.age,
-        includeInactive: true,
-      ).apply(roster);
+      final result = const ChildFilter(sort: ChildSort.age).apply(ages);
 
       expect(result.map((child) => child.fullName), ['مينا', 'مريم', 'كيرلس']);
     });
@@ -79,8 +86,7 @@ void main() {
       final result = const ChildFilter(
         sort: ChildSort.age,
         ascending: false,
-        includeInactive: true,
-      ).apply(roster);
+      ).apply(ages);
 
       expect(result.first.fullName, 'كيرلس');
     });
@@ -170,6 +176,116 @@ void main() {
       final cleared = filter.copyWith(clearBadge: true);
       expect(cleared.badge, isNull);
       expect(cleared.isNarrowing, isFalse);
+    });
+  });
+
+  group('a code query is not read as a phone number', () {
+    final kids = [
+      _child(name: 'كاراس', code: 'C184', mobile: '01221842043'),
+      _child(name: 'جونير', code: 'C086', mobile: '01228221120'),
+      _child(name: 'توني', code: 'C122', mobile: '01282869486'),
+    ];
+    List<String> found(String query) =>
+        ChildFilter(query: query).apply(kids).map((c) => c.id).toList();
+
+    test('a code no child has finds nothing', () {
+      expect(found('c221'), isEmpty);
+      expect(found('C221'), isEmpty);
+      expect(found(' c221 '), isEmpty);
+    });
+
+    test('a code finds only the child who has it', () {
+      expect(found('c122'), ['توني']);
+      expect(found('C086'), ['جونير']);
+    });
+
+    test('only the whole code matches, not a part of it', () {
+      expect(found('c12'), isEmpty);
+      expect(found('c1'), isEmpty);
+      expect(found('c'), isEmpty);
+    });
+
+    test('plain digits find that code as well as phones', () {
+      // C122 by its code, and the two phones holding «122».
+      expect(found('122').toSet(), {'كاراس', 'جونير', 'توني'});
+      // Only a code holds «086».
+      expect(found('086'), ['جونير']);
+    });
+
+    test('a number still finds phones that contain it', () {
+      expect(found('01228221120'), ['جونير']);
+      expect(found('+0122 822-1120'), ['جونير']);
+      expect(found('221').toSet(), {'كاراس', 'جونير'});
+    });
+
+    test('a name with digits in it is not read as a phone number', () {
+      expect(found('جونير 221'), isEmpty);
+    });
+  });
+
+  group('chips and search narrow together', () {
+    final kids = [
+      _child(name: 'مينا', code: 'C001'),
+      _child(name: 'مينا عادل', code: 'C002'),
+      _child(name: 'مريم', gender: Gender.girl, code: 'C003'),
+    ];
+
+    test('the follow-up chip takes one Saturday missed or more',
+        () {
+      ChildStreak streak(String id, int absent) => ChildStreak(
+            childId: id,
+            childName: id,
+            classId: 'class-1',
+            className: '',
+            absentStreak: absent,
+            presentStreak: 0,
+          );
+
+      final streaks = [
+        streak('مينا', 1),
+        streak('مينا عادل', 2),
+        streak('مريم', 6),
+        streak('بيشوي', 0),
+      ];
+
+      expect(
+        ChildFilter.absentIdsOf(streaks),
+        {'مينا', 'مينا عادل', 'مريم'},
+      );
+    });
+
+    test('a child who came last Saturday is not in the follow-up chip', () {
+      const attended = ChildStreak(
+        childId: 'مينا',
+        childName: 'مينا',
+        classId: 'class-1',
+        className: '',
+        absentStreak: 0,
+        presentStreak: 3,
+      );
+
+      expect(
+        const ChildFilter(quick: QuickFilter.absent)
+            .apply(kids, absentIds: ChildFilter.absentIdsOf([attended])),
+        isEmpty,
+      );
+    });
+
+    test('there is no chip of its own for one missed Saturday', () {
+      expect(QuickFilter.values.map((f) => f.label), isNot(contains('غاب 1')));
+    });
+
+    test('text, gender and the absent chip all apply', () {
+      const filter = ChildFilter(
+        query: 'م',
+        gender: Gender.boy,
+        quick: QuickFilter.absent,
+      );
+
+      expect(
+        filter.apply(kids, absentIds: {'مينا عادل', 'مريم'}).map((c) => c.id),
+        ['مينا عادل'],
+      );
     });
   });
 

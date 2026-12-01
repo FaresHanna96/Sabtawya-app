@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/arabic_sort.dart';
 import '../../data/models/badges.dart';
 import '../../data/models/child.dart';
+import '../../data/models/reports.dart';
 import '../badges/badge_look.dart';
 import 'missing_info.dart';
 
@@ -36,7 +37,7 @@ class ChildFilter {
   const ChildFilter({
     this.query = '',
     this.gender,
-    this.includeInactive = false,
+    this.inactiveOnly = false,
     this.badge,
     this.quick,
     this.sort = ChildSort.name,
@@ -45,7 +46,9 @@ class ChildFilter {
 
   final String query;
   final Gender? gender;
-  final bool includeInactive;
+
+  /// The «غير النشطين» chip: only the inactive children instead of the active.
+  final bool inactiveOnly;
 
   /// Only the children who earned this badge (admin and general servant).
   final KidBadge? badge;
@@ -59,7 +62,7 @@ class ChildFilter {
   bool get isNarrowing =>
       query.trim().isNotEmpty ||
       gender != null ||
-      includeInactive ||
+      inactiveOnly ||
       badge != null ||
       quick != null;
 
@@ -67,7 +70,7 @@ class ChildFilter {
     String? query,
     Gender? gender,
     bool clearGender = false,
-    bool? includeInactive,
+    bool? inactiveOnly,
     KidBadge? badge,
     bool clearBadge = false,
     QuickFilter? quick,
@@ -78,25 +81,37 @@ class ChildFilter {
       ChildFilter(
         query: query ?? this.query,
         gender: clearGender ? null : (gender ?? this.gender),
-        includeInactive: includeInactive ?? this.includeInactive,
+        inactiveOnly: inactiveOnly ?? this.inactiveOnly,
         badge: clearBadge ? null : (badge ?? this.badge),
         quick: clearQuick ? null : (quick ?? this.quick),
         sort: sort ?? this.sort,
         ascending: ascending ?? this.ascending,
       );
 
+  /// The children «محتاج افتقاد» shows: absent the last Saturday or more in a
+  /// row, the same children whose card says «غاب N».
+  static Set<String> absentIdsOf(Iterable<ChildStreak> streaks) => {
+        for (final s in streaks)
+          if (s.absentStreak >= 1) s.childId,
+      };
+
+  /// How many of [source] the active / inactive switch leaves, before anything
+  /// else narrows: the total in «عرض X / Y».
+  int poolSize(Iterable<Child> source) =>
+      source.where((child) => child.isActive != inactiveOnly).length;
+
   /// Applies the search text, gender, and ordering in memory.
   ///
-  /// Inactive children are filtered out here as well as in the query, so
+  /// Active or inactive children are picked here as well as in the query, so
   /// toggling the switch does not need a round trip when the caller already
   /// fetched them.
   ///
   /// [holders] are the ids of the children who earned [badge]; while it is
   /// still loading (null) the badge does not narrow anything.
   ///
-  /// [absentIds] are the children absent two Saturdays or more in a row; while
-  /// they load (null) the «غايب» chip does not narrow anything. [now] is the
-  /// day «عيد ميلاده الشهر ده» counts from.
+  /// [absentIds] are the children absent one Saturday or more in a row; while
+  /// they load (null) the «محتاج افتقاد» chip does not narrow anything. [now]
+  /// is the day «عيد ميلاده الشهر ده» counts from.
   List<Child> apply(
     List<Child> source, {
     Set<String>? holders,
@@ -105,7 +120,7 @@ class ChildFilter {
   }) {
     final month = (now ?? DateTime.now()).month;
     final result = source.where((child) {
-      if (!includeInactive && !child.isActive) return false;
+      if (child.isActive == inactiveOnly) return false;
       if (gender != null && child.gender != gender) return false;
       if (badge != null && holders != null && !holders.contains(child.id)) {
         return false;
@@ -216,9 +231,9 @@ class ChildFilterBar extends StatelessWidget {
                         child: FilterChip(
                           label: const Text(AppStrings.inactiveChip),
                           tooltip: AppStrings.showInactive,
-                          selected: filter.includeInactive,
+                          selected: filter.inactiveOnly,
                           onSelected: (on) => onChanged(
-                            filter.copyWith(includeInactive: on),
+                            filter.copyWith(inactiveOnly: on),
                           ),
                         ),
                       ),

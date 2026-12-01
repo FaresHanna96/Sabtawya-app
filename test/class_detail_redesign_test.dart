@@ -101,16 +101,18 @@ void main() {
   });
 
   group('ChildTile', () {
-    testWidgets('«غاب N» from 2 Saturdays up', (tester) async {
-      await tester.pumpWidget(
-          _rtl(ChildTile(child: _child(), onTap: () {}, absentStreak: 3)));
-      expect(find.text(AppStrings.absentFor(3)), findsOneWidget);
+    testWidgets('«غاب N» from 1 Saturday up', (tester) async {
+      for (final missed in [1, 3]) {
+        await tester.pumpWidget(_rtl(
+            ChildTile(child: _child(), onTap: () {}, absentStreak: missed)));
+        expect(find.text(AppStrings.absentFor(missed)), findsOneWidget);
+      }
     });
 
-    testWidgets('no pill for one missed Saturday or an inactive child',
+    testWidgets('no pill for a child who came, or an inactive one',
         (tester) async {
       await tester.pumpWidget(
-          _rtl(ChildTile(child: _child(), onTap: () {}, absentStreak: 1)));
+          _rtl(ChildTile(child: _child(), onTap: () {}, absentStreak: 0)));
       expect(find.textContaining('غاب'), findsNothing);
       await tester.pumpWidget(_rtl(ChildTile(
           child: _child(active: false), onTap: () {}, absentStreak: 4)));

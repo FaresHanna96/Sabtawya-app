@@ -44,7 +44,7 @@ class ChildTile extends StatelessWidget {
   /// Saturdays attended in a row; a flame shows from 3 up.
   final int presentStreak;
 
-  /// Saturdays missed in a row; a «غاب N» pill shows from 2 up.
+  /// Saturdays missed in a row; a «غاب N» pill shows from 1 up.
   final int absentStreak;
 
   /// The last-attendance line under the details (see [lastSeenText]).
@@ -136,7 +136,7 @@ class ChildTile extends StatelessWidget {
                         ],
                       ),
                     ],
-                    if (absentStreak >= 2 && child.isActive) ...[
+                    if (absentStreak >= 1 && child.isActive) ...[
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -184,7 +184,7 @@ class ChildTile extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: absentStreak >= 2
+                                    color: absentStreak >= 1
                                         ? AppColors.coralText
                                         : AppColors.success,
                                   ),

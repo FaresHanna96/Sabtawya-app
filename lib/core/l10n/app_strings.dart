@@ -462,7 +462,7 @@ class AppStrings {
       'تكمّل؟';
   static const childDeactivated = 'المخدوم اتوقّف';
   static const childActivated = 'المخدوم اتفعّل';
-  static const showInactive = 'إظهار غير النشطين';
+  static const showInactive = 'غير النشطين فقط';
   static const inactiveChip = 'غير النشطين';
   static const createdAt = 'تاريخ الإضافة';
   static const updatedAt = 'آخر تحديث';
