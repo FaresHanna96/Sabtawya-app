@@ -452,7 +452,7 @@ void main() {
     final classBox = find.byKey(const ValueKey('classBox'));
     final dateBox = find.byKey(const ValueKey('dateBox'));
     expect(tester.getSize(classBox).height, tester.getSize(dateBox).height);
-    expect(tester.getSize(dateBox).height, greaterThanOrEqualTo(52));
+    expect(tester.getSize(dateBox).height, inInclusiveRange(44, 48));
     final arrows = find.descendant(
       of: dateBox,
       matching: find.byTooltip(AppStrings.attendanceDate),
@@ -496,6 +496,49 @@ void main() {
       await close(tester);
     });
   }
+
+  testWidgets('the pinned bar is slim, and its search opens from the icon',
+      (tester) async {
+    await pumpSheet(tester, size: const Size(360, 370));
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await _settle(tester);
+
+    final toggle = find.byKey(const ValueKey('pinnedSearchToggle'));
+    final field = find.byKey(const ValueKey('pinnedSearch'));
+    expect(toggle.hitTestable(), findsOneWidget);
+    expect(field, findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.tap(toggle);
+    await _settle(tester);
+    await tester.enterText(field, 'مينا');
+    await _settle(tester);
+    expect(listed(tester), [_absent]);
+    // Still pinned over the now short list, so the search can be closed.
+    await tester.tap(toggle);
+    await _settle(tester);
+    expect(field, findsNothing);
+    expect(listed(tester), contains(_came));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('the top takes little of the screen', (tester) async {
+    await pumpSheet(tester, size: const Size(360, 2400));
+
+    final top = tester.getRect(find.byKey(const ValueKey('classBox'))).top;
+    final bottom = tester.getRect(find.byType(AttendancePresenceBar)).bottom;
+    expect(bottom - top, lessThanOrEqualTo(140));
+    // A past Saturday says only its date.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('dateBox')),
+        matching: find.byType(Text),
+      ),
+      findsOneWidget,
+    );
+    await close(tester);
+  });
 
   testWidgets('fits a narrow phone with large text', (tester) async {
     await pumpSheet(tester, size: const Size(320, 2400), textScale: 1.6);

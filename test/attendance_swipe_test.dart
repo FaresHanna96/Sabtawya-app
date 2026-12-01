@@ -217,22 +217,26 @@ void main() {
       });
     }
 
-    testWidgets('an unticked mark looks like a button to press',
-        (tester) async {
+    Iterable<BoxDecoration> pills(WidgetTester tester) => tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .where((d) => d.border != null);
+
+    testWidgets('a mark looks like a slim button to press', (tester) async {
       await pumpLine(tester, marks: '1000');
-      // A «+» on each mark still to give, none on the ticked one.
-      expect(find.byKey(const ValueKey('markAdd')), findsNWidgets(3));
-      final circles = tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-          .map((c) => c.decoration)
-          .whereType<BoxDecoration>()
-          .where((d) => d.shape == BoxShape.circle);
-      expect(circles, hasLength(4));
-      expect(circles.every((d) => d.boxShadow?.isNotEmpty ?? false), isTrue);
+      expect(pills(tester), hasLength(4));
+      expect(
+          pills(tester).every((d) => d.boxShadow?.isNotEmpty ?? false), isTrue);
+      // The tick only on the one given.
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      for (var i = 0; i < 4; i++) {
+        final size = tester.getSize(find.byType(AnimatedContainer).at(i));
+        expect(size.height, inInclusiveRange(44, 48));
+      }
     });
 
-    testWidgets('a mark that cannot be pressed is flat, with no «+»',
-        (tester) async {
+    testWidgets('a mark that cannot be pressed is flat', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: AttendanceEntryCard(
@@ -242,13 +246,7 @@ void main() {
           ),
         ),
       ));
-      expect(find.byKey(const ValueKey('markAdd')), findsNothing);
-      final circles = tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-          .map((c) => c.decoration)
-          .whereType<BoxDecoration>()
-          .where((d) => d.shape == BoxShape.circle);
-      expect(circles.every((d) => d.boxShadow?.isEmpty ?? true), isTrue);
+      expect(pills(tester).every((d) => d.boxShadow?.isEmpty ?? true), isTrue);
     });
 
     testWidgets('the compact line shows and swipes', (tester) async {

@@ -67,3 +67,10 @@ It replaces the header card, ring and floating buttons above:
   «حفظ الحضور», greyed while there is nothing to save.
 - Soft cards: name, score, four round marks with names. No gender badge or
   side stripe; "last changed by" is a tap on the score.
+
+## Revision: slimmer (option "A: three rows")
+Class and date boxes 44 px with the date on one line (a second line only for a
+Saturday still to come); tighter rows; a thinner filter. Each child card is one
+row of slim outlined buttons with icon and name; ✓ and green once given. The
+large circles and the «+» are gone. The pinned bar is the date and count over
+the thin bar, its search behind an icon.

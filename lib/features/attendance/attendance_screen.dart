@@ -149,6 +149,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// if the shorter list scrolls back above the header.
   final _stickySearchFocus = FocusNode();
 
+  /// The pinned bar's search box, opened from its icon.
+  bool _stickySearchOpen = false;
+
   // ── unsaved marks kept on the phone ─────────────────────────────────────
   static final _drafts = AttendanceDraft.instance;
   Timer? _draftTimer;
@@ -897,6 +900,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         _search.clear();
         _query = '';
         _searchOpen = false;
+        _stickySearchOpen = false;
         _presence = AttendancePresence.all;
       });
 
@@ -909,7 +913,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final box = _headerKey.currentContext?.findRenderObject() as RenderBox?;
     final height = (box != null && box.hasSize) ? box.size.height : 320.0;
     final show = _scroll.hasClients && _scroll.offset > height;
-    if (show != _sticky) setState(() => _sticky = show);
+    if (show != _sticky) {
+      setState(() {
+        _sticky = show;
+        if (!show && _query.isEmpty && !_stickySearchFocus.hasFocus) {
+          _stickySearchOpen = false;
+        }
+      });
+    }
   }
 
   void _toggle(AttendanceEntry entry, AttendanceActivity activity) {
@@ -1555,73 +1566,114 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   bool get _showSticky => _sticky || _stickySearchFocus.hasFocus;
 
-  /// Pinned once the header has scrolled away: the date and the count, and
-  /// the search, so a child can be found without going back up. Tapping the
-  /// date line goes back to the top.
+  /// Pinned once the header has scrolled away: the date and the count over
+  /// the thin bar, and the search behind its icon, so a child can be found
+  /// without going back up. Tapping the date line goes back to the top.
   Widget _stickyBar() {
     final total = _entries.length;
     final present = _entries.where((e) => e.sundaySchool).length;
+    final searching = _stickySearchOpen || _query.isNotEmpty;
     return Material(
       color: AppColors.card,
-      elevation: 3,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () {
-                _stickySearchFocus.unfocus();
-                _scroll.animateTo(
-                  0,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                child: Row(
-                  children: [
-                    // How much of the list is present, filling as ticked.
-                    AttendanceRing(present: present, total: total),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _date == null ? '' : AppDateUtils.formatDayDate(_date!),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+      elevation: 2,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Tooltip(
+                    message: AppStrings.backToTop,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _backToTop,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.keyboard_arrow_up_rounded,
+                                color: AppColors.muted),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _date == null
+                                    ? ''
+                                    : '${_date!.day} '
+                                        '${AppDateUtils.monthName(_date!.month)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${AppStrings.presentOf} $present '
+                              '${AppStrings.ofWord} $total',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    Text(
-                      '${AppStrings.presentOf} $present ${AppStrings.ofWord} $total',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.success,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Tooltip(
-                      message: AppStrings.backToTop,
-                      child: Icon(Icons.keyboard_arrow_up_rounded,
-                          color: AppColors.muted),
-                    ),
-                  ],
+                  ),
                 ),
+                if (total > 0)
+                  IconButton(
+                    key: const ValueKey('pinnedSearchToggle'),
+                    tooltip: searching
+                        ? AppStrings.clearSearch
+                        : AppStrings.attendanceSearchHint,
+                    color: AppColors.navy,
+                    icon: Icon(searching ? Icons.close : Icons.search),
+                    onPressed: () => _toggleStickySearch(searching),
+                  ),
+              ],
+            ),
+          ),
+          if (searching && total > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: _searchField(
+                fieldKey: const ValueKey('pinnedSearch'),
+                focusNode: _stickySearchFocus,
+                autofocus: _stickySearchOpen && _query.isEmpty,
               ),
             ),
-            if (_entries.isNotEmpty)
-              _searchField(focusNode: _stickySearchFocus),
-          ],
-        ),
+          AttendanceBar(present: present, total: total),
+        ],
       ),
     );
+  }
+
+  void _backToTop() {
+    _stickySearchFocus.unfocus();
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// Opens the pinned search; closing it empties the search.
+  void _toggleStickySearch(bool searching) {
+    if (searching) _stickySearchFocus.unfocus();
+    setState(() {
+      _stickySearchOpen = !searching;
+      if (searching) {
+        _searchOpen = false;
+        _search.clear();
+        _query = '';
+      }
+    });
   }
 
   /// The search box; the header and the pinned bar share its text.
@@ -1716,13 +1768,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final searching = _searchOpen || _query.isNotEmpty;
     final listed = sheet != null && _entries.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _classAndDate(),
           if (sheet != null) ...[
-            const SizedBox(height: 6),
             _progress(listed ? _searchToggle(searching) : null),
           ],
           if (_isBreakDay || _break != null) ...[
@@ -1750,7 +1801,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     )
                   : const SizedBox(width: double.infinity),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
             _presenceBar(),
           ],
         ],
@@ -1761,6 +1812,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// Opens the search box; closing it empties the search.
   Widget _searchToggle(bool searching) => IconButton(
         key: const ValueKey('searchToggle'),
+        visualDensity: VisualDensity.compact,
         tooltip: searching
             ? AppStrings.clearSearch
             : AppStrings.attendanceSearchHint,
@@ -1769,6 +1821,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         onPressed: () => setState(() {
           _searchOpen = !searching;
           if (searching) {
+            _stickySearchOpen = false;
             _search.clear();
             _query = '';
           }
@@ -1776,7 +1829,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       );
 
   /// The height both boxes share (more with large text).
-  static const double _pickerHeight = 52;
+  static const double _pickerHeight = 44;
 
   /// The class picker and the Saturday as two matching boxes side by side;
   /// stacked when narrow.
@@ -1908,7 +1961,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     Widget arrow(IconData icon, bool enabled, int step) => IconButton(
           tooltip: AppStrings.attendanceDate,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 50),
+          constraints: const BoxConstraints.tightFor(width: 40, height: 42),
           color: AppColors.navy,
           onPressed: enabled ? () => _step(step) : null,
           icon: Icon(icon),
@@ -1932,7 +1985,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               child: InkWell(
                 onTap: _pickSession,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1960,13 +2013,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                           ],
                         ),
                       ),
-                      if (_date != null)
+                      if (upcoming)
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            upcoming
-                                ? AppStrings.upcomingSaturday
-                                : AppDateUtils.sinceLabel(_date!),
+                            AppStrings.upcomingSaturday,
                             maxLines: 1,
                             style: const TextStyle(
                               fontSize: 11,
@@ -2391,7 +2442,7 @@ class AttendanceEntryCard extends StatelessWidget {
       color: highlight ? AppColors.skyTint : AppColors.card,
       borderRadius: BorderRadius.circular(18),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2423,9 +2474,8 @@ class AttendanceEntryCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final a in AttendanceActivity.values)
                   _MarkToggle(
@@ -2517,7 +2567,8 @@ class _BookChip extends StatelessWidget {
   }
 }
 
-/// One activity on a card: a round button with its name under it.
+/// One activity on a card: a slim button with its icon and name, a tick in
+/// place of the icon once given.
 class _MarkToggle extends StatelessWidget {
   const _MarkToggle({
     required this.activity,
@@ -2534,8 +2585,15 @@ class _MarkToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const on = AppColors.success;
-    final off = AppColors.muted.withValues(alpha: enabled ? 1 : 0.4);
+    final text = selected
+        ? AppColors.readable(on)
+        : enabled
+            ? AppColors.navy
+            : AppColors.muted.withValues(alpha: 0.4);
+    final radius = BorderRadius.circular(22);
     return Expanded(
+      // The longest name gets the widest button.
+      flex: activity == AttendanceActivity.sundaySchool ? 13 : 9,
       child: Semantics(
         button: true,
         enabled: enabled,
@@ -2546,100 +2604,71 @@ class _MarkToggle extends StatelessWidget {
         child: Bounce(
           onTap: enabled ? onTap : null,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: radius,
             onTap: enabled ? onTap : null,
             child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: AnimatedContainer(
+                duration: reduceMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                constraints: const BoxConstraints(minHeight: 44),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  color: selected
+                      ? Color.alphaBlend(
+                          on.withValues(alpha: 0.14), AppColors.card)
+                      : enabled
+                          ? AppColors.card
+                          : AppColors.navy.withValues(alpha: 0.04),
+                  border: Border.all(
+                    color: selected
+                        ? on.withValues(alpha: enabled ? 0.7 : 0.35)
+                        : AppColors.navy
+                            .withValues(alpha: enabled ? 0.25 : 0.08),
+                  ),
+                  // Lifted off the card: something to press.
+                  boxShadow: [
+                    if (enabled)
+                      BoxShadow(
+                        color: (selected ? on : AppColors.navy)
+                            .withValues(alpha: 0.14),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                  ],
+                ),
+                // Never cut: it shrinks a little on very narrow screens.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      AnimatedContainer(
-                        duration: reduceMotion(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: selected
-                              ? on.withValues(alpha: enabled ? 1 : 0.55)
-                              : enabled
-                                  ? AppColors.card
-                                  : AppColors.navy.withValues(alpha: 0.05),
-                          border: Border.all(
-                            color: !enabled
-                                ? Colors.transparent
-                                : selected
-                                    ? on
-                                    : AppColors.navy.withValues(alpha: 0.28),
-                            width: 1.5,
-                          ),
-                          // Lifted off the card: something to press.
-                          boxShadow: [
-                            if (enabled)
-                              BoxShadow(
-                                color: (selected ? on : AppColors.navy)
-                                    .withValues(alpha: 0.22),
-                                blurRadius: 6,
-                                offset: const Offset(0, 3),
-                              ),
-                          ],
-                        ),
-                        child: PopOnIncrease(
-                          value: selected ? 1 : 0,
-                          child: Icon(
-                            selected ? Icons.check_rounded : activity.icon,
-                            size: 23,
-                            color: selected
-                                ? Colors.white
-                                : enabled
-                                    ? AppColors.navy
-                                    : off,
-                          ),
+                      PopOnIncrease(
+                        value: selected ? 1 : 0,
+                        child: Icon(
+                          selected ? Icons.check_rounded : activity.icon,
+                          size: 15,
+                          color: text,
                         ),
                       ),
-                      if (enabled && !selected)
-                        const PositionedDirectional(
-                          key: ValueKey('markAdd'),
-                          bottom: -2,
-                          end: -2,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.navy,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.all(2),
-                              child: Icon(
-                                Icons.add_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
+                      const SizedBox(width: 3),
+                      Text(
+                        activity.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w700,
+                          color: text,
                         ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  // Never cut: it shrinks a little on very narrow screens.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      activity.label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.35,
-                        fontWeight:
-                            selected ? FontWeight.w800 : FontWeight.w600,
-                        color: selected ? AppColors.readable(on) : off,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

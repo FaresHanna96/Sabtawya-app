@@ -4,38 +4,34 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/motion.dart';
 
-/// A small ring that fills with the share of children present.
-class AttendanceRing extends StatelessWidget {
-  const AttendanceRing({
+/// The thin bar that fills with the share of children present.
+class AttendanceBar extends StatelessWidget {
+  const AttendanceBar({
     super.key,
     required this.present,
     required this.total,
+    this.color = AppColors.success,
   });
 
   final int present;
   final int total;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final share = total == 0 ? 0.0 : present / total;
-    return Semantics(
-      label: '${(share * 100).round()}%',
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
       child: TweenAnimationBuilder<double>(
-        tween: Tween(end: share),
+        tween: Tween(end: total == 0 ? 0.0 : present / total),
         duration: reduceMotion(context)
             ? Duration.zero
             : const Duration(milliseconds: 400),
         curve: Curves.easeOutCubic,
-        builder: (_, value, __) => SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            value: value,
-            strokeWidth: 4,
-            strokeCap: StrokeCap.round,
-            color: AppColors.success,
-            backgroundColor: AppColors.success.withValues(alpha: 0.16),
-          ),
+        builder: (_, v, __) => LinearProgressIndicator(
+          value: v,
+          minHeight: 5,
+          backgroundColor: AppColors.navy.withValues(alpha: 0.07),
+          valueColor: AlwaysStoppedAnimation(color),
         ),
       ),
     );
@@ -77,8 +73,9 @@ class AttendanceSummary extends StatelessWidget {
             : ratio >= 0.5
                 ? AppColors.gold
                 : AppColors.coral;
-    Duration moving(int ms) =>
-        reduceMotion(context) ? Duration.zero : Duration(milliseconds: ms);
+    final countDuration = reduceMotion(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 350);
     final count = Text.rich(
       TextSpan(
         style: const TextStyle(fontSize: 14, color: AppColors.muted),
@@ -89,7 +86,7 @@ class AttendanceSummary extends StatelessWidget {
             baseline: TextBaseline.alphabetic,
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: present.toDouble()),
-              duration: moving(350),
+              duration: countDuration,
               curve: Curves.easeOutCubic,
               builder: (_, v, __) => Text(
                 '${v.round()}',
@@ -133,20 +130,7 @@ class AttendanceSummary extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 2),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: ratio),
-            duration: moving(400),
-            curve: Curves.easeOutCubic,
-            builder: (_, v, __) => LinearProgressIndicator(
-              value: v,
-              minHeight: 5,
-              backgroundColor: AppColors.navy.withValues(alpha: 0.07),
-              valueColor: AlwaysStoppedAnimation(barColor),
-            ),
-          ),
-        ),
+        AttendanceBar(present: present, total: total, color: barColor),
       ],
     );
   }
@@ -237,7 +221,7 @@ class AttendancePresenceBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(23),
         onTap: () => onChanged(p),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 34),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Center(

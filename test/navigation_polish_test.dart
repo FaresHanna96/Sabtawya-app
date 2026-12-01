@@ -219,26 +219,6 @@ void main() {
   });
 
   group('attendance', () {
-    testWidgets('the ring shows the share present', (tester) async {
-      await tester.pumpWidget(
-          _app(const Center(child: AttendanceRing(present: 3, total: 4))));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<CircularProgressIndicator>(
-                find.byType(CircularProgressIndicator))
-            .value,
-        0.75,
-      );
-    });
-
-    testWidgets('an empty list is an empty ring', (tester) async {
-      await tester.pumpWidget(
-          _app(const Center(child: AttendanceRing(present: 0, total: 0))));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('each practice button is a full finger tall', (tester) async {
       final year = AttendanceYear(
         id: 'y',
