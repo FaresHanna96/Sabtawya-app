@@ -10,6 +10,7 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/widgets/scroll_hint.dart';
 import '../../data/models/child.dart';
 import '../../data/models/class_health.dart';
 import '../../data/models/profile.dart';
@@ -392,7 +393,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                 );
 
           // Pull down to reload; the old page stays on screen meanwhile.
-          return RefreshIndicator(
+          return ScrollHint(
+              child: RefreshIndicator(
             onRefresh: reload,
             child: CustomScrollView(
               controller: _scroll,
@@ -537,7 +539,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                   ),
               ],
             ),
-          );
+          ));
         },
       ),
     );

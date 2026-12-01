@@ -48,7 +48,7 @@ final widgets = <String, Widget Function()>{
       AttendanceEntryCard(entry: _entry(), enabled: true, onToggle: (_) {}),
   'entryRow': () =>
       AttendanceEntryRow(entry: _entry(), enabled: true, onToggle: (_) {}),
-  'progress': () => const AttendanceProgressLine(
+  'progress': () => const AttendanceSummary(
       present: 8, recorded: 80, total: 80, trailing: Icon(Icons.more_vert)),
   'classCard': () => ClassCard(
       overview: const ClassOverview(

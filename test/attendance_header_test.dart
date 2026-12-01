@@ -4,8 +4,17 @@ import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
 
-Future<void> _pump(WidgetTester tester, Widget child, {double width = 300}) {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  double width = 300,
+  bool still = false,
+}) {
   return tester.pumpWidget(MaterialApp(
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: still),
+      child: app!,
+    ),
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -15,36 +24,40 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 300}) {
   ));
 }
 
+double? _ring(WidgetTester tester) => tester
+    .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
+    .value;
+
 void main() {
-  group('AttendanceProgressLine.status', () {
+  group('AttendanceSummary.status', () {
     test('nothing recorded', () {
-      expect(AttendanceProgressLine.status(0, 10),
+      expect(AttendanceSummary.status(0, 10),
           (AppStrings.notTakenYet, AppColors.warning));
     });
     test('some recorded', () {
-      expect(AttendanceProgressLine.status(4, 10),
+      expect(AttendanceSummary.status(4, 10),
           (AppStrings.partlyTaken, AppColors.coral));
     });
     test('all recorded', () {
-      expect(AttendanceProgressLine.status(10, 10),
+      expect(AttendanceSummary.status(10, 10),
           (AppStrings.takenDone, AppColors.success));
     });
   });
 
-  group('AttendanceProgressLine', () {
-    testWidgets('shows the count, the total and the status on one line',
+  group('AttendanceSummary', () {
+    testWidgets('a ring, the count and the status, with no bar',
         (tester) async {
       await _pump(
         tester,
-        const AttendanceProgressLine(present: 2, recorded: 80, total: 80),
+        const AttendanceSummary(present: 2, recorded: 80, total: 80),
       );
       await tester.pumpAndSettle();
       expect(find.text('2'), findsOneWidget);
       expect(find.textContaining('80'), findsOneWidget);
+      expect(find.text('3%'), findsOneWidget);
       expect(find.text(AppStrings.takenDone), findsOneWidget);
-      final bar = tester.widget<LinearProgressIndicator>(
-          find.byType(LinearProgressIndicator));
-      expect(bar.value, closeTo(2 / 80, 0.001));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(_ring(tester), closeTo(2 / 80, 0.001));
     });
 
     testWidgets('fits a narrow phone with the ⋮ menu, no overflow',
@@ -52,7 +65,7 @@ void main() {
       // About the header's inner width on a 320 px phone.
       await _pump(
         tester,
-        AttendanceProgressLine(
+        AttendanceSummary(
           present: 188,
           recorded: 120,
           total: 200,
@@ -69,16 +82,31 @@ void main() {
       expect(find.byIcon(Icons.more_vert), findsOneWidget);
     });
 
-    testWidgets('an empty class shows an empty bar', (tester) async {
+    testWidgets('an empty class shows an empty ring', (tester) async {
       await _pump(
         tester,
-        const AttendanceProgressLine(present: 0, recorded: 0, total: 0),
+        const AttendanceSummary(present: 0, recorded: 0, total: 0),
       );
       await tester.pumpAndSettle();
-      final bar = tester.widget<LinearProgressIndicator>(
-          find.byType(LinearProgressIndicator));
-      expect(bar.value, 0);
+      expect(_ring(tester), 0);
       expect(find.text(AppStrings.notTakenYet), findsOneWidget);
+    });
+
+    testWidgets('jumps straight to a new count under reduced motion',
+        (tester) async {
+      await _pump(
+        tester,
+        const AttendanceSummary(present: 1, recorded: 4, total: 4),
+        still: true,
+      );
+      await _pump(
+        tester,
+        const AttendanceSummary(present: 3, recorded: 4, total: 4),
+        still: true,
+      );
+      await tester.pump();
+      expect(find.text('3'), findsOneWidget);
+      expect(_ring(tester), 0.75);
     });
   });
 }

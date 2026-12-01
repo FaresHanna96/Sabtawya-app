@@ -194,16 +194,28 @@ void main() {
     await tester.pump(const Duration(seconds: 60));
   }
 
-  Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+  Finder segment(AttendancePresence p) =>
+      find.byKey(ValueKey('presence-${p.name}'));
 
-  Future<void> pick(WidgetTester tester, String label) async {
-    await tester.tap(chip(label));
+  AttendancePresence chosen(WidgetTester tester) => tester
+      .widget<AttendancePresenceBar>(find.byType(AttendancePresenceBar))
+      .value;
+
+  /// The number each segment shows: all, attended, absent.
+  List<int?> counts(WidgetTester tester) {
+    final bar = tester
+        .widget<AttendancePresenceBar>(find.byType(AttendancePresenceBar));
+    return [for (final p in AttendancePresence.values) bar.counts[p]];
+  }
+
+  Future<void> pick(WidgetTester tester, AttendancePresence p) async {
+    await tester.tap(segment(p));
     await _settle(tester);
   }
 
   List<String> listed(WidgetTester tester) => [
-        for (final c in tester.widgetList<AttendanceEntryCard>(
-            find.byType(AttendanceEntryCard)))
+        for (final c in tester
+            .widgetList<AttendanceEntryCard>(find.byType(AttendanceEntryCard)))
           c.entry.child.fullName,
       ];
 
@@ -219,14 +231,14 @@ void main() {
   testWidgets('starts on «الكل» with every child listed', (tester) async {
     await pumpSheet(tester);
 
-    expect(tester.widget<ChoiceChip>(chip(AppStrings.all)).selected, isTrue);
+    expect(chosen(tester), AttendancePresence.all);
     expect(listed(tester), [_came, _absent, _unrecorded]);
     await close(tester);
   });
 
   testWidgets('«حضر» lists a child ticked in any activity', (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.attendedChip);
+    await pick(tester, AttendancePresence.attended);
 
     expect(listed(tester), [_came]);
     await close(tester);
@@ -235,17 +247,17 @@ void main() {
   testWidgets('«ما حضرش» lists the saved absent and the unrecorded',
       (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.notAttendedChip);
+    await pick(tester, AttendancePresence.absent);
 
     expect(listed(tester), [_absent, _unrecorded]);
-    await pick(tester, AppStrings.all);
+    await pick(tester, AttendancePresence.all);
     expect(listed(tester), [_came, _absent, _unrecorded]);
     await close(tester);
   });
 
   testWidgets('a child ticked in «ما حضرش» stays until saved', (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.notAttendedChip);
+    await pick(tester, AttendancePresence.absent);
 
     await tester.tap(mark(_absent, AppStrings.sundaySchoolShort));
     await tester.pump();
@@ -264,7 +276,7 @@ void main() {
 
   testWidgets('a child unticked in «حضر» stays until saved', (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.attendedChip);
+    await pick(tester, AttendancePresence.attended);
 
     await tester.tap(mark(_came, AppStrings.massShort));
     await _settle(tester);
@@ -276,7 +288,7 @@ void main() {
   testWidgets('works with the search, and clearing brings everyone back',
       (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.notAttendedChip);
+    await pick(tester, AttendancePresence.absent);
     // The header's box; the pinned bar above holds a second one.
     final search = find.byType(TextField).first;
     await tester.enterText(search, 'مينا');
@@ -297,14 +309,12 @@ void main() {
   testWidgets('stays chosen on another Saturday, and says when nobody came',
       (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.attendedChip);
+    await pick(tester, AttendancePresence.attended);
 
     await tester.tap(find.byTooltip(AppStrings.attendanceDate).first);
     await _settle(tester);
 
-    expect(
-        tester.widget<ChoiceChip>(chip(AppStrings.attendedChip)).selected,
-        isTrue);
+    expect(chosen(tester), AttendancePresence.attended);
     expect(listed(tester), isEmpty);
     expect(find.text(AppStrings.nobodyAttended), findsOneWidget);
     await close(tester);
@@ -316,7 +326,7 @@ void main() {
       for (final id in ['k1', 'k2', 'k3']) id: {'sunday_school': true},
     };
     await pumpSheet(tester);
-    await pick(tester, AppStrings.notAttendedChip);
+    await pick(tester, AttendancePresence.absent);
 
     expect(find.text(AppStrings.everyoneAttended), findsOneWidget);
     await close(tester);
@@ -324,13 +334,14 @@ void main() {
 
   testWidgets('«تحضير الجميع» only marks the children listed', (tester) async {
     await pumpSheet(tester);
-    await pick(tester, AppStrings.notAttendedChip);
+    await pick(tester, AttendancePresence.absent);
 
+    await _openActions(tester);
     await tester.tap(find.byKey(const ValueKey('markAll')));
     await _settle(tester);
     await tester.tap(find.text(AppStrings.allActivities));
     await _settle(tester);
-    await pick(tester, AppStrings.all);
+    await pick(tester, AttendancePresence.all);
 
     final cards = tester
         .widgetList<AttendanceEntryCard>(find.byType(AttendanceEntryCard));
@@ -338,9 +349,96 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('each segment counts what it lists, whatever is searched',
+      (tester) async {
+    await pumpSheet(tester);
+    expect(counts(tester), [3, 1, 2]);
+
+    await tester.enterText(find.byType(TextField).first, 'مينا');
+    await _settle(tester);
+    expect(counts(tester), [3, 1, 2]);
+    await tester.enterText(find.byType(TextField).first, '');
+    await _settle(tester);
+
+    // Ticked and not saved yet: in both lists until the save.
+    await tester.tap(mark(_absent, AppStrings.massShort));
+    await _settle(tester);
+    expect(counts(tester), [3, 2, 2]);
+    await pick(tester, AttendancePresence.attended);
+    expect(listed(tester), hasLength(2));
+    await pick(tester, AttendancePresence.absent);
+    expect(listed(tester), hasLength(2));
+    await close(tester);
+  });
+
+  testWidgets('the class and the Saturday share a row on a phone',
+      (tester) async {
+    await pumpSheet(tester, size: const Size(360, 2400));
+
+    final name = tester.getCenter(find.text('فصل 1').first);
+    final pill = tester.getCenter(find
+        .ancestor(
+          of: find.byIcon(Icons.event_rounded),
+          matching: find.byType(InkWell),
+        )
+        .first);
+    expect((name.dy - pill.dy).abs(), lessThan(6));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  final markAll = find.byKey(const ValueKey('markAll'));
+
+  testWidgets('a tap outside closes «إجراءات»', (tester) async {
+    await pumpSheet(tester);
+    await _openActions(tester);
+    expect(markAll, findsOneWidget);
+
+    await tester.tapAt(const Offset(400, 200));
+    await _settle(tester);
+    expect(markAll, findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('Back closes only «إجراءات», even with unsaved marks',
+      (tester) async {
+    await pumpSheet(tester);
+    await tester.tap(mark(_absent, AppStrings.massShort));
+    await _settle(tester);
+    await _openActions(tester);
+
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(markAll, findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(AttendanceScreen), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the last child scrolls clear of the two buttons',
+      (tester) async {
+    await pumpSheet(tester, size: const Size(360, 640));
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await _settle(tester);
+    await tester.tap(mark(_unrecorded, AppStrings.massShort));
+    await _settle(tester);
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await _settle(tester);
+
+    final last = tester.getRect(find.ancestor(
+      of: find.text(_unrecorded),
+      matching: find.byType(AttendanceEntryCard),
+    ));
+    final actions =
+        tester.getRect(find.byKey(const ValueKey('attendanceActions')));
+    expect(find.text(AppStrings.saveAttendance), findsOneWidget);
+    expect(last.bottom, lessThanOrEqualTo(actions.top));
+    await close(tester);
+  });
+
   testWidgets('fits a narrow phone with large text', (tester) async {
     await pumpSheet(tester, size: const Size(320, 2400), textScale: 1.6);
-    await pick(tester, AppStrings.notAttendedChip);
+    await pick(tester, AttendancePresence.absent);
 
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -353,4 +451,12 @@ Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// Opens «إجراءات», when the sheet offers it.
+Future<void> _openActions(WidgetTester tester) async {
+  final toggle = find.byKey(const ValueKey('attendanceActions'));
+  if (toggle.evaluate().isEmpty) return;
+  await tester.tap(toggle);
+  await _settle(tester);
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/widgets/motion.dart';
 import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/child.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
@@ -164,12 +165,14 @@ void main() {
 
   group('on a real attendance line', () {
     Future<List<AttendanceActivity>> pumpLine(WidgetTester tester,
-        {bool compact = false, VoidCallback? onAll}) async {
+        {bool compact = false,
+        String marks = '0000',
+        VoidCallback? onAll}) async {
       tester.view.physicalSize = const Size(375, 812);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final tapped = <AttendanceActivity>[];
-      final entry = _entry('0000');
+      final entry = _entry(marks);
       final line = compact
           ? AttendanceEntryRow(
               entry: entry, enabled: true, onToggle: tapped.add)
@@ -203,6 +206,16 @@ void main() {
       await tester.tap(find.text(AppStrings.massShort));
       expect(tapped, [AttendanceActivity.mass]);
     });
+
+    for (final compact in [false, true]) {
+      testWidgets('each mark can pop when ticked (compact: $compact)',
+          (tester) async {
+        await pumpLine(tester, compact: compact, marks: '1000');
+        final pops =
+            tester.widgetList<PopOnIncrease>(find.byType(PopOnIncrease));
+        expect(pops.map((p) => p.value), [1, 0, 0, 0]);
+      });
+    }
 
     testWidgets('the compact line shows and swipes', (tester) async {
       var all = 0;

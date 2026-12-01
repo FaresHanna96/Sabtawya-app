@@ -38,8 +38,11 @@ import '../children/child_filters.dart';
 import '../children/child_form_screen.dart';
 import '../children/child_profile_screen.dart';
 import 'attendance_draft.dart';
+import 'attendance_header_widgets.dart';
 import 'attendance_swipe.dart';
 import 'break_sheet.dart';
+
+export 'attendance_header_widgets.dart';
 
 /// Takes attendance for one class on one Saturday, or for every class at
 /// once ("كل الفصول"): one list grouped by class, each class still saved to
@@ -69,7 +72,8 @@ class AttendanceScreen extends StatefulWidget {
   State<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
-class _AttendanceScreenState extends State<AttendanceScreen> {
+class _AttendanceScreenState extends State<AttendanceScreen>
+    with SingleTickerProviderStateMixin {
   static const _repository = AttendanceRepository();
 
   late List<ClassOverview> _classes;
@@ -116,10 +120,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   String _query = '';
 
   /// «الكل / حضر / ما حضرش»; kept across classes and Saturdays.
-  _Presence _presence = _Presence.all;
+  AttendancePresence _presence = AttendancePresence.all;
+
+  /// Fades the listed children in when the filter changes.
+  late final AnimationController _filterFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
 
   /// One line per child instead of a card (remembered on this phone).
   bool _compact = false;
+
+  /// «إجراءات» is open over the sheet.
+  bool _actionsOpen = false;
 
   // ── the bar that stays on top once the header scrolls away ──────────────
   final _scroll = ScrollController();
@@ -409,6 +423,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     // Whatever was marked in the last moment is kept too.
     if (_draftTimer?.isActive ?? false) unawaited(_writeDrafts());
     _draftTimer?.cancel();
+    _filterFade.dispose();
     _search.dispose();
     _stickySearchFocus.dispose();
     _scroll.dispose();
@@ -416,6 +431,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     if (channel != null) Db.client.removeChannel(channel);
     if (_isTab) AttendanceScreen.unsavedInTab.value = false;
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Another tab came on screen: the menu does not wait open behind it.
+    if (!TickerMode.valuesOf(context).enabled) _actionsOpen = false;
   }
 
   /// The instance in the bottom bar; the pushed ones have their own app bar.
@@ -615,6 +637,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<void> _load({bool quiet = false}) async {
     // A slower, older load must not replace what a newer one shows.
     final seq = ++_loadSeq;
+    _actionsOpen = false;
     final year = _year;
     final classIds = _shownClassIds;
     if (classIds.isEmpty || year == null) {
@@ -851,27 +874,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   bool _visible(int i) {
     final e = _entries[i];
-    if (!_matchesPresence(i)) return false;
+    if (!_matches(i, _presence)) return false;
     return _query.trim().isEmpty || e.child.matches(_query);
   }
 
   /// The marks on screen or the saved ones: a line just ticked (or unticked)
   /// stays where it is until the save, so the other activities can still be
   /// marked on it.
-  bool _matchesPresence(int i) {
+  bool _matches(int i, AttendancePresence presence) {
     final now = _entries[i].isPresent;
     final saved = _original[i].isPresent;
-    return switch (_presence) {
-      _Presence.all => true,
-      _Presence.attended => now || saved,
-      _Presence.absent => !now || !saved,
+    return switch (presence) {
+      AttendancePresence.all => true,
+      AttendancePresence.attended => now || saved,
+      AttendancePresence.absent => !now || !saved,
     };
+  }
+
+  void _choosePresence(AttendancePresence presence) {
+    if (presence == _presence) return;
+    setState(() => _presence = presence);
+    if (!reduceMotion(context)) _filterFade.forward(from: 0);
   }
 
   void _clearFinder() => setState(() {
         _search.clear();
         _query = '';
-        _presence = _Presence.all;
+        _presence = AttendancePresence.all;
       });
 
   void _toggleCompact() {
@@ -944,8 +973,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-            present ? AppStrings.markedAllPresent : AppStrings.markedAllCleared),
+        content: Text(present
+            ? AppStrings.markedAllPresent
+            : AppStrings.markedAllCleared),
         duration: const Duration(seconds: 6),
         persist: false,
         // Above the save button, which a plain snack bar would cover.
@@ -1012,8 +1042,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     if (_isBreakDay) return const <AttendanceSheet>[];
     return [
       for (final s in _sheets)
-        if (!s.session.isLocked &&
-            _session.canEditChildren(s.session.classId))
+        if (!s.session.isLocked && _session.canEditChildren(s.session.classId))
           s,
     ];
   }
@@ -1050,8 +1079,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final year = _year;
     var at = _entries.indexWhere((e) => e.child.id == child.id);
     if (at < 0) {
-      final s =
-          _sheets.indexWhere((sh) => sh.session.classId == child.classId);
+      final s = _sheets.indexWhere((sh) => sh.session.classId == child.classId);
       if (s < 0 || year == null) return;
       final sheet = _sheets[s];
       final entry =
@@ -1250,15 +1278,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      KeepAwake(child: _sheetPage(context));
+  Widget build(BuildContext context) => KeepAwake(child: _sheetPage(context));
 
   Widget _sheetPage(BuildContext context) {
-    _publishUnsaved(_canEdit && _hasChanges);
+    final unsaved = _canEdit && _hasChanges;
+    _publishUnsaved(unsaved);
+    final actions = _actions;
+    final menuOpen = _actionsOpen && actions.isNotEmpty;
+    final canSave = _sheet != null && unsaved;
     return PopScope(
-      canPop: !_hasChanges,
+      canPop: !_hasChanges && !menuOpen,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop || !_hasChanges) return;
+        if (didPop) return;
+        // Back closes the open menu first, and nothing else.
+        if (menuOpen) return _setActionsOpen(false);
+        if (!_hasChanges) return;
         final discard = await _confirmDiscard();
         if (!discard || !mounted) return;
         Navigator.of(this.context).pop();
@@ -1269,17 +1303,84 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 title: const Text(AppStrings.attendanceTitle),
               )
             : null,
-        body: SafeArea(child: _body()),
-        floatingActionButton: (_sheet == null || !_canEdit || !_hasChanges)
+        body: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _body(),
+              if (menuOpen)
+                GestureDetector(
+                  key: const ValueKey('actionsScrim'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setActionsOpen(false),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.2),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        floatingActionButton: actions.isEmpty && !canSave
             ? null
-            : FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: _saving ? null : _save,
-                icon: const Icon(Icons.save_outlined),
-                label: const Text(AppStrings.saveAttendance),
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (actions.isNotEmpty)
+                    AttendanceActions(
+                      open: menuOpen,
+                      mini: canSave,
+                      actions: actions,
+                      onOpenChanged: _setActionsOpen,
+                    ),
+                  if (canSave) ...[
+                    const SizedBox(height: 10),
+                    FloatingActionButton.extended(
+                      heroTag: null,
+                      onPressed: _saving ? null : _save,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text(AppStrings.saveAttendance),
+                    ),
+                  ],
+                ],
               ),
       ),
     );
+  }
+
+  void _setActionsOpen(bool open) => setState(() => _actionsOpen = open);
+
+  /// What «إجراءات» offers now: only what this person may do on this sheet.
+  List<AttendanceAction> get _actions {
+    if (_year == null || _classes.isEmpty || _loading || _error != null) {
+      return const [];
+    }
+    final listed = _sheet != null && _entries.isNotEmpty;
+    return [
+      if (listed && _canEdit)
+        AttendanceAction(
+          key: const ValueKey('markAll'),
+          icon: Icons.done_all,
+          label: AppStrings.markAllPresent,
+          onTap: _pickMarkAll,
+        ),
+      if (_sheetsForNewChild.isNotEmpty)
+        AttendanceAction(
+          key: const ValueKey('quickAddChild'),
+          icon: Icons.person_add_alt_1_rounded,
+          label: AppStrings.sheetNewChild,
+          onTap: _addChild,
+        ),
+      if (listed)
+        AttendanceAction(
+          key: const ValueKey('compactToggle'),
+          icon: _compact
+              ? Icons.view_agenda_outlined
+              : Icons.view_headline_rounded,
+          label: _compact ? AppStrings.fullView : AppStrings.compactView,
+          onTap: _toggleCompact,
+        ),
+    ];
   }
 
   Widget _body() {
@@ -1345,7 +1446,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       controller: _scroll,
       // Pull down even when the roster is shorter than the screen.
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 96),
+      // The last child scrolls clear of the floating buttons.
+      padding: EdgeInsets.only(bottom: _canEdit && _hasChanges ? 160 : 96),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: rows.length,
       itemBuilder: (context, index) {
@@ -1381,7 +1483,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               icon: Icons.search_off_rounded,
               title: _query.trim().isNotEmpty
                   ? AppStrings.noSearchMatch
-                  : _presence == _Presence.attended
+                  : _presence == AttendancePresence.attended
                       ? AppStrings.nobodyAttended
                       : AppStrings.everyoneAttended,
               action: OutlinedButton.icon(
@@ -1410,8 +1512,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               onLongPress: () => _openProfile(_entries[i]),
               child: line,
             );
+        Widget fade(Widget line) =>
+            FadeTransition(opacity: _filterFade, child: line);
         if (_compact) {
-          return Padding(
+          return fade(Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
             child: swipe(AttendanceEntryRow(
               entry: _entries[i],
@@ -1421,9 +1525,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               booking: booking,
               onBook: onBook,
             )),
-          );
+          ));
         }
-        return Padding(
+        return fade(Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: staggered(
             i,
@@ -1436,7 +1540,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               onBook: onBook,
             )),
           ),
-        );
+        ));
       },
     );
 
@@ -1559,46 +1663,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  /// The search, «تحضير الجميع» and the compact switch, on one line.
-  Widget _finder() {
-    return Row(
-      children: [
-        Expanded(child: _searchField()),
-        if (_canEdit) ...[
-          const SizedBox(width: 6),
-          IconButton.filledTonal(
-            key: const ValueKey('markAll'),
-            tooltip: AppStrings.markAllPresent,
-            onPressed: _pickMarkAll,
-            icon: const Icon(Icons.done_all),
-          ),
-        ],
-        const SizedBox(width: 6),
-        IconButton.filledTonal(
-          tooltip: _compact ? AppStrings.fullView : AppStrings.compactView,
-          isSelected: _compact,
-          onPressed: _toggleCompact,
-          icon: const Icon(Icons.view_headline_rounded),
-          selectedIcon: const Icon(Icons.view_agenda_outlined),
-        ),
-      ],
-    );
-  }
-
-  /// «الكل / حضر / ما حضرش», under the search.
-  Widget _presenceChips() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        for (final p in _Presence.values)
-          ChoiceChip(
-            label: Text(p.label),
-            selected: _presence == p,
-            visualDensity: VisualDensity.compact,
-            onSelected: (_) => setState(() => _presence = p),
-          ),
-      ],
+  /// «الكل / حضر / ما حضرش», under the search. The numbers are of the whole
+  /// list: what each lists before any search.
+  Widget _presenceBar() {
+    return AttendancePresenceBar(
+      value: _presence,
+      counts: {
+        for (final p in AttendancePresence.values)
+          p: [
+            for (var i = 0; i < _entries.length; i++)
+              if (_matches(i, p)) i,
+          ].length,
+      },
+      onChanged: _choosePresence,
     );
   }
 
@@ -1639,10 +1716,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  /// Three short rows: the classes and the Saturday; the count with its
-  /// status and the ⋮ menu (clear all, holiday, the details); the search
-  /// with «تحضير الجميع». A day with no lesson and a trip being booked add
-  /// one slim line each.
+  /// Four short rows: the classes and the Saturday; the ring with the count,
+  /// the status and the ⋮ menu (clear all, holiday, the details); the search;
+  /// the filter. A day with no lesson and a trip being booked add one slim
+  /// line each.
   Widget _header() {
     final sheet = _sheet;
     final menu = _headerMenuItems().isNotEmpty;
@@ -1678,23 +1755,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ],
             if (sheet != null && _entries.isNotEmpty) ...[
               const SizedBox(height: 8),
-              _finder(),
-              const SizedBox(height: 4),
-              _presenceChips(),
+              _searchField(),
+              const SizedBox(height: 8),
+              _presenceBar(),
             ],
-            if (_sheetsForNewChild.isNotEmpty)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  key: const ValueKey('quickAddChild'),
-                  onPressed: _addChild,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: const Text(AppStrings.sheetNewChild),
-                ),
-              ),
           ],
         ),
       ),
@@ -1719,9 +1783,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           );
     return LayoutBuilder(
       builder: (context, box) {
-        // Side by side leaves the Saturday pill about 90 px (the date was cut
-        // to "21 نو…"), so it stacks on every normal phone width.
-        if (box.maxWidth < 520) {
+        // Side by side on a normal phone; on a very narrow one the date
+        // would be cut, so it goes under the class.
+        if (box.maxWidth < 300) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [classes, const SizedBox(height: 8), _dateNavigator()],
@@ -1729,7 +1793,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         }
         return Row(
           children: [
-            Expanded(flex: 5, child: classes),
+            Expanded(flex: 4, child: classes),
             const SizedBox(width: 6),
             Expanded(flex: 6, child: _dateNavigator()),
           ],
@@ -1867,7 +1931,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     Widget arrow(IconData icon, bool enabled, int step) => IconButton(
           tooltip: AppStrings.attendanceDate,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 34, height: 42),
+          constraints: const BoxConstraints.tightFor(width: 32, height: 44),
           onPressed: enabled ? () => _step(step) : null,
           icon: Icon(icon),
         );
@@ -1947,8 +2011,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  /// "حضر 8 من 13", a thin bar, the status badge and the ⋮ menu.
-  Widget _progress() => AttendanceProgressLine(
+  /// The ring, "حضر 8 من 13" with the status, and the ⋮ menu.
+  Widget _progress() => AttendanceSummary(
         present: _entries.where((e) => e.sundaySchool).length,
         recorded: _entries.where((e) => e.isRecorded).length,
         total: _entries.length,
@@ -2057,153 +2121,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 }
 
-/// The attendance header's second row: "حضر 8 من 13" (the count rolls as
-/// children are marked), the status badge (not taken / partly / done) and
-/// [trailing] (the ⋮ menu), with a thin bar underneath.
-class AttendanceProgressLine extends StatelessWidget {
-  const AttendanceProgressLine({
-    super.key,
-    required this.present,
-    required this.recorded,
-    required this.total,
-    this.trailing,
-  });
-
-  final int present;
-  final int recorded;
-  final int total;
-  final Widget? trailing;
-
-  /// The badge's words and colour for [recorded] out of [total].
-  static (String, Color) status(int recorded, int total) => recorded == 0
-      ? (AppStrings.notTakenYet, AppColors.warning)
-      : recorded < total
-          ? (AppStrings.partlyTaken, AppColors.coral)
-          : (AppStrings.takenDone, AppColors.success);
-
-  @override
-  Widget build(BuildContext context) {
-    final ratio = total == 0 ? 0.0 : present / total;
-    final (statusText, statusColor) = status(recorded, total);
-    // Green from three quarters, gold from half, coral below: the bar says
-    // how the day is going before the number is read.
-    final barColor = total == 0 || recorded == 0
-        ? AppColors.muted
-        : ratio >= 0.75
-            ? AppColors.success
-            : ratio >= 0.5
-                ? AppColors.gold
-                : AppColors.coral;
-    final statusIcon = recorded == 0
-        ? Icons.hourglass_empty_rounded
-        : recorded < total
-            ? Icons.timelapse_rounded
-            : Icons.check_circle_rounded;
-    final count = Text.rich(
-      TextSpan(
-        style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
-        children: [
-          const TextSpan(text: '${AppStrings.presentOf} '),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: present.toDouble()),
-              duration: const Duration(milliseconds: 350),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) => Text(
-                '${v.round()}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
-            ),
-          ),
-          TextSpan(text: ' ${AppStrings.ofWord} $total'),
-          if (total > 0)
-            TextSpan(
-              text: '  •  ${(ratio * 100).round()}%',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: AppColors.readable(barColor),
-              ),
-            ),
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            // Shrinks rather than overflows on a narrow phone.
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FittedBox(fit: BoxFit.scaleDown, child: count),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(statusIcon,
-                      size: 13, color: AppColors.readable(statusColor)),
-                  const SizedBox(width: 4),
-                  Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.readable(statusColor),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (trailing != null) trailing!,
-          ],
-        ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: ratio),
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutCubic,
-            builder: (_, v, __) => LinearProgressIndicator(
-              value: v,
-              minHeight: 6,
-              backgroundColor: AppColors.navy.withValues(alpha: 0.08),
-              valueColor: AlwaysStoppedAnimation(barColor),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// What the attendance header's ⋮ menu can do.
 enum _HeaderAction { clearAll, noLesson }
-
-/// Which children the sheet lists, by whether any activity is ticked.
-enum _Presence {
-  all(AppStrings.all),
-  attended(AppStrings.attendedChip),
-  absent(AppStrings.notAttendedChip);
-
-  const _Presence(this.label);
-
-  final String label;
-}
 
 enum AttendanceActivity {
   sundaySchool(AppStrings.sundaySchoolShort, AppIcons.sundaySchool),
@@ -2440,50 +2359,16 @@ class _RoundMark extends StatelessWidget {
                     width: 1.4,
                   ),
                 ),
-                child: Icon(
-                  activity.icon,
-                  size: 17,
-                  color: selected ? on : off,
+                child: PopOnIncrease(
+                  value: selected ? 1 : 0,
+                  child: Icon(
+                    activity.icon,
+                    size: 17,
+                    color: selected ? on : off,
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small ring that fills with the share of children present.
-@visibleForTesting
-class AttendanceRing extends StatelessWidget {
-  const AttendanceRing({
-    super.key,
-    required this.present,
-    required this.total,
-  });
-
-  final int present;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final share = total == 0 ? 0.0 : present / total;
-    return Semantics(
-      label: '${(share * 100).round()}%',
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: share),
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeOutCubic,
-        builder: (_, value, __) => SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            value: value,
-            strokeWidth: 4,
-            strokeCap: StrokeCap.round,
-            color: AppColors.success,
-            backgroundColor: AppColors.success.withValues(alpha: 0.16),
           ),
         ),
       ),
@@ -2769,27 +2654,30 @@ class _MarkToggle extends StatelessWidget {
             // The label is never cut: it shrinks a little on very narrow
             // screens instead of ending in "…". The check only appears once
             // marked, which leaves the unmarked label the whole button.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selected) ...[
-                    Icon(Icons.check_circle_rounded,
-                        size: 14, color: labelColor),
-                    const SizedBox(width: 3),
-                  ],
-                  Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.35,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.readable(labelColor),
+            child: PopOnIncrease(
+              value: selected ? 1 : 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected) ...[
+                      Icon(Icons.check_circle_rounded,
+                          size: 14, color: labelColor),
+                      const SizedBox(width: 3),
+                    ],
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.readable(labelColor),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

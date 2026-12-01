@@ -168,6 +168,7 @@ void main() {
       );
 
   Future<void> openForm(WidgetTester tester) async {
+    await _openActions(tester);
     await tester.tap(find.byKey(const ValueKey('quickAddChild')));
     await _settle(tester);
   }
@@ -182,6 +183,7 @@ void main() {
   testWidgets('the general servant has no button', (tester) async {
     await pumpSheet(tester, _Session(general: true));
     expect(find.text('مينا عادل'), findsOneWidget);
+    await _openActions(tester);
     expect(find.byKey(const ValueKey('quickAddChild')), findsNothing);
     await close(tester);
   });
@@ -189,6 +191,7 @@ void main() {
   testWidgets('a locked Saturday has no button', (tester) async {
     locked = true;
     await pumpSheet(tester, _Session());
+    await _openActions(tester);
     expect(find.byKey(const ValueKey('quickAddChild')), findsNothing);
     await close(tester);
   });
@@ -293,4 +296,12 @@ Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// Opens «إجراءات», when the sheet offers it.
+Future<void> _openActions(WidgetTester tester) async {
+  final toggle = find.byKey(const ValueKey('attendanceActions'));
+  if (toggle.evaluate().isEmpty) return;
+  await tester.tap(toggle);
+  await _settle(tester);
 }

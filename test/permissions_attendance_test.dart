@@ -139,6 +139,7 @@ void main() {
       ),
     ));
     await _settle(tester);
+    await _openActions(tester);
   }
 
   Future<void> close(WidgetTester tester) async {
@@ -149,6 +150,7 @@ void main() {
 
   final markAll = find.byKey(const ValueKey('markAll'));
   final quickAdd = find.byKey(const ValueKey('quickAddChild'));
+  final compact = find.byKey(const ValueKey('compactToggle'));
 
   testWidgets('opens on the served class', (tester) async {
     await pump(tester, _Session());
@@ -165,9 +167,13 @@ void main() {
     expect(find.text(AppStrings.viewOnly), findsOneWidget);
     expect(markAll, findsNothing);
     expect(quickAdd, findsNothing);
+    // Only the way the list looks is on offer, and nothing to save.
+    expect(compact, findsOneWidget);
+    await tester.tapAt(const Offset(400, 100));
+    await _settle(tester);
     await tester.tap(find.text('مارك سامي'));
     await _settle(tester);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text(AppStrings.saveAttendance), findsNothing);
     await close(tester);
     expect(writes, isEmpty);
   });
@@ -201,4 +207,12 @@ void main() {
     expect(markAll, findsNothing);
     await close(tester);
   });
+}
+
+/// Opens «إجراءات», when the sheet offers it.
+Future<void> _openActions(WidgetTester tester) async {
+  final toggle = find.byKey(const ValueKey('attendanceActions'));
+  if (toggle.evaluate().isEmpty) return;
+  await tester.tap(toggle);
+  await _settle(tester);
 }
