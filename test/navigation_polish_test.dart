@@ -271,13 +271,13 @@ void main() {
         ),
       )));
       await tester.pumpAndSettle();
-      // The pills are the animated boxes of the card.
-      final pills = find.byWidgetPredicate((w) =>
-          w is AnimatedContainer &&
-          w.constraints?.minHeight == 44);
-      expect(pills, findsAtLeastNWidgets(3));
-      for (var i = 0; i < pills.evaluate().length; i++) {
-        expect(tester.getSize(pills.at(i)).height, greaterThanOrEqualTo(44));
+      // The round marks are the animated boxes of the card.
+      final marks = find.byType(AnimatedContainer);
+      expect(marks, findsNWidgets(4));
+      for (var i = 0; i < 4; i++) {
+        final size = tester.getSize(marks.at(i));
+        expect(size.height, greaterThanOrEqualTo(44));
+        expect(size.width, greaterThanOrEqualTo(44));
       }
     });
   });

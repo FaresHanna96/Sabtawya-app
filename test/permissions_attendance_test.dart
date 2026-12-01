@@ -209,7 +209,7 @@ void main() {
   });
 }
 
-/// Opens «إجراءات», when the sheet offers it.
+/// Opens «اختصارات», when the sheet offers it.
 Future<void> _openActions(WidgetTester tester) async {
   final toggle = find.byKey(const ValueKey('attendanceActions'));
   if (toggle.evaluate().isEmpty) return;

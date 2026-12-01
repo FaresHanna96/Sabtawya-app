@@ -56,3 +56,14 @@ Update the attendance widget tests for the new places (segments instead of
 keys). Add tests for segment counts, which actions appear per permission, and
 reduced motion. `flutter test`, `flutter analyze`, then look at it in the web
 build against the dev backend. No commit, push or release without asking.
+
+## Revision: the whole tab (same day, option "B: soft cards")
+After seeing A on the dev site the user asked for a calmer full tab and chose B.
+It replaces the header card, ring and floating buttons above:
+- No header card. Class and Saturday boxes, then count and status over a thin
+  bar, with a search icon that opens the box. Softer filter.
+- A fixed bottom bar: «اختصارات» (a sheet: mark all, new child, view, clear
+  all, no-lesson day, recorded count and points; the ⋮ menu is gone) and
+  «حفظ الحضور», greyed while there is nothing to save.
+- Soft cards: name, score, four round marks with names. No gender badge or
+  side stripe; "last changed by" is a tap on the score.

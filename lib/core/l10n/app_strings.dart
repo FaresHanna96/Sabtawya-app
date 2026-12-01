@@ -700,7 +700,7 @@ class AppStrings {
   static const sessionLockedBody =
       'أمين الخدمة قفل الجلسة دي وما ينفعش تتعدّل.';
   static const markAllPresent = 'تحضير الجميع';
-  static const sheetActions = 'إجراءات';
+  static const sheetActions = 'اختصارات';
   static const clearAll = 'مسح الكل';
 
   // The attendance roster: finding a child, compact rows, unsaved marks.

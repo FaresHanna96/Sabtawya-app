@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
@@ -91,5 +92,37 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.close));
     expect(picked, isEmpty);
+  });
+
+  testWidgets('a narrow button shrinks the label instead of cutting it',
+      (tester) async {
+    for (final chosen in <Set<String>>[
+      {},
+      {'g3', 'g4'}
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 140,
+                child: ClassFilterChips(
+                  classes: _classes,
+                  selectedIds: chosen,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      final label = find.text(ClassFilterChips.labelFor(_classes, chosen));
+      expect(
+        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 }

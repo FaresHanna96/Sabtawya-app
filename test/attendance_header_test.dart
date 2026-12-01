@@ -24,8 +24,8 @@ Future<void> _pump(
   ));
 }
 
-double? _ring(WidgetTester tester) => tester
-    .widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
+double? _bar(WidgetTester tester) => tester
+    .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
     .value;
 
 void main() {
@@ -45,8 +45,7 @@ void main() {
   });
 
   group('AttendanceSummary', () {
-    testWidgets('a ring, the count and the status, with no bar',
-        (tester) async {
+    testWidgets('the count and the status over a thin bar', (tester) async {
       await _pump(
         tester,
         const AttendanceSummary(present: 2, recorded: 80, total: 80),
@@ -54,10 +53,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2'), findsOneWidget);
       expect(find.textContaining('80'), findsOneWidget);
-      expect(find.text('3%'), findsOneWidget);
       expect(find.text(AppStrings.takenDone), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(_ring(tester), closeTo(2 / 80, 0.001));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(_bar(tester), closeTo(2 / 80, 0.001));
     });
 
     testWidgets('fits a narrow phone with the ⋮ menu, no overflow',
@@ -82,13 +80,13 @@ void main() {
       expect(find.byIcon(Icons.more_vert), findsOneWidget);
     });
 
-    testWidgets('an empty class shows an empty ring', (tester) async {
+    testWidgets('an empty class shows an empty bar', (tester) async {
       await _pump(
         tester,
         const AttendanceSummary(present: 0, recorded: 0, total: 0),
       );
       await tester.pumpAndSettle();
-      expect(_ring(tester), 0);
+      expect(_bar(tester), 0);
       expect(find.text(AppStrings.notTakenYet), findsOneWidget);
     });
 
@@ -106,7 +104,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('3'), findsOneWidget);
-      expect(_ring(tester), 0.75);
+      expect(_bar(tester), 0.75);
     });
   });
 }

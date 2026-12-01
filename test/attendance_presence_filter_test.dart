@@ -289,8 +289,9 @@ void main() {
       (tester) async {
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.absent);
-    // The header's box; the pinned bar above holds a second one.
-    final search = find.byType(TextField).first;
+    await tester.tap(find.byKey(const ValueKey('searchToggle')));
+    await _settle(tester);
+    final search = find.byKey(const ValueKey('headerSearch'));
     await tester.enterText(search, 'مينا');
     await _settle(tester);
     expect(listed(tester), [_absent]);
@@ -354,10 +355,13 @@ void main() {
     await pumpSheet(tester);
     expect(counts(tester), [3, 1, 2]);
 
-    await tester.enterText(find.byType(TextField).first, 'مينا');
+    await tester.tap(find.byKey(const ValueKey('searchToggle')));
+    await _settle(tester);
+    final search = find.byKey(const ValueKey('headerSearch'));
+    await tester.enterText(search, 'مينا');
     await _settle(tester);
     expect(counts(tester), [3, 1, 2]);
-    await tester.enterText(find.byType(TextField).first, '');
+    await tester.enterText(search, '');
     await _settle(tester);
 
     // Ticked and not saved yet: in both lists until the save.
@@ -389,39 +393,39 @@ void main() {
 
   final markAll = find.byKey(const ValueKey('markAll'));
 
-  testWidgets('a tap outside closes «إجراءات»', (tester) async {
+  testWidgets('the shortcuts hold the list actions and the day ones',
+      (tester) async {
     await pumpSheet(tester);
+    expect(find.byType(FloatingActionButton), findsNothing);
     await _openActions(tester);
     expect(markAll, findsOneWidget);
-
-    await tester.tapAt(const Offset(400, 200));
-    await _settle(tester);
-    expect(markAll, findsNothing);
+    expect(find.byKey(const ValueKey('clearAll')), findsOneWidget);
+    expect(find.textContaining(AppStrings.recordedCount), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('Back closes only «إجراءات», even with unsaved marks',
+  testWidgets('the search opens from its icon and closes clean',
       (tester) async {
     await pumpSheet(tester);
-    await tester.tap(mark(_absent, AppStrings.massShort));
-    await _settle(tester);
-    await _openActions(tester);
+    final toggle = find.byKey(const ValueKey('searchToggle'));
+    final header = find.byKey(const ValueKey('headerSearch'));
+    expect(header, findsNothing);
 
-    await tester.binding.handlePopRoute();
+    await tester.tap(toggle);
     await _settle(tester);
-    expect(markAll, findsNothing);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byType(AttendanceScreen), findsOneWidget);
+    await tester.enterText(header, 'مينا');
+    await _settle(tester);
+    expect(listed(tester), [_absent]);
+
+    await tester.tap(toggle);
+    await _settle(tester);
+    expect(header, findsNothing);
+    expect(listed(tester), [_came, _absent, _unrecorded]);
     await close(tester);
   });
 
-  testWidgets('the last child scrolls clear of the two buttons',
-      (tester) async {
+  testWidgets('the last child scrolls clear of the bottom bar', (tester) async {
     await pumpSheet(tester, size: const Size(360, 640));
-    await tester.drag(find.byType(ListView), const Offset(0, -2000));
-    await _settle(tester);
-    await tester.tap(mark(_unrecorded, AppStrings.massShort));
-    await _settle(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -2000));
     await _settle(tester);
 
@@ -429,10 +433,27 @@ void main() {
       of: find.text(_unrecorded),
       matching: find.byType(AttendanceEntryCard),
     ));
-    final actions =
-        tester.getRect(find.byKey(const ValueKey('attendanceActions')));
-    expect(find.text(AppStrings.saveAttendance), findsOneWidget);
-    expect(last.bottom, lessThanOrEqualTo(actions.top));
+    final dock = tester.getRect(find.byType(AttendanceDock));
+    expect(last.bottom, lessThanOrEqualTo(dock.top));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('class and date are two matching boxes, arrows inside the date',
+      (tester) async {
+    await pumpSheet(tester, size: const Size(360, 2400));
+
+    final classBox = find.byKey(const ValueKey('classBox'));
+    final dateBox = find.byKey(const ValueKey('dateBox'));
+    expect(tester.getSize(classBox).height, tester.getSize(dateBox).height);
+    expect(tester.getSize(dateBox).height, greaterThanOrEqualTo(52));
+    final arrows = find.descendant(
+      of: dateBox,
+      matching: find.byTooltip(AppStrings.attendanceDate),
+    );
+    expect(arrows, findsNWidgets(2));
+    expect(tester.getSize(arrows.first).width, greaterThanOrEqualTo(40));
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 
@@ -453,7 +474,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Opens «إجراءات», when the sheet offers it.
+/// Opens «اختصارات», when the sheet offers it.
 Future<void> _openActions(WidgetTester tester) async {
   final toggle = find.byKey(const ValueKey('attendanceActions'));
   if (toggle.evaluate().isEmpty) return;

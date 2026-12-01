@@ -25,7 +25,14 @@ class ClassFilterChips extends StatelessWidget {
     required this.classes,
     required this.selectedIds,
     required this.onChanged,
+    this.minHeight = 42,
+    this.showIcon = true,
   });
+
+  final double minHeight;
+
+  /// Off where the button is narrow, to leave the room to the label.
+  final bool showIcon;
 
   final List<ClassFilterOption> classes;
 
@@ -81,8 +88,8 @@ class ClassFilterChips extends StatelessWidget {
           onTap: () => _open(context),
           child: Container(
             // Grows with the phone's text size rather than clipping it.
-            constraints: const BoxConstraints(minHeight: 42),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            constraints: BoxConstraints(minHeight: minHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
@@ -91,18 +98,25 @@ class ClassFilterChips extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.class_outlined,
-                    size: 18, color: AppColors.navy),
-                const SizedBox(width: 8),
+                if (showIcon) ...[
+                  const Icon(Icons.class_outlined,
+                      size: 18, color: AppColors.navy),
+                  const SizedBox(width: 6),
+                ],
                 Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                  // Beside the date there is little room: the label shrinks a
+                  // little rather than ending in "…".
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
                     ),
                   ),
                 ),

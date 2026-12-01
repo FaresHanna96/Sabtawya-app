@@ -4,75 +4,45 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/motion.dart';
 
-/// A ring that fills with the share of children present.
+/// A small ring that fills with the share of children present.
 class AttendanceRing extends StatelessWidget {
   const AttendanceRing({
     super.key,
     required this.present,
     required this.total,
-    this.size = 28,
-    this.color = AppColors.success,
-    this.showPercent = false,
   });
 
   final int present;
   final int total;
-  final double size;
-  final Color color;
-
-  /// The percent written inside (the header's large ring).
-  final bool showPercent;
 
   @override
   Widget build(BuildContext context) {
     final share = total == 0 ? 0.0 : present / total;
-    final percent = '${(share * 100).round()}%';
     return Semantics(
-      label: percent,
-      excludeSemantics: true,
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(end: share),
-              duration: reduceMotion(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 400),
-              curve: Curves.easeOutCubic,
-              builder: (_, value, __) => CircularProgressIndicator(
-                value: value,
-                strokeWidth: size > 40 ? 5 : 4,
-                strokeCap: StrokeCap.round,
-                color: color,
-                backgroundColor: color.withValues(alpha: 0.16),
-              ),
-            ),
-            if (showPercent)
-              Padding(
-                padding: const EdgeInsets.all(9),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    percent,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.readable(color),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+      label: '${(share * 100).round()}%',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: share),
+        duration: reduceMotion(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+        builder: (_, value, __) => SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            value: value,
+            strokeWidth: 4,
+            strokeCap: StrokeCap.round,
+            color: AppColors.success,
+            backgroundColor: AppColors.success.withValues(alpha: 0.16),
+          ),
         ),
       ),
     );
   }
 }
 
-/// The ring, «حضر 8 من 13» over the status, and the ⋮ menu.
+/// «حضر 8 من 13» and the status over a thin bar.
 class AttendanceSummary extends StatelessWidget {
   const AttendanceSummary({
     super.key,
@@ -98,20 +68,17 @@ class AttendanceSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = total == 0 ? 0.0 : present / total;
     final (statusText, statusColor) = status(recorded, total);
-    // Green from three quarters, gold from half, coral below: the ring says
+    // Green from three quarters, gold from half, coral below: the bar says
     // how the day is going before the number is read.
-    final ringColor = total == 0 || recorded == 0
+    final barColor = total == 0 || recorded == 0
         ? AppColors.muted
         : ratio >= 0.75
             ? AppColors.success
             : ratio >= 0.5
                 ? AppColors.gold
                 : AppColors.coral;
-    final statusIcon = recorded == 0
-        ? Icons.hourglass_empty_rounded
-        : recorded < total
-            ? Icons.timelapse_rounded
-            : Icons.check_circle_rounded;
+    Duration moving(int ms) =>
+        reduceMotion(context) ? Duration.zero : Duration(milliseconds: ms);
     final count = Text.rich(
       TextSpan(
         style: const TextStyle(fontSize: 14, color: AppColors.muted),
@@ -122,14 +89,12 @@ class AttendanceSummary extends StatelessWidget {
             baseline: TextBaseline.alphabetic,
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: present.toDouble()),
-              duration: reduceMotion(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 350),
+              duration: moving(350),
               curve: Curves.easeOutCubic,
               builder: (_, v, __) => Text(
                 '${v.round()}',
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy,
                 ),
@@ -140,46 +105,48 @@ class AttendanceSummary extends StatelessWidget {
         ],
       ),
     );
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AttendanceRing(
-          present: present,
-          total: total,
-          size: 52,
-          color: ringColor,
-          showPercent: true,
-        ),
-        const SizedBox(width: 12),
-        // Shrinks rather than overflows on a narrow phone.
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(fit: BoxFit.scaleDown, child: count),
-              Row(
+        Row(
+          children: [
+            // The status drops under the count on a narrow phone.
+            Expanded(
+              child: Wrap(
+                spacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(statusIcon,
-                      size: 14, color: AppColors.readable(statusColor)),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      statusText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.readable(statusColor),
-                      ),
+                  FittedBox(fit: BoxFit.scaleDown, child: count),
+                  Text(
+                    statusText,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.readable(statusColor),
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+        const SizedBox(height: 2),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: ratio),
+            duration: moving(400),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, __) => LinearProgressIndicator(
+              value: v,
+              minHeight: 5,
+              backgroundColor: AppColors.navy.withValues(alpha: 0.07),
+              valueColor: AlwaysStoppedAnimation(barColor),
+            ),
           ),
         ),
-        if (trailing != null) trailing!,
       ],
     );
   }
@@ -235,8 +202,15 @@ class AttendancePresenceBar extends StatelessWidget {
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.navy,
+                    color: AppColors.card,
                     borderRadius: BorderRadius.circular(23),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.navy.withValues(alpha: 0.14),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -276,7 +250,7 @@ class AttendancePresenceBar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: on ? Colors.white : AppColors.navy,
+                    color: on ? AppColors.navy : AppColors.muted,
                   ),
                 ),
               ),
@@ -288,112 +262,134 @@ class AttendancePresenceBar extends StatelessWidget {
   }
 }
 
-/// One thing «إجراءات» offers.
+/// One thing «اختصارات» offers.
 class AttendanceAction {
   const AttendanceAction({
     required this.key,
     required this.icon,
     required this.label,
     required this.onTap,
+    this.enabled = true,
+    this.danger = false,
   });
 
   final Key key;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool enabled;
+  final bool danger;
 }
 
-/// The floating «إجراءات» button: open, its actions rise above it and the plus
-/// turns into a close mark.
-class AttendanceActions extends StatelessWidget {
-  const AttendanceActions({
+/// The bar fixed under the list, «اختصارات» and «حفظ الحضور»: it covers no
+/// child.
+class AttendanceDock extends StatelessWidget {
+  const AttendanceDock({
     super.key,
-    required this.open,
-    required this.mini,
     required this.actions,
-    required this.onOpenChanged,
+    required this.showSave,
+    this.onSave,
+    this.note,
   });
 
-  final bool open;
-
-  /// A small round button, when it sits above «حفظ الحضور».
-  final bool mini;
   final List<AttendanceAction> actions;
-  final ValueChanged<bool> onOpenChanged;
+
+  /// Off for who may not write this sheet.
+  final bool showSave;
+
+  /// Null while there is nothing to save.
+  final VoidCallback? onSave;
+
+  /// Lines to read under the choices (the recorded count and points).
+  final String? note;
+
+  Future<void> _open(BuildContext context) async {
+    final picked = await showModalBottomSheet<AttendanceAction>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final a in actions)
+                ListTile(
+                  key: a.key,
+                  enabled: a.enabled,
+                  leading: Icon(a.icon),
+                  title: Text(a.label),
+                  iconColor: a.danger ? AppColors.danger : AppColors.navy,
+                  textColor: a.danger ? AppColors.danger : null,
+                  onTap: () => Navigator.of(sheet).pop(a),
+                ),
+              if (note != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Text(
+                    note!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    picked?.onTap();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final still = reduceMotion(context);
-    final icon = AnimatedRotation(
-      // An eighth of a turn makes the plus a cross.
-      turns: open ? 0.125 : 0,
-      duration: still ? Duration.zero : const Duration(milliseconds: 200),
-      child: const Icon(Icons.add_rounded),
-    );
-    void toggle() => onOpenChanged(!open);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (open)
-          for (var i = 0; i < actions.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              // The one nearest the button arrives first.
-              child: _rise(
-                still,
-                actions.length - 1 - i,
-                FloatingActionButton.extended(
-                  key: actions[i].key,
-                  heroTag: null,
-                  backgroundColor: AppColors.card,
-                  foregroundColor: AppColors.navy,
-                  onPressed: () {
-                    onOpenChanged(false);
-                    actions[i].onTap();
-                  },
-                  icon: Icon(actions[i].icon),
-                  label: Text(actions[i].label),
+    const toggle = ValueKey('attendanceActions');
+    const height = Size(52, 52);
+    return Material(
+      color: AppColors.card,
+      elevation: 6,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(
+            children: [
+              if (!showSave)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: toggle,
+                    style: OutlinedButton.styleFrom(minimumSize: height),
+                    onPressed: () => _open(context),
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    label: const Text(AppStrings.sheetActions),
+                  ),
+                )
+              else ...[
+                if (actions.isNotEmpty) ...[
+                  IconButton.outlined(
+                    key: toggle,
+                    tooltip: AppStrings.sheetActions,
+                    style: IconButton.styleFrom(fixedSize: height),
+                    onPressed: () => _open(context),
+                    icon: const Icon(Icons.more_horiz_rounded),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: height),
+                    onPressed: onSave,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text(AppStrings.saveAttendance),
+                  ),
                 ),
-              ),
-            ),
-        if (mini)
-          FloatingActionButton.small(
-            key: const ValueKey('attendanceActions'),
-            heroTag: null,
-            tooltip: AppStrings.sheetActions,
-            onPressed: toggle,
-            child: icon,
-          )
-        else
-          FloatingActionButton.extended(
-            key: const ValueKey('attendanceActions'),
-            heroTag: null,
-            tooltip: AppStrings.sheetActions,
-            onPressed: toggle,
-            icon: icon,
-            label: const Text(AppStrings.sheetActions),
+              ],
+            ],
           ),
-      ],
-    );
-  }
-
-  Widget _rise(bool still, int order, Widget child) {
-    if (still) return child;
-    final delay = 40 * order;
-    final total = 180 + delay;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
-      curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
-      builder: (_, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, 14 * (1 - t)),
-          child: child,
         ),
       ),
-      child: child,
     );
   }
 }

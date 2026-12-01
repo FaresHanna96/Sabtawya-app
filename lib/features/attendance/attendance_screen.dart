@@ -34,7 +34,6 @@ import '../../data/supabase/db.dart';
 import '../../state/session_controller.dart';
 import '../events/event_detail_screen.dart' show showChildPaymentSheet;
 import '../badges/badge_earned_dialog.dart';
-import '../children/child_filters.dart';
 import '../children/child_form_screen.dart';
 import '../children/child_profile_screen.dart';
 import 'attendance_draft.dart';
@@ -132,8 +131,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// One line per child instead of a card (remembered on this phone).
   bool _compact = false;
 
-  /// «إجراءات» is open over the sheet.
-  bool _actionsOpen = false;
+  /// The header's search box, opened from its icon.
+  bool _searchOpen = false;
 
   // ── the bar that stays on top once the header scrolls away ──────────────
   final _scroll = ScrollController();
@@ -433,13 +432,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     super.dispose();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Another tab came on screen: the menu does not wait open behind it.
-    if (!TickerMode.valuesOf(context).enabled) _actionsOpen = false;
-  }
-
   /// The instance in the bottom bar; the pushed ones have their own app bar.
   bool get _isTab => !widget.showAppBar;
 
@@ -637,7 +629,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   Future<void> _load({bool quiet = false}) async {
     // A slower, older load must not replace what a newer one shows.
     final seq = ++_loadSeq;
-    _actionsOpen = false;
     final year = _year;
     final classIds = _shownClassIds;
     if (classIds.isEmpty || year == null) {
@@ -900,6 +891,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   void _clearFinder() => setState(() {
         _search.clear();
         _query = '';
+        _searchOpen = false;
         _presence = AttendancePresence.all;
       });
 
@@ -1284,15 +1276,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final unsaved = _canEdit && _hasChanges;
     _publishUnsaved(unsaved);
     final actions = _actions;
-    final menuOpen = _actionsOpen && actions.isNotEmpty;
-    final canSave = _sheet != null && unsaved;
+    final canWrite = !_loading &&
+        _error == null &&
+        _sheet != null &&
+        _entries.isNotEmpty &&
+        _canEdit;
     return PopScope(
-      canPop: !_hasChanges && !menuOpen,
+      canPop: !_hasChanges,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        // Back closes the open menu first, and nothing else.
-        if (menuOpen) return _setActionsOpen(false);
-        if (!_hasChanges) return;
+        if (didPop || !_hasChanges) return;
         final discard = await _confirmDiscard();
         if (!discard || !mounted) return;
         Navigator.of(this.context).pop();
@@ -1303,54 +1295,29 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 title: const Text(AppStrings.attendanceTitle),
               )
             : null,
-        body: SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _body(),
-              if (menuOpen)
-                GestureDetector(
-                  key: const ValueKey('actionsScrim'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _setActionsOpen(false),
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.2),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        floatingActionButton: actions.isEmpty && !canSave
+        body: SafeArea(child: _body()),
+        bottomNavigationBar: actions.isEmpty && !canWrite
             ? null
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (actions.isNotEmpty)
-                    AttendanceActions(
-                      open: menuOpen,
-                      mini: canSave,
-                      actions: actions,
-                      onOpenChanged: _setActionsOpen,
-                    ),
-                  if (canSave) ...[
-                    const SizedBox(height: 10),
-                    FloatingActionButton.extended(
-                      heroTag: null,
-                      onPressed: _saving ? null : _save,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text(AppStrings.saveAttendance),
-                    ),
-                  ],
-                ],
+            : AttendanceDock(
+                actions: actions,
+                showSave: canWrite,
+                onSave: unsaved && !_saving ? _save : null,
+                note: _sheetNote,
               ),
       ),
     );
   }
 
-  void _setActionsOpen(bool open) => setState(() => _actionsOpen = open);
+  /// The recorded count and points, read under «اختصارات».
+  String? get _sheetNote {
+    if (_sheet == null) return null;
+    final recorded = _entries.where((e) => e.isRecorded).length;
+    final maxScore = _sheets.fold<int>(0, (sum, sh) => sum + sh.maxScore);
+    return '${AppStrings.recordedCount}: $recorded/${_entries.length}\n'
+        '${AppStrings.totalPoints}: ${_totalScore()}/$maxScore';
+  }
 
-  /// What «إجراءات» offers now: only what this person may do on this sheet.
+  /// What «اختصارات» offers now: only what this person may do on this sheet.
   List<AttendanceAction> get _actions {
     if (_year == null || _classes.isEmpty || _loading || _error != null) {
       return const [];
@@ -1379,6 +1346,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               : Icons.view_headline_rounded,
           label: _compact ? AppStrings.fullView : AppStrings.compactView,
           onTap: _toggleCompact,
+        ),
+      if (_sheet != null && _canEdit)
+        AttendanceAction(
+          key: const ValueKey('clearAll'),
+          icon: Icons.remove_done,
+          label: AppStrings.clearAll,
+          enabled: _entries.any((e) => e.isPresent),
+          danger: true,
+          onTap: _confirmClearAll,
+        ),
+      if (_isAdmin && _date != null && !_isBreakDay)
+        AttendanceAction(
+          key: const ValueKey('noLesson'),
+          icon: Icons.beach_access_outlined,
+          label: AppStrings.markNoLesson,
+          onTap: _setBreak,
         ),
     ];
   }
@@ -1446,8 +1429,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       controller: _scroll,
       // Pull down even when the roster is shorter than the screen.
       physics: const AlwaysScrollableScrollPhysics(),
-      // The last child scrolls clear of the floating buttons.
-      padding: EdgeInsets.only(bottom: _canEdit && _hasChanges ? 160 : 96),
+      padding: const EdgeInsets.only(bottom: 12),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: rows.length,
       itemBuilder: (context, index) {
@@ -1639,8 +1621,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   /// The search box; the header and the pinned bar share its text.
-  Widget _searchField({FocusNode? focusNode}) {
+  Widget _searchField({
+    Key? fieldKey,
+    FocusNode? focusNode,
+    bool autofocus = false,
+  }) {
     return TextField(
+      key: fieldKey,
+      autofocus: autofocus,
       controller: _search,
       focusNode: focusNode,
       onChanged: (v) => setState(() => _query = v),
@@ -1716,87 +1704,137 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// Four short rows: the classes and the Saturday; the ring with the count,
-  /// the status and the ⋮ menu (clear all, holiday, the details); the search;
-  /// the filter. A day with no lesson and a trip being booked add one slim
-  /// line each.
+  /// The class and the Saturday, the count over its bar with the search
+  /// icon, and the filter. A day with no lesson and a trip being booked add
+  /// one slim line each.
   Widget _header() {
     final sheet = _sheet;
-    final menu = _headerMenuItems().isNotEmpty;
+    final searching = _searchOpen || _query.isNotEmpty;
+    final listed = sheet != null && _entries.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.navy.withValues(alpha: 0.08)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _classAndDate(),
-            if (sheet != null) ...[
-              const SizedBox(height: 8),
-              _progress(),
-            ] else if (menu)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: _headerMenu(),
-              ),
-            if (_isBreakDay || _break != null) ...[
-              const SizedBox(height: 8),
-              _breakLine(),
-            ],
-            if (_bookingEvent != null &&
-                _shownClassIds.any(_session.canHandleEvents)) ...[
-              const SizedBox(height: 8),
-              _bookingBar(),
-            ],
-            if (sheet != null && _entries.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _searchField(),
-              const SizedBox(height: 8),
-              _presenceBar(),
-            ],
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _classAndDate(),
+          if (sheet != null) ...[
+            const SizedBox(height: 6),
+            _progress(listed ? _searchToggle(searching) : null),
           ],
-        ),
+          if (_isBreakDay || _break != null) ...[
+            const SizedBox(height: 8),
+            _breakLine(),
+          ],
+          if (_bookingEvent != null &&
+              _shownClassIds.any(_session.canHandleEvents)) ...[
+            const SizedBox(height: 8),
+            _bookingBar(),
+          ],
+          if (listed) ...[
+            AnimatedSize(
+              duration: reduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: searching
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _searchField(
+                        fieldKey: const ValueKey('headerSearch'),
+                        autofocus: _query.isEmpty,
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+            const SizedBox(height: 10),
+            _presenceBar(),
+          ],
+        ],
       ),
     );
   }
 
-  /// The class picker and the Saturday side by side; stacked when narrow.
+  /// Opens the search box; closing it empties the search.
+  Widget _searchToggle(bool searching) => IconButton(
+        key: const ValueKey('searchToggle'),
+        tooltip: searching
+            ? AppStrings.clearSearch
+            : AppStrings.attendanceSearchHint,
+        color: AppColors.navy,
+        icon: Icon(searching ? Icons.close : Icons.search),
+        onPressed: () => setState(() {
+          _searchOpen = !searching;
+          if (searching) {
+            _search.clear();
+            _query = '';
+          }
+        }),
+      );
+
+  /// The height both boxes share (more with large text).
+  static const double _pickerHeight = 52;
+
+  /// The class picker and the Saturday as two matching boxes side by side;
+  /// stacked when narrow.
   Widget _classAndDate() {
-    final Widget classes = _classes.length > 1
-        ? ClassFilterChips(
-            classes: _classes
-                .map((c) => ClassFilterOption(id: c.classId, name: c.className))
-                .toList(),
-            selectedIds: _classIds,
-            onChanged: _switchClass,
-          )
-        : Text(
-            _classes.first.className,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          );
+    final Widget classes = KeyedSubtree(
+      key: const ValueKey('classBox'),
+      child: _classes.length > 1
+          ? ClassFilterChips(
+              classes: _classes
+                  .map((c) =>
+                      ClassFilterOption(id: c.classId, name: c.className))
+                  .toList(),
+              selectedIds: _classIds,
+              onChanged: _switchClass,
+              minHeight: _pickerHeight,
+              showIcon: false,
+            )
+          // One class: nothing to pick, the same box with its name.
+          : Container(
+              constraints: const BoxConstraints(minHeight: _pickerHeight),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.navy.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.navy.withValues(alpha: 0.15),
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _classes.first.className,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
+            ),
+    );
     return LayoutBuilder(
       builder: (context, box) {
         // Side by side on a normal phone; on a very narrow one the date
-        // would be cut, so it goes under the class.
+        // would be squeezed, so it goes under the class.
         if (box.maxWidth < 300) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [classes, const SizedBox(height: 8), _dateNavigator()],
           );
         }
-        return Row(
-          children: [
-            Expanded(flex: 4, child: classes),
-            const SizedBox(width: 6),
-            Expanded(flex: 6, child: _dateNavigator()),
-          ],
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 4, child: classes),
+              const SizedBox(width: 8),
+              Expanded(flex: 6, child: _dateNavigator()),
+            ],
+          ),
         );
       },
     );
@@ -1849,71 +1887,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// What the ⋮ menu holds: «مسح الكل» (who can edit), «إجازة / نشاط
-  /// ترفيهي» (the admin, on a normal Saturday), and the recorded count and
-  /// points as a line to read.
-  List<PopupMenuEntry<_HeaderAction>> _headerMenuItems() {
-    final canClear = _sheet != null && _canEdit;
-    final canBreak = _isAdmin && _date != null && !_isBreakDay;
-    final total = _entries.length;
-    final recorded = _entries.where((e) => e.isRecorded).length;
-    final maxScore = _sheets.fold<int>(0, (sum, sh) => sum + sh.maxScore);
-    return [
-      if (canClear)
-        PopupMenuItem(
-          value: _HeaderAction.clearAll,
-          enabled: _entries.any((e) => e.isPresent),
-          child: const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.remove_done, color: AppColors.danger),
-            title: Text(
-              AppStrings.clearAll,
-              style: TextStyle(color: AppColors.danger),
-            ),
-          ),
-        ),
-      if (canBreak)
-        const PopupMenuItem(
-          value: _HeaderAction.noLesson,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.beach_access_outlined),
-            title: Text(AppStrings.markNoLesson),
-          ),
-        ),
-      if (_sheet != null) ...[
-        if (canClear || canBreak) const PopupMenuDivider(),
-        PopupMenuItem(
-          enabled: false,
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${AppStrings.recordedCount}: $recorded/$total'),
-                const SizedBox(height: 4),
-                Text('${AppStrings.totalPoints}: ${_totalScore()}/$maxScore'),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ];
-  }
-
-  Widget _headerMenu() {
-    return PopupMenuButton<_HeaderAction>(
-      key: const ValueKey('attendanceMenu'),
-      tooltip: AppStrings.more,
-      icon: const Icon(Icons.more_vert, color: AppColors.muted),
-      itemBuilder: (_) => _headerMenuItems(),
-      onSelected: (action) => switch (action) {
-        _HeaderAction.clearAll => _confirmClearAll(),
-        _HeaderAction.noLesson => _setBreak(),
-      },
-    );
-  }
-
   /// Previous / next Saturday around the chosen date. The arrows grey out at
   /// the ends of the year, and the line under the date says how long ago it
   /// was (or that it is still to come). Every session is a Saturday, so the
@@ -1931,42 +1904,44 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     Widget arrow(IconData icon, bool enabled, int step) => IconButton(
           tooltip: AppStrings.attendanceDate,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 32, height: 44),
+          constraints: const BoxConstraints.tightFor(width: 40, height: 50),
+          color: AppColors.navy,
           onPressed: enabled ? () => _step(step) : null,
           icon: Icon(icon),
         );
 
-    return Row(
-      children: [
-        arrow(AppIcons.back, canBack, -1),
-        Expanded(
-          child: Material(
-            color: AppColors.navy.withValues(alpha: 0.06),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: AppColors.navy.withValues(alpha: 0.14)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: _pickSession,
-              // At least as tall as the class picker beside it, taller when
-              // the phone's text size is larger (never clipped).
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 42),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.event_rounded,
-                            size: 16, color: AppColors.navy),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
+    return Material(
+      key: const ValueKey('dateBox'),
+      color: AppColors.navy.withValues(alpha: 0.05),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: AppColors.navy.withValues(alpha: 0.15)),
+      ),
+      // Grows with the phone's text size rather than clipping it.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _pickerHeight),
+        child: Row(
+          children: [
+            arrow(AppIcons.back, canBack, -1),
+            Expanded(
+              child: InkWell(
+                onTap: _pickSession,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.event_rounded,
+                                size: 16, color: AppColors.navy),
+                            const SizedBox(width: 4),
+                            Text(
                               _date == null
                                   ? AppStrings.selectSaturday
                                   : '${_date!.day} '
@@ -1978,45 +1953,42 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                 height: 1.2,
                               ),
                             ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.arrow_drop_down,
-                          size: 18,
-                          color: AppColors.muted,
-                        ),
-                      ],
-                    ),
-                    if (_date != null)
-                      Text(
-                        upcoming
-                            ? AppStrings.upcomingSaturday
-                            : AppDateUtils.sinceLabel(_date!),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          height: 1.2,
-                          color: AppColors.muted,
+                          ],
                         ),
                       ),
-                  ],
+                      if (_date != null)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            upcoming
+                                ? AppStrings.upcomingSaturday
+                                : AppDateUtils.sinceLabel(_date!),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              height: 1.2,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+            arrow(AppIcons.forward, canForward, 1),
+          ],
         ),
-        arrow(AppIcons.forward, canForward, 1),
-      ],
+      ),
     );
   }
 
-  /// The ring, "حضر 8 من 13" with the status, and the ⋮ menu.
-  Widget _progress() => AttendanceSummary(
+  /// "حضر 8 من 13" and the status over a thin bar.
+  Widget _progress(Widget? trailing) => AttendanceSummary(
         present: _entries.where((e) => e.sundaySchool).length,
         recorded: _entries.where((e) => e.isRecorded).length,
         total: _entries.length,
-        trailing: _headerMenu(),
+        trailing: trailing,
       );
 
   /// Clearing wipes every mark on screen in one tap, so ask first.
@@ -2120,9 +2092,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (picked != null) await _goToDate(picked);
   }
 }
-
-/// What the attendance header's ⋮ menu can do.
-enum _HeaderAction { clearAll, noLesson }
 
 enum AttendanceActivity {
   sundaySchool(AppStrings.sundaySchoolShort, AppIcons.sundaySchool),
@@ -2399,129 +2368,77 @@ class AttendanceEntryCard extends StatelessWidget {
   final bool highlight;
   final ValueChanged<AttendanceActivity> onToggle;
 
-  Color get _accentColor {
-    if (!entry.isRecorded) return AppColors.muted;
-    if (entry.maxScore <= 0) return AppColors.muted;
-    final ratio = entry.score / entry.maxScore;
-    if (ratio >= 0.8) return AppColors.success;
-    if (ratio >= 0.4) return AppColors.warning;
-    return AppColors.danger;
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      color: highlight ? AppColors.skyTint : null,
-      child: IntrinsicHeight(
-        child: Row(
+    final editor = entry.updatedByName;
+    final at = entry.updatedAt;
+    Widget score =
+        ScoreChip(score: entry.score, maxScore: entry.maxScore, compact: true);
+    // Who changed the line last is a tap on the score away.
+    if (editor != null) {
+      score = Tooltip(
+        triggerMode: TooltipTriggerMode.tap,
+        message: '${AppStrings.lastModifiedBy}: $editor'
+            '${at == null ? '' : ' • ${AppDateUtils.formatDateTime(at)}'}',
+        child: score,
+      );
+    }
+    return Material(
+      color: highlight ? AppColors.skyTint : AppColors.card,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 4, color: _accentColor),
-            Expanded(
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  entry.child.fullName,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              GenderBadge(
-                                  gender: entry.child.gender, compact: true),
-                            ],
-                          ),
-                        ),
-                        if (!entry.isRecorded)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 6),
-                            child: Icon(
-                              Icons.fiber_new_outlined,
-                              size: 16,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        ScoreChip(
-                            score: entry.score,
-                            maxScore: entry.maxScore,
-                            compact: true),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _MarkToggle(
-                          // The longest label gets the widest button, so all
-                          // four read in full on a 375px phone.
-                          flex: 13,
-                          label: AppStrings.sundaySchoolShort,
-                          points: entry.pointsSundaySchool,
-                          selected: entry.sundaySchool,
-                          enabled: enabled,
-                          onTap: () =>
-                              onToggle(AttendanceActivity.sundaySchool),
-                        ),
-                        const SizedBox(width: 4),
-                        _MarkToggle(
-                          label: AppStrings.vespersShort,
-                          points: entry.pointsVespers,
-                          selected: entry.vespers,
-                          enabled: enabled,
-                          onTap: () => onToggle(AttendanceActivity.vespers),
-                        ),
-                        const SizedBox(width: 4),
-                        _MarkToggle(
-                          label: AppStrings.massShort,
-                          points: entry.pointsMass,
-                          selected: entry.mass,
-                          enabled: enabled,
-                          onTap: () => onToggle(AttendanceActivity.mass),
-                        ),
-                        const SizedBox(width: 4),
-                        _MarkToggle(
-                          label: AppStrings.confessionShort,
-                          points: entry.pointsConfession,
-                          selected: entry.confession,
-                          enabled: enabled,
-                          onTap: () => onToggle(AttendanceActivity.confession),
-                        ),
-                      ],
-                    ),
-                    if (booking != null) ...[
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: _BookChip(state: booking!, onTap: onBook),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      entry.child.fullName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ],
-                    if (entry.updatedByName != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        '${AppStrings.lastModifiedBy}: ${entry.updatedByName}'
-                        '${entry.updatedAt == null ? '' : ' • ${AppDateUtils.formatDateTime(entry.updatedAt!)}'}',
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.muted),
+                    ),
+                  ),
+                  if (!entry.isRecorded)
+                    const Padding(
+                      padding: EdgeInsetsDirectional.only(end: 6),
+                      child: Icon(
+                        Icons.fiber_new_outlined,
+                        size: 16,
+                        color: AppColors.muted,
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                  score,
+                ],
               ),
             ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final a in AttendanceActivity.values)
+                  _MarkToggle(
+                    activity: a,
+                    selected: a.on(entry),
+                    enabled: enabled,
+                    onTap: () => onToggle(a),
+                  ),
+              ],
+            ),
+            if (booking != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _BookChip(state: booking!, onTap: onBook),
+              ),
+            ],
           ],
         ),
       ),
@@ -2596,89 +2513,76 @@ class _BookChip extends StatelessWidget {
   }
 }
 
+/// One activity on a card: a round button with its name under it.
 class _MarkToggle extends StatelessWidget {
   const _MarkToggle({
-    required this.label,
-    required this.points,
+    required this.activity,
     required this.selected,
     required this.enabled,
     required this.onTap,
-    this.flex = 9,
   });
 
-  final String label;
-  final int points;
+  final AttendanceActivity activity;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
-  final int flex;
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = AppColors.success;
-    final labelColor = selected
-        ? activeColor
-        : (enabled ? AppColors.muted : AppColors.muted.withValues(alpha: 0.4));
-
+    const on = AppColors.success;
+    final off = AppColors.muted.withValues(alpha: enabled ? 1 : 0.4);
     return Expanded(
-      flex: flex,
       child: Semantics(
         button: true,
         enabled: enabled,
         toggled: selected,
-        label: label,
+        label: activity.label,
         excludeSemantics: true,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           onTap: enabled ? onTap : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutBack,
-            transform: Matrix4.diagonal3Values(
-                selected ? 1.04 : 1, selected ? 1.04 : 1, 1),
-            transformAlignment: Alignment.center,
-            constraints: const BoxConstraints(minHeight: 44),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-            decoration: BoxDecoration(
-              color: selected
-                  ? activeColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              border: Border.all(
-                color: selected
-                    ? activeColor.withValues(alpha: 0.45)
-                    : AppColors.muted.withValues(alpha: 0.3),
-              ),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            // The label is never cut: it shrinks a little on very narrow
-            // screens instead of ending in "…". The check only appears once
-            // marked, which leaves the unmarked label the whole button.
-            child: PopOnIncrease(
-              value: selected ? 1 : 0,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (selected) ...[
-                      Icon(Icons.check_circle_rounded,
-                          size: 14, color: labelColor),
-                      const SizedBox(width: 3),
-                    ],
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.35,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.readable(labelColor),
-                      ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: reduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected
+                        ? on.withValues(alpha: enabled ? 1 : 0.55)
+                        : AppColors.navy.withValues(alpha: 0.05),
+                  ),
+                  child: PopOnIncrease(
+                    value: selected ? 1 : 0,
+                    child: Icon(
+                      selected ? Icons.check_rounded : activity.icon,
+                      size: 22,
+                      color: selected ? Colors.white : off,
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 4),
+                // Never cut: it shrinks a little on very narrow screens.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    activity.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.35,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? AppColors.readable(on) : off,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
