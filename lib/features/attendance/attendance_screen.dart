@@ -2567,8 +2567,8 @@ class _BookChip extends StatelessWidget {
   }
 }
 
-/// One activity on a card: a slim button with its icon and name. Once given
-/// it turns green; the icon stays.
+/// One activity on a card: a slim button with its icon and name. Once given,
+/// green spreads over it from the middle and it bounces; the icon stays.
 class _MarkToggle extends StatelessWidget {
   const _MarkToggle({
     required this.activity,
@@ -2584,12 +2584,11 @@ class _MarkToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const on = AppColors.success;
-    final text = selected
-        ? AppColors.readable(on)
-        : enabled
-            ? AppColors.navy
-            : AppColors.muted.withValues(alpha: 0.4);
+    // The darker green, so white reads on it.
+    final green = AppColors.readable(AppColors.success)
+        .withValues(alpha: enabled ? 1 : 0.55);
+    final waiting =
+        enabled ? AppColors.navy : AppColors.muted.withValues(alpha: 0.4);
     final radius = BorderRadius.circular(22);
     return Expanded(
       // The longest name gets the widest button.
@@ -2608,66 +2607,91 @@ class _MarkToggle extends StatelessWidget {
             onTap: enabled ? onTap : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: AnimatedContainer(
-                duration: reduceMotion(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                constraints: const BoxConstraints(minHeight: 44),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  color: selected
-                      ? Color.alphaBlend(
-                          on.withValues(alpha: 0.14), AppColors.card)
-                      : enabled
-                          ? AppColors.card
-                          : AppColors.navy.withValues(alpha: 0.04),
-                  border: Border.all(
-                    color: selected
-                        ? on.withValues(alpha: enabled ? 0.7 : 0.35)
-                        : AppColors.navy
-                            .withValues(alpha: enabled ? 0.25 : 0.08),
-                  ),
-                  // Lifted off the card: something to press.
-                  boxShadow: [
-                    if (enabled)
-                      BoxShadow(
-                        color: (selected ? on : AppColors.navy)
-                            .withValues(alpha: 0.14),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                  ],
-                ),
-                // Never cut: it shrinks a little on very narrow screens.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PopOnIncrease(
-                        value: selected ? 1 : 0,
-                        child: Icon(
-                          activity.icon,
-                          size: 15,
-                          color: text,
+              child: PopOnIncrease(
+                value: selected ? 1 : 0,
+                peak: 1.1,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: selected ? 1 : 0),
+                  duration: reduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 350),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, fill, _) {
+                    // White once the colour has passed under the words.
+                    final ink = Color.lerp(
+                      waiting,
+                      Colors.white,
+                      (fill * 1.6).clamp(0.0, 1.0),
+                    )!;
+                    return AnimatedContainer(
+                      duration: reduceMotion(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      constraints: const BoxConstraints(minHeight: 44),
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        color: enabled
+                            ? AppColors.card
+                            : AppColors.navy.withValues(alpha: 0.04),
+                        border: Border.all(
+                          color: selected
+                              ? green
+                              : AppColors.navy
+                                  .withValues(alpha: enabled ? 0.25 : 0.08),
                         ),
+                        // Lifted off the card: something to press.
+                        boxShadow: [
+                          if (enabled)
+                            BoxShadow(
+                              color: (selected ? green : AppColors.navy)
+                                  .withValues(alpha: selected ? 0.3 : 0.14),
+                              blurRadius: selected ? 7 : 4,
+                              offset: const Offset(0, 2),
+                            ),
+                        ],
                       ),
-                      const SizedBox(width: 3),
-                      Text(
-                        activity.label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          fontWeight:
-                              selected ? FontWeight.w800 : FontWeight.w700,
-                          color: text,
-                        ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: AttendanceRipple(
+                                progress: fill,
+                                color: green,
+                              ),
+                            ),
+                          ),
+                          // Never cut: it shrinks a little on very narrow
+                          // screens.
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(activity.icon, size: 15, color: ink),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    activity.label,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      height: 1.35,
+                                      fontWeight: selected
+                                          ? FontWeight.w800
+                                          : FontWeight.w700,
+                                      color: ink,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
             ),

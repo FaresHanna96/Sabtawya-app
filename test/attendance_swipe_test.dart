@@ -252,6 +252,44 @@ void main() {
       expect(pills(tester).every((d) => d.boxShadow?.isEmpty ?? true), isTrue);
     });
 
+    for (final still in [false, true]) {
+      testWidgets('green spreads over a given mark (reduced motion: $still)',
+          (tester) async {
+        Widget card(String marks) => MaterialApp(
+              builder: (context, app) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: still),
+                child: app!,
+              ),
+              home: Scaffold(
+                body: AttendanceEntryCard(
+                  entry: _entry(marks),
+                  enabled: true,
+                  onToggle: (_) {},
+                ),
+              ),
+            );
+        List<double> fills() => [
+              for (final p in tester
+                  .widgetList<CustomPaint>(find.byType(CustomPaint))
+                  .map((c) => c.painter)
+                  .whereType<AttendanceRipple>())
+                p.progress,
+            ];
+
+        await tester.pumpWidget(card('0000'));
+        expect(fills(), [0, 0, 0, 0]);
+        await tester.pumpWidget(card('1000'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fills().first, still ? 1 : inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+        expect(fills(), [1, 0, 0, 0]);
+        final name =
+            tester.widget<Text>(find.text(AppStrings.sundaySchoolShort)).style!;
+        expect(name.color, Colors.white);
+      });
+    }
+
     testWidgets('the compact line shows and swipes', (tester) async {
       var all = 0;
       await pumpLine(tester, compact: true, onAll: () => all++);

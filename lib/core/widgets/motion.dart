@@ -154,7 +154,15 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
 /// so a badge whose count rises catches the eye. A drop, or the first
 /// build, does nothing; "reduce motion" turns it off.
 class PopOnIncrease extends StatefulWidget {
-  const PopOnIncrease({super.key, required this.value, required this.child});
+  const PopOnIncrease({
+    super.key,
+    required this.value,
+    required this.child,
+    this.peak = 1.3,
+  });
+
+  /// How large it grows at the top of the pop; smaller for a wide child.
+  final double peak;
 
   final int value;
   final Widget child;
@@ -172,12 +180,12 @@ class _PopOnIncreaseState extends State<PopOnIncrease>
 
   late final Animation<double> _scale = TweenSequence<double>([
     TweenSequenceItem(
-      tween:
-          Tween(begin: 1.0, end: 1.3).chain(CurveTween(curve: Curves.easeOut)),
+      tween: Tween(begin: 1.0, end: widget.peak)
+          .chain(CurveTween(curve: Curves.easeOut)),
       weight: 35,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 1.3, end: 1.0)
+      tween: Tween(begin: widget.peak, end: 1.0)
           .chain(CurveTween(curve: Curves.elasticOut)),
       weight: 65,
     ),

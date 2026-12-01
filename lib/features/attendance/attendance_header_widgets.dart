@@ -377,3 +377,28 @@ class AttendanceDock extends StatelessWidget {
     );
   }
 }
+
+/// Colour spreading from the middle of a pill: [progress] 0 shows none of it,
+/// 1 covers it to the corners.
+class AttendanceRipple extends CustomPainter {
+  const AttendanceRipple({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+    final area = Offset.zero & size;
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(area, Radius.circular(size.height / 2)),
+    );
+    // Half the diagonal reaches the corners.
+    final full = area.bottomRight.distance / 2;
+    canvas.drawCircle(area.center, full * progress, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(AttendanceRipple old) =>
+      old.progress != progress || old.color != color;
+}

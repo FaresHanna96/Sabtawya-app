@@ -79,3 +79,8 @@ the thin bar, its search behind an icon.
 The tick circle tried after option "A" was dropped: each button keeps its own
 icon and only turns green once given. «حضور الخدام» slots get the same raised
 look, navy while waiting, and no longer swap their icon for a tick.
+
+## Revision: ripple fill (option "A")
+On the cards a given activity fills with solid green spreading from the middle,
+its icon and name turn white and the button bounces. Instant under reduced
+motion. The servants' round slots are unchanged.
