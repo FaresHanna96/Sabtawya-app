@@ -9,7 +9,7 @@ import 'package:sabtawya/features/children/missing_info_screen.dart';
 /// A child with everything filled in, which each test then empties.
 Child _full({
   String id = 'k',
-  String name = 'مينا',
+  String name = 'مينا عادل فهمي',
   DateTime? birth,
   String? mobile = '01011111111',
   String? mother = 'أم مينا',
@@ -82,6 +82,12 @@ void main() {
             _full(mobile: '', motherMobile: ' ', fatherMobile: null)),
         [MissingField.phone],
       );
+    });
+
+    test('a name shorter than three parts', () {
+      expect(MissingInfo.of(_full(name: 'مينا عادل')), [MissingField.fullName]);
+      expect(MissingInfo.of(_full(name: 'مينا عبد المسيح')),
+          [MissingField.fullName]);
     });
 
     test('several gaps come in the order the list shows them', () {
@@ -165,7 +171,7 @@ void main() {
       await tester.pumpWidget(app(_full(noBirth: true, school: null)));
       await tester.pumpAndSettle();
 
-      expect(find.text('مينا'), findsOneWidget);
+      expect(find.text('مينا عادل فهمي'), findsOneWidget);
       expect(find.text('تاريخ الميلاد'), findsOneWidget);
       expect(find.text('المدرسة'), findsOneWidget);
       expect(find.text('العنوان'), findsNothing); // not missing
@@ -201,7 +207,7 @@ void main() {
           ),
         ),
       ));
-      await tester.tap(find.text('مينا'));
+      await tester.tap(find.text('مينا عادل فهمي'));
       expect(opened, 1);
     });
   });

@@ -36,12 +36,18 @@ class ServantDataFields extends StatelessWidget {
     super.key,
     required this.controllers,
     required this.onChanged,
+    this.birthRequired = false,
   });
 
   final ServantDataControllers controllers;
 
   /// Called after the birth date changes so the parent can rebuild.
   final VoidCallback onChanged;
+
+  /// A new servant must have a birth date. An edit does not insist on it, so a
+  /// servant saved without one can still be changed; a stored one cannot be
+  /// cleared.
+  final bool birthRequired;
 
   Future<void> _pickBirthDate(BuildContext context) async {
     final now = DateTime.now();
@@ -73,17 +79,25 @@ class ServantDataFields extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
           const SizedBox(height: 12),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => _pickBirthDate(context),
-            child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: AppStrings.birthDate,
-                helperText: AppStrings.optional,
-                prefixIcon: Icon(Icons.cake_outlined),
-              ),
-              child: Text(
-                birth == null ? '—' : AppDateUtils.formatDate(birth),
+          FormField<DateTime>(
+            validator: (_) => birthRequired && controllers.birthDate == null
+                ? AppStrings.birthDateRequired
+                : null,
+            builder: (field) => InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                await _pickBirthDate(context);
+                if (field.mounted && field.hasError) field.validate();
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: AppStrings.birthDate,
+                  errorText: field.errorText,
+                  prefixIcon: const Icon(Icons.cake_outlined),
+                ),
+                child: Text(
+                  birth == null ? '—' : AppDateUtils.formatDate(birth),
+                ),
               ),
             ),
           ),

@@ -31,3 +31,16 @@ String? validateEgyptMobile(String? value, {String? original}) {
   if (original != null && text == original.trim()) return null;
   return _egyptMobile.hasMatch(text) ? null : AppStrings.mobileEgyptInvalid;
 }
+
+/// A servant must have a mobile number: a new one cannot be saved without it,
+/// and a stored one cannot be removed. A servant saved without one ([original]
+/// empty, not [isNew]) can still have the rest changed.
+String? validateServantMobile(
+  String? value, {
+  String? original,
+  bool isNew = false,
+}) {
+  if ((value?.trim() ?? '').isNotEmpty) return null;
+  final stored = (original?.trim() ?? '').isNotEmpty;
+  return isNew || stored ? AppStrings.servantMobileRequired : null;
+}

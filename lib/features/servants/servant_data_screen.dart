@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/utils/form_reveal.dart';
+import '../../core/utils/person_name.dart';
+import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
@@ -20,7 +23,12 @@ class ServantDataScreen extends StatefulWidget {
     required this.details,
     required this.classes,
     required this.assignment,
+    this.repository = const ServantRepository(),
+    this.classRepository = const ClassRepository(),
   });
+
+  final ServantRepository repository;
+  final ClassRepository classRepository;
 
   final Profile servant;
   final ServantDetails? details;
@@ -36,9 +44,6 @@ class ServantDataScreen extends StatefulWidget {
 }
 
 class _ServantDataScreenState extends State<ServantDataScreen> {
-  static const _repository = ServantRepository();
-  static const _classes = ClassRepository();
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name =
       TextEditingController(text: widget.servant.fullName);
@@ -65,13 +70,13 @@ class _ServantDataScreenState extends State<ServantDataScreen> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateAndReveal(_formKey)) return;
     FocusScope.of(context).unfocus();
 
     final ok = await Ui.runGuarded(
       context,
       () async {
-        await _repository.saveDetails(
+        await widget.repository.saveDetails(
           servantId: widget.servant.id,
           fullName: _name.text,
           mobile: _mobile.text,
@@ -100,9 +105,9 @@ class _ServantDataScreenState extends State<ServantDataScreen> {
     final before = widget.assignment;
     if (_classId == before?.classId) return;
     if (_classId == null) {
-      if (before != null) await _classes.removeAssignment(before.assignmentId);
+      if (before != null) await widget.classRepository.removeAssignment(before.assignmentId);
     } else {
-      await _classes.assignServant(
+      await widget.classRepository.assignServant(
         classId: _classId!,
         servantId: widget.servant.id,
       );
@@ -116,7 +121,7 @@ class _ServantDataScreenState extends State<ServantDataScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
+          child: FormScroll(
             padding: const EdgeInsets.all(16),
             children: staggerAll([
               SectionCard(
@@ -129,10 +134,12 @@ class _ServantDataScreenState extends State<ServantDataScreen> {
                         labelText: AppStrings.servantName,
                         prefixIcon: Icon(Icons.person_outline),
                       ),
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                              ? AppStrings.servantNameRequired
-                              : null,
+                      validator: (value) => validatePersonName(
+                        value,
+                        requiredMessage: AppStrings.servantNameRequired,
+                        original: widget.servant.fullName,
+                        gender: widget.servant.gender,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -143,8 +150,11 @@ class _ServantDataScreenState extends State<ServantDataScreen> {
                       ],
                       decoration: const InputDecoration(
                         labelText: AppStrings.mobile,
-                        helperText: AppStrings.optional,
                         prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                      validator: (value) => validateServantMobile(
+                        value,
+                        original: widget.servant.mobile,
                       ),
                     ),
                     if (widget.servant.email != null) ...[

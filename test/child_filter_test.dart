@@ -179,7 +179,7 @@ void main() {
       Child(
         id: 'أ',
         classId: 'class-1',
-        fullName: 'أ',
+        fullName: 'أ عادل فهمي',
         gender: Gender.boy,
         isActive: true,
         birthDate: DateTime(2016, 11, 3),

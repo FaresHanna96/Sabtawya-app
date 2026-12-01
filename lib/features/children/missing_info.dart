@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/person_name.dart';
 import '../../data/models/child.dart';
 
 /// The pieces of a child's record the service wants filled in. The birthday
-/// comes first: without it there is no birthday greeting and no age.
+/// comes first: without it there is no birthday greeting and no age. A name
+/// counts as missing until it is ثلاثي.
 enum MissingField {
   birthDate('تاريخ الميلاد', Icons.cake_outlined),
+  fullName('الاسم ثلاثي', Icons.badge_outlined),
   phone('رقم تليفون', Icons.phone_disabled_outlined),
   confessionFather('أب الاعتراف', Icons.church_outlined),
   school('المدرسة', Icons.school_outlined),
@@ -23,6 +26,8 @@ enum MissingField {
     bool blank(String? v) => v == null || v.trim().isEmpty;
     return switch (this) {
       MissingField.birthDate => child.birthDate == null,
+      MissingField.fullName =>
+        !PersonName.isFull(child.fullName, gender: child.gender),
       MissingField.phone => blank(child.mobile) &&
           blank(child.motherMobile) &&
           blank(child.fatherMobile),

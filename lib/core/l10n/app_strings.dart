@@ -90,6 +90,10 @@ class AppStrings {
   static const fullName = 'الاسم بالكامل';
   static const fullNameRequired = 'الاسم مطلوب';
   static const nameArabicOnly = 'اكتب الاسم بالعربي';
+  static const nameThreeParts =
+      'اكتب الاسم ثلاثي على الأقل: الاسم واسم الأب واسم الجد';
+  static const birthDateRequired = 'تاريخ الميلاد مطلوب';
+  static const servantMobileRequired = 'رقم الموبايل مطلوب';
   static const confirmPassword = 'تأكيد كلمة المرور';
   static const passwordsDoNotMatch = 'كلمتا المرور مش متطابقتين';
   static const passwordTooShort = 'كلمة المرور لازم تكون 8 حروف على الأقل';

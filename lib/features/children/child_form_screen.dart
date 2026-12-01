@@ -9,6 +9,8 @@ import '../../core/widgets/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/map_location.dart';
+import '../../core/utils/form_reveal.dart';
+import '../../core/utils/person_name.dart';
 import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/async_section.dart';
@@ -405,7 +407,7 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
     }
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateAndReveal(_formKey)) return;
     final classId = _classId;
     if (classId == null) {
       Ui.info(context, AppStrings.selectClass);
@@ -531,7 +533,7 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
                   onChanged: () {
                     if (!_dirty) setState(() => _dirty = true);
                   },
-                  child: ListView(
+                  child: FormScroll(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                     children: staggerAll([
                       _photoPicker(),
@@ -632,7 +634,7 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
       onChanged: () {
         if (!_dirty) setState(() => _dirty = true);
       },
-      child: ListView(
+      child: FormScroll(
         padding: const EdgeInsets.all(16),
         children: [
           _group(AppStrings.personalInfo, Icons.badge_rounded, AppColors.navy, [
@@ -686,7 +688,12 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
               final v = value?.trim() ?? '';
               if (v.isEmpty) return AppStrings.childNameRequired;
               if (!_isArabicName(v)) return AppStrings.nameArabicOnly;
-              return null;
+              return validatePersonName(
+                v,
+                requiredMessage: AppStrings.childNameRequired,
+                original: widget.child?.fullName,
+                gender: _gender,
+              );
             },
             textCapitalization: TextCapitalization.words,
           ),

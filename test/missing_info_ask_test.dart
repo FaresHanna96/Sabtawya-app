@@ -18,7 +18,7 @@ Child _child({
     Child(
       id: id,
       classId: 'c',
-      fullName: 'مينا',
+      fullName: 'مينا عادل فهمي',
       gender: Gender.boy,
       isActive: true,
       birthDate: noBirth ? null : DateTime(2016, 3, 9),

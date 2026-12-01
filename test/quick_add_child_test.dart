@@ -208,6 +208,16 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a name shorter than three parts adds nobody', (tester) async {
+    await pumpSheet(tester, _Session());
+    await openForm(tester);
+    await fill(tester, 'كيرلس عادل', '01012345678');
+
+    expect(find.text(AppStrings.nameThreeParts), findsOneWidget);
+    expect(created, isEmpty);
+    await close(tester);
+  });
+
   testWidgets('the new child joins the sheet ticked, other marks kept',
       (tester) async {
     await pumpSheet(tester, _Session());
@@ -216,14 +226,14 @@ void main() {
     await tester.pump();
 
     await openForm(tester);
-    await fill(tester, 'كيرلس', '01012345678');
+    await fill(tester, 'كيرلس عادل فهمي', '01012345678');
 
     expect(created.single['class_id'], 'c1');
     expect(created.single['mother_mobile'], '01012345678');
     final cards = tester
         .widgetList<AttendanceEntryCard>(find.byType(AttendanceEntryCard))
         .toList();
-    expect(cards.map((c) => c.entry.child.fullName), ['كيرلس', 'مينا عادل']);
+    expect(cards.map((c) => c.entry.child.fullName), ['كيرلس عادل فهمي', 'مينا عادل']);
     expect(cards.first.entry.sundaySchool, isTrue);
     expect(cards.first.entry.vespers, isFalse);
     expect(cards.last.entry.mass, isTrue, reason: 'unsaved mark kept');
@@ -246,7 +256,7 @@ void main() {
     ];
     await pumpSheet(tester, _Session());
     await openForm(tester);
-    await fill(tester, 'مينا عادل', '01012345678');
+    await fill(tester, 'مينا عادل فهمي', '01012345678');
     await tester.tap(find.text(AppStrings.similarMarkPresent).last);
     await _settle(tester);
 
@@ -261,7 +271,7 @@ void main() {
   testWidgets('with several classes the form asks which one', (tester) async {
     await pumpSheet(tester, _Session(classCount: 2));
     await openForm(tester);
-    await fill(tester, 'كيرلس', '01012345678');
+    await fill(tester, 'كيرلس عادل فهمي', '01012345678');
     expect(find.text(AppStrings.selectClass), findsWidgets);
     expect(created, isEmpty);
 
@@ -272,7 +282,7 @@ void main() {
     await tester.tap(find.text(AppStrings.save));
     await _settle(tester);
     expect(created.single['class_id'], 'c2');
-    expect(find.text('كيرلس'), findsOneWidget);
+    expect(find.text('كيرلس عادل فهمي'), findsOneWidget);
     await close(tester);
   });
 }

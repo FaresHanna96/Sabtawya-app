@@ -1,4 +1,5 @@
 import '../../core/l10n/app_strings.dart';
+import '../../core/utils/person_name.dart';
 import '../models/child.dart';
 import '../repositories/child_repository.dart';
 import 'excel_service.dart';
@@ -123,6 +124,14 @@ class ChildImportService {
               existing == null ? ImportAction.insert : ImportAction.update;
       }
 
+      // A new or changed name must be ثلاثي; an update keeping the stored
+      // name goes through however short it is.
+      if (row.action != ImportAction.skip && _nameTooShort(row)) {
+        row.importErrors.add(AppStrings.nameThreeParts);
+        row.action = ImportAction.skip;
+        continue;
+      }
+
       // A new child must have a gender; an update can inherit the stored one.
       if (row.action == ImportAction.insert && row.gender == null) {
         row.importErrors.add(AppStrings.importErrorGenderMissing);
@@ -167,6 +176,14 @@ class ChildImportService {
     final done = await _children.importMany(inserts: inserts, updates: updates);
 
     return ImportResult(inserted: done.inserted, updated: done.updated);
+  }
+
+  static bool _nameTooShort(ImportRow row) {
+    final current = row.action == ImportAction.update ? row.existing : null;
+    if (current != null && PersonName.isSame(row.name, current.fullName)) {
+      return false;
+    }
+    return !PersonName.isFull(row.name, gender: row.gender ?? current?.gender);
   }
 
   static String _normaliseName(String value) =>

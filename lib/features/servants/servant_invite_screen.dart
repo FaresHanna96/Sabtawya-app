@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/form_reveal.dart';
+import '../../core/utils/person_name.dart';
+import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
@@ -20,16 +23,20 @@ import 'servant_data_fields.dart';
 /// trigger applies them the moment that email signs up, which also means the
 /// role can never be chosen by the person registering.
 class ServantInviteScreen extends StatefulWidget {
-  const ServantInviteScreen({super.key});
+  const ServantInviteScreen({
+    super.key,
+    this.repository = const ServantRepository(),
+    this.classRepository = const ClassRepository(),
+  });
+
+  final ServantRepository repository;
+  final ClassRepository classRepository;
 
   @override
   State<ServantInviteScreen> createState() => _ServantInviteScreenState();
 }
 
 class _ServantInviteScreenState extends State<ServantInviteScreen> {
-  static const _repository = ServantRepository();
-  static const _classes = ClassRepository();
-
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _fullName = TextEditingController();
@@ -50,12 +57,12 @@ class _ServantInviteScreenState extends State<ServantInviteScreen> {
 
   Future<void> _submit() async {
     if (!Ui.requireOnline(context)) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateAndReveal(_formKey)) return;
     FocusScope.of(context).unfocus();
 
     final ok = await Ui.runGuarded(
       context,
-      () => _repository.createInvite(
+      () => widget.repository.createInvite(
         email: _email.text,
         fullName: _fullName.text,
         role: _role,
@@ -77,11 +84,11 @@ class _ServantInviteScreenState extends State<ServantInviteScreen> {
       appBar: AppBar(title: const Text(AppStrings.addServant)),
       body: SafeArea(
         child: AsyncSection<List<SchoolClass>>(
-          load: () => _classes.list(),
+          load: () => widget.classRepository.list(),
           enableRefresh: false,
           builder: (context, classes, reload) => Form(
             key: _formKey,
-            child: ListView(
+            child: FormScroll(
               padding: const EdgeInsets.all(16),
               children: staggerAll([
                 SectionCard(
@@ -94,10 +101,10 @@ class _ServantInviteScreenState extends State<ServantInviteScreen> {
                           labelText: AppStrings.servantName,
                           prefixIcon: Icon(Icons.person_outline),
                         ),
-                        validator: (value) =>
-                            (value == null || value.trim().isEmpty)
-                                ? AppStrings.servantNameRequired
-                                : null,
+                        validator: (value) => validatePersonName(
+                          value,
+                          requiredMessage: AppStrings.servantNameRequired,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
@@ -119,9 +126,10 @@ class _ServantInviteScreenState extends State<ServantInviteScreen> {
                         ],
                         decoration: const InputDecoration(
                           labelText: AppStrings.mobile,
-                          helperText: AppStrings.optional,
                           prefixIcon: Icon(Icons.phone_outlined),
                         ),
+                        validator: (value) =>
+                            validateServantMobile(value, isNew: true),
                       ),
                       const SizedBox(height: 14),
                       InputDecorator(
@@ -151,6 +159,7 @@ class _ServantInviteScreenState extends State<ServantInviteScreen> {
                 ServantDataFields(
                   controllers: _data,
                   onChanged: () => setState(() {}),
+                  birthRequired: true,
                 ),
                 const SizedBox(height: 16),
                 SectionCard(

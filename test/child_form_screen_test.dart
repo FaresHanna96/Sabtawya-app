@@ -188,7 +188,8 @@ void main() {
   testWidgets('a wrong phone in a folded section opens it and says why',
       (tester) async {
     final repo = await _open(tester);
-    await tester.enterText(_fieldLabelled(AppStrings.childName), 'مينا');
+    await tester.enterText(
+        _fieldLabelled(AppStrings.childName), 'مينا عادل فهمي');
     await tester.enterText(_fieldLabelled(AppStrings.motherMobile), '0123');
     // Fold it again, then save.
     await tester.tap(find.text(AppStrings.extraInfo));
@@ -203,7 +204,8 @@ void main() {
 
   testWidgets('an Egyptian mobile saves', (tester) async {
     final repo = await _open(tester);
-    await tester.enterText(_fieldLabelled(AppStrings.childName), 'مينا');
+    await tester.enterText(
+        _fieldLabelled(AppStrings.childName), 'مينا عادل فهمي');
     await tester.enterText(_fieldLabelled(AppStrings.childMobile), '01012345678');
     await _save(tester);
     expect(find.text(AppStrings.mobileEgyptInvalid), findsNothing);

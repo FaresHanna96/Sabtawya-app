@@ -6,6 +6,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/form_reveal.dart';
+import '../../core/utils/person_name.dart';
+import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
@@ -65,7 +68,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateAndReveal(_formKey)) return;
     FocusScope.of(context).unfocus();
 
     setState(() => _busy = true);
@@ -147,7 +150,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         if (!RegExp(r'^[؀-ۿ\s]+$').hasMatch(v)) {
                           return AppStrings.nameArabicOnly;
                         }
-                        return null;
+                        return validatePersonName(
+                          v,
+                          requiredMessage: AppStrings.fullNameRequired,
+                          gender: _type.gender,
+                        );
                       },
                     ),
                     const SizedBox(height: 14),
@@ -196,14 +203,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: AppStrings.mobile,
-                        helperText: AppStrings.optional,
                         prefixIcon: Icon(Icons.phone_outlined),
                       ),
+                      validator: (value) =>
+                          validateServantMobile(value, isNew: true),
                     ),
                     const SizedBox(height: 14),
-                    _BirthDateField(
-                      value: _birthDate,
-                      onChanged: (d) => setState(() => _birthDate = d),
+                    FormField<DateTime>(
+                      validator: (_) => _birthDate == null
+                          ? AppStrings.birthDateRequired
+                          : null,
+                      builder: (field) => _BirthDateField(
+                        value: _birthDate,
+                        errorText: field.errorText,
+                        onChanged: (picked) {
+                          setState(() => _birthDate = picked);
+                          if (field.hasError) field.validate();
+                        },
+                      ),
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -303,10 +320,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
 }
 
 class _BirthDateField extends StatelessWidget {
-  const _BirthDateField({required this.value, required this.onChanged});
+  const _BirthDateField({
+    required this.value,
+    required this.onChanged,
+    this.errorText,
+  });
 
   final DateTime? value;
-  final ValueChanged<DateTime?> onChanged;
+  final String? errorText;
+  final ValueChanged<DateTime> onChanged;
 
   Future<void> _pick(BuildContext context) async {
     final now = DateTime.now();
@@ -329,15 +351,9 @@ class _BirthDateField extends StatelessWidget {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: AppStrings.birthDate,
-          helperText: AppStrings.optional,
+          errorText: errorText,
           prefixIcon: const Icon(Icons.cake_outlined),
-          suffixIcon: value == null
-              ? const Icon(Icons.calendar_today_outlined, size: 20)
-              : IconButton(
-                  tooltip: AppStrings.clearField,
-                  icon: const Icon(Icons.clear, size: 20),
-                  onPressed: () => onChanged(null),
-                ),
+          suffixIcon: const Icon(Icons.calendar_today_outlined, size: 20),
         ),
         child: Text(
           value == null

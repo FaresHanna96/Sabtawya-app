@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/utils/form_reveal.dart';
+import '../../core/utils/person_name.dart';
+import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
@@ -16,9 +19,12 @@ import '../servants/servant_data_fields.dart';
 /// stay with the admin: this screen never sends them, and the database refuses
 /// them from anyone but an admin anyway.
 class MyProfileScreen extends StatelessWidget {
-  const MyProfileScreen({super.key});
+  const MyProfileScreen({
+    super.key,
+    this.repository = const ServantRepository(),
+  });
 
-  static const _repository = ServantRepository();
+  final ServantRepository repository;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +35,12 @@ class MyProfileScreen extends StatelessWidget {
         child: profile == null
             ? const SizedBox.shrink()
             : AsyncSection<ServantDetails?>(
-                load: _repository.myDetails,
-                builder: (context, details, reload) =>
-                    _Form(profile: profile, details: details),
+                load: repository.myDetails,
+                builder: (context, details, reload) => _Form(
+                  profile: profile,
+                  details: details,
+                  repository: repository,
+                ),
               ),
       ),
     );
@@ -39,8 +48,13 @@ class MyProfileScreen extends StatelessWidget {
 }
 
 class _Form extends StatefulWidget {
-  const _Form({required this.profile, required this.details});
+  const _Form({
+    required this.profile,
+    required this.details,
+    required this.repository,
+  });
 
+  final ServantRepository repository;
   final Profile profile;
   final ServantDetails? details;
 
@@ -49,8 +63,6 @@ class _Form extends StatefulWidget {
 }
 
 class _FormState extends State<_Form> {
-  static const _repository = ServantRepository();
-
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.profile.fullName);
   late final _mobile = TextEditingController(text: widget.profile.mobile);
@@ -70,13 +82,13 @@ class _FormState extends State<_Form> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!validateAndReveal(_formKey)) return;
     FocusScope.of(context).unfocus();
     final session = context.read<SessionController>();
 
     final ok = await Ui.runGuarded(
       context,
-      () => _repository.saveDetails(
+      () => widget.repository.saveDetails(
         servantId: widget.profile.id,
         fullName: _name.text,
         mobile: _mobile.text,
@@ -97,7 +109,7 @@ class _FormState extends State<_Form> {
   Widget build(BuildContext context) {
     return Form(
       key: _formKey,
-      child: ListView(
+      child: FormScroll(
         padding: const EdgeInsets.all(16),
         children: staggerAll([
           const Padding(
@@ -117,9 +129,12 @@ class _FormState extends State<_Form> {
                     labelText: AppStrings.servantName,
                     prefixIcon: Icon(Icons.person_outline),
                   ),
-                  validator: (value) => (value == null || value.trim().isEmpty)
-                      ? AppStrings.servantNameRequired
-                      : null,
+                  validator: (value) => validatePersonName(
+                    value,
+                    requiredMessage: AppStrings.servantNameRequired,
+                    original: widget.profile.fullName,
+                    gender: widget.profile.gender,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
@@ -130,8 +145,11 @@ class _FormState extends State<_Form> {
                   ],
                   decoration: const InputDecoration(
                     labelText: AppStrings.mobile,
-                    helperText: AppStrings.optional,
                     prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                  validator: (value) => validateServantMobile(
+                    value,
+                    original: widget.profile.mobile,
                   ),
                 ),
                 if (widget.profile.email != null) ...[
