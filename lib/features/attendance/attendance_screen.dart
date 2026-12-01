@@ -131,6 +131,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// One line per child instead of a card (remembered on this phone).
   bool _compact = false;
 
+  /// Inside the sheet's own messenger, so its messages sit above the bottom
+  /// bar: the app's one would lay them over it (this tab is nested in the
+  /// shell's page).
+  final _messageKey = GlobalKey();
+  BuildContext get _messages => _messageKey.currentContext ?? context;
+
   /// The header's search box, opened from its icon.
   bool _searchOpen = false;
 
@@ -183,7 +189,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!await _confirmDiscard() || !mounted) return;
     const repo = LessonRepository();
     final ok = await Ui.runGuarded(
-      context,
+      _messages,
       () => picked.kind == null
           ? repo.clearBreak(date)
           : repo.setBreak(
@@ -698,7 +704,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       // A quiet reload follows a save that already succeeded: keep the
       // roster and just say the refresh failed.
       if (quiet) {
-        Ui.error(context, e);
+        Ui.error(_messages, e);
         return;
       }
       setState(() {
@@ -829,13 +835,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
     if (restored == 0 || !mounted) return;
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(_messages).showSnackBar(
       SnackBar(
         content: Text(AppStrings.draftRestored(restored)),
         duration: const Duration(seconds: 8),
         // A snack bar with an action stays until tapped by default (Flutter
-        // 3.29+), and it lives in the app-wide messenger: it sat over every
-        // tab and screen. It goes after 8 s; the marks stay, flagged on the tab.
+        // 3.29+). It goes after 8 s; the marks stay, flagged on the tab.
         persist: false,
         action: SnackBarAction(
           label: AppStrings.ignoreDraft,
@@ -961,7 +966,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     });
     _queueDraft();
     // A slip on the big button is one tap away from being undone.
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = ScaffoldMessenger.of(_messages);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
@@ -970,9 +975,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             : AppStrings.markedAllCleared),
         duration: const Duration(seconds: 6),
         persist: false,
-        // Above the save button, which a plain snack bar would cover.
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 72),
         action: SnackBarAction(
           label: AppStrings.undo,
           onPressed: () {
@@ -1096,7 +1098,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _query = '';
     });
     _queueDraft();
-    Ui.info(context, AppStrings.quickAdded(child.fullName));
+    Ui.info(_messages, AppStrings.quickAdded(child.fullName));
   }
 
   /// The class a session belongs to, for naming it in an error.
@@ -1139,7 +1141,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     ].where((p) => !p.$2.isEmpty).toList();
     final plans = [for (final p in planned) p.$2];
     if (plans.isEmpty) {
-      Ui.info(context, AppStrings.saved);
+      Ui.info(_messages, AppStrings.saved);
       return;
     }
 
@@ -1174,7 +1176,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final badgesBefore = isOffline ? null : await _classBadges(savedSheets);
     if (!mounted) return;
     final ok = await Ui.runGuarded(
-      context,
+      _messages,
       () async {
         // Each class is its own session: save them side by side instead of
         // one after another (with every class shown, that was 8 waits).
@@ -1289,21 +1291,23 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         if (!discard || !mounted) return;
         Navigator.of(this.context).pop();
       },
-      child: Scaffold(
-        appBar: widget.showAppBar
-            ? AppBar(
-                title: const Text(AppStrings.attendanceTitle),
-              )
-            : null,
-        body: SafeArea(child: _body()),
-        bottomNavigationBar: actions.isEmpty && !canWrite
-            ? null
-            : AttendanceDock(
-                actions: actions,
-                showSave: canWrite,
-                onSave: unsaved && !_saving ? _save : null,
-                note: _sheetNote,
-              ),
+      child: ScaffoldMessenger(
+        child: Scaffold(
+          appBar: widget.showAppBar
+              ? AppBar(
+                  title: const Text(AppStrings.attendanceTitle),
+                )
+              : null,
+          body: SafeArea(key: _messageKey, child: _body()),
+          bottomNavigationBar: actions.isEmpty && !canWrite
+              ? null
+              : AttendanceDock(
+                  actions: actions,
+                  showSave: canWrite,
+                  onSave: unsaved && !_saving ? _save : null,
+                  note: _sheetNote,
+                ),
+        ),
       ),
     );
   }

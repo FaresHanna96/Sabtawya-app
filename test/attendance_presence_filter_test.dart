@@ -165,6 +165,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(800, 2400),
     double textScale = 1,
+    bool asTab = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -178,10 +179,15 @@ void main() {
               .copyWith(textScaler: TextScaler.linear(textScale)),
           child: Directionality(textDirection: TextDirection.rtl, child: app!),
         ),
-        home: AttendanceScreen(
-          showAppBar: true,
-          initialDate: DateTime(2026, 11, 28),
-        ),
+        // As a tab it sits inside the shell's own Scaffold.
+        home: asTab
+            ? Scaffold(
+                body: AttendanceScreen(initialDate: DateTime(2026, 11, 28)),
+              )
+            : AttendanceScreen(
+                showAppBar: true,
+                initialDate: DateTime(2026, 11, 28),
+              ),
       ),
     ));
     await _settle(tester);
@@ -456,6 +462,40 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+
+  for (final asTab in [false, true]) {
+    testWidgets('a message sits above the bottom bar (tab: $asTab)',
+        (tester) async {
+      await pumpSheet(tester, size: const Size(360, 700), asTab: asTab);
+      await _openActions(tester);
+      await tester.tap(markAll);
+      await _settle(tester);
+      await tester.tap(find.text(AppStrings.allActivities));
+      await _settle(tester);
+
+      void aboveTheBar() {
+        expect(find.byType(SnackBar), findsOneWidget);
+        // The bar the person sees, inside the snack bar's own margins.
+        final message = tester.getRect(find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first);
+        final dock = tester.getRect(find.byType(AttendanceDock));
+        expect(message.bottom, lessThanOrEqualTo(dock.top));
+        expect(dock.top - message.bottom, lessThan(24), reason: 'no big gap');
+      }
+
+      // «تحضير الجميع» with its undo, then the message after saving.
+      aboveTheBar();
+      await tester.tap(find.text(AppStrings.saveAttendance));
+      await _settle(tester);
+      expect(find.text(AppStrings.attendanceSaved), findsOneWidget);
+      aboveTheBar();
+      await close(tester);
+    });
+  }
 
   testWidgets('fits a narrow phone with large text', (tester) async {
     await pumpSheet(tester, size: const Size(320, 2400), textScale: 1.6);
