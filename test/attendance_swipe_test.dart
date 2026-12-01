@@ -217,6 +217,40 @@ void main() {
       });
     }
 
+    testWidgets('an unticked mark looks like a button to press',
+        (tester) async {
+      await pumpLine(tester, marks: '1000');
+      // A «+» on each mark still to give, none on the ticked one.
+      expect(find.byKey(const ValueKey('markAdd')), findsNWidgets(3));
+      final circles = tester
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.shape == BoxShape.circle);
+      expect(circles, hasLength(4));
+      expect(circles.every((d) => d.boxShadow?.isNotEmpty ?? false), isTrue);
+    });
+
+    testWidgets('a mark that cannot be pressed is flat, with no «+»',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: AttendanceEntryCard(
+            entry: _entry('0000'),
+            enabled: false,
+            onToggle: (_) {},
+          ),
+        ),
+      ));
+      expect(find.byKey(const ValueKey('markAdd')), findsNothing);
+      final circles = tester
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.shape == BoxShape.circle);
+      expect(circles.every((d) => d.boxShadow?.isEmpty ?? true), isTrue);
+    });
+
     testWidgets('the compact line shows and swipes', (tester) async {
       var all = 0;
       await pumpLine(tester, compact: true, onAll: () => all++);

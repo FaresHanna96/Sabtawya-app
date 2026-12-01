@@ -2542,51 +2542,105 @@ class _MarkToggle extends StatelessWidget {
         toggled: selected,
         label: activity.label,
         excludeSemantics: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+        // Presses in under the finger, like a real button.
+        child: Bounce(
           onTap: enabled ? onTap : null,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: reduceMotion(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected
-                        ? on.withValues(alpha: enabled ? 1 : 0.55)
-                        : AppColors.navy.withValues(alpha: 0.05),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: enabled ? onTap : null,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedContainer(
+                        duration: reduceMotion(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: selected
+                              ? on.withValues(alpha: enabled ? 1 : 0.55)
+                              : enabled
+                                  ? AppColors.card
+                                  : AppColors.navy.withValues(alpha: 0.05),
+                          border: Border.all(
+                            color: !enabled
+                                ? Colors.transparent
+                                : selected
+                                    ? on
+                                    : AppColors.navy.withValues(alpha: 0.28),
+                            width: 1.5,
+                          ),
+                          // Lifted off the card: something to press.
+                          boxShadow: [
+                            if (enabled)
+                              BoxShadow(
+                                color: (selected ? on : AppColors.navy)
+                                    .withValues(alpha: 0.22),
+                                blurRadius: 6,
+                                offset: const Offset(0, 3),
+                              ),
+                          ],
+                        ),
+                        child: PopOnIncrease(
+                          value: selected ? 1 : 0,
+                          child: Icon(
+                            selected ? Icons.check_rounded : activity.icon,
+                            size: 23,
+                            color: selected
+                                ? Colors.white
+                                : enabled
+                                    ? AppColors.navy
+                                    : off,
+                          ),
+                        ),
+                      ),
+                      if (enabled && !selected)
+                        const PositionedDirectional(
+                          key: ValueKey('markAdd'),
+                          bottom: -2,
+                          end: -2,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.navy,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(2),
+                              child: Icon(
+                                Icons.add_rounded,
+                                size: 13,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  child: PopOnIncrease(
-                    value: selected ? 1 : 0,
-                    child: Icon(
-                      selected ? Icons.check_rounded : activity.icon,
-                      size: 22,
-                      color: selected ? Colors.white : off,
+                  const SizedBox(height: 4),
+                  // Never cut: it shrinks a little on very narrow screens.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      activity.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.35,
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600,
+                        color: selected ? AppColors.readable(on) : off,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                // Never cut: it shrinks a little on very narrow screens.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    activity.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.35,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected ? AppColors.readable(on) : off,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

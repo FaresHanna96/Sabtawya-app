@@ -97,15 +97,19 @@ class ClassFilterChips extends StatelessWidget {
               ),
             ),
             child: Row(
+              mainAxisAlignment:
+                  showIcon ? MainAxisAlignment.start : MainAxisAlignment.center,
               children: [
                 if (showIcon) ...[
                   const Icon(Icons.class_outlined,
                       size: 18, color: AppColors.navy),
                   const SizedBox(width: 6),
                 ],
-                Expanded(
-                  // Beside the date there is little room: the label shrinks a
-                  // little rather than ending in "…".
+                // With the icon the label fills the row; without it, label
+                // and arrow sit in the middle, like the date beside them.
+                // Either way it shrinks a little rather than ending in "…".
+                Flexible(
+                  fit: showIcon ? FlexFit.tight : FlexFit.loose,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,

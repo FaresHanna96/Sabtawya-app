@@ -125,4 +125,35 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets('without its icon, the label and arrow sit in the middle',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 260,
+              child: ClassFilterChips(
+                classes: _classes,
+                selectedIds: const {},
+                onChanged: (_) {},
+                showIcon: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    final label =
+        tester.getRect(find.text(ClassFilterChips.labelFor(_classes, {})));
+    final arrow = tester.getRect(find.byIcon(Icons.expand_more));
+    // Side by side (the arrow is on the left in Arabic), not at both ends.
+    expect(label.left - arrow.right, closeTo(0, 8));
+    final group = label.expandToInclude(arrow);
+    final box = tester.getRect(find.byType(ClassFilterChips));
+    expect(group.center.dx, closeTo(box.center.dx, 2));
+  });
 }
