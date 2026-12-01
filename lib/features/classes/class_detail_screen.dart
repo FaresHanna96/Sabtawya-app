@@ -317,7 +317,6 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     final isAdmin = session.isAdmin;
-    final isGeneralServant = session.isGeneralServant;
 
     return Scaffold(
       // A long class: one tap back to the top.
@@ -349,8 +348,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
 
           // أمين الخدمة manages the class; a servant of this class can edit it
           // (the database allows exactly that) but not archive or delete it.
-          final canManage = isAdmin ||
-              session.myClasses.any((c) => c.classId == overview.classId);
+          final canManage = isAdmin || session.serves(overview.classId);
+          final canEditChildren = session.canEditChildren(overview.classId);
           final Widget? menu = !canManage
               ? null
               : PopupMenuButton<_ClassAction>(
@@ -367,7 +366,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       child: Text(AppStrings.editClass),
                     ),
                     // The general servant reads the children only.
-                    if (!isGeneralServant)
+                    if (canEditChildren)
                       const PopupMenuItem<_ClassAction>(
                         value: _ClassAction.import,
                         child: Text(AppStrings.importChildren),
@@ -425,7 +424,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                         child: _actions(
                           canMessage: canManage,
                           // The general servant reads the children only.
-                          canAdd: !isGeneralServant,
+                          canAdd: canEditChildren,
                           onMessage: () => _messageFamilies(
                               visible, overview.classId, overview.className),
                         ),
@@ -463,7 +462,10 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                           const SizedBox(height: 12),
                         ],
                         _followUp(data),
-                        _servants(data.servants, overview),
+                        if (!context
+                            .read<SessionController>()
+                            .isOutsideClass(overview.classId))
+                          _servants(data.servants, overview),
                         // The first three on a run, «عرض الكل» for the rest.
                         if (ClassChampionsCard.championsOf(data.streaks.values)
                             .isNotEmpty) ...[
@@ -545,8 +547,12 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
   /// counts in one quiet line, and [footer] (this Saturday) under a hairline.
   Widget _hero(ClassOverview overview, Widget? menu, {Widget? footer}) {
     final mixed = overview.boysCount > 0 && overview.girlsCount > 0;
-    final noServant = overview.isActive && overview.servantsCount == 0;
-    final isAdmin = context.read<SessionController>().isAdmin;
+    final session = context.read<SessionController>();
+    final isAdmin = session.isAdmin;
+    // Another class's servants are hidden: say nothing about them.
+    final hidden = session.isOutsideClass(overview.classId);
+    final noServant =
+        !hidden && overview.isActive && overview.servantsCount == 0;
     const onNavy = Colors.white;
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
@@ -634,7 +640,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                         AppStrings.boysCountText(overview.boysCount),
                         AppStrings.girlsCountText(overview.girlsCount),
                       ],
-                      if (!noServant)
+                      if (!noServant && !hidden)
                         AppStrings.servantsInClass(overview.servantsCount),
                     ].join('  ·  '),
                     style: TextStyle(
@@ -698,7 +704,11 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
         day: '${date.day} ${AppDateUtils.monthName(date.month)}',
         present: week.week.present,
         children: week.week.children,
-        onRecord: _takeAttendance,
+        onRecord: context
+                .read<SessionController>()
+                .canTakeAttendance(overview.classId)
+            ? _takeAttendance
+            : null,
         onDark: true,
       );
     }

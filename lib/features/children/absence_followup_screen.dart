@@ -26,7 +26,15 @@ import 'follow_up_call.dart';
 /// class, worst first, with a call button and "تم الافتقاد", which records a
 /// phone or home visit in the child's visit history.
 class AbsenceFollowUpScreen extends StatefulWidget {
-  const AbsenceFollowUpScreen({super.key, this.initialClassIds = const <String>{}});
+  const AbsenceFollowUpScreen({
+    super.key,
+    this.initialClassIds = const <String>{},
+    this.allClasses = false,
+  });
+
+  /// Start on every class even for someone who normally starts on their own
+  /// (a reminder about the whole service).
+  final bool allClasses;
 
   /// Opened from a class page: only that class to begin with (empty = all).
   final Set<String> initialClassIds;
@@ -43,7 +51,9 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
   @override
   void initState() {
     super.initState();
-    _classIds = {...widget.initialClassIds};
+    _classIds = widget.initialClassIds.isNotEmpty || widget.allClasses
+        ? {...widget.initialClassIds}
+        : context.read<SessionController>().defaultClassFilter;
   }
 
   static const _reports = ReportRepository();
@@ -109,7 +119,8 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final classes = context.watch<SessionController>().myClasses;
+    final session = context.watch<SessionController>();
+    final classes = session.visibleClasses;
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.absenceFollowUp),
@@ -216,8 +227,11 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
                             streak: s,
                             child: data.children[s.childId],
                             showClass: !several,
-                            onFollowedUp: () =>
-                                _markFollowedUp(s, data.children[s.childId]),
+                            // Only whoever may log a visit for this child.
+                            onFollowedUp: session.canEditChildren(s.classId)
+                                ? () => _markFollowedUp(
+                                    s, data.children[s.childId])
+                                : null,
                             onOpen: () async {
                               await Navigator.of(context).push<void>(
                                 MaterialPageRoute<void>(
@@ -367,7 +381,7 @@ class _AbsenceTile extends StatelessWidget {
   final ChildStreak streak;
   final Child? child;
   final bool showClass;
-  final VoidCallback onFollowedUp;
+  final VoidCallback? onFollowedUp;
   final VoidCallback onOpen;
 
   DateTime? get _lastVisit => lastVisitOf(child);
@@ -475,7 +489,8 @@ class _AbsenceTile extends StatelessWidget {
                     mode: LaunchMode.externalApplication,
                   ),
                 ),
-              IconButton(
+              if (onFollowedUp != null)
+                IconButton(
                 tooltip: AppStrings.markFollowedUp,
                 icon: const Icon(Icons.task_alt_rounded, size: 22),
                 color: AppColors.navy,

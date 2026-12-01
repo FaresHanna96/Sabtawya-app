@@ -17,6 +17,10 @@ class CallerIdService {
 
   static const _channel = MethodChannel('sabtawya/caller_id');
 
+  /// The classes whose families are saved; null for every visible one. Set by
+  /// the session for a servant who sees more classes than they serve.
+  static Set<String>? classScope;
+
   /// Only the phone apps can do it, never the website.
   static bool get supported =>
       !kIsWeb &&
@@ -159,8 +163,12 @@ class CallerIdService {
     final (children, classes) =
         await (const ChildRepository().all(), const ClassRepository().list())
             .wait;
+    final scope = classScope;
     final entries = contactEntriesFor(
-      children,
+      [
+        for (final c in children)
+          if (scope?.contains(c.classId) ?? true) c,
+      ],
       {for (final c in classes) c.id: c.name},
     );
     await _channel.invokeMethod<void>('setNumbers', <String, String>{

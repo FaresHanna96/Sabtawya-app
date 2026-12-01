@@ -362,13 +362,22 @@ class MoreCatalog {
     ],
   };
 
-  static List<MoreEntry> entriesFor(MoreRole role) => [
+  /// [competitions]: a خادم given «المسابقة» gets that page too.
+  static List<MoreEntry> entriesFor(
+    MoreRole role, {
+    bool competitions = false,
+  }) =>
+      [
         for (final e in all)
-          if (e.roles.contains(role)) e
+          if (e.roles.contains(role) ||
+              (competitions && e.id == 'competitions'))
+            e
       ];
 
-  static List<MoreEntry> topFor(MoreRole role) {
-    final mine = {for (final e in entriesFor(role)) e.id: e};
+  static List<MoreEntry> topFor(MoreRole role, {bool competitions = false}) {
+    final mine = {
+      for (final e in entriesFor(role, competitions: competitions)) e.id: e
+    };
     return [
       for (final id in _top[role]!)
         if (mine[id] != null) mine[id]!
@@ -377,11 +386,16 @@ class MoreCatalog {
 
   /// The rest, by group in page order; an entry already in the grid is not
   /// repeated and a group left empty is dropped.
-  static List<(MoreGroup, List<MoreEntry>)> groupsFor(MoreRole role) {
-    final top = {for (final e in topFor(role)) e.id};
+  static List<(MoreGroup, List<MoreEntry>)> groupsFor(
+    MoreRole role, {
+    bool competitions = false,
+  }) {
+    final top = {
+      for (final e in topFor(role, competitions: competitions)) e.id
+    };
     return [
       for (final g in MoreGroup.values)
-        if (entriesFor(role)
+        if (entriesFor(role, competitions: competitions)
                 .where((e) => e.group == g && !top.contains(e.id))
                 .toList()
             case final rows when rows.isNotEmpty)

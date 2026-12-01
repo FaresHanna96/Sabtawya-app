@@ -31,6 +31,61 @@ enum AppRole {
       );
 }
 
+/// An extra right of a خادم عام that أمين الخدمة switches on for one خادم, who
+/// keeps their class. Some bring [viewAllClasses] with them ([needsViewAll]).
+enum ServantPermission {
+  viewAllClasses('view_all_classes', AppStrings.permissionViewAll,
+      AppStrings.permissionViewAllHint),
+  attendanceAll('attendance_all', AppStrings.permissionAttendance,
+      AppStrings.permissionAttendanceHint),
+  competitions('competitions', AppStrings.permissionCompetitions,
+      AppStrings.permissionCompetitionsHint),
+  eventsAll('events_all', AppStrings.permissionEvents,
+      AppStrings.permissionEventsHint),
+  eventsCreate('events_create', AppStrings.permissionCreateEvent,
+      AppStrings.permissionCreateEventHint);
+
+  const ServantPermission(this.wire, this.label, this.hint);
+
+  /// Whether it works on other classes' children, so comes with «كل الفصول».
+  bool get needsViewAll =>
+      this == attendanceAll || this == competitions || this == eventsAll;
+
+  final String wire;
+  final String label;
+  final String hint;
+
+  /// The ones this app knows among the stored keys.
+  static Set<ServantPermission> fromWire(dynamic value) {
+    final keys = value is List ? value.map(asText).toSet() : const <String>{};
+    return {
+      for (final p in ServantPermission.values)
+        if (keys.contains(p.wire)) p,
+    };
+  }
+}
+
+/// [current] with [p] switched [on] or off, keeping «كل الفصول» consistent.
+Set<ServantPermission> togglePermission(
+  Set<ServantPermission> current,
+  ServantPermission p,
+  bool on,
+) {
+  if (on) {
+    return {
+      ...current,
+      if (p.needsViewAll) ServantPermission.viewAllClasses,
+      p,
+    };
+  }
+  return {
+    for (final other in current)
+      if (other != p &&
+          !(p == ServantPermission.viewAllClasses && other.needsViewAll))
+        other,
+  };
+}
+
 class Profile {
   const Profile({
     required this.id,
@@ -44,12 +99,16 @@ class Profile {
     this.birthDate,
     this.createdAt,
     this.rejectedAt,
+    this.permissions = const <ServantPermission>{},
   });
 
   final String id;
   final String fullName;
   final AppRole role;
   final bool isActive;
+
+  /// Extra rights of a خادم; other roles have none.
+  final Set<ServantPermission> permissions;
 
   /// Left out of the servants lists (e.g. a test account); still signs in.
   final bool isHidden;
@@ -83,6 +142,7 @@ class Profile {
         birthDate: asDateOrNull(map['birth_date']),
         createdAt: asDateOrNull(map['created_at']),
         rejectedAt: asDateOrNull(map['rejected_at']),
+        permissions: ServantPermission.fromWire(map['permissions']),
       );
 }
 

@@ -196,7 +196,10 @@ class ReportRepository {
   /// who came across every class the caller can see, out of their active
   /// children, each class kept apart. A Saturday nobody recorded stays in
   /// (the card shows the gap); a week with no lesson is marked as a break.
-  Future<List<WeeklyAttendance>> weeklyAttendance(String yearId) async {
+  Future<List<WeeklyAttendance>> weeklyAttendance(
+    String yearId, {
+    Set<String>? classIds,
+  }) async {
     try {
       final today = DateTime.now();
       final iso = _iso(today);
@@ -232,6 +235,10 @@ class ReportRepository {
       };
       final byDate = <String, List<ClassWeek>>{};
       for (final r in rows(results[0])) {
+        // [classIds]: only the classes the chart is about.
+        if (classIds != null && !classIds.contains(asText(r['class_id']))) {
+          continue;
+        }
         (byDate[asText(r['session_date'])] ??= []).add(ClassWeek(
           classId: asText(r['class_id']),
           present: asInt(r['present_count']),

@@ -54,13 +54,14 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   void initState() {
     super.initState();
     final session = context.read<SessionController>();
-    final classes = session.myClasses;
-    // An admin opens on "كل الفصول" (empty); a servant on their first class.
+    final classes = session.visibleClasses;
+    final own = session.myClasses.firstOrNull ?? classes.firstOrNull;
+    // An admin opens on "كل الفصول" (empty); a servant on their own class.
     _classIds = widget.initialClassId != null
         ? {widget.initialClassId!}
         : (classes.isEmpty || (session.isAdmin && classes.length > 1))
             ? <String>{}
-            : {classes.first.classId};
+            : {own!.classId};
   }
 
   /// The chosen classes (all when none is ticked): with more than one, each
@@ -70,7 +71,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     final yearId = session.currentYear?.id;
     if (yearId == null) return <SessionSummary>[];
     final classIds = [
-      for (final c in session.myClasses)
+      for (final c in session.visibleClasses)
         if (_classIds.isEmpty || _classIds.contains(c.classId)) c.classId,
     ];
     final lists = await Future.wait([
@@ -99,7 +100,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    final classes = session.myClasses;
+    final classes = session.visibleClasses;
     final maxPerSession = session.currentYear?.maxPointsPerSession ?? 20;
 
     return Scaffold(

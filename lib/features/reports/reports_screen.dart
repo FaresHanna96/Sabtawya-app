@@ -39,7 +39,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   final _sectionKey = GlobalKey<AsyncSectionState<_ReportsData>>();
 
   /// The classes chosen; empty is all of them.
-  Set<String> _classIds = <String>{};
+  late Set<String> _classIds =
+      context.read<SessionController>().defaultClassFilter;
 
   bool _inClasses(String classId) =>
       _classIds.isEmpty || _classIds.contains(classId);
@@ -84,7 +85,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // The three reads are independent, so run them side by side.
     final classIds = oneClass != null
         ? [oneClass]
-        : [for (final c in context.read<SessionController>().myClasses) c.classId];
+        : [for (final c in context.read<SessionController>().visibleClasses) c.classId];
     final (children, classes, monthly, activity, bonus) = await (
       _reports.childYearReports(yearId: yearId, classId: oneClass),
       _reports.classScores(yearId),
@@ -173,7 +174,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ? AppStrings.all
         : ClassFilterChips.labelFor(
             [
-              for (final c in session.myClasses)
+              for (final c in session.visibleClasses)
                 ClassFilterOption(id: c.classId, name: c.className),
             ],
             _classIds,
@@ -289,7 +290,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    final classes = session.myClasses;
+    final classes = session.visibleClasses;
     final year = session.currentYear;
 
     return DefaultTabController(
@@ -675,7 +676,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   /// More than one class on screen: "كل الفصول" or several ticked.
   bool get _severalClasses {
-    final mine = context.read<SessionController>().myClasses;
+    final mine = context.read<SessionController>().visibleClasses;
     return _classIds.length > 1 || (_classIds.isEmpty && mine.length > 1);
   }
 
@@ -803,7 +804,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     final points = all.fold<int>(0, (a, r) => a + r.points);
 
-    final classes = context.read<SessionController>().myClasses;
+    final classes = context.read<SessionController>().visibleClasses;
     return ClassGroupedList<_ChildScore>(
       items: rest,
       grouped: grouped,
@@ -989,7 +990,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         title: AppStrings.noData,
       );
     }
-    final classes = context.read<SessionController>().myClasses;
+    final classes = context.read<SessionController>().visibleClasses;
     final byClass = <String, List<ChildActivityRate>>{};
     for (final r in rows) {
       (byClass[r.classId] ??= []).add(r);

@@ -13,6 +13,7 @@ import '../data/models/school_class.dart';
 import '../data/repositories/attendance_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/class_repository.dart';
+import '../data/services/caller_id_service.dart';
 import '../data/services/device_cleanup.dart';
 
 enum SessionStatus {
@@ -77,19 +78,92 @@ class SessionController extends ChangeNotifier {
 
   SessionStatus _status = SessionStatus.loading;
   Profile? _profile;
-  List<ClassOverview> _myClasses = const <ClassOverview>[];
+  /// Every class the database shows this person.
+  List<ClassOverview> _classList = const <ClassOverview>[];
+
+  /// The ones they serve, read only for a servant who sees more than those.
+  Set<String> _servedIds = const <String>{};
   AttendanceYear? _currentYear;
   String? _errorMessage;
 
   SessionStatus get status => _status;
   Profile? get profile => _profile;
-  List<ClassOverview> get myClasses => _myClasses;
+
+  /// The classes this person serves (an admin and a خادم عام: all of them).
+  List<ClassOverview> get myClasses => hasExtraView
+      ? [
+          for (final c in _classList)
+            if (_servedIds.contains(c.classId)) c,
+        ]
+      : _classList;
+
+  /// The classes this person may browse: more than [myClasses] only for a
+  /// servant given «كل الفصول».
+  List<ClassOverview> get visibleClasses =>
+      hasExtraView ? _classList : myClasses;
   AttendanceYear? get currentYear => _currentYear;
   String? get errorMessage => _errorMessage;
 
   bool get isAdmin => _profile?.isAdmin ?? false;
   bool get isGeneralServant => _profile?.isGeneralServant ?? false;
   String get displayName => _profile?.fullName ?? '';
+
+  // ── what this person may do ───────────────────────────────────────────────
+  // Convenience for the screens; the database enforces the same rules.
+
+  /// A switch given to a خادم (other roles never hold one).
+  bool can(ServantPermission p) =>
+      (profile?.role == AppRole.servant) &&
+      (profile?.permissions.contains(p) ?? false);
+
+  /// A servant who sees more classes than they serve.
+  bool get hasExtraView => can(ServantPermission.viewAllClasses);
+
+  bool get canViewAllClasses => isAdmin || isGeneralServant || hasExtraView;
+
+  bool serves(String classId) => myClasses.any((c) => c.classId == classId);
+
+  /// A class a servant only sees, through «كل الفصول». The database hides its
+  /// visits and servants from them. Never true for anyone else: what a plain
+  /// servant sees is already theirs.
+  bool isOutsideClass(String classId) => hasExtraView && !serves(classId);
+
+  bool canTakeAttendance(String classId) =>
+      isAdmin ||
+      isGeneralServant ||
+      can(ServantPermission.attendanceAll) ||
+      !isOutsideClass(classId);
+
+  /// Adding and editing children, their visits and health notes.
+  bool canEditChildren(String classId) =>
+      isAdmin || (!isGeneralServant && !isOutsideClass(classId));
+
+  /// Whether to offer «إضافة مخدوم» at all.
+  bool get canAddChildren =>
+      isAdmin ||
+      (!isGeneralServant && (!hasExtraView || myClasses.isNotEmpty));
+
+  bool get canManageCompetitions =>
+      isAdmin || isGeneralServant || can(ServantPermission.competitions);
+
+  /// Adding an entry under النشاطات (editing and deleting stay the admin's).
+  bool get canCreateEvents =>
+      isAdmin || isGeneralServant || can(ServantPermission.eventsCreate);
+
+  /// Booking and paying for a child of [classId] on a trip.
+  bool canHandleEvents(String classId) =>
+      isAdmin ||
+      isGeneralServant ||
+      can(ServantPermission.eventsAll) ||
+      !isOutsideClass(classId);
+
+  /// What a screen's class filter starts on: their own class when they see
+  /// others too, otherwise everything (empty).
+  Set<String> get defaultClassFilter => homeClassScope ?? <String>{};
+
+  /// The classes the home page and its numbers are about; null for no limit.
+  Set<String>? get homeClassScope =>
+      hasExtraView ? {for (final c in myClasses) c.classId} : null;
 
   int _dataVersion = 0;
 
@@ -112,7 +186,8 @@ class SessionController extends ChangeNotifier {
       }
       _loadToken++;
       _profile = null;
-      _myClasses = const <ClassOverview>[];
+      _classList = const <ClassOverview>[];
+      _servedIds = const <String>{};
       _currentYear = null;
       _errorMessage = null;
       _status = SessionStatus.signedOut;
@@ -181,13 +256,15 @@ class SessionController extends ChangeNotifier {
         return;
       }
 
-      final classes = await _classes.overview();
+      final (classes, served) = await _readClasses(profile);
       final year = await _attendance.currentYear();
       // A sign-out (or a newer load) while we were waiting wins.
       if (token != _loadToken) return;
-      _myClasses = classes;
+      _classList = classes;
+      _servedIds = served;
       _currentYear = year;
       _status = SessionStatus.ready;
+      CallerIdService.classScope = homeClassScope;
     } catch (e) {
       if (token != _loadToken) return;
       // The first request just found out there is no connection: now the kept
@@ -209,11 +286,12 @@ class SessionController extends ChangeNotifier {
     final token = _loadToken;
     try {
       // Independent reads: side by side, not one after another.
-      final (profile, classes, year) = await (
+      final (profile, all, year) = await (
         _auth.currentProfile(),
         _classes.overview(),
         _attendance.currentYear(),
       ).wait;
+      final served = await _readServed(profile);
       if (token != _loadToken || _status != SessionStatus.ready) return;
       if (profile == null) {
         _profile = profile;
@@ -226,17 +304,45 @@ class SessionController extends ChangeNotifier {
         _status = SessionStatus.inactive;
       } else {
         _profile = profile;
-        _myClasses = classes;
+        _classList = all;
+        _servedIds = served;
         _currentYear = year;
       }
       if (_status != SessionStatus.ready) {
-        _myClasses = const <ClassOverview>[];
+        _classList = const <ClassOverview>[];
+        _servedIds = const <String>{};
         _currentYear = null;
         unawaited(_quietly(_cleanup.wipe));
       }
+      CallerIdService.classScope = homeClassScope;
       notifyListeners();
     } catch (_) {
       // Keep the current data; a transient failure must not sign anyone out.
+    }
+  }
+
+  /// The visible classes and, when they are more than the served ones, which
+  /// are served.
+  Future<(List<ClassOverview>, Set<String>)> _readClasses(
+      Profile? profile) async {
+    final (classes, served) =
+        await (_classes.overview(), _readServed(profile)).wait;
+    return (classes, served);
+  }
+
+  Future<Set<String>> _readServed(Profile? profile) async {
+    if (profile == null ||
+        profile.role != AppRole.servant ||
+        !profile.permissions.contains(ServantPermission.viewAllClasses)) {
+      return const <String>{};
+    }
+    try {
+      return await _classes.servedClassIds(profile.id);
+    } catch (e) {
+      // Not worth keeping anyone out: what was known stays, and at worst
+      // every class is view only until the next refresh.
+      debugPrint('served classes not read: $e');
+      return _servedIds;
     }
   }
 
@@ -245,7 +351,10 @@ class SessionController extends ChangeNotifier {
   Future<void> refreshClasses() async {
     if (_status != SessionStatus.ready) return;
     try {
-      _myClasses = await _classes.overview();
+      final (classes, served) = await _readClasses(_profile);
+      _classList = classes;
+      _servedIds = served;
+      CallerIdService.classScope = homeClassScope;
       notifyListeners();
     } catch (_) {
       // A refresh failure is not worth tearing down the session for.

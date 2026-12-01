@@ -59,7 +59,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen>
 
       final session = context.read<SessionController>();
       final names = {
-        for (final c in session.myClasses) c.classId: c.className,
+        for (final c in session.visibleClasses) c.classId: c.className,
       };
       final children = await const ChildRepository().all(includeInactive: true);
       final marks = await _repository.marksFor([for (final c in picked) c.id]);
@@ -85,8 +85,9 @@ class _CompetitionsScreenState extends State<CompetitionsScreen>
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    // أمين الخدمة and خادم عام add and edit competitions; only the admin deletes.
-    final canManage = session.isAdmin || session.isGeneralServant;
+    // أمين الخدمة, خادم عام and a خادم given «المسابقة» add and edit them;
+    // only the admin deletes.
+    final canManage = session.canManageCompetitions;
 
     return Scaffold(
       appBar: AppBar(

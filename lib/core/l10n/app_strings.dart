@@ -295,6 +295,28 @@ class AppStrings {
   static const roleServant = 'خادم';
   static const roleServantFemale = 'خادمة';
   static const roleGeneralServant = 'خادم عام';
+  static const extraPermissions = 'صلاحيات إضافية';
+  static const permissionViewAll = 'كل الفصول';
+  static const permissionViewAllHint =
+      'يشوف كل الفصول والمخدومين والحضور والتقارير';
+  static const permissionAttendance = 'حضور كل الفصول';
+  static const permissionAttendanceHint = 'يسجّل حضور أي فصل';
+  static const permissionCompetitions = 'المسابقة';
+  static const permissionCompetitionsHint = 'يضيف المسابقات ويسجّل درجاتها';
+  static const permissionEvents = 'رحلات كل الفصول';
+  static const permissionEventsHint = 'يسجّل حجز ودفع أي مخدوم';
+  static const viewOnly = 'للعرض بس';
+  static const permissionCreateEvent = 'إضافة نشاط ترفيهي';
+  static const permissionCreateEventHint = 'يضيف نشاط جديد للخدمة';
+  static const permissionOpensViewAll = 'بتفتح «كل الفصول» معاها';
+  static const permissionsGroupClasses = 'الفصول والمخدومين';
+  static const permissionsGroupService = 'الخدمة';
+  static const permissionsClear = 'شيل الكل';
+  static const permissionsNotice =
+      'بعد الحفظ بيتبعت إشعار بكل صلاحية جديدة';
+  static String permissionsCount(int on, int all) => 'مفعّل $on من $all';
+  static String permissionsButton(int on) =>
+      on == 0 ? 'إضافة صلاحيات' : 'صلاحيات إضافية · $on';
   static const pendingRequests = 'طلبات الانضمام';
   static const notificationsTitle = 'الإشعارات';
   static const noNotifications = 'مفيش إشعارات';

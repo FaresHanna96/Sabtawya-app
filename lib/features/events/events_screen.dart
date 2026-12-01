@@ -87,7 +87,8 @@ class _EventsScreenState extends State<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.watch<SessionController>().isAdmin;
+    final session = context.watch<SessionController>();
+    final isAdmin = session.isAdmin;
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.events)),
@@ -132,7 +133,7 @@ class _EventsScreenState extends State<EventsScreen> {
                 );
               },
             ),
-            if (isAdmin)
+            if (session.canCreateEvents)
               Positioned(
                 bottom: 24,
                 left: 16,

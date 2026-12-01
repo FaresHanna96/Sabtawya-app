@@ -71,7 +71,8 @@ class _ExportScreenState extends State<ExportScreen> {
 
   /// The classes ticked in the class filter; empty exports every class the
   /// caller can see (كل الفصول).
-  Set<String> _classIds = <String>{};
+  late Set<String> _classIds =
+      context.read<SessionController>().defaultClassFilter;
   bool _busy = false;
 
   /// The one class ticked, so a query can filter on the server; null when
@@ -88,7 +89,7 @@ class _ExportScreenState extends State<ExportScreen> {
       ];
 
   List<ClassOverview> get _classes =>
-      context.read<SessionController>().myClasses;
+      context.read<SessionController>().visibleClasses;
 
   String _classNameOf(String classId) {
     return _classes.nameOf(classId) ?? AppStrings.unknown;
@@ -570,7 +571,7 @@ class _ExportScreenState extends State<ExportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final classes = context.watch<SessionController>().myClasses;
+    final classes = context.watch<SessionController>().visibleClasses;
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.excelReportsTitle)),

@@ -233,6 +233,23 @@ class _ReadSwipe extends StatelessWidget {
       'absence_child' => (Icons.person_off_rounded, AppColors.coral),
       'first_visit' => (Icons.waving_hand_rounded, AppColors.olive),
       'class_removed' => (Icons.person_remove_rounded, AppColors.coral),
+      'permission_view_all_classes' => (Icons.visibility_rounded, AppColors.sky),
+      'permission_attendance_all' => (
+          Icons.playlist_add_check_rounded,
+          AppColors.success
+        ),
+      'permission_competitions' => (
+          Icons.military_tech_rounded,
+          AppColors.gold
+        ),
+      'permission_events_create' => (
+          Icons.add_circle_rounded,
+          AppColors.coral
+        ),
+      'permission_events_all' => (
+          Icons.confirmation_number_rounded,
+          AppColors.olive
+        ),
       'event_today' => (Icons.event_available_rounded, AppColors.gold),
       'lesson_prep_reminder' => (Icons.auto_stories_rounded, AppColors.navy),
       'app_update' => (Icons.system_update_rounded, AppColors.navy),

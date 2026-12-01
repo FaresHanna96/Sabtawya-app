@@ -27,9 +27,16 @@ import 'child_tile.dart';
 /// classes only, enforced by the `children_select` policy rather than by the
 /// class filter below.
 class ChildrenScreen extends StatefulWidget {
-  const ChildrenScreen({super.key, this.showAppBar = false});
+  const ChildrenScreen({
+    super.key,
+    this.showAppBar = false,
+    this.allClasses = false,
+  });
 
   final bool showAppBar;
+
+  /// Start on every class, also for someone who normally starts on their own.
+  final bool allClasses;
 
   @override
   State<ChildrenScreen> createState() => _ChildrenScreenState();
@@ -56,7 +63,9 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
   List<ChildBadge>? _schoolBadges;
 
   /// The classes chosen; empty is all of them.
-  Set<String> _classFilter = <String>{};
+  late Set<String> _classFilter = widget.allClasses
+      ? <String>{}
+      : context.read<SessionController>().defaultClassFilter;
 
   @override
   void dispose() {
@@ -158,9 +167,9 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    final classes = session.myClasses;
+    final classes = session.visibleClasses;
     // خادم عام sees every child but does not add, edit or import them.
-    final canEdit = !session.isGeneralServant;
+    final canEdit = session.canAddChildren;
 
     return Scaffold(
       appBar: widget.showAppBar
@@ -198,7 +207,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                   // Only offer boys / girls when the list holds both.
                   showGender: all.any((c) => c.gender == Gender.boy) &&
                       all.any((c) => c.gender == Gender.girl),
-                  showBadges: session.isAdmin || session.isGeneralServant,
+                  showBadges: session.canViewAllClasses,
                   onChanged: (next) {
                     final badgeChanged = next.badge != _filter.badge;
                     final refetch =

@@ -192,6 +192,11 @@ class ClassRepository {
 
   /// Assigns a servant to a class, removing any prior assignment first.
   /// A servant belongs to exactly one class; this enforces that constraint.
+  /// The classes [servantId] serves.
+  Future<Set<String>> servedClassIds(String servantId) async => {
+        for (final a in await classesOfServant(servantId)) a.classId,
+      };
+
   Future<void> assignServant({
     required String classId,
     required String servantId,

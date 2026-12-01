@@ -23,7 +23,14 @@ import 'missing_info.dart';
 /// what to look for, tap a child to fill it in, or ask the family on WhatsApp.
 /// A servant sees their own classes only (row level security), an admin all.
 class MissingInfoScreen extends StatefulWidget {
-  const MissingInfoScreen({super.key, this.initialClassIds = const <String>{}});
+  const MissingInfoScreen({
+    super.key,
+    this.initialClassIds = const <String>{},
+    this.allClasses = false,
+  });
+
+  /// Start on every class even for someone who normally starts on their own.
+  final bool allClasses;
 
   /// Opened from a class page: only that class to begin with (empty = all).
   final Set<String> initialClassIds;
@@ -49,7 +56,9 @@ class _MissingInfoScreenState extends State<MissingInfoScreen> {
   @override
   void initState() {
     super.initState();
-    _classIds = {...widget.initialClassIds};
+    _classIds = widget.initialClassIds.isNotEmpty || widget.allClasses
+        ? {...widget.initialClassIds}
+        : context.read<SessionController>().defaultClassFilter;
     _load();
   }
 
@@ -78,10 +87,10 @@ class _MissingInfoScreenState extends State<MissingInfoScreen> {
 
   Future<void> _open(Child child) async {
     final session = context.read<SessionController>();
-    // The general servant reads; everybody else can fill the gaps in.
-    final Widget screen = session.isGeneralServant
-        ? ChildProfileScreen(childId: child.id)
-        : ChildFormScreen(child: child);
+    // Whoever may not edit this child reads; the others fill the gaps in.
+    final Widget screen = session.canEditChildren(child.classId)
+        ? ChildFormScreen(child: child)
+        : ChildProfileScreen(childId: child.id);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => screen),
     );
@@ -92,7 +101,7 @@ class _MissingInfoScreenState extends State<MissingInfoScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     final classNames = {
-      for (final c in session.myClasses) c.classId: c.className,
+      for (final c in session.visibleClasses) c.classId: c.className,
     };
     final inClasses = [
       for (final c in _children)
@@ -136,11 +145,11 @@ class _MissingInfoScreenState extends State<MissingInfoScreen> {
                           selected: _field,
                           onSelected: (f) => setState(() => _field = f),
                         ),
-                        if (session.myClasses.length > 1) ...[
+                        if (session.visibleClasses.length > 1) ...[
                           const SizedBox(height: 8),
                           ClassFilterChips(
                             classes: [
-                              for (final c in session.myClasses)
+                              for (final c in session.visibleClasses)
                                 ClassFilterOption(
                                     id: c.classId, name: c.className),
                             ],

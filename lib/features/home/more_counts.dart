@@ -1,4 +1,5 @@
 import '../../core/utils/app_date_utils.dart';
+import '../../data/models/child.dart';
 import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
@@ -15,10 +16,18 @@ class MoreCounts {
   static Future<Map<MoreCount, int>> load({
     required String? yearId,
     required bool isAdmin,
+    // The classes the numbers are about; null for every visible one.
+    Set<String>? classIds,
   }) async {
     const children = ChildRepository();
     const servants = ServantRepository();
     const reports = ReportRepository();
+
+    bool mine(String classId) => classIds?.contains(classId) ?? true;
+    Future<List<Child>> myChildren() async => [
+          for (final c in await children.all())
+            if (mine(c.classId)) c,
+        ];
 
     final out = <MoreCount, int>{};
     Future<void> put(MoreCount key, Future<int> Function() count) async {
@@ -38,17 +47,19 @@ class MoreCounts {
             minAbsent: 2,
             minPresent: 999,
           );
-          return streaks.where((s) => s.absentStreak >= 2).length;
+          return streaks
+              .where((s) => s.absentStreak >= 2 && mine(s.classId))
+              .length;
         }),
       // These two ask for the same children at the same moment, which the
       // repository answers with one download.
       put(MoreCount.missingInfo, () async {
-        return MissingInfo.filter(await children.all(), null).length;
+        return MissingInfo.filter(await myChildren(), null).length;
       }),
       put(MoreCount.birthdays, () async {
         final today = DateTime.now();
         final (kids, staff) =
-            await (children.all(), servants.servantsWithBirthdayToday()).wait;
+            await (myChildren(), servants.servantsWithBirthdayToday()).wait;
         final kidsToday = kids.where(
           (c) =>
               c.birthDate != null &&

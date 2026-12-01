@@ -46,7 +46,9 @@ class ChampionsEntryScreen extends StatefulWidget {
 }
 
 class _ChampionsEntryScreenState extends State<ChampionsEntryScreen> {
-  Set<String> _classIds = <String>{};
+  /// Their own class to begin with for someone who sees more than it.
+  late Set<String> _classIds =
+      context.read<SessionController?>()?.defaultClassFilter ?? <String>{};
 
   Future<ChampionsData> _load() async {
     final custom = widget.load;

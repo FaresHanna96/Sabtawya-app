@@ -74,13 +74,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   // Three independent reads, side by side.
   Future<_CalendarData> _load() async {
+    final scope = context.read<SessionController>().homeClassScope;
     final (children, servants, events) = await (
       _children.all(includeInactive: false),
       _servants.birthdays(),
       _events.listEvents(),
     ).wait;
     return _CalendarData(
-        children: children, servants: servants, events: events);
+        children: [
+          for (final c in children)
+            if (scope?.contains(c.classId) ?? true) c,
+        ],
+        servants: servants,
+        events: events);
   }
 
   /// +1 / -1: which way the month grid slides in (RTL: next comes from left).
@@ -223,7 +229,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final classNames = {
-      for (final c in context.watch<SessionController>().myClasses)
+      for (final c in context.watch<SessionController>().visibleClasses)
         c.classId: c.className,
     };
 

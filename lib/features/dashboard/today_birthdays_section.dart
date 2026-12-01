@@ -45,8 +45,21 @@ class _TodayBirthdaysSectionState extends State<TodayBirthdaysSection> {
 
   late Future<(List<Child>, List<Profile>)> _future = _fetch();
 
-  static Future<(List<Child>, List<Profile>)> _fetch() =>
-      (_childRepo.all(), _servantRepo.servantsWithBirthdayToday()).wait;
+  Future<(List<Child>, List<Profile>)> _fetch() async {
+    // A خادم who sees every class: today's children are their own class's.
+    final scope = context.read<SessionController?>()?.homeClassScope;
+    final (children, servants) = await (
+      _childRepo.all(),
+      _servantRepo.servantsWithBirthdayToday(),
+    ).wait;
+    return (
+      [
+        for (final c in children)
+          if (scope?.contains(c.classId) ?? true) c,
+      ],
+      servants,
+    );
+  }
 
   /// The two-tile card, or (compact) the one folded line whose lists show
   /// directly when it opens: no second fold inside the first.

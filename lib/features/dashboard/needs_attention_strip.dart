@@ -133,6 +133,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
     return MoreCounts.load(
       yearId: session.currentYear?.id,
       isAdmin: session.isAdmin,
+      classIds: session.homeClassScope,
     );
   }
 

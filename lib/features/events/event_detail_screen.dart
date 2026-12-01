@@ -54,7 +54,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Map<String, String> _whatsapps = const {};
 
   Future<List<ChildEventBalance>> _load() async {
-    final balances = await _repository.balances(widget.event.id);
+    final session = context.read<SessionController>();
+    // Only the children whose payments this person sees: another class's
+    // would all look unpaid.
+    final balances = [
+      for (final b in await _repository.balances(widget.event.id))
+        if (session.canHandleEvents(b.classId)) b,
+    ];
     try {
       final children = await const ChildRepository().all();
       final phones = <String, String>{};
@@ -104,7 +110,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       );
       if (picked == null || picked.isEmpty || !mounted) return;
       final names = {
-        for (final c in context.read<SessionController>().myClasses)
+        for (final c in context.read<SessionController>().visibleClasses)
           c.classId: c.className,
       };
       final bytes = ExcelService.eventWorkbook(
@@ -240,8 +246,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               balances: balances,
               filter: _filter,
               classes: [
-                for (final c in session.myClasses)
-                  (id: c.classId, name: c.className),
+                for (final c in session.visibleClasses)
+                  if (session.canHandleEvents(c.classId))
+                    (id: c.classId, name: c.className),
               ],
               methodByChild: _byChild,
               phones: _phones,

@@ -23,6 +23,7 @@ import '../children/birthday_screen.dart';
 import '../children/child_profile_screen.dart';
 import '../children/missing_info_screen.dart';
 import '../classes/class_detail_screen.dart';
+import '../classes/classes_screen.dart';
 import '../competitions/competition_detail_screen.dart';
 import '../competitions/competitions_screen.dart';
 import '../events/event_detail_screen.dart';
@@ -69,11 +70,15 @@ class NotificationViewer {
   const NotificationViewer({
     this.isAdmin = false,
     this.isGeneralServant = false,
+    this.canManageCompetitions = false,
     this.year,
   });
 
   final bool isAdmin;
   final bool isGeneralServant;
+
+  /// A خادم given «المسابقة».
+  final bool canManageCompetitions;
   final AttendanceYear? year;
 }
 
@@ -151,7 +156,9 @@ Future<NotificationTarget> notificationTarget(
   NotificationLookups lookups = const NotificationLookups(),
 }) async {
   final ref = n.refId;
-  final seesCompetitions = viewer.isAdmin || viewer.isGeneralServant;
+  final seesCompetitions = viewer.isAdmin ||
+      viewer.isGeneralServant ||
+      viewer.canManageCompetitions;
   final sent = AppDateUtils.dateOnly(n.createdAt);
 
   NotificationTarget open(Widget screen) => OpenScreen(screen);
@@ -164,13 +171,15 @@ Future<NotificationTarget> notificationTarget(
     case 'decision' || 'profile_incomplete':
       return open(const MyProfileScreen());
     case 'birthdays':
-      return open(const BirthdayScreen());
+      return open(const BirthdayScreen(allClasses: true));
     case 'missing_info':
       return open(MissingInfoScreen(
-          initialClassIds: ref == null ? const {} : {ref}));
+          initialClassIds: ref == null ? const {} : {ref},
+          allClasses: ref == null));
     case 'absence_followup':
       return open(AbsenceFollowUpScreen(
-          initialClassIds: ref == null ? const {} : {ref}));
+          initialClassIds: ref == null ? const {} : {ref},
+          allClasses: ref == null));
     case 'absence_child' || 'first_visit' when n.childId != null:
       return open(ChildProfileScreen(childId: n.childId!));
     case 'child_added' when ref != null:
@@ -181,6 +190,15 @@ Future<NotificationTarget> notificationTarget(
       return open(ChildProfileScreen(childId: n.childId!));
     case 'class_assigned' || 'class_activity' when ref != null:
       return open(ClassDetailScreen(classId: ref));
+    // A new extra permission: the page it opens up.
+    case 'permission_view_all_classes':
+      return open(const ClassesScreen(showAppBar: true));
+    case 'permission_attendance_all':
+      return open(const AttendanceScreen(showAppBar: true));
+    case 'permission_competitions' when seesCompetitions:
+      return open(const CompetitionsScreen());
+    case 'permission_events_all' || 'permission_events_create':
+      return open(const EventsScreen());
     // That class's sheet for the Saturday the entry names.
     case 'attendance_taken' when ref != null:
       return open(AttendanceScreen(
@@ -260,11 +278,17 @@ Future<void> openNotification(
   NotificationLookups lookups = const NotificationLookups(),
 }) async {
   final session = context.read<SessionController>();
+  // The new permission counts at once, not from the next opening of the app.
+  if (n.kind.startsWith('permission_')) {
+    await session.refreshAll();
+    if (!context.mounted) return;
+  }
   final target = await notificationTarget(
     n,
     viewer: NotificationViewer(
       isAdmin: session.isAdmin,
       isGeneralServant: session.isGeneralServant,
+      canManageCompetitions: session.canManageCompetitions,
       year: session.currentYear,
     ),
     lookups: lookups,

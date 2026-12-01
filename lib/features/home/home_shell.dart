@@ -76,7 +76,11 @@ class _HomeShellState extends State<HomeShell>
     int index,
   ) async {
     final session = context.read<SessionController>();
-    final actions = quickActionsFor(tab.id, _roleOf(session));
+    final actions = quickActionsFor(
+      tab.id,
+      _roleOf(session),
+      canAddChildren: session.canAddChildren,
+    );
     final home = _homeKey.currentContext;
     if (actions.isEmpty || home == null) return;
     final chosen =
@@ -94,8 +98,9 @@ class _HomeShellState extends State<HomeShell>
         await showSearch<void>(
           context: page,
           delegate: AppSearchDelegate(
-            classes: session.myClasses,
+            classes: session.visibleClasses,
             isAdmin: session.isAdmin,
+            childScope: session.homeClassScope,
           ),
         );
       case QuickAction.notificationsId:
@@ -424,7 +429,7 @@ class _HomeShellState extends State<HomeShell>
       ),
       _Tab(
         id: HomeTab.classes,
-        label: (isAdmin || isGeneralServant)
+        label: session.canViewAllClasses
             ? AppStrings.classesNav
             : AppStrings.myClasses,
         icon: Icons.school_outlined,
@@ -560,8 +565,9 @@ class _HomeShellState extends State<HomeShell>
                     onPressed: () => showSearch<void>(
                       context: context,
                       delegate: AppSearchDelegate(
-                        classes: session.myClasses,
+                        classes: session.visibleClasses,
                         isAdmin: session.isAdmin,
+                        childScope: session.homeClassScope,
                       ),
                     ),
                   ),

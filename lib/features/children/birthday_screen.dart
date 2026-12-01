@@ -27,7 +27,14 @@ import 'child_profile_screen.dart';
 ///
 /// Defaults to the current month. Multiple months can be selected.
 class BirthdayScreen extends StatefulWidget {
-  const BirthdayScreen({super.key, this.initialClassIds = const <String>{}});
+  const BirthdayScreen({
+    super.key,
+    this.initialClassIds = const <String>{},
+    this.allClasses = false,
+  });
+
+  /// Start on every class even for someone who normally starts on their own.
+  final bool allClasses;
 
   /// Opened from a class page: only that class to begin with (empty = all).
   final Set<String> initialClassIds;
@@ -40,7 +47,9 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
   @override
   void initState() {
     super.initState();
-    _classFilter = {...widget.initialClassIds};
+    _classFilter = widget.initialClassIds.isNotEmpty || widget.allClasses
+        ? {...widget.initialClassIds}
+        : context.read<SessionController>().defaultClassFilter;
   }
 
   static const _repository = ChildRepository();
@@ -174,7 +183,7 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final classes = context.watch<SessionController>().myClasses;
+    final classes = context.watch<SessionController>().visibleClasses;
 
     return Scaffold(
       appBar: AppBar(

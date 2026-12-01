@@ -22,18 +22,26 @@ import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
 import 'servant_data_screen.dart';
 import 'servant_invite_screen.dart';
+import 'servant_permissions_card.dart';
 
 /// Admin-only servant management: registered accounts and pending invites.
 class ServantsScreen extends StatefulWidget {
-  const ServantsScreen({super.key});
+  const ServantsScreen({
+    super.key,
+    this.repository = const ServantRepository(),
+    this.classRepository = const ClassRepository(),
+  });
+
+  final ServantRepository repository;
+  final ClassRepository classRepository;
 
   @override
   State<ServantsScreen> createState() => _ServantsScreenState();
 }
 
 class _ServantsScreenState extends State<ServantsScreen> {
-  static const _repository = ServantRepository();
-  static const _classes = ClassRepository();
+  ServantRepository get _repository => widget.repository;
+  ClassRepository get _classes => widget.classRepository;
 
   final _sectionKey = GlobalKey<AsyncSectionState<_ServantsData>>();
   final _search = TextEditingController();
@@ -100,6 +108,15 @@ class _ServantsScreenState extends State<ServantsScreen> {
       ),
     );
     if (saved == true) await _reload();
+  }
+
+  Future<void> _openPermissions(Profile servant) async {
+    final saved = await showServantPermissionsSheet(
+      context,
+      servant: servant,
+      repository: _repository,
+    );
+    if (saved && mounted) await _reload();
   }
 
   Future<void> _toggleActive(Profile servant) async {
@@ -179,6 +196,10 @@ class _ServantsScreenState extends State<ServantsScreen> {
             isMe: servant.id == myId,
             details: data.details[servant.id],
             onOpen: () => _openData(data, servant),
+            // Extra rights are for an active خادم (a خادم عام has them all).
+            onPermissions: servant.isActive && servant.role == AppRole.servant
+                ? () => _openPermissions(servant)
+                : null,
             onToggleActive: () => _toggleActive(servant),
             onDelete: () => _deleteServant(servant),
           ),
@@ -471,6 +492,7 @@ class _ServantCard extends StatelessWidget {
     required this.isMe,
     required this.details,
     required this.onOpen,
+    required this.onPermissions,
     required this.onToggleActive,
     required this.onDelete,
   });
@@ -480,6 +502,7 @@ class _ServantCard extends StatelessWidget {
   final bool isMe;
   final ServantDetails? details;
   final VoidCallback onOpen;
+  final VoidCallback? onPermissions;
   final VoidCallback onToggleActive;
   final VoidCallback onDelete;
 
@@ -586,6 +609,14 @@ class _ServantCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (onPermissions != null) ...[
+                        const SizedBox(height: 8),
+                        _PermissionsButton(
+                          key: ValueKey('permissions-${servant.id}'),
+                          count: servant.permissions.length,
+                          onPressed: onPermissions!,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -666,6 +697,37 @@ class _ServantCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// «إضافة صلاحيات», or how many are on: its own tap, apart from editing.
+class _PermissionsButton extends StatelessWidget {
+  const _PermissionsButton({
+    super.key,
+    required this.count,
+    required this.onPressed,
+  });
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = count > 0;
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.navy,
+        backgroundColor: on ? AppColors.sky.withValues(alpha: 0.12) : null,
+        side: BorderSide(color: AppColors.sky.withValues(alpha: 0.5)),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+      ),
+      icon: Icon(on ? Icons.verified_user_rounded : Icons.add_moderator_rounded,
+          size: 18),
+      label: Text(AppStrings.permissionsButton(count)),
     );
   }
 }

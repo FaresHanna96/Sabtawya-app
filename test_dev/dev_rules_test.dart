@@ -433,6 +433,74 @@ void main() {
     });
   });
 
+  group('extra permissions', () {
+    dev('«كل الفصول» reads another class, attendance needs its own switch',
+        () async {
+      final servant = await _login('servant');
+      final admin = await _login('admin');
+      Future<_Reply> grant(List<String> keys) => _call(
+          'PATCH', '/rest/v1/profiles?id=eq.${servant.id}',
+          token: admin.token, body: {'permissions': keys});
+
+      final before = await _call(
+          'GET', '/rest/v1/children?select=class_id', token: servant.token);
+      final mine = {for (final c in before.rows) c['class_id']};
+      // A session of a class the servant does not serve, with a child.
+      final sessions = await _call('GET',
+          '/rest/v1/attendance_sessions?select=id,class_id&is_locked=eq.false&limit=200',
+          token: admin.token);
+      final other = sessions.rows
+          .firstWhere((s) => !mine.contains(s['class_id']));
+      final sid = other['id'];
+      final kid = await _call('GET',
+          '/rest/v1/children?select=id,notes&class_id=eq.${other['class_id']}&limit=1',
+          token: admin.token);
+      final child = kid.rows.single['id'];
+      final records = '/rest/v1/attendance_records'
+          '?session_id=eq.$sid&child_id=eq.$child';
+      final had = await _call('GET', '$records&select=*', token: admin.token);
+      Future<_Reply> mark() => _call('POST',
+          '/rest/v1/attendance_records?on_conflict=session_id%2Cchild_id',
+          token: servant.token,
+          body: [
+            {'session_id': sid, 'child_id': child, 'sunday_school': true}
+          ],
+          prefer: 'resolution=merge-duplicates');
+
+      try {
+        expect((await grant(['view_all_classes'])).ok, isTrue);
+        final seen = await _call('GET', '/rest/v1/children?select=id&id=eq.$child',
+            token: servant.token);
+        expect(seen.rows, hasLength(1));
+        final edit = await _call('PATCH', '/rest/v1/children?id=eq.$child',
+            token: servant.token,
+            body: {'notes': 'ممنوع'},
+            prefer: 'return=representation');
+        expect(edit.rows, isEmpty);
+        expect((await mark()).ok, isFalse);
+
+        expect((await grant(['view_all_classes', 'attendance_all'])).ok,
+            isTrue);
+        expect((await mark()).ok, isTrue);
+
+        final self = await _call(
+            'PATCH', '/rest/v1/profiles?id=eq.${servant.id}',
+            token: servant.token,
+            body: {'permissions': <String>['view_all_classes']});
+        expect(self.code, '42501');
+      } finally {
+        await grant([]);
+        if (had.rows.isEmpty) {
+          await _call('DELETE', records, token: admin.token);
+        } else {
+          await _call('PATCH', records,
+              token: admin.token,
+              body: {'sunday_school': had.rows.single['sunday_school']});
+        }
+      }
+    });
+  });
+
   group('the activity log', () {
     dev('only an admin reads it, and an attendance save names the child',
         () async {

@@ -47,10 +47,11 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
   /// themselves are in the «فصلي» tab, not repeated here.
   Future<_ServantDashboard> _load() async {
     _loads++;
-    final yearId = context.read<SessionController>().currentYear?.id;
+    final session = context.read<SessionController>();
+    final yearId = session.currentYear?.id;
     if (yearId == null) return const _ServantDashboard();
     final (weeks, service) = await (
-      _reports.weeklyAttendance(yearId),
+      _reports.weeklyAttendance(yearId, classIds: session.homeClassScope),
       // The whole service's %, to compare the class with (totals only).
       _reports.serviceWeeklyAttendance(yearId),
     ).wait;
@@ -153,9 +154,8 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                       AppColors.olive,
                       () => _push(const ChildFormScreen()),
                     ),
-                    // Competitions are for the general servant (and the admin),
-                    // not for a servant of a class.
-                    if (session.isGeneralServant || session.isAdmin)
+                    // Competitions are not for every servant of a class.
+                    if (session.canManageCompetitions)
                       QuickAction(
                         Icons.emoji_events_rounded,
                         AppStrings.weeklyCompetition,

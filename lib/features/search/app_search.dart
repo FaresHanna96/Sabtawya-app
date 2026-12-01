@@ -19,6 +19,7 @@ class AppSearchDelegate extends SearchDelegate<void> {
   AppSearchDelegate({
     required this.classes,
     required this.isAdmin,
+    this.childScope,
     RecentChildren? recent,
   })  : recent = recent ?? RecentChildren.instance,
         super(searchFieldLabel: AppStrings.searchEverything);
@@ -26,12 +27,18 @@ class AppSearchDelegate extends SearchDelegate<void> {
   final List<ClassOverview> classes;
   final bool isAdmin;
 
+  /// The classes whose children are searched; null for every visible one.
+  final Set<String>? childScope;
+
   /// The children opened last, listed while the box is empty.
   final RecentChildren recent;
 
   // Loaded once per search, then filtered as the user types.
   late final Future<(List<Child>, List<Profile>)> _data = (
-    const ChildRepository().all(includeInactive: false),
+    const ChildRepository().all(includeInactive: false).then((all) => [
+          for (final c in all)
+            if (childScope?.contains(c.classId) ?? true) c,
+        ]),
     isAdmin
         ? const ServantRepository().servants(includeInactive: false)
         : Future.value(const <Profile>[]),

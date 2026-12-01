@@ -193,14 +193,32 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
     return null;
   }
 
+  /// The classes offered: a servant who sees more classes than they serve
+  /// still adds to their own only.
+  Future<List<SchoolClass>> _joinableClasses() async {
+    SessionController? session;
+    try {
+      session = context.read<SessionController>();
+    } on ProviderNotFoundException catch (_) {
+      session = null;
+    }
+    final classes = await _classes.list();
+    if (session == null || !session.hasExtraView) return classes;
+    final served = {for (final c in session.myClasses) c.classId};
+    return [
+      for (final c in classes)
+        if (served.contains(c.id)) c,
+    ];
+  }
+
   /// Whether this person may open [classId]'s children.
   bool _canOpen(String classId) {
     if (widget.quickAdd?.classes.containsKey(classId) ?? false) return true;
     try {
       final session = context.read<SessionController>();
       return session.isAdmin ||
-          session.isGeneralServant ||
-          session.myClasses.any((c) => c.classId == classId);
+          session.canViewAllClasses ||
+          session.serves(classId);
     } catch (_) {
       return false;
     }
@@ -505,7 +523,7 @@ class _ChildFormScreenState extends State<ChildFormScreen> {
         body: quick != null
             ? _quickForm(quick)
             : AsyncSection<List<SchoolClass>>(
-              load: () => _classes.list(),
+              load: _joinableClasses,
               enableRefresh: false,
               builder: (context, classes, reload) {
                 if (_classId == null && classes.isNotEmpty) {

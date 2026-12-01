@@ -75,6 +75,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   late List<ClassOverview> _classes;
   AttendanceYear? _year;
   bool _isAdmin = false;
+  late final SessionController _session;
 
   /// The classes chosen; empty is "كل الفصول".
   Set<String> _classIds = <String>{};
@@ -285,6 +286,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// button (no upcoming event, or the line is not known).
   EntryBooking? _bookingOf(AttendanceEntry entry) {
     if (_bookingEvent == null) return null;
+    if (!_session.canHandleEvents(entry.child.classId)) return null;
     final line = _booking[entry.child.id];
     if (line == null) return null;
     if (line.isPaid) return EntryBooking.paid;
@@ -309,8 +311,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// "حجز: رحلة — السبت ٥/١٢" and how many of the children shown are booked.
   Widget _bookingBar() {
     final event = _bookingEvent!;
+    // Only the children whose bookings this person sees.
+    final seen = [
+      for (final e in _entries)
+        if (_session.canHandleEvents(e.child.classId)) e,
+    ];
     final booked =
-        _entries.where((e) => _booking[e.child.id]?.isBooked ?? false).length;
+        seen.where((e) => _booking[e.child.id]?.isBooked ?? false).length;
     final canPick = _bookable.length > 1;
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 10, 4),
@@ -350,7 +357,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ),
           ),
           Text(
-            AppStrings.bookedOf(booked, _entries.length),
+            AppStrings.bookedOf(booked, seen.length),
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
@@ -366,15 +373,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   void initState() {
     super.initState();
     final session = context.read<SessionController>();
-    _classes = session.myClasses;
+    _session = session;
+    _classes = session.visibleClasses;
+    final own = session.myClasses.firstOrNull ?? _classes.firstOrNull;
     _year = session.currentYear;
     _isAdmin = session.isAdmin;
-    // An admin opens on "كل الفصول" (empty); a servant on their first class.
+    // An admin opens on "كل الفصول" (empty); a servant on their own class.
     _classIds = widget.initialClassId != null
         ? {widget.initialClassId!}
         : (_classes.isEmpty || (_isAdmin && _classes.length > 1))
             ? <String>{}
-            : {_classes.first.classId};
+            : {own!.classId};
     _date = widget.initialDate;
     _load();
     _scroll.addListener(_onScroll);
@@ -580,10 +589,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   bool get _isLocked => !_allClasses && (_sheet?.session.isLocked ?? false);
 
+  /// A class this person may only look at.
+  bool _viewOnly(AttendanceSheet sheet) =>
+      !_session.canTakeAttendance(sheet.session.classId);
+
   /// A Saturday with no lesson is shown but never taken (the database
   /// refuses it too); a locked one only by the admin.
   bool _canEditSheet(AttendanceSheet sheet) =>
-      !sheet.session.isBreak && (!sheet.session.isLocked || _isAdmin);
+      !_viewOnly(sheet) &&
+      !sheet.session.isBreak &&
+      (!sheet.session.isLocked || _isAdmin);
   bool get _canEdit => _sheets.any(_canEditSheet);
 
   /// Counts the loads, so only the latest one is shown.
@@ -965,15 +980,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   // ── a child who is not on the list yet ─────────────────────────────────
 
-  /// The sheets a new child may join: not locked, and the day takes
-  /// attendance. The general servant adds no children.
+  /// The sheets a new child may join: a class whose children this person
+  /// adds (never the general servant), not locked, on a day that takes
+  /// attendance.
   List<AttendanceSheet> get _sheetsForNewChild {
-    if (_isBreakDay || context.read<SessionController>().isGeneralServant) {
-      return const <AttendanceSheet>[];
-    }
+    if (_isBreakDay) return const <AttendanceSheet>[];
     return [
       for (final s in _sheets)
-        if (!s.session.isLocked) s,
+        if (!s.session.isLocked &&
+            _session.canEditChildren(s.session.classId))
+          s,
     ];
   }
 
@@ -1290,6 +1306,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     ];
     final rows = <Object>[
       #header,
+      if (!_allClasses && _sheet != null && _viewOnly(_sheet!)) #viewOnly,
       if (_isLocked) #locked,
       if (_entries.isEmpty) #empty else if (shown.isEmpty) #nomatch,
       for (var k = 0; k < shown.length; k++) ...[
@@ -1310,6 +1327,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         final row = rows[index];
         if (row == #header) {
           return KeyedSubtree(key: _headerKey, child: _header());
+        }
+        if (row == #viewOnly) {
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              AppStrings.viewOnly,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: AppColors.warningText),
+            ),
+          );
         }
         if (row == #locked) return _lockedBanner();
         if (row == #empty) {
@@ -1548,6 +1575,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_viewOnly(sheet)) ...[
+            const Text(
+              AppStrings.viewOnly,
+              style: TextStyle(fontSize: 12, color: AppColors.warningText),
+            ),
+            const SizedBox(width: 6),
+          ],
           if (sheet.session.isLocked) ...[
             const Icon(Icons.lock_outline, size: 16, color: AppColors.warning),
             const SizedBox(width: 6),
@@ -1594,7 +1628,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: 8),
               _breakLine(),
             ],
-            if (_bookingEvent != null) ...[
+            if (_bookingEvent != null &&
+                _shownClassIds.any(_session.canHandleEvents)) ...[
               const SizedBox(height: 8),
               _bookingBar(),
             ],

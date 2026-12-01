@@ -166,7 +166,7 @@ class _MarksTabState extends State<_MarksTab> {
 
         final session = context.read<SessionController>();
         String className(String id) {
-          for (final c in session.myClasses) {
+          for (final c in session.visibleClasses) {
             if (c.classId == id) return c.className;
           }
           return id;

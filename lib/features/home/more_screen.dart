@@ -45,6 +45,7 @@ class _MoreScreenState extends State<MoreScreen> {
     return MoreCounts.load(
       yearId: session.currentYear?.id,
       isAdmin: session.isAdmin,
+      classIds: session.homeClassScope,
     );
   }
 
@@ -102,6 +103,7 @@ class _MoreScreenState extends State<MoreScreen> {
       future: _counts,
       builder: (context, snapshot) => MoreView(
         role: role,
+        competitions: session.canManageCompetitions,
         name: profile?.fullName ?? session.displayName,
         roleLabel: profile?.roleLabel ?? '',
         subtitle: subtitle,
@@ -144,6 +146,7 @@ class MoreView extends StatefulWidget {
   const MoreView({
     super.key,
     required this.role,
+    this.competitions = false,
     required this.name,
     required this.roleLabel,
     required this.counts,
@@ -156,6 +159,9 @@ class MoreView extends StatefulWidget {
   });
 
   final MoreRole role;
+
+  /// A خادم given «المسابقة».
+  final bool competitions;
   final String name;
   final String roleLabel;
 
@@ -232,11 +238,13 @@ class _MoreViewState extends State<MoreView> {
         else ...[
           ...staggerAll([
             _Grid(
-              entries: MoreCatalog.topFor(widget.role),
+              entries: MoreCatalog.topFor(widget.role,
+                  competitions: widget.competitions),
               countOf: _countOf,
               onOpen: widget.onOpen,
             ),
-            for (final (group, rows) in MoreCatalog.groupsFor(widget.role)) ...[
+            for (final (group, rows) in MoreCatalog.groupsFor(widget.role,
+                competitions: widget.competitions)) ...[
               const SizedBox(height: 16),
               _GroupCard(
                 group: group,
@@ -255,7 +263,7 @@ class _MoreViewState extends State<MoreView> {
 
   List<Widget> _results() {
     final found = MoreCatalog.search(
-      MoreCatalog.entriesFor(widget.role),
+      MoreCatalog.entriesFor(widget.role, competitions: widget.competitions),
       _query,
     );
     if (found.isEmpty) {

@@ -25,7 +25,8 @@ class ClassSaturdayStatus extends StatelessWidget {
 
   final bool recorded;
   final String day;
-  final VoidCallback onRecord;
+  /// Null for someone who may not take this class's attendance.
+  final VoidCallback? onRecord;
 
   /// Who came out of the class's active children; shown once recorded.
   final int? present;
@@ -145,7 +146,7 @@ class ClassSaturdayStatus extends StatelessWidget {
               ),
             ),
           ),
-          if (!recorded && onDark)
+          if (!recorded && onRecord != null && onDark)
             FilledButton(
               onPressed: onRecord,
               style: FilledButton.styleFrom(
@@ -158,7 +159,7 @@ class ClassSaturdayStatus extends StatelessWidget {
               ),
               child: const Text(AppStrings.recordNow),
             )
-          else if (!recorded)
+          else if (!recorded && onRecord != null)
             TextButton(
               onPressed: onRecord,
               style: TextButton.styleFrom(

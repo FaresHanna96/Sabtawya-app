@@ -85,7 +85,7 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
     final session = context.read<SessionController>();
     final year = session.currentYear;
     final yearId = year?.id;
-    final canSeeCompetitions = session.isAdmin || session.isGeneralServant;
+    final canSeeCompetitions = session.canManageCompetitions;
 
     final child = await _children.byId(widget.childId);
     if (child == null) {
@@ -98,13 +98,17 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
 
     // Trips and competitions: extras on نظرة عامة, left out when they fail.
     // Started first so they run alongside the reads below.
+    const noTrips = (<Event>[], <ChildEventBalance>[]);
     final extras = (
-      (
-        _events.listEvents(),
-        _events.childBalances(child.id),
-      ).wait.catchError(
-          (Object _) => (const <Event>[], const <ChildEventBalance>[])),
-      // Only the admin and the general servant can read marks.
+      // Another class's payments are hidden unless this person handles them:
+      // no trips shown rather than all of them unpaid.
+      session.canHandleEvents(child.classId)
+          ? (
+              _events.listEvents(),
+              _events.childBalances(child.id),
+            ).wait.catchError((Object _) => noTrips)
+          : Future.value(noTrips),
+      // Marks are for whoever manages the competitions.
       canSeeCompetitions
           ? _competitions
               .childMarks(child.id)
@@ -323,7 +327,6 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     final isAdmin = session.isAdmin;
-    final canEdit = !session.isGeneralServant;
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.childProfile)),
@@ -334,6 +337,7 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
         enableRefresh: false,
         builder: (context, data, reload) {
           final child = data.child;
+          final canEdit = session.canEditChildren(child.classId);
           // The points, badges and rank loaded: they join the header card.
           final hasGame = data.badges != null &&
               data.badges!.isNotEmpty &&
@@ -463,14 +467,16 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                       onOpen: _openCompetition,
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  Builder(
-                    builder: (context) => _lastFollowUp(
-                      data,
-                      onOpen: () =>
-                          DefaultTabController.of(context).animateTo(3),
+                  if (!session.isOutsideClass(child.classId)) ...[
+                    const SizedBox(height: 12),
+                    Builder(
+                      builder: (context) => _lastFollowUp(
+                        data,
+                        onOpen: () =>
+                            DefaultTabController.of(context).animateTo(3),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
                 // ── الحضور: every Saturday.
                 [
@@ -501,7 +507,9 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  _visitHistoryCard(data, canEdit),
+                  // Another class's visits are hidden: not «مفيش افتقاد».
+                  if (!session.isOutsideClass(child.classId))
+                    _visitHistoryCard(data, canEdit),
                   if (data.changes.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     ChangeHistoryCard(

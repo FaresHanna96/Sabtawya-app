@@ -152,6 +152,21 @@ class ServantRepository {
     }
   }
 
+  /// A خادم's extra rights, replaced as a whole (admin only; the database
+  /// announces each one added).
+  Future<void> savePermissions(
+    String servantId,
+    Set<ServantPermission> permissions,
+  ) async {
+    try {
+      await Db.from(Db.tProfiles).update(<String, dynamic>{
+        'permissions': [for (final p in permissions) p.wire],
+      }).eq('id', servantId);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   Future<List<PendingServant>> pendingSignups() async {
     try {
       final data = await Db.from(Db.vPendingServants)

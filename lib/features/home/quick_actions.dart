@@ -56,7 +56,12 @@ const _addChild = QuickAction(
 
 /// The shortcuts of [tab] for [role]. Pages come from المزيد's catalogue, so
 /// nobody is offered one they do not have there.
-List<QuickAction> quickActionsFor(HomeTab tab, MoreRole role) {
+/// [canAddChildren]: false for a servant who has no class to add to.
+List<QuickAction> quickActionsFor(
+  HomeTab tab,
+  MoreRole role, {
+  bool canAddChildren = true,
+}) {
   final mine = {for (final e in MoreCatalog.entriesFor(role)) e.id: e};
   List<QuickAction> pages(List<String> ids) => [
         for (final id in ids)
@@ -75,7 +80,7 @@ List<QuickAction> quickActionsFor(HomeTab tab, MoreRole role) {
     HomeTab.classes => [
         _search,
         // The general servant reads the children but does not add them.
-        if (role != MoreRole.generalServant) _addChild,
+        if (role != MoreRole.generalServant && canAddChildren) _addChild,
         ...pages(['committed', 'birthdays', 'missingInfo']),
       ],
     HomeTab.attendance => pages(['attendanceHistory', 'absence']),

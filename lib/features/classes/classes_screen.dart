@@ -47,6 +47,18 @@ class ClassesScreen extends StatefulWidget {
   }) =>
       !everyClass && mine.length == 1 ? mine.single : null;
 
+  /// [classes] with the [served] ones first, each group in its own order.
+  static List<ClassOverview> ownFirst(
+    List<ClassOverview> classes,
+    Set<String> served,
+  ) =>
+      [
+        for (final c in classes)
+          if (served.contains(c.classId)) c,
+        for (final c in classes)
+          if (!served.contains(c.classId)) c,
+      ];
+
   @override
   State<ClassesScreen> createState() => _ClassesScreenState();
 }
@@ -154,7 +166,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     final isAdmin = session.isAdmin;
-    final everyClass = isAdmin || session.isGeneralServant;
+    final everyClass = session.canViewAllClasses;
 
     // A servant with one class gets that class itself: a list holding one
     // card would only be a tap in the way. Its children are on that page.
@@ -196,7 +208,11 @@ class _ClassesScreenState extends State<ClassesScreen> {
       key: _sectionKey,
       load: _load,
       builder: (context, data, reload) {
-        final classes = data.classes;
+        final session = context.watch<SessionController>();
+        final classes = session.hasExtraView
+            ? ClassesScreen.ownFirst(data.classes,
+                {for (final c in session.myClasses) c.classId})
+            : data.classes;
         if (classes.isEmpty) {
           return ListView(
             children: [
@@ -224,8 +240,11 @@ class _ClassesScreenState extends State<ClassesScreen> {
               accent: classAccent(c.classId),
               saturday: data.saturday,
               facts: data.facts[c.classId] ?? const ClassCardFacts(),
-              onRecord: () => _record(c.classId, data.saturday),
+              onRecord: session.canTakeAttendance(c.classId)
+                  ? () => _record(c.classId, data.saturday)
+                  : null,
               onTap: () => _push(ClassDetailScreen(classId: c.classId)),
+              servantsKnown: !session.isOutsideClass(c.classId),
             );
 
         return LayoutBuilder(
@@ -254,7 +273,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                       absent: data.facts.values
                           .fold(0, (sum, f) => sum + (f.absent ?? 0)),
                       onTap: () =>
-                          _push(const ChildrenScreen(showAppBar: true)),
+                          _push(const ChildrenScreen(
+                              showAppBar: true, allClasses: true)),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -438,20 +458,26 @@ class ClassCard extends StatelessWidget {
     required this.facts,
     required this.onRecord,
     required this.onTap,
+    this.servantsKnown = true,
   });
 
   final Color accent;
   final ClassOverview overview;
   final DateTime saturday;
   final ClassCardFacts facts;
-  final VoidCallback onRecord;
+  final VoidCallback? onRecord;
+
+  /// False for a class whose servants this person cannot see: it is not
+  /// reported as having none.
+  final bool servantsKnown;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final week = facts.week;
     final active = overview.isActive;
-    final noServant = active && overview.servantsCount == 0;
+    final noServant =
+        active && servantsKnown && overview.servantsCount == 0;
     final notRecorded = active && week != null && !week.recorded;
     final absent = facts.absent;
     return Card(
