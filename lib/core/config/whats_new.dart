@@ -12,6 +12,16 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  71: [
+    WhatsNewItem(Icons.how_to_reg_rounded, 'كشف الحضور أخفّ وأسهل',
+        'الشكل اتغيّر: الفصل والسبت فوق، وفلتر «الكل / حضر / ما حضرش»، وزرار «اختصارات» تحت فيه تحضير الجميع والطفل الجديد. وكل نشاط بيتلوّن أخضر لما تعلّمه.'),
+    WhatsNewItem(Icons.beach_access_rounded, 'سبب الإجازة أو النشاط',
+        'السبت اللي مفيهوش درس بقى ليه سبب (عيد أو غيره)، والنشاط الترفيهي بتختار فيه الدرس والحضور.'),
+    WhatsNewItem(Icons.admin_panel_settings_rounded, 'صلاحيات إضافية للخدام',
+        'أمين الخدمة يقدر يدّي خادم صلاحيات زي الحضور لكل الفصول والرحلات، والخادم يفضل في فصله.'),
+    WhatsNewItem(Icons.search_rounded, 'بحث وفلاتر أدق',
+        'البحث بالكود بقى دقيق، والتحضيرات تتفلتر بخدام الولاد أو البنات، والترتيب بالطايو ثم الحضور.'),
+  ],
   70: [
     WhatsNewItem(Icons.notifications_active_outlined, 'متابعة الفصل',
         'كارت «متابعة الفصل» في صفحة الفصل بقى مترتّب: العنوان والأيقونات والأرقام على خط واحد.'),
