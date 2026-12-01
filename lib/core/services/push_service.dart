@@ -16,6 +16,9 @@ export 'push_tap.dart';
 /// for a browser that has none.
 enum PushPermission { unknown, notAsked, granted, denied }
 
+/// After a token save: keep it, replace a dead one, or ask for a tap.
+enum TokenStep { keep, renew, giveUp }
+
 /// Push notifications: registers this device so the edge functions can reach
 /// it (a join request for admins, a decision or any bell entry for servants).
 ///
@@ -31,9 +34,9 @@ enum PushPermission { unknown, notAsked, granted, denied }
 ///   along so the server deletes that row, otherwise the phone would be
 ///   addressed twice and show every push twice.
 ///
-/// The two `getToken` / `onTokenRefresh` uses below are the only ones left;
-/// when firebase_messaging removes them, delete [_legacyToken] and
-/// [_registerWithToken] (the fallback) and the `replaces` argument.
+/// The website does not take part: FCM rejects a website's installation ID,
+/// so it always registers its token ([usesInstallationId]). Keep
+/// [_registerWithToken] while the website needs it.
 class PushService {
   PushService._();
   static final instance = PushService._();
@@ -57,6 +60,9 @@ class PushService {
   bool _listening = false;
   bool _tokenListening = false;
   bool _legacyHandled = false;
+
+  /// A dead token was already replaced this run; never loops.
+  bool _renewed = false;
   String? _fid;
   Completer<String>? _waiting;
 
@@ -86,6 +92,13 @@ class PushService {
   @visibleForTesting
   static bool isInstallationId(String id) =>
       RegExp(r'^[A-Za-z0-9_-]{22}$').hasMatch(id);
+
+  /// Whether this device registers by installation ID. Only the phone app
+  /// does: FCM answers a website's installation ID with 404 "not registered"
+  /// (every web push failed, iPhones included, and the server then deleted
+  /// the row), so the website keeps the registration token.
+  @visibleForTesting
+  static bool usesInstallationId({required bool web}) => !web;
 
   /// Hears taps on the website's notifications. Called once at startup, while
   /// the address the app was opened at is still untouched.
@@ -148,6 +161,11 @@ class PushService {
         _listening = true;
         messaging.onRegistered.listen(_onRegistered);
         FirebaseMessaging.onMessage.listen((_) => received.value++);
+      }
+
+      if (!usesInstallationId(web: kIsWeb)) {
+        await _registerWithToken(messaging, fromTap: fromTap);
+        return;
       }
 
       final waiting = _waiting = Completer<String>();
@@ -215,16 +233,55 @@ class PushService {
     }
   }
 
-  /// The fallback: the old way, used only when no installation ID arrives.
-  Future<void> _registerWithToken(FirebaseMessaging messaging) async {
+  /// What to do after the server answered a token save. A token FCM said is
+  /// gone comes back 'dead' (Safari cancelled the subscription, but Firebase
+  /// still hands out its cached token): get a new one, once; still dead after
+  /// that, give up and ask for a tap.
+  @visibleForTesting
+  static TokenStep afterSave({required bool dead, required bool renewed}) =>
+      !dead
+          ? TokenStep.keep
+          : renewed
+              ? TokenStep.giveUp
+              : TokenStep.renew;
+
+  Future<String?> _getToken(FirebaseMessaging messaging) => messaging
+      // ignore: deprecated_member_use
+      .getToken(vapidKey: kIsWeb ? DefaultFirebaseOptions.webVapidKey : null)
+      .timeout(_fidWait);
+
+  /// The website's way (and the phone's fallback when no installation ID
+  /// arrives): the registration token. A dead one is replaced here.
+  Future<void> _registerWithToken(
+    FirebaseMessaging messaging, {
+    bool fromTap = false,
+  }) async {
     try {
-      final token = await messaging
+      // A tap may try again what failed silently before.
+      if (fromTap) _renewed = false;
+      var token = await _getToken(messaging);
+      if (token == null) return;
+      var step = afterSave(dead: await _save(token), renewed: _renewed);
+      if (step == TokenStep.renew) {
+        _renewed = true;
+        try {
+          // Drops the cancelled subscription and the cached token, so the next
+          // getToken subscribes afresh.
           // ignore: deprecated_member_use
-          .getToken(
-            vapidKey: kIsWeb ? DefaultFirebaseOptions.webVapidKey : null,
-          )
-          .timeout(_fidWait);
-      if (token != null) await _save(token);
+          await messaging.deleteToken().timeout(_forgetWait);
+          token = await _getToken(messaging);
+          step = token == null
+              ? TokenStep.giveUp
+              : afterSave(dead: await _save(token), renewed: true);
+        } catch (e, stack) {
+          debugPrint('push: renewing a dead token failed: $e');
+          _report('renew', e, stack);
+          step = TokenStep.giveUp;
+        }
+      }
+      // The browser would not renew by itself (Safari may want a tap): bring
+      // back «فعّل الإشعارات», whose tap runs this again.
+      if (step == TokenStep.giveUp) permission.value = PushPermission.notAsked;
       if (!_tokenListening) {
         _tokenListening = true;
         // ignore: deprecated_member_use
@@ -266,19 +323,23 @@ class PushService {
     }
   }
 
-  Future<void> _save(String token, {String? replaces}) async {
-    if (Db.client.auth.currentUser == null) return;
+  /// Saves the device for the signed-in user. True when the server refused it
+  /// as dead (supabase/migrations/20261203001); a failed save is not "dead".
+  Future<bool> _save(String token, {String? replaces}) async {
+    if (Db.client.auth.currentUser == null) return false;
     // Remembered even if the save fails: the row may be there from before.
     _saved = token;
     try {
-      await Db.client.rpc('register_device_token', params: {
+      final said = await Db.client.rpc('register_device_token', params: {
         'p_token': token,
         'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
         if (replaces != null) 'p_replaces': replaces,
       });
+      return said == 'dead';
     } catch (e, stack) {
       debugPrint('push: saving the device failed: $e');
       _report('save', e, stack);
+      return false;
     }
   }
 }

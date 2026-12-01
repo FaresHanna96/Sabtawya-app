@@ -93,6 +93,14 @@ async function logFailure(res: Response): Promise<void> {
   console.error(`push: FCM ${res.status} ${reason.slice(0, 500)}`);
 }
 
+// Drops a token FCM no longer knows and remembers it as dead, so a website
+// that offers the same cached token again is told to get a new one
+// (register_device_token, supabase/migrations/20261203001).
+async function forgetDead(token: string): Promise<void> {
+  await supabase.from('device_tokens').delete().eq('token', token);
+  await supabase.from('dead_device_tokens').upsert({ token });
+}
+
 async function sendPush(
   tokens: { token: string }[],
   title: string,
@@ -119,9 +127,7 @@ async function sendPush(
         continue;
       }
       await logFailure(res);
-      if (res.status === 404) {
-        await supabase.from('device_tokens').delete().eq('token', token);
-      }
+      if (res.status === 404) await forgetDead(token);
       continue;
     }
     res = await sendOne(url, bearer, { token }, title, body, data);
@@ -132,7 +138,7 @@ async function sendPush(
     await logFailure(res);
     if (res.status === 404 || res.status === 400) {
       // The device is gone; forget its token.
-      await supabase.from('device_tokens').delete().eq('token', token);
+      await forgetDead(token);
     }
   }
   return sent;
