@@ -115,6 +115,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   final _search = TextEditingController();
   String _query = '';
 
+  /// «الكل / حضر / ما حضرش»; kept across classes and Saturdays.
+  _Presence _presence = _Presence.all;
+
   /// One line per child instead of a card (remembered on this phone).
   bool _compact = false;
 
@@ -848,8 +851,28 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   bool _visible(int i) {
     final e = _entries[i];
+    if (!_matchesPresence(i)) return false;
     return _query.trim().isEmpty || e.child.matches(_query);
   }
+
+  /// The marks on screen or the saved ones: a line just ticked (or unticked)
+  /// stays where it is until the save, so the other activities can still be
+  /// marked on it.
+  bool _matchesPresence(int i) {
+    final now = _entries[i].isPresent;
+    final saved = _original[i].isPresent;
+    return switch (_presence) {
+      _Presence.all => true,
+      _Presence.attended => now || saved,
+      _Presence.absent => !now || !saved,
+    };
+  }
+
+  void _clearFinder() => setState(() {
+        _search.clear();
+        _query = '';
+        _presence = _Presence.all;
+      });
 
   void _toggleCompact() {
     setState(() => _compact = !_compact);
@@ -1300,7 +1323,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     // Built lazily: with "كل الفصول" the roster is ~200 cards, and building
     // them all up front made the screen slow to open. Rows are: the header,
     // the locked banner, then per class an optional header and its cards.
-    // The search and "لم يُسجَّل حضورهم" only narrow what is listed; saving still
+    // The search and «حضر / ما حضرش» only narrow what is listed; saving still
     // covers every child.
     final shown = [
       for (var i = 0; i < _entries.length; i++)
@@ -1356,12 +1379,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             padding: const EdgeInsets.only(top: 24),
             child: EmptyState(
               icon: Icons.search_off_rounded,
-              title: AppStrings.noSearchMatch,
+              title: _query.trim().isNotEmpty
+                  ? AppStrings.noSearchMatch
+                  : _presence == _Presence.attended
+                      ? AppStrings.nobodyAttended
+                      : AppStrings.everyoneAttended,
               action: OutlinedButton.icon(
-                onPressed: () => setState(() {
-                  _search.clear();
-                  _query = '';
-                }),
+                onPressed: _clearFinder,
                 icon: const Icon(Icons.filter_alt_off_outlined),
                 label: const Text(AppStrings.clearFilters),
               ),
@@ -1561,6 +1585,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
+  /// «الكل / حضر / ما حضرش», under the search.
+  Widget _presenceChips() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final p in _Presence.values)
+          ChoiceChip(
+            label: Text(p.label),
+            selected: _presence == p,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => setState(() => _presence = p),
+          ),
+      ],
+    );
+  }
+
   /// "5 بنات — حضر 8 من 12" above each class when all classes are shown.
   Widget _classHeader(AttendanceSheet sheet) {
     final name = _classes
@@ -1638,6 +1679,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             if (sheet != null && _entries.isNotEmpty) ...[
               const SizedBox(height: 8),
               _finder(),
+              const SizedBox(height: 4),
+              _presenceChips(),
             ],
             if (_sheetsForNewChild.isNotEmpty)
               Align(
@@ -2150,6 +2193,17 @@ class AttendanceProgressLine extends StatelessWidget {
 
 /// What the attendance header's ⋮ menu can do.
 enum _HeaderAction { clearAll, noLesson }
+
+/// Which children the sheet lists, by whether any activity is ticked.
+enum _Presence {
+  all(AppStrings.all),
+  attended(AppStrings.attendedChip),
+  absent(AppStrings.notAttendedChip);
+
+  const _Presence(this.label);
+
+  final String label;
+}
 
 enum AttendanceActivity {
   sundaySchool(AppStrings.sundaySchoolShort, AppIcons.sundaySchool),

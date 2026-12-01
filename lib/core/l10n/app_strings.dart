@@ -704,6 +704,10 @@ class AppStrings {
 
   // The attendance roster: finding a child, compact rows, unsaved marks.
   static const attendanceSearchHint = 'ابحث باسم المخدوم';
+  static const attendedChip = 'حضر';
+  static const notAttendedChip = 'ما حضرش';
+  static const nobodyAttended = 'لسه مفيش حد حضر';
+  static const everyoneAttended = 'كله حضر، مفيش حد غايب';
   static const compactView = 'عرض مختصر';
   static const fullView = 'عرض كامل';
   static const markAllWhich = 'الكل حضروا في:';
@@ -976,7 +980,7 @@ class AppStrings {
   static const activityDayTag = 'نشاط';
   static String activityServantsBanner(String title) =>
       '$title — حضور الخدام بيتسجّل وبيتحسب زي أي سبت، لكن مفيش تحضير.';
-  static const changeSaturday = 'تغيير حالة السبت';
+  static const changeSaturday = 'تعديل الإجازة أو النشاط';
   static const noLessonThisSaturday = 'لا درس هذا السبت';
   static const breakHasRecords =
       'اتسجّل حضور اليوم ده قبل كده: مش هيتحسب في أبطال الالتزام ولا الغياب.';
