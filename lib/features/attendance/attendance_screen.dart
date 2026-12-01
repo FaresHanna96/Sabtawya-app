@@ -2567,8 +2567,8 @@ class _BookChip extends StatelessWidget {
   }
 }
 
-/// One activity on a card: a slim button with its icon and name, a tick in
-/// place of the icon once given.
+/// One activity on a card: a slim button with its icon and name. Once given
+/// it turns green; the icon stays.
 class _MarkToggle extends StatelessWidget {
   const _MarkToggle({
     required this.activity,
@@ -2649,7 +2649,7 @@ class _MarkToggle extends StatelessWidget {
                       PopOnIncrease(
                         value: selected ? 1 : 0,
                         child: Icon(
-                          selected ? Icons.check_rounded : activity.icon,
+                          activity.icon,
                           size: 15,
                           color: text,
                         ),

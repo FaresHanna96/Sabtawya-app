@@ -74,3 +74,8 @@ Saturday still to come); tighter rows; a thinner filter. Each child card is one
 row of slim outlined buttons with icon and name; ✓ and green once given. The
 large circles and the «+» are gone. The pinned bar is the date and count over
 the thin bar, its search behind an icon.
+
+## Revision: icons stay
+The tick circle tried after option "A" was dropped: each button keeps its own
+icon and only turns green once given. «حضور الخدام» slots get the same raised
+look, navy while waiting, and no longer swap their icon for a tick.

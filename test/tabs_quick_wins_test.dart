@@ -98,6 +98,9 @@ void main() {
     test('marked by hand without a prep is green; nothing is muted', () {
       expect(prepChipLook(null, manualPresent: true).color, AppColors.success);
       expect(prepChipLook(null, manualPresent: false).color, AppColors.muted);
+      // Ticked by hand or not, the slot keeps one icon.
+      expect(prepChipLook(null, manualPresent: true).icon,
+          prepChipLook(null, manualPresent: false).icon);
     });
   });
 

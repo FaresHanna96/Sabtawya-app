@@ -228,8 +228,11 @@ void main() {
       expect(pills(tester), hasLength(4));
       expect(
           pills(tester).every((d) => d.boxShadow?.isNotEmpty ?? false), isTrue);
-      // The tick only on the one given.
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      // Given or not, each keeps its own icon.
+      for (final a in AttendanceActivity.values) {
+        expect(find.byIcon(a.icon), findsOneWidget);
+      }
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
       for (var i = 0; i < 4; i++) {
         final size = tester.getSize(find.byType(AnimatedContainer).at(i));
         expect(size.height, inInclusiveRange(44, 48));

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/motion.dart';
 import '../../data/models/servant_activity.dart';
 
 /// The four activities a servant is marked for on a Saturday (the prep is
@@ -105,8 +106,8 @@ class ServantDayProgressLine extends StatelessWidget {
   }
 }
 
-/// One slot of a servant's row: a round icon over a short label. Present is
-/// green with a tick; [busy] shows while its save is on its way.
+/// One slot of a servant's row: a round button over a short label. Present is
+/// green, with the same icon; [busy] shows while its save is on its way.
 class ServantSlot extends StatelessWidget {
   const ServantSlot({
     super.key,
@@ -143,7 +144,8 @@ class ServantSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lit = on || attention;
-    final tint = lit ? color : AppColors.muted;
+    // Navy while it waits to be pressed: grey reads as switched off.
+    final tint = lit ? color : AppColors.navy;
     if (!enabled) {
       return Semantics(
         label: semantics ?? label,
@@ -192,53 +194,63 @@ class ServantSlot extends StatelessWidget {
       toggled: on,
       label: semantics ?? label,
       excludeSemantics: true,
-      child: InkWell(
+      // Presses in under the finger, like a real button.
+      child: Bounce(
         onTap: busy ? null : onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutBack,
-                width: 38,
-                height: 38,
-                transform:
-                    Matrix4.diagonal3Values(on ? 1.06 : 1, on ? 1.06 : 1, 1),
-                transformAlignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: lit
-                      ? statusTint(color, 0.16)
-                      : AppColors.muted.withValues(alpha: 0.08),
-                  border: Border.all(
-                    color: tint.withValues(alpha: lit ? 0.6 : 0.25),
-                    width: 1.4,
+        child: InkWell(
+          onTap: busy ? null : onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  width: 38,
+                  height: 38,
+                  transform:
+                      Matrix4.diagonal3Values(on ? 1.06 : 1, on ? 1.06 : 1, 1),
+                  transformAlignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: lit ? statusTint(color, 0.16) : AppColors.card,
+                    border: Border.all(
+                      color: tint.withValues(alpha: lit ? 0.6 : 0.25),
+                      width: 1.4,
+                    ),
+                    // Lifted off the card: something to press.
+                    boxShadow: [
+                      BoxShadow(
+                        color: tint.withValues(alpha: 0.16),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: busy
+                      ? const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(icon, size: 18, color: tint),
+                ),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
+                      color: AppColors.readable(tint),
+                    ),
                   ),
                 ),
-                child: busy
-                    ? const Padding(
-                        padding: EdgeInsets.all(10),
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(icon, size: 18, color: tint),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: lit ? FontWeight.w800 : FontWeight.w600,
-                    color: AppColors.readable(tint),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -330,7 +342,6 @@ class ServantDayRow extends StatelessWidget {
   }
 }
 
-
 /// A small gold «🎉 نشاط» pill next to a Saturday that was a نشاط ترفيهي.
 class ActivityDayTag extends StatelessWidget {
   const ActivityDayTag({super.key});
@@ -399,7 +410,6 @@ class ActivityDayBanner extends StatelessWidget {
     );
   }
 }
-
 
 /// «تقرير الشهر» as a clear card on the servant's page (it used to hide
 /// behind a small icon in the app bar): a tap opens the report to read or

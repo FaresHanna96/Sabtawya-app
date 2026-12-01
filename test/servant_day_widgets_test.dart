@@ -40,6 +40,26 @@ ServantSlot _slot(String label, {bool on = false, VoidCallback? onTap}) =>
     );
 
 void main() {
+  testWidgets('a slot looks pressable and keeps its icon when given',
+      (tester) async {
+    for (final on in [false, true]) {
+      await tester.pumpWidget(_app(ServantSlot(
+        label: 'خدمة',
+        icon: Icons.star,
+        color: AppColors.success,
+        on: on,
+        onTap: () {},
+      )));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.star), findsOneWidget);
+      final circle = tester
+          .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+          .decoration! as BoxDecoration;
+      expect(circle.boxShadow, isNotEmpty);
+      expect(circle.color, on ? isNot(AppColors.card) : AppColors.card);
+    }
+  });
+
   group('ServantDayProgress', () {
     test('a servant with any of the four marks counts as marked', () {
       final marks = {

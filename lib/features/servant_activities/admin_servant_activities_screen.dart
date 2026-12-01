@@ -1154,7 +1154,7 @@ class _AttendanceTabState extends State<_AttendanceTab>
                                 IconData icon, ServantAttendance? mark) =>
                             ServantSlot(
                               label: label,
-                              icon: mark != null ? Icons.check_rounded : icon,
+                              icon: icon,
                               color: AppColors.success,
                               on: mark != null,
                               busy: _marks.isBusy(servant.id, type),
@@ -1231,7 +1231,7 @@ class _AttendanceTabState extends State<_AttendanceTab>
   if (manualPresent) {
     return (
       color: AppColors.success,
-      icon: Icons.check_circle_outline,
+      icon: Icons.assignment_outlined,
       status: AppStrings.prepMarkedByHand,
     );
   }
