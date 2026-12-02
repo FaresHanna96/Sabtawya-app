@@ -206,6 +206,8 @@ class _LessonPrepScreenState extends State<LessonPrepScreen> {
           date: widget.sessionDate,
           title: AppStrings.lessonForPrep,
           showExtras: false,
+          // Already on the prep: the lesson here must not open it again.
+          openPrep: false,
         ),
         const SizedBox(height: 12),
         SectionCard(

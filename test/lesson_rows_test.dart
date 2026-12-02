@@ -94,4 +94,44 @@ void main() {
     await t.tap(find.text(AppStrings.gradeLabel(5)));
     expect(taps, 1);
   });
+
+  testWidgets('tapping the lesson title opens the prep, not only the tag',
+      (t) async {
+    var taps = 0;
+    await _pump(
+      t,
+      LessonRow(
+        grade: 5,
+        lesson: _l(5, 'أرميا', 108),
+        last: true,
+        onTap: () => taps++,
+      ),
+    );
+    await t.tap(find.text('أرميا'));
+    expect(taps, 1);
+
+    await _pump(
+      t,
+      LessonSingle(
+        grade: 5,
+        lesson: _l(5, 'السماء إيماني: المجئ الثاني', 102),
+        onTap: () => taps++,
+      ),
+    );
+    expect(find.text(AppStrings.submitLessonPrep), findsOneWidget);
+    await t.tap(find.textContaining('المجئ الثاني'));
+    expect(taps, 2);
+    await t.tap(find.text(AppStrings.gradeLabel(5)));
+    expect(taps, 3);
+  });
+
+  testWidgets('a lesson of another grade has no prep hint and no tap',
+      (t) async {
+    await _pump(
+      t,
+      LessonSingle(grade: 5, lesson: _l(5, 'السماء إيماني', 102)),
+    );
+    expect(find.text(AppStrings.submitLessonPrep), findsNothing);
+    expect(find.byType(InkWell), findsOneWidget); // only وسائل الإيضاح
+  });
 }
