@@ -38,10 +38,14 @@ class NeedsAttentionStrip extends StatelessWidget {
     super.key,
     required this.counts,
     required this.onOpen,
+    this.compact = false,
   });
 
   final Map<MoreCount, int> counts;
   final void Function(String entryId) onOpen;
+
+  /// Smaller chips (admin view).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +71,8 @@ class NeedsAttentionStrip extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: compact ? 6 : 8,
+            runSpacing: compact ? 6 : 8,
             children: [
               for (final i in shown)
                 Material(
@@ -78,20 +82,23 @@ class NeedsAttentionStrip extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                     onTap: () => onOpen(i.entryId),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
+                      constraints:
+                          BoxConstraints(minHeight: compact ? 30 : 44),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 9 : 12),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(i.icon,
-                                size: 16, color: AppColors.readable(i.color)),
-                            const SizedBox(width: 6),
+                                size: compact ? 13 : 16,
+                                color: AppColors.readable(i.color)),
+                            SizedBox(width: compact ? 4 : 6),
                             Flexible(
                                 child: Text(
                               '${i.label} · ${counts[i.count]}',
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: compact ? 11 : 12.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.readable(i.color),
                               ),
@@ -113,12 +120,20 @@ class NeedsAttentionStrip extends StatelessWidget {
 /// Loads the same numbers as the badges on المزيد and shows the strip; loads
 /// again when [reloadToken] changes. Quiet while loading or when it fails.
 class NeedsAttentionSection extends StatefulWidget {
-  const NeedsAttentionSection({super.key, this.reloadToken = 0, this.load});
+  const NeedsAttentionSection({
+    super.key,
+    this.reloadToken = 0,
+    this.load,
+    this.compact = false,
+  });
 
   final int reloadToken;
 
   /// Tests give their own numbers.
   final Future<Map<MoreCount, int>> Function()? load;
+
+  /// Smaller chips (admin view).
+  final bool compact;
 
   @override
   State<NeedsAttentionSection> createState() => _NeedsAttentionSectionState();
@@ -162,6 +177,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
       builder: (context, snapshot) => NeedsAttentionStrip(
         counts: snapshot.data ?? const {},
         onOpen: _open,
+        compact: widget.compact,
       ),
     );
   }

@@ -153,7 +153,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 14),
               FadeSlideIn(
                 index: 1,
-                child: NeedsAttentionSection(reloadToken: _loads),
+                child: NeedsAttentionSection(reloadToken: _loads, compact: true),
               ),
               FadeSlideIn(
                 index: 2,
