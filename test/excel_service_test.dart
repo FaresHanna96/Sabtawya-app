@@ -1,5 +1,6 @@
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/models/child.dart';
 import 'package:sabtawya/data/services/excel_service.dart';
 
@@ -20,13 +21,22 @@ void main() {
           ExcelService.parseChildren(ExcelService.childrenTemplate());
 
       expect(result.isFailure, isFalse);
-      final row = result.rows.single;
+      expect(result.rows, hasLength(2));
+      final row = result.rows.first;
       expect(row.name, 'مينا جورج');
       expect(row.gender, Gender.boy);
       expect(row.birthDate, DateTime(2015, 3, 14));
       expect(row.confessionFather, 'أبونا يوسف');
-      expect(row.code, 'C-001');
       expect(row.hasErrors, isFalse);
+      expect(result.rows.last.gender, Gender.girl);
+      expect(result.rows.last.hasErrors, isFalse);
+    });
+
+    test('the template has no child-code column', () {
+      expect(ExcelService.templateColumns, isNot(contains(AppStrings.childCode)));
+      final rows = ExcelService.parseChildren(ExcelService.childrenTemplate())
+          .rows;
+      expect(rows.every((r) => r.code == null), isTrue);
     });
 
     test('matches headers that differ by hamza, ة, or ى', () {
