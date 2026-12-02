@@ -286,7 +286,7 @@ class LessonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final row = Container(
       constraints: const BoxConstraints(minHeight: 40),
       decoration: BoxDecoration(
         border: last
@@ -301,7 +301,6 @@ class LessonRow extends StatelessWidget {
         children: [
           _GradeTag(
             label: AppStrings.gradeLabel(grade),
-            onTap: onTap,
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             radius: 7,
             fontSize: 11.5,
@@ -356,15 +355,25 @@ class LessonRow extends StatelessWidget {
         ],
       ),
     );
+    final tap = onTap;
+    if (tap == null) return row;
+    // The whole row (not only the small tag) opens the prep.
+    return Semantics(
+      button: true,
+      label: AppStrings.submitLessonPrep,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(onTap: tap, child: row),
+      ),
+    );
   }
 }
 
-/// The «صف N» tag of a lesson. With [onTap] it is a button that opens the
-/// lesson prep; without, it is only a label.
+/// The «صف N» tag of a lesson. The row or card around it is what opens the
+/// lesson prep, so the tag itself is only a label.
 class _GradeTag extends StatelessWidget {
   const _GradeTag({
     required this.label,
-    required this.onTap,
     required this.padding,
     required this.radius,
     required this.fontSize,
@@ -372,7 +381,6 @@ class _GradeTag extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final double radius;
   final double fontSize;
@@ -382,7 +390,7 @@ class _GradeTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tag = Container(
+    return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: AppColors.olive.withValues(alpha: tint),
@@ -394,18 +402,6 @@ class _GradeTag extends StatelessWidget {
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           color: AppColors.oliveText,
-        ),
-      ),
-    );
-    if (onTap == null) return tag;
-    return Tooltip(
-      message: AppStrings.submitLessonPrep,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(radius),
-          onTap: onTap,
-          child: tag,
         ),
       ),
     );
@@ -432,13 +428,10 @@ class LessonSingle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final tap = onTap;
+    final card = Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: BoxDecoration(
-        color: AppColors.olive.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -446,8 +439,7 @@ class LessonSingle extends StatelessWidget {
             children: [
               _GradeTag(
                 label: AppStrings.gradeLabel(grade),
-                onTap: onTap,
-                padding:
+                    padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 radius: 8,
                 fontSize: 12,
@@ -459,6 +451,24 @@ class LessonSingle extends StatelessWidget {
                   '${AppStrings.page} ${lesson.page}',
                   style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
+              ],
+              if (tap != null) ...[
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    AppStrings.submitLessonPrep,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.oliveText,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_left_rounded,
+                    size: 20, color: AppColors.oliveText),
               ],
             ],
           ),
@@ -504,6 +514,24 @@ class LessonSingle extends StatelessWidget {
           ),
         ],
       ),
+    );
+    // The whole card (not only the small tag) opens the prep.
+    final body = tap == null
+        ? card
+        : Semantics(
+            button: true,
+            label: AppStrings.submitLessonPrep,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: tap,
+              child: card,
+            ),
+          );
+    return Material(
+      color: AppColors.olive.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: body,
     );
   }
 }
