@@ -1038,6 +1038,7 @@ class AppStrings {
   static const recordedCount = 'تم تسجيلهم';
   static const presentOf = 'حضر';
   static const showAll = 'عرض الكل';
+  static String showMoreCount(int n) => 'عرض المزيد ($n)';
   static const pastSaturdays = 'السبوت السابقة';
   static const upcomingSaturdays = 'باقي السنة';
   static const prepMissing = 'التحضير ما اترفعش';
