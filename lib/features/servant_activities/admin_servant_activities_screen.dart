@@ -46,35 +46,53 @@ class AdminServantActivitiesScreen extends StatelessWidget {
   /// Asks yearly or this month, then shares the matching Excel report (the
   /// same files as the export screen).
   Future<void> _export(BuildContext context) async {
+    final classes = context.read<SessionController>().visibleClasses;
+    // The classes ticked in the sheet; none means every servant.
+    var classIds = <String>{};
     final monthly = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                AppStrings.exportEvent,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (classes.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: ClassFilterChips(
+                    classes: [
+                      for (final c in classes)
+                        ClassFilterOption(id: c.classId, name: c.className),
+                    ],
+                    selectedIds: classIds,
+                    onChanged: (ids) => setSheet(() => classIds = ids),
+                  ),
+                ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  AppStrings.exportEvent,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.calendar_today_outlined),
-              title: const Text(AppStrings.exportServantYearly),
-              onTap: () => Navigator.of(sheet).pop(false),
-            ),
-            ListTile(
-              leading: const Icon(Icons.date_range_outlined),
-              title: Text(
-                '${AppStrings.exportServantMonthly} '
-                '(${AppDateUtils.formatMonth(DateTime.now())})',
+              ListTile(
+                leading: const Icon(Icons.calendar_today_outlined),
+                title: const Text(AppStrings.exportServantYearly),
+                onTap: () => Navigator.of(sheet).pop(false),
               ),
-              onTap: () => Navigator.of(sheet).pop(true),
-            ),
-            const SizedBox(height: 8),
-          ],
+              ListTile(
+                leading: const Icon(Icons.date_range_outlined),
+                title: Text(
+                  '${AppStrings.exportServantMonthly} '
+                  '(${AppDateUtils.formatMonth(DateTime.now())})',
+                ),
+                onTap: () => Navigator.of(sheet).pop(true),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -88,27 +106,44 @@ class AdminServantActivitiesScreen extends StatelessWidget {
         : AppStrings.exportServantYearly;
     List<int>? bytes;
     final ok = await Ui.runGuarded(context, () async {
+      final inScope =
+          classIds.isEmpty ? null : await repo.servantIdsInClasses(classIds);
+      final scope = classIds.isEmpty
+          ? null
+          : '${AppStrings.classLabel}: ${ClassFilterChips.labelFor([
+                  for (final c in classes)
+                    ClassFilterOption(id: c.classId, name: c.className),
+                ], classIds)}';
       if (monthly) {
         final now = DateTime.now();
-        final data =
-            await repo.servantMonthlyReport(year: now.year, month: now.month);
+        final data = [
+          for (final r in await repo.servantMonthlyReport(
+              year: now.year, month: now.month))
+            if (inScope == null || inScope.contains(r.servantId)) r,
+        ];
         if (data.isNotEmpty) {
           bytes = ExcelService.servantMonthlyWorkbook(
             data: data,
-            monthLabel: AppDateUtils.formatMonth(now),
+            monthLabel: scope == null
+                ? AppDateUtils.formatMonth(now)
+                : '${AppDateUtils.formatMonth(now)}   •   $scope',
           );
         }
       } else {
-        final summaries = await repo.activitySummaries(
-          from: year?.startDate,
-          to: year?.endDate,
-        );
+        final summaries = [
+          for (final s in await repo.activitySummaries(
+            from: year?.startDate,
+            to: year?.endDate,
+          ))
+            if (inScope == null || inScope.contains(s.servantId)) s,
+        ];
         final total =
             yearId == null ? 0 : await repo.sessionCountForYear(yearId);
         if (summaries.isNotEmpty) {
           bytes = ExcelService.servantYearlyWorkbook(
             summaries: summaries,
             totalSessions: total,
+            scope: scope,
           );
         }
       }

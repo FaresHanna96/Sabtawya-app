@@ -677,6 +677,20 @@ class ServantActivityRepository {
     }
   }
 
+  /// The servants assigned to any of [classIds] (a خادم عام has no class, so is
+  /// never in the result).
+  Future<Set<String>> servantIdsInClasses(Set<String> classIds) async {
+    if (classIds.isEmpty) return const <String>{};
+    try {
+      final data = await Db.from(Db.tClassServants)
+          .select('servant_id')
+          .inFilter('class_id', classIds.toList());
+      return {for (final r in rows(data)) '${r['servant_id']}'};
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   /// The number of different `session_date` values in [rows].
   static int distinctDates(Iterable<Map<String, dynamic>> rows) =>
       {for (final r in rows) r['session_date']?.toString()}
