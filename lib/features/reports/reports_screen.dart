@@ -85,7 +85,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // The three reads are independent, so run them side by side.
     final classIds = oneClass != null
         ? [oneClass]
-        : [for (final c in context.read<SessionController>().visibleClasses) c.classId];
+        : [
+            for (final c in context.read<SessionController>().visibleClasses)
+              c.classId
+          ];
     final (children, classes, monthly, activity, bonus) = await (
       _reports.childYearReports(yearId: yearId, classId: oneClass),
       _reports.classScores(yearId),
@@ -187,6 +190,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         : ' - ${_filterFrom == null ? '' : iso(_filterFrom!)} '
             'إلى ${_filterTo == null ? '' : iso(_filterTo!)}';
 
+    // The line under the report's title inside the file.
+    final line = '${AppStrings.classLabel}: $scope'
+        '${period.isEmpty ? '' : '   •   ${period.substring(3)}'}';
+
     final List<int>? bytes;
     final String name;
     switch (tab) {
@@ -206,6 +213,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     )
                     .toList(),
+                scope: line,
               );
         name = '${AppStrings.overallReport} - $scope$period';
       case 1:
@@ -225,19 +233,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     )
                     .toList(),
+                scope: line,
               );
         name = '${AppStrings.classReport} - $scope$period';
       case 3:
         bytes = data.activity.isEmpty
             ? null
-            : ExcelService.activityWorkbook(data.activity);
+            : ExcelService.activityWorkbook(data.activity, scope: line);
         name = '${AppStrings.activityReport} - $scope';
       default:
         final month = _monthShown(_monthsOf(data.monthly));
         final rows = month == null
             ? <ChildMonthlyReport>[]
             : _monthRows(data.monthly, month);
-        bytes = rows.isEmpty ? null : ExcelService.monthlyWorkbook(rows);
+        bytes = rows.isEmpty
+            ? null
+            : ExcelService.monthlyWorkbook(
+                rows,
+                scope:
+                    '$line${month == null ? '' : '   •   ${AppDateUtils.formatMonth(month)}'}',
+              );
         name = '${AppStrings.monthlyReport} - $scope'
             '${month == null ? '' : ' - ${AppDateUtils.formatMonth(month)}'}';
     }
@@ -486,8 +501,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           )
           .toList()
-        ..sort((a, b) => compareStanding(
-            a.points, a.percentage, b.points, b.percentage));
+        ..sort((a, b) =>
+            compareStanding(a.points, a.percentage, b.points, b.percentage));
     } else {
       scores = _aggregateChildren(data);
     }
@@ -1085,8 +1100,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
     return byChild.entries.map((e) {
       final first = e.value.first;
-      final latest = e.value.reduce(
-          (a, b) => a.sessionDate.isAfter(b.sessionDate) ? a : b);
+      final latest = e.value
+          .reduce((a, b) => a.sessionDate.isAfter(b.sessionDate) ? a : b);
       final held = {
         ...?classDays[latest.classId],
         for (final r in e.value) r.sessionDate,
@@ -1369,9 +1384,7 @@ class _Podium extends StatelessWidget {
         child: Column(
           children: [
             Icon(
-              rank == 1
-                  ? Icons.emoji_events_rounded
-                  : Icons.workspace_premium,
+              rank == 1 ? Icons.emoji_events_rounded : Icons.workspace_premium,
               color: color,
               size: rank == 1 ? 34 : 28,
             ),

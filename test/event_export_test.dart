@@ -35,8 +35,10 @@ void main() {
         tabs: tabs ?? [tab],
       ));
 
+  // The title and summary lines come first: start at the table's heading.
   List<List<String>> rows(String sheet) => [
-        for (final r in build(sheet).tables[sheet]!.rows)
+        for (final r in build(sheet).tables[sheet]!.rows.skipWhile(
+            (r) => r[0]?.value?.toString() != AppStrings.serialNo))
           [for (final c in r) '${c?.value ?? ''}'],
       ];
 
@@ -136,7 +138,9 @@ void main() {
         classNameOf: (_) => 'أ',
         tabs: const [AppStrings.bookedTab],
       ));
-      final row = book.tables[AppStrings.bookedTab]!.rows[1];
+      final row = book.tables[AppStrings.bookedTab]!.rows
+          .skipWhile((r) => r[0]?.value?.toString() != AppStrings.serialNo)
+          .toList()[1];
       expect('${row[9]?.value}', AppStrings.bookedNoPay);
     });
   });

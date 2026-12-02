@@ -150,7 +150,11 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
     try {
       await FileService.saveAndShare(
         fileName: FileService.xlsxName(name),
-        bytes: ExcelService.birthdaysWorkbook(rows, servants: _servants),
+        bytes: ExcelService.birthdaysWorkbook(
+          rows,
+          servants: _servants,
+          scope: months,
+        ),
         shareText: name,
       );
       if (mounted) Ui.success(context, AppStrings.exportDone);
@@ -423,7 +427,6 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
     final now = DateTime.now();
     return birth.month == now.month && birth.day == now.day;
   }
-
 }
 
 // --------------------------------------------------------------- month selector
@@ -881,7 +884,10 @@ class _DayBadge extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   AppDateUtils.monthName(month!),
-                  style: TextStyle(fontSize: 12, height: 1.1, color: AppColors.readable(color)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      height: 1.1,
+                      color: AppColors.readable(color)),
                 ),
               ),
             ),

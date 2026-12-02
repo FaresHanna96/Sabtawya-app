@@ -1687,4 +1687,43 @@ class AppStrings {
               ? '$n ملفات'
               : '$n ملف';
   static const prepUnshared = 'اتشال من المشاركة';
+
+  // ---- Excel reports: plain-language headings and the «اقرأني» sheet
+  static const xlsExportedOn = 'تاريخ التصدير';
+  static const xlsLevel = 'المستوى';
+  static const xlsLevelExcellent = 'ممتاز';
+  static const xlsLevelGood = 'جيد';
+  static const xlsLevelFollowUp = 'محتاج متابعة';
+  static const xlsAttended = 'حضر كام سبت';
+  static const xlsHeld = 'من أصل (عدد السبوت)';
+  static const xlsMissed = 'غاب كام سبت';
+  static const xlsAttendancePct = 'نسبة الحضور %';
+  static const xlsPoints = 'الطايوهات';
+  static const xlsHowToRead = 'اقرأني';
+  static const xlsServantName = 'اسم الخادم';
+  static const xlsServantTotal = 'مجموع الأنشطة';
+  static const xlsCame = 'حضر';
+  static const xlsAbsent = 'غاب';
+  static String xlsCount(int n) => 'العدد: $n';
+  static String xlsAverage(num pct) => 'متوسط الحضور: ${pct.round()}%';
+  static String xlsBest(String name, num pct) =>
+      'الأفضل حضورًا: $name (${pct.round()}%)';
+  static String xlsNeedFollowUp(List<String> names) => names.isEmpty
+      ? 'محتاجين متابعة (أقل من 50%): مفيش 👌'
+      : 'محتاجين متابعة (أقل من 50%): '
+          '${names.length > 8 ? '${names.take(8).join('، ')} و${names.length - 8} آخرين' : names.join('، ')}';
+  static const xlsLegendLevels =
+      'المستوى: ممتاز = 75% أو أكتر • جيد = من 50% لـ 74% • محتاج متابعة = أقل من 50%';
+  static const xlsLegendColors =
+      'الألوان: أخضر = ممتاز • أصفر = جيد • أحمر = محتاج متابعة • الذهبي والفضي والبرونزي = أول ٣ في الترتيب';
+  static const xlsLegendPct =
+      'نسبة الحضور = عدد السبوت اللي حضرها ÷ عدد السبوت اللي اتعملت لحد دلوقتي';
+  static const xlsLegendPoints =
+      'الطايوهات = نقاط الحضور (مدارس الأحد وعشية وقداس واعتراف) + نقاط الأوسمة';
+  static const xlsLegendRank =
+      'الترتيب = الأكتر طايوهات أولًا، ولو اتساووا يبقى الأعلى حضورًا. الترتيب بيبدأ من 1 في كل فصل';
+  static const xlsLegendFilter =
+      'تقدر تفلتر أو ترتب أي عمود بالسهم اللي جنب العنوان';
+  static const xlsLegendServant =
+      'أرقام الأنشطة = عدد المرات اللي الخادم عملها. النسبة = عدد المرات ÷ عدد السبوت في السنة';
 }

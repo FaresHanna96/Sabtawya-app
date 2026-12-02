@@ -368,7 +368,7 @@ void main() {
         ],
         totalSessions: 4,
       ));
-      expect(all, containsAll(['الافتقاد', '% الافتقاد', '3', '75%']));
+      expect(all, containsAll(['الافتقاد', 'نسبة الافتقاد %', '3', '75']));
       expect(all.where((t) => t.contains('قداس')), isEmpty);
     });
 

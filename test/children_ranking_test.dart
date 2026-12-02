@@ -1,5 +1,6 @@
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/utils/ranking.dart';
 import 'package:sabtawya/data/models/badges.dart';
 import 'package:sabtawya/data/models/child.dart';
@@ -31,7 +32,13 @@ ChildYearReport _report(String id, int points, int attended) => ChildYearReport(
 
 /// The rank column of the first sheet, by the name in [nameColumn].
 Map<String, String> _ranks(List<int> bytes, int nameColumn) => {
-      for (final r in Excel.decodeBytes(bytes).tables.values.first.rows.skip(1))
+      for (final r in Excel.decodeBytes(bytes)
+          .tables
+          .values
+          .first
+          .rows
+          .skipWhile((r) => r[0]?.value?.toString() != AppStrings.rank)
+          .skip(1))
         r[nameColumn]!.value.toString(): r[0]!.value.toString(),
     };
 

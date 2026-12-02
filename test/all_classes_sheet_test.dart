@@ -63,13 +63,17 @@ void main() {
     final main = book.tables[AppStrings.attendanceTitle]!.rows;
     String cell(List<Data?> r, int i) => r[i]?.value?.toString() ?? '';
 
-    expect(cell(main[0], 0), AppStrings.classLabel);
+    // Title lines first, then the table's heading.
+    final header = main.indexWhere((r) => cell(r, 0) == AppStrings.classLabel);
+    expect(header, greaterThan(0));
+    expect(cell(main[0], 0), AppStrings.exportAttendanceSheet);
+    final body = main.skip(header + 1).toList();
     // 3 ولاد sorts before 5 بنات, as the app lists classes.
-    expect(main.skip(1).map((r) => cell(r, 0)).toList(),
-        ['3 ولاد', '5 بنات', '5 بنات']);
-    expect(cell(main[2], 1), 'مريم');
-    expect(cell(main[2], 3), '5'); // Sunday school points
-    // A sheet per class besides the main one.
-    expect(book.tables.length, 3);
+    expect(body.map((r) => cell(r, 0)).toList(), ['3 ولاد', '5 بنات', '5 بنات']);
+    expect(cell(body[1], 1), 'مريم');
+    expect(cell(body[1], 3), '✓'); // came to Sunday school
+    // A sheet per class besides the main one, and the «اقرأني» sheet.
+    expect(book.tables.length, 4);
+    expect(book.tables.containsKey(AppStrings.xlsHowToRead), isTrue);
   });
 }
