@@ -12,6 +12,7 @@ import '../../core/widgets/motion.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/reports.dart';
 import '../../data/models/school_class.dart';
+import '../../data/models/servant_activity.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/badge_repository.dart';
 import '../../data/repositories/child_repository.dart';
@@ -485,14 +486,19 @@ class _ExportScreenState extends State<ExportScreen> {
       name: '${AppStrings.exportServantMonthly} - '
           '${AppDateUtils.formatMonth(month)}',
       build: () async {
-        final data = await _servantActivity.servantMonthlyReport(
+        final inScope = await _servantsInScope();
+        final data = (await _servantActivity.servantMonthlyReport(
           year: month.year,
           month: month.month,
-        );
+        ))
+            .where((r) => inScope == null || inScope.contains(r.servantId))
+            .toList();
         if (data.isEmpty) return null;
         return ExcelService.servantMonthlyWorkbook(
           data: data,
-          monthLabel: AppDateUtils.formatMonth(month),
+          monthLabel: _classIds.isEmpty
+              ? AppDateUtils.formatMonth(month)
+              : '${AppDateUtils.formatMonth(month)}   •   $_scopeText',
         );
       },
     );
@@ -552,6 +558,12 @@ class _ExportScreenState extends State<ExportScreen> {
     );
   }
 
+  /// The servants of the ticked classes; null when no class is ticked (every
+  /// servant, including a خادم عام, who has no class).
+  Future<Set<String>?> _servantsInScope() => _classIds.isEmpty
+      ? Future<Set<String>?>.value(null)
+      : _servantActivity.servantIdsInClasses(_classIds);
+
   Future<void> _exportServantYearly() async {
     final yearId = _yearId;
     if (yearId == null) {
@@ -568,12 +580,17 @@ class _ExportScreenState extends State<ExportScreen> {
           ),
           _servantActivity.sessionCountForYear(yearId),
         ]);
-        final summaries = results[0] as List;
+        final inScope = await _servantsInScope();
+        final summaries = [
+          for (final s in results[0] as List<ServantActivitySummary>)
+            if (inScope == null || inScope.contains(s.servantId)) s,
+        ];
         final totalSessions = results[1] as int;
         if (summaries.isEmpty) return null;
         return ExcelService.servantYearlyWorkbook(
-          summaries: summaries.cast(),
+          summaries: summaries,
           totalSessions: totalSessions,
+          scope: _classIds.isEmpty ? null : _scopeText,
         );
       },
     );
@@ -663,13 +680,15 @@ class _ExportScreenState extends State<ExportScreen> {
                     _ExportTile(
                       icon: Icons.calendar_view_month_outlined,
                       title: AppStrings.exportServantMonthly,
-                      subtitle: AppStrings.pickMonth,
+                      subtitle: _classIds.isEmpty
+                          ? AppStrings.pickMonth
+                          : '${AppStrings.pickMonth} • $_scopeLabel',
                       onTap: _busy ? null : _exportServantMonthly,
                     ),
                     _ExportTile(
                       icon: Icons.emoji_events_outlined,
                       title: AppStrings.exportServantYearly,
-                      subtitle: AppStrings.all,
+                      subtitle: _scopeLabel,
                       onTap: _busy ? null : _exportServantYearly,
                     ),
                   ],
