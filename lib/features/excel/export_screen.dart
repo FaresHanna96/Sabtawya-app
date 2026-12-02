@@ -143,9 +143,13 @@ class _ExportScreenState extends State<ExportScreen> {
           return ExcelService.childrenWorkbook(
             children: children,
             classNameOf: _classNameOf,
+            scope: _scopeText,
           );
         },
       );
+
+  /// The line under a report's title: which classes it covers.
+  String get _scopeText => '${AppStrings.classLabel}: $_scopeLabel';
 
   Future<void> _exportAttendanceSheet() async {
     // كل الفصول or several ticked: one file with every class that took
@@ -323,7 +327,13 @@ class _ExportScreenState extends State<ExportScreen> {
       build: () async {
         final rows =
             all.where((r) => picked.contains(_monthOf(r.monthStart))).toList();
-        return rows.isEmpty ? null : ExcelService.monthlyWorkbook(rows);
+        return rows.isEmpty
+            ? null
+            : ExcelService.monthlyWorkbook(
+                rows,
+                scope: '$_scopeText   •   '
+                    '${ExportScreen.monthsLabel(picked, months)}',
+              );
       },
     );
   }
@@ -445,7 +455,7 @@ class _ExportScreenState extends State<ExportScreen> {
           if (report.isEmpty) return null;
           // The year view already counts only the Saturdays held so far, so
           // the monthly table is no longer downloaded to work that out.
-          return ExcelService.yearlyWorkbook(report);
+          return ExcelService.yearlyWorkbook(report, scope: _scopeText);
         },
       );
 
@@ -459,7 +469,7 @@ class _ExportScreenState extends State<ExportScreen> {
               .toList();
           if (scores.isEmpty) return null;
           // The view's % already counts only the Saturdays held so far.
-          return ExcelService.classReportWorkbook(scores);
+          return ExcelService.classReportWorkbook(scores, scope: _scopeText);
         },
       );
 

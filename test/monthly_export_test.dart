@@ -77,15 +77,23 @@ void main() {
       r('بيشوي', 11, 1, 0, 0),
       r('مينا', 11, 1, 1, 5),
     ]);
-    final rows = Excel.decodeBytes(bytes).tables.values.first.rows;
+    final allRows = Excel.decodeBytes(bytes).tables.values.first.rows;
+    // Skip the title and summary lines: the table starts at its heading.
+    final rows = allRows
+        .skipWhile((r) => r[0]?.value?.toString() != AppStrings.classLabel)
+        .toList();
     String c(int row, int col) => rows[row][col]?.value?.toString() ?? '';
 
     expect(rows.length, 3); // header + 2 children, not 4 month rows
-    expect(rows[0].length, 7); // no per-month columns
+    expect(rows[0].length, 9); // no per-month columns
+    expect(allRows.first[0]?.value.toString(), AppStrings.monthlyReport);
     // Months added together; best attendance first: مينا 5 of 6.
-    expect([c(1, 1), c(1, 3), c(1, 4), c(1, 5)], ['مينا', '5', '6', '35']);
-    expect(double.parse(c(1, 6)), 83.3);
+    expect([c(1, 1), c(1, 3), c(1, 4), c(1, 5), c(1, 6)],
+        ['مينا', '5', '6', '1', '35']);
+    expect(double.parse(c(1, 7)), 83.3);
+    expect(c(1, 8), AppStrings.xlsLevelExcellent);
     expect([c(2, 1), c(2, 3), c(2, 4)], ['بيشوي', '1', '6']);
+    expect(c(2, 8), AppStrings.xlsLevelFollowUp);
   });
 
   test('servant monthly: every month from the year start to now', () {

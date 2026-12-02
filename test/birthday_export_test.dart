@@ -7,8 +7,11 @@ import 'package:sabtawya/features/children/birthday_screen.dart';
 List<List<String>> _read(List<int> bytes) {
   final book = Excel.decodeBytes(bytes);
   final sheet = book.tables[AppStrings.birthdaysTitle]!;
+  // The title and summary lines come first: the table starts at its heading.
   return [
-    for (final row in sheet.rows)
+    for (final row in sheet.rows.skipWhile((r) =>
+        r[0]?.value?.toString() != AppStrings.classLabel &&
+        r[0]?.value?.toString() != AppStrings.dayOfMonth))
       [for (final cell in row) cell?.value?.toString() ?? ''],
   ];
 }
@@ -44,7 +47,7 @@ void main() {
     expect(sheet.length, 3);
     // 3 ولاد comes before 5 بنات, as the app lists classes.
     expect(sheet[1].take(6).toList(),
-        ['3 ولاد', '11', 'نوفمبر', 'يؤانس بسام', '2016-11-11', '10']);
+        ['3 ولاد', '11', 'نوفمبر', 'يؤانس بسام', '11 نوفمبر 2016', '10']);
     expect(sheet[2][3], 'جويس ياسر');
   });
 

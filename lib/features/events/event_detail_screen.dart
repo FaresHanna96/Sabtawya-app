@@ -34,6 +34,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   static const _repository = EventRepository();
 
   final _sectionKey = GlobalKey<AsyncSectionState<List<ChildEventBalance>>>();
+
   /// What the list is showing.
   final _filter = ValueNotifier<EventFilter>(EventFilter.all);
 
@@ -119,6 +120,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         phones: _phones,
         classNameOf: (id) => names[id] ?? AppStrings.unknown,
         tabs: picked,
+        eventName: widget.event.title,
       );
       // "اسم الرحلة - تاريخ الرحلة - الحالة.xlsx"
       final name = [
@@ -152,8 +154,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _pay(ChildEventBalance balance) async {
     var owed = 0.0;
     final read = await Ui.runGuarded(context, () async {
-      final paid =
-          await _repository.payments(widget.event.id, balance.childId);
+      final paid = await _repository.payments(widget.event.id, balance.childId);
       owed = balance.cost - paid.fold<double>(0, (s, p) => s + p.amount);
     });
     if (!read || !mounted) return;

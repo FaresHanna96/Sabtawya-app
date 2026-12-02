@@ -68,16 +68,16 @@ void main() {
         .toList();
     expect(sheets, hasLength(4));
     for (final xml in sheets) {
-      expect(xml, contains('<autoFilter ref="A1:'));
+      expect(xml, contains('<autoFilter ref="A4:'));
     }
-    // 1 header + 3 children, 7 columns (A-G) on the whole list.
-    expect(sheets.any((x) => x.contains('<autoFilter ref="A1:G4"/>')), isTrue);
+    // 3 title lines, then 1 header + 3 children, 7 columns (A-G) on the list.
+    expect(sheets.any((x) => x.contains('<autoFilter ref="A4:G7"/>')), isTrue);
   });
 
   test('the whole list is ordered by class, with no separator rows', () {
     final book = Excel.decodeBytes(_birthdays());
     final rows = book.tables[AppStrings.birthdaysTitle]!.rows;
-    final classes = [for (final r in rows.skip(1)) '${r[0]?.value}'];
+    final classes = [for (final r in rows.skip(4)) '${r[0]?.value}'];
     expect(classes, ['3 ولاد', '3 بنات', '5 ولاد']);
   });
 
