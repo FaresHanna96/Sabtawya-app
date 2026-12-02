@@ -110,11 +110,16 @@ class LessonOfDay extends StatefulWidget {
     this.showExtras = true,
     this.reloadToken = 0,
     this.initiallyExpanded = true,
+    this.openPrep = true,
   });
 
   final DateTime date;
   final String title;
   final bool showExtras;
+
+  /// Whether the servant's own lesson opens its prep. Off on the prep page
+  /// itself, where it would open the same page again.
+  final bool openPrep;
 
   /// The admin home opens it closed, to keep the page short.
   final bool initiallyExpanded;
@@ -166,7 +171,7 @@ class _LessonOfDayState extends State<LessonOfDay> {
               grades: grades,
               programme: programme,
               showExtras: widget.showExtras,
-              ownGrades: ownGradesOf(session),
+              ownGrades: widget.openPrep ? ownGradesOf(session) : const {},
             ),
           ),
         );
@@ -325,7 +330,11 @@ class LessonRow extends StatelessWidget {
             Text(
               '${AppStrings.page} ${lesson.page}',
               softWrap: false,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
+              ),
             ),
           ],
           // What أمين الخدمة attached, and shared preps.
@@ -445,13 +454,6 @@ class LessonSingle extends StatelessWidget {
                 fontSize: 12,
                 tint: 0.18,
               ),
-              if (lesson.page != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '${AppStrings.page} ${lesson.page}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-              ],
               if (tap != null) ...[
                 const SizedBox(width: 8),
                 const Expanded(
@@ -473,13 +475,32 @@ class LessonSingle extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            lesson.title,
-            style: const TextStyle(
-              fontSize: 15,
-              height: 1.5,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  lesson.title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    height: 1.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (lesson.page != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '${AppStrings.page} ${lesson.page}',
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 8),
           Material(
