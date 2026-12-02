@@ -111,11 +111,30 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
     );
   }
 
-  /// "عرض الكل" under the upcoming Saturdays.
-  bool _showAllUpcoming = false;
+  static const _firstShown = 3;
+  static const _step = 10;
 
-  /// "عرض الكل" under the past Saturdays (newest three otherwise).
-  bool _showAllPast = false;
+  /// How many upcoming Saturdays are listed: three, then ten more at every tap
+  /// of «عرض المزيد», and «عرض أقل» folds them back once all are shown.
+  int _upcomingShown = _firstShown;
+
+  /// The same for the past Saturdays (newest first).
+  int _pastShown = _firstShown;
+
+  /// The count after one tap: ten more, or back to three when all are shown.
+  static int _next(int shown, int total) =>
+      shown >= total
+          ? _firstShown
+          : (shown + _step > total ? total : shown + _step);
+
+  Widget _moreButton(int shown, int total, VoidCallback onTap) => TextButton(
+        onPressed: onTap,
+        child: Text(
+          shown >= total
+              ? AppStrings.showLess
+              : AppStrings.showMoreCount(total - shown),
+        ),
+      );
 
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
@@ -193,9 +212,8 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
             final missed = g.missed;
             final past = g.past;
             final later = g.later;
-            final pastShown = _showAllPast ? past : past.take(3).toList();
-            final laterShown =
-                _showAllUpcoming ? later : later.take(3).toList();
+            final pastShown = past.take(_pastShown).toList();
+            final laterShown = later.take(_upcomingShown).toList();
 
             var n = 0;
             Widget card(AttendanceSession s, {bool highlight = false}) =>
@@ -313,12 +331,12 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                       children: [for (final s in pastShown) card(s)],
                     ),
                   ),
-                  if (past.length > 3)
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _showAllPast = !_showAllPast),
-                      child: Text(
-                        _showAllPast ? AppStrings.showLess : AppStrings.showAll,
+                  if (past.length > _firstShown)
+                    _moreButton(
+                      pastShown.length,
+                      past.length,
+                      () => setState(
+                        () => _pastShown = _next(pastShown.length, past.length),
                       ),
                     ),
                   const SizedBox(height: 10),
@@ -336,15 +354,13 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                       children: [for (final s in laterShown) card(s)],
                     ),
                   ),
-                  if (later.length > 3)
-                    TextButton(
-                      onPressed: () => setState(
-                        () => _showAllUpcoming = !_showAllUpcoming,
-                      ),
-                      child: Text(
-                        _showAllUpcoming
-                            ? AppStrings.showLess
-                            : AppStrings.showAll,
+                  if (later.length > _firstShown)
+                    _moreButton(
+                      laterShown.length,
+                      later.length,
+                      () => setState(
+                        () => _upcomingShown =
+                            _next(laterShown.length, later.length),
                       ),
                     ),
                 ],
