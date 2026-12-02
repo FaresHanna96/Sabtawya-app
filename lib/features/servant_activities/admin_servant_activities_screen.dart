@@ -241,9 +241,8 @@ class _SummaryTabState extends State<_SummaryTab>
               .activityDatesForYear(yearId)
               .catchError((Object _) => const <DateTime>[]),
         ]);
-        activityHeld = (extra[5] as List<DateTime>)
-            .where((d) => !d.isAfter(today))
-            .length;
+        activityHeld =
+            (extra[5] as List<DateTime>).where((d) => !d.isAfter(today)).length;
         servantYear = ServantYear(
           noPrepDays: extra[5] as List<DateTime>,
           heldSaturdays: extra[0] as List<DateTime>,
@@ -417,8 +416,8 @@ class _AttendanceTabState extends State<_AttendanceTab>
   /// «نشاط ترفيهي» on the selected Saturday, with its reason.
   String get _activityTitle =>
       (_selectedDate == null
-              ? null
-              : _breaks[AppDateUtils.toIsoDate(_selectedDate!)]?.title) ??
+          ? null
+          : _breaks[AppDateUtils.toIsoDate(_selectedDate!)]?.title) ??
       AppStrings.breakActivity;
 
   /// The marks of the Saturday shown; a tap flips one at once (see
@@ -548,28 +547,42 @@ class _AttendanceTabState extends State<_AttendanceTab>
     }
   }
 
-  /// All Saturdays in a sheet, newest first; tapping one selects it.
+  /// All Saturdays in a sheet, oldest first; tapping one selects it. The sheet
+  /// opens scrolled to the selected Saturday, not to the first one.
   Future<void> _pickDate() async {
+    final selectedKey = GlobalKey();
     final picked = await showModalBottomSheet<DateTime>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final date in _sessionDates)
-              ListTile(
-                leading: const Icon(Icons.event_outlined, size: 20),
-                title: Text(AppDateUtils.formatDayDate(date)),
-                trailing: _selectedDate != null &&
-                        AppDateUtils.isSameDay(date, _selectedDate!)
-                    ? const Icon(Icons.check, color: AppColors.success)
-                    : null,
-                onTap: () => Navigator.of(context).pop(date),
-              ),
-          ],
-        ),
-      ),
+      builder: (context) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final target = selectedKey.currentContext;
+          if (target != null) {
+            Scrollable.ensureVisible(target, alignment: 0.5);
+          }
+        });
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final date in _sessionDates)
+                ListTile(
+                  key: _selectedDate != null &&
+                          AppDateUtils.isSameDay(date, _selectedDate!)
+                      ? selectedKey
+                      : null,
+                  leading: const Icon(Icons.event_outlined, size: 20),
+                  title: Text(AppDateUtils.formatDayDate(date)),
+                  trailing: _selectedDate != null &&
+                          AppDateUtils.isSameDay(date, _selectedDate!)
+                      ? const Icon(Icons.check, color: AppColors.success)
+                      : null,
+                  onTap: () => Navigator.of(context).pop(date),
+                ),
+            ],
+          ),
+        );
+      },
     );
     if (picked != null && mounted) await _selectDate(picked);
   }
@@ -1177,9 +1190,8 @@ class _AttendanceTabState extends State<_AttendanceTab>
                                     ? AppStrings.prepPending
                                     : AppStrings.chipPrep,
                                 icon: look.icon,
-                                color: unapproved
-                                    ? AppColors.orange
-                                    : look.color,
+                                color:
+                                    unapproved ? AppColors.orange : look.color,
                                 attention: unapproved,
                                 enabled: !_selectedIsActivity,
                                 // Marked only once accepted (or ticked by
@@ -1196,8 +1208,8 @@ class _AttendanceTabState extends State<_AttendanceTab>
                                   AppIcons.sundaySchool, ss),
                               slot('servant_meeting', AppStrings.chipMeeting,
                                   AppIcons.servantMeeting, sm),
-                              slot('visit', AppStrings.visitShort, AppIcons.visit,
-                                  visit),
+                              slot('visit', AppStrings.visitShort,
+                                  AppIcons.visit, visit),
                               slot('confession', AppStrings.confessionShort,
                                   AppIcons.confession, conf),
                             ],
