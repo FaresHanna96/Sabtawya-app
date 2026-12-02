@@ -1163,7 +1163,7 @@ class _ProfileData {
 }
 
 // ---------------------------------------------------------------------------
-// Visits section — inline editable datepicker + notes for phone & home visits.
+// Visits section — a quick form to record a new phone or home follow-up.
 // ---------------------------------------------------------------------------
 
 class _VisitSection extends StatefulWidget {
@@ -1176,103 +1176,78 @@ class _VisitSection extends StatefulWidget {
   State<_VisitSection> createState() => _VisitSectionState();
 }
 
+/// A form for recording a new follow-up. It never shows the last visit — the
+/// history card below already lists them all.
 class _VisitSectionState extends State<_VisitSection> {
   static const _children = ChildRepository();
 
-  late DateTime? _phoneDate;
-  late DateTime? _homeDate;
-  late final TextEditingController _phoneNotes;
-  late final TextEditingController _homeNotes;
-
-  bool _dirty = false;
+  bool _isPhone = true;
+  late DateTime _date;
+  final TextEditingController _notes = TextEditingController();
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _phoneDate = widget.child.lastPhoneVisitDate;
-    _homeDate = widget.child.lastHomeVisitDate;
-    _phoneNotes =
-        TextEditingController(text: widget.child.lastPhoneVisitNotes ?? '');
-    _homeNotes =
-        TextEditingController(text: widget.child.lastHomeVisitNotes ?? '');
+    _date = AppDateUtils.dateOnly(DateTime.now());
   }
 
   @override
   void dispose() {
-    _phoneNotes.dispose();
-    _homeNotes.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
-  void _mark() => setState(() => _dirty = true);
+  DateTime get _today => AppDateUtils.dateOnly(DateTime.now());
+  DateTime get _yesterday => _today.subtract(const Duration(days: 1));
 
-  Future<void> _pickDate({required bool isPhone}) async {
-    final current = isPhone ? _phoneDate : _homeDate;
-    final now = DateTime.now();
+  bool get _isCustomDate =>
+      !AppDateUtils.isSameDay(_date, _today) &&
+      !AppDateUtils.isSameDay(_date, _yesterday);
+
+  Future<void> _pickDate() async {
     final picked = await pickDate(
       context: context,
-      initialDate: current ?? now,
+      initialDate: _date,
       firstDate: DateTime(2000),
-      lastDate: now,
+      lastDate: DateTime.now(),
       helpText: AppStrings.pickVisitDate,
     );
     if (picked == null || !mounted) return;
-    setState(() {
-      if (isPhone) {
-        _phoneDate = picked;
-      } else {
-        _homeDate = picked;
-      }
-      _dirty = true;
-    });
+    setState(() => _date = AppDateUtils.dateOnly(picked));
   }
 
   Future<void> _save() async {
     setState(() => _saving = true);
     FocusScope.of(context).unfocus();
 
-    final phoneNotes =
-        _phoneNotes.text.trim().isEmpty ? null : _phoneNotes.text.trim();
-    final homeNotes =
-        _homeNotes.text.trim().isEmpty ? null : _homeNotes.text.trim();
+    final c = widget.child;
+    final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
+    final date = _date;
 
-    final updated = widget.child.withVisits(
-      phoneVisitDate: _phoneDate,
-      phoneVisitNotes: phoneNotes,
-      homeVisitDate: _homeDate,
-      homeVisitNotes: homeNotes,
-    );
+    // The child's "last visit" fields stay the newest one, so recording an
+    // older visit from the past never moves them backwards.
+    final lastDate = _isPhone ? c.lastPhoneVisitDate : c.lastHomeVisitDate;
+    final isNewest = lastDate == null || !date.isBefore(lastDate);
+    final updated = isNewest
+        ? c.withVisits(
+            phoneVisitDate: _isPhone ? date : c.lastPhoneVisitDate,
+            phoneVisitNotes: _isPhone ? notes : c.lastPhoneVisitNotes,
+            homeVisitDate: _isPhone ? c.lastHomeVisitDate : date,
+            homeVisitNotes: _isPhone ? c.lastHomeVisitNotes : notes,
+          )
+        : null;
 
     final ok = await Ui.runGuarded(
       context,
       () async {
-        await _children.update(updated);
-        // Record a history entry whenever the date OR the notes changed. A
-        // corrected note on the same day updates the servant's own entry for
-        // that day instead of adding a near-identical second one.
-        String? clean(String? s) =>
-            (s == null || s.trim().isEmpty) ? null : s.trim();
-        final phoneChanged = _phoneDate != widget.child.lastPhoneVisitDate ||
-            phoneNotes != clean(widget.child.lastPhoneVisitNotes);
-        final homeChanged = _homeDate != widget.child.lastHomeVisitDate ||
-            homeNotes != clean(widget.child.lastHomeVisitNotes);
-        if (_phoneDate != null && phoneChanged) {
-          await _children.recordVisitLog(
-            childId: widget.child.id,
-            visitType: 'phone',
-            visitDate: _phoneDate!,
-            notes: phoneNotes,
-          );
-        }
-        if (_homeDate != null && homeChanged) {
-          await _children.recordVisitLog(
-            childId: widget.child.id,
-            visitType: 'home',
-            visitDate: _homeDate!,
-            notes: homeNotes,
-          );
-        }
+        if (updated != null) await _children.update(updated);
+        await _children.recordVisitLog(
+          childId: c.id,
+          visitType: _isPhone ? 'phone' : 'home',
+          visitDate: date,
+          notes: notes,
+        );
       },
       successMessage: AppStrings.visitsSaved,
     );
@@ -1280,7 +1255,10 @@ class _VisitSectionState extends State<_VisitSection> {
     if (!mounted) return;
     setState(() {
       _saving = false;
-      if (ok) _dirty = false;
+      if (ok) {
+        _notes.clear();
+        _date = _today;
+      }
     });
     if (ok) await widget.onSaved();
   }
@@ -1295,97 +1273,82 @@ class _VisitSectionState extends State<_VisitSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _visitRow(
-            label: AppStrings.lastPhoneVisit,
-            icon: Icons.phone_callback_outlined,
-            date: _phoneDate,
-            notesController: _phoneNotes,
-            isPhone: true,
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: true,
+                icon: Icon(Icons.phone_outlined),
+                label: Text(AppStrings.visitByPhone),
+              ),
+              ButtonSegment(
+                value: false,
+                icon: Icon(Icons.home_outlined),
+                label: Text(AppStrings.visitAtHome),
+              ),
+            ],
+            selected: {_isPhone},
+            onSelectionChanged: (s) => setState(() => _isPhone = s.first),
           ),
-          const SizedBox(height: 12),
-          _visitRow(
-            label: AppStrings.lastHomeVisit,
-            icon: Icons.home_outlined,
-            date: _homeDate,
-            notesController: _homeNotes,
-            isPhone: false,
+          const SizedBox(height: 16),
+          const Text(
+            AppStrings.visitWhen,
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
           ),
-          if (_dirty) ...[
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.check),
-              label: const Text(AppStrings.save),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text(AppStrings.today),
+                selected: AppDateUtils.isSameDay(_date, _today),
+                onSelected: (_) => setState(() => _date = _today),
+              ),
+              ChoiceChip(
+                label: const Text(AppStrings.yesterday),
+                selected: AppDateUtils.isSameDay(_date, _yesterday),
+                onSelected: (_) => setState(() => _date = _yesterday),
+              ),
+              ChoiceChip(
+                avatar: const Icon(Icons.calendar_today_outlined, size: 16),
+                label: Text(_isCustomDate
+                    ? AppDateUtils.formatDate(_date)
+                    : AppStrings.otherDate),
+                selected: _isCustomDate,
+                onSelected: (_) => _pickDate(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _notes,
+            minLines: 2,
+            maxLines: 4,
+            textInputAction: TextInputAction.newline,
+            decoration: const InputDecoration(
+              labelText: AppStrings.visitNotesOptional,
+              hintText: AppStrings.visitNotesHint,
+              alignLabelWithHint: true,
             ),
-          ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.check),
+            label: const Text(AppStrings.recordVisit),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _visitRow({
-    required String label,
-    required IconData icon,
-    required DateTime? date,
-    required TextEditingController notesController,
-    required bool isPhone,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: () => _pickDate(isPhone: isPhone),
-          borderRadius: BorderRadius.circular(12),
-          child: InputDecorator(
-            decoration: InputDecoration(
-              labelText: label,
-              prefixIcon: Icon(icon),
-              suffixIcon: date == null
-                  ? const Icon(Icons.calendar_today_outlined, size: 20)
-                  : IconButton(
-                      tooltip: AppStrings.clearField,
-                      icon: const Icon(Icons.clear, size: 20),
-                      onPressed: () => setState(() {
-                        if (isPhone) {
-                          _phoneDate = null;
-                        } else {
-                          _homeDate = null;
-                        }
-                        _dirty = true;
-                      }),
-                    ),
-            ),
-            child: Text(
-              date == null
-                  ? AppStrings.noVisitYet
-                  : '${AppDateUtils.formatDate(date)} • ${AppDateUtils.sinceLabel(date)}',
-              style: TextStyle(
-                fontSize: 15,
-                color: date == null ? AppColors.muted : null,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: notesController,
-          maxLines: 2,
-          onChanged: (_) => _mark(),
-          decoration: const InputDecoration(
-            labelText: AppStrings.visitNotes,
-            prefixIcon: Icon(Icons.notes_outlined),
-          ),
-        ),
-      ],
     );
   }
 }

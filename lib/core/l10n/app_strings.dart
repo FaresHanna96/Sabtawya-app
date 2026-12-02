@@ -488,7 +488,15 @@ class AppStrings {
   static const inactiveChip = 'غير النشطين';
   static const createdAt = 'تاريخ الإضافة';
   static const updatedAt = 'آخر تحديث';
-  static const visitsSection = 'الافتقادات';
+  static const visitsSection = 'تسجيل افتقاد';
+  static const visitByPhone = 'تليفون';
+  static const visitAtHome = 'زيارة منزلية';
+  static const visitWhen = 'إمتى اتعمل؟';
+  static const yesterday = 'إمبارح';
+  static const otherDate = 'تاريخ تاني';
+  static const visitNotesOptional = 'ملاحظات (اختياري)';
+  static const visitNotesHint = 'مثلاً: ردّت والدته وقالت إنه تعبان';
+  static const recordVisit = 'سجّل الافتقاد';
   static const lastPhoneVisit = 'آخر افتقاد تليفون';
   static const lastHomeVisit = 'آخر افتقاد منزلي';
   static const visitNotes = 'ملاحظات الافتقاد';
