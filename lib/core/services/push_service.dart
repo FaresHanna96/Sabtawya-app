@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/supabase/db.dart';
 import '../../firebase_options.dart';
+import '../config/app_version.dart';
 import 'error_reporter.dart';
+import 'push_renewal.dart';
 import 'push_tap.dart';
 import 'web_taps_stub.dart' if (dart.library.js_interop) 'web_taps_web.dart';
 
@@ -273,6 +275,7 @@ class PushService {
     try {
       // A tap may try again what failed silently before.
       if (fromTap) _renewed = false;
+      if (kIsWeb) await _renewForNewBuild(messaging);
       var token = await _getToken(messaging);
       if (token == null) return;
       var step = afterSave(dead: await _save(token), renewed: _renewed);
@@ -304,6 +307,24 @@ class PushService {
     } catch (e, stack) {
       debugPrint('push: token registration skipped: $e');
       _report('token', e, stack);
+    }
+  }
+
+  /// Once per new build, a fresh subscription and token for the website
+  /// ([PushRenewal]). A failure is reported and leaves the usual flow to run.
+  Future<void> _renewForNewBuild(FirebaseMessaging messaging) async {
+    try {
+      await PushRenewal(
+        store: PushRenewalStore.instance,
+        build: kAppBuild,
+        getToken: () => _getToken(messaging),
+        // ignore: deprecated_member_use
+        deleteToken: () => messaging.deleteToken().timeout(_forgetWait),
+        save: _saveOutcome,
+      ).runIfDue();
+    } catch (e, stack) {
+      debugPrint('push: renewing for the new build failed: $e');
+      _report('renew-build', e, stack);
     }
   }
 
@@ -339,8 +360,12 @@ class PushService {
 
   /// Saves the device for the signed-in user. True when the server refused it
   /// as dead (supabase/migrations/20261203001); a failed save is not "dead".
-  Future<bool> _save(String token, {String? replaces}) async {
-    if (Db.client.auth.currentUser == null) return false;
+  Future<bool> _save(String token, {String? replaces}) async =>
+      await _saveOutcome(token, replaces: replaces) == SaveOutcome.dead;
+
+  /// [_save], telling a save that went through from one that failed.
+  Future<SaveOutcome> _saveOutcome(String token, {String? replaces}) async {
+    if (Db.client.auth.currentUser == null) return SaveOutcome.failed;
     // Remembered even if the save fails: the row may be there from before.
     _saved = token;
     try {
@@ -349,11 +374,11 @@ class PushService {
         'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
         if (replaces != null) 'p_replaces': replaces,
       });
-      return said == 'dead';
+      return said == 'dead' ? SaveOutcome.dead : SaveOutcome.saved;
     } catch (e, stack) {
       debugPrint('push: saving the device failed: $e');
       _report('save', e, stack);
-      return false;
+      return SaveOutcome.failed;
     }
   }
 }

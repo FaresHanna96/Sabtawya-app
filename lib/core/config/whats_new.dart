@@ -12,6 +12,12 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  74: [
+    WhatsNewItem(Icons.notifications_active_rounded, 'الإشعارات أضمن على الموقع',
+        'الموقع بيجدد اشتراك الإشعارات مع كل نسخة جديدة، عشان الإشعارات تفضل توصل على الآيفون.'),
+    WhatsNewItem(Icons.touch_app_rounded, 'كارت الدرس كله بيفتح التحضير',
+        'مش بس التاج بتاع الدرس، الكارت كله بقى بيفتحلك التحضير.'),
+  ],
   73: [
     WhatsNewItem(Icons.table_chart_rounded, 'ملفات الإكسل أوضح',
         'ملف الإكسل بقى فيه عنوان وملخص وألوان وشيت «إزاي تقرأه»، وفلتر الفصل بيضيّق التصدير.'),
