@@ -173,13 +173,6 @@ class _ImportChildrenScreenState extends State<ImportChildrenScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.importTitle),
-        actions: [
-          IconButton(
-            tooltip: AppStrings.downloadTemplate,
-            onPressed: _busy ? null : _downloadTemplate,
-            icon: const Icon(Icons.download_outlined),
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -290,6 +283,25 @@ class _ImportChildrenScreenState extends State<ImportChildrenScreen> {
               style: TextStyle(fontSize: 12, color: AppColors.muted),
             ),
           ],
+          // A hyperlink-style text, so the template is easy to spot.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _busy ? null : _downloadTemplate,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text(
+                AppStrings.downloadTemplate,
+                style: TextStyle(
+                  decoration: TextDecoration.underline,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
           if (_parseError != null) ...[
             const SizedBox(height: 12),
             _Banner(
