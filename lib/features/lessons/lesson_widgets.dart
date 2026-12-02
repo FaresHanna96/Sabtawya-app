@@ -475,63 +475,80 @@ class LessonSingle extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  lesson.title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    height: 1.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (lesson.page != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '${AppStrings.page} ${lesson.page}',
-                  softWrap: false,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
-            ],
+          // The title gets the full width; the page is a chip under it, not a
+          // loose number at the far edge.
+          Text(
+            lesson.title,
+            style: const TextStyle(
+              fontSize: 17,
+              height: 1.45,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
           ),
-          const SizedBox(height: 8),
-          Material(
-            color: AppColors.skyTint,
-            borderRadius: BorderRadius.circular(999),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => showLessonMaterials(context, lesson: lesson),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (lesson.page != null)
+                Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.navy.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.attach_file_rounded,
-                          size: 18, color: AppColors.skyText),
-                      SizedBox(width: 6),
+                      const Icon(Icons.menu_book_rounded,
+                          size: 18, color: AppColors.navy),
+                      const SizedBox(width: 6),
                       Text(
-                        AppStrings.materialsLink,
-                        style: TextStyle(
-                          fontSize: 13,
+                        '${AppStrings.page} ${lesson.page}',
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.skyText,
+                          color: AppColors.navy,
                         ),
                       ),
                     ],
                   ),
                 ),
+              Material(
+                color: AppColors.skyTint,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => showLessonMaterials(context, lesson: lesson),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.attach_file_rounded,
+                              size: 18, color: AppColors.skyText),
+                          SizedBox(width: 6),
+                          Text(
+                            AppStrings.materialsLink,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.skyText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
