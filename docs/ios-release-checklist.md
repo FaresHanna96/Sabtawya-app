@@ -1,98 +1,99 @@
-# App Store release checklist
+# App Store release: plan and checklist
 
-Bundle id: `com.sabtawya.sabtawya` · Code: branch `feat/ios` (commit 39d1371, not pushed)
+Goal: live as soon as possible. **Work directly on production** (decided: skip dev testing).
+Last updated 2026-12-03. Store text and review notes: [ios-store-listing.md](ios-store-listing.md)
 
-**[You]** = only you can do it. **[Claude]** = ask me. **[Both]** = together.
-
-## Phase 0: Decide (day 1)
-- [ ] [You] Account: **Individual** (your name is shown, fastest) or **Organization** (church name; needs a legal entity and a D-U-N-S number)
-- [ ] [You] Distribution: **Unlisted** (recommended, install by link) or public
-- [x] [You] Build route: **Codemagic** cloud
-- [ ] [You] Support and privacy contact email
-- [ ] [You] An iPhone for testing
-
-## Phase 1: Accounts (1 day to 2 weeks, mostly waiting)
-- [ ] [You] Turn on two-factor sign-in on your Apple ID
-- [ ] [You] Enroll in the Apple Developer Program ($99 a year)
-- [ ] [You] Accept the agreements in App Store Connect
-- [ ] [You] Register the App ID with **Push Notifications**
-- [ ] [You] Create the app record (Arabic as primary language)
-- [ ] [You] Create an APNs key (.p8). Download it once and keep it safe, never in git
-- [ ] [You] Create an App Store Connect API key for the cloud build
-
-## Phase 2: Firebase and code (1–2 days)
-- [ ] [You] Firebase `sabtawya-a4907`: add an iOS app with the bundle id
-- [ ] [You] Upload the APNs key to Firebase Cloud Messaging
-- [ ] [You] Send me `GOOGLE_APP_ID` and `API_KEY` from `GoogleService-Info.plist`
-- [ ] [Claude] Put them in `lib/firebase_options.dart`
-- [ ] [Claude] Add the contact email to `web/privacy.html`
-- [ ] [You] Read the privacy policy and approve it
-- [ ] [Claude] Cloud build config: `codemagic.yaml` written (`ios-dev`, `ios-prod`), not yet validated or run
-- [ ] [Claude] Set up crash symbol upload, so iPhone crash reports are readable
-- [ ] [Claude] Push `feat/ios` to GitHub (when you ask)
-- [ ] [You] Sign up at codemagic.io with GitHub and add the `Sabtawya-app` repo
-- [ ] [You] Codemagic > Team settings > Integrations: add the App Store Connect API key, named `sabtawya-asc`
-- [ ] [You] Codemagic > Code signing identities: add an Apple Distribution certificate and an App Store profile for the bundle id
-
-## Phase 3: Test on dev (2–5 days)
-- [ ] [Claude] Apply migration `20261216001_account_deletion.sql` to dev
-- [ ] [Claude] Deploy `push-admins` to dev
-- [ ] [Both] First TestFlight build against dev (expect some build fixes)
-- [ ] [You] On the iPhone, check:
-  - [ ] Sign up, approval, sign in, password reset email link
-  - [ ] Attendance, including offline then sync
-  - [ ] Child photo from camera and from library
-  - [ ] Save a child's home location
-  - [ ] Push with the app closed: sound, badge, tap opens the right screen
-  - [ ] Excel and PDF export, import, sharing
-  - [ ] WhatsApp, call and map buttons
-  - [ ] Delete my account: ask, withdraw, admin approves, admin refuses
-  - [ ] Privacy link; no Android or APK wording anywhere
-  - [ ] No caller name setting
-  - [ ] Arabic layout on a small and a large screen
-- [ ] [Claude] Fix what you find
-
-## Phase 4: Production backend (before submitting)
-- [ ] [Claude] Merge `feat/ios` into dev, then master (when you ask)
-- [ ] [Claude] Normal release: prod migration, `push-admins`, website with `privacy.html`, APK
-- [ ] [You] Open https://sabtawya.vercel.app/privacy.html and confirm it loads
-- [ ] [Both] Production TestFlight build; check sign-in and one push
-
-## Phase 5: Store listing (1 day)
-- [ ] [Claude] Draft name, subtitle, description and keywords in Arabic
-- [ ] [You] 6.9" iPhone screenshots, using **fake data only**
-- [ ] [You] Support URL and privacy policy URL
-- [ ] [Both] App Privacy answers, matching `PrivacyInfo.xcprivacy` (no tracking)
-- [ ] [You] Age rating questionnaire, category, price Free
-- [ ] [You] Countries: only where you need it (EU countries add a trader declaration)
-
-## Phase 6: Review (usually a few days; allow 2 weeks)
-- [ ] [Both] Reviewer account in **production**, already approved, that sees only a test class with fake children. Check that it cannot see real names, servants' contacts or birthdays. If it can, I need to restrict it first
-- [ ] [You] Enter that account in App Review Information
-- [ ] [Claude] Draft the review notes: private tool for one service, accounts need approval, where account deletion is, why unlisted
-- [ ] [You] Submit for review, release set to **manual**
-- [ ] [You] Send Apple's unlisted distribution request form
-- [ ] [Both] If rejected, send me the message; fix and resubmit
-
-## Phase 7: Launch
-- [ ] [You] Release the approved version and copy the App Store link
-- [ ] [Claude] Fill `ios_release.json` (version, build, url) and redeploy the website
-- [ ] [You] Send the link to the servants; iPhone web users sign in again in the app
-- [ ] [Claude] Add the iOS steps to the release routine
-
-## Every later release
-- [ ] Same version and build number as Android (1.0.N+N)
-- [ ] TestFlight, then submit, then wait for approval
-- [ ] Only after approval: update `ios_release.json` and redeploy
-- [ ] Raise its `min_build` only when iPhones must update
-- [ ] Keep database changes compatible with the older iPhone build still live
-- [ ] Renew the Apple membership every year
-
-## Main risks
-| Risk | What to do |
+## Details you will need
+| Item | Value |
 |---|---|
-| Rejected as an app for one organization | Ask for unlisted distribution and explain it in the review notes |
-| Reviewer sees real children's data | Verify the reviewer account before submitting |
-| Children's and health data questions | Clear privacy policy; app is for adult servants only |
-| First iOS build fails | Expected; nothing has been built on iOS yet |
-| `min_app_build` database block | Leave it off while an iPhone build waits for review |
+| Bundle id | `com.sabtawya.sabtawya` |
+| Code branch | `feat/ios` (pushed to GitHub, not merged) |
+| Repository | https://github.com/FaresHanna96/Sabtawya-app |
+| Firebase project | `sabtawya-a4907` |
+| Supabase production | `fxclufgfkvfrhdleyndf` |
+| Codemagic workflow | `ios-prod` (in `codemagic.yaml`) |
+| App Store Connect key name in Codemagic | `sabtawya-asc` |
+| Privacy URL | https://sabtawya.vercel.app/privacy.html (not live yet) |
+| Build route | Codemagic cloud |
+| Distribution | Unlisted (recommended) |
+
+## Decisions already made
+- Account deletion: the servant asks, an admin approves; class records are kept
+- Caller name: hidden on iPhone for the first version
+- iPhone only (no iPad layout)
+
+## 1. Apple (you)
+- [ ] Turn on two-factor sign-in on your Apple ID
+- [ ] Enroll as Individual, $99 a year: https://developer.apple.com/programs/enroll/
+- [ ] Identifiers: register the bundle id with **Push Notifications**
+- [ ] App Store Connect (https://appstoreconnect.apple.com): accept agreements, create the app, primary language Arabic
+- [ ] Keys: create an APNs key (.p8); note its Key ID and your Team ID
+- [ ] App Store Connect > Users and Access > Integrations: create an API key (App Manager); note Issuer ID and Key ID
+- [ ] Keep both .p8 files safe, never in git (each downloads only once)
+
+## 2. Firebase
+- [ ] [You] Add an iOS app with the bundle id; download `GoogleService-Info.plist`
+- [ ] [You] Cloud Messaging: upload the APNs key
+- [ ] [You] Send me `GOOGLE_APP_ID`, `API_KEY` and a contact email
+- [ ] [Claude] Fill `lib/firebase_options.dart` and `web/privacy.html`
+- [ ] [Claude] Set up crash symbol upload
+
+## 3. Codemagic (you)
+- [ ] Sign up at https://codemagic.io with GitHub; add `Sabtawya-app`, branch `feat/ios`
+- [ ] Team settings > Integrations: add the API key as `sabtawya-asc`
+- [ ] Code signing identities: Apple Distribution certificate and App Store profile
+- [ ] Check the free build minutes
+
+## 4. Production (Claude, each only after your yes)
+- [ ] Apply `supabase/migrations/20261216001_account_deletion.sql`
+- [ ] Deploy the `push-admins` function
+- [ ] Merge `feat/ios` into dev and master
+- [ ] Release the website with `privacy.html`. The normal script also builds a new APK and forces Android phones to update, and everyone sees «حذف حسابي»
+
+## 5. Build and test
+- [ ] [You] Run `ios-prod` in Codemagic
+- [ ] [Claude] Fix build errors (first iPhone build, expect some; the YAML is not validated yet)
+- [ ] [You] App Store Connect > TestFlight: add yourself as internal tester, install on your iPhone
+- [ ] [You] Test (**this is real data**):
+  - [ ] Sign in and password reset
+  - [ ] Attendance, also offline
+  - [ ] Child photo and home location
+  - [ ] Notifications with the app closed
+  - [ ] Export and sharing, WhatsApp, call, map
+  - [ ] Delete account, with a throwaway account only
+  - [ ] No Android or APK wording
+
+## 6. Reviewer account (blocker)
+A normal active account sees **every servant's name and mobile** (`servant_directory`) and **birthdays** (`v_servant_birthdays`). Do not give Apple a normal production account.
+- [x] [Claude] Restricted reviewer account built: `supabase/migrations/20261216002_app_review_account.sql` (checked on dev, rolled back)
+- [ ] [Claude] Apply it to production (after your yes)
+- [ ] [You] Sign up in the app with a demo email (it can sit on a real inbox of yours)
+- [ ] [You] Run `supabase/create_app_reviewer.sql` with that email: it activates the account and makes «فصل تجريبي» with fake children
+- [ ] [Claude] Check the `send-email` function can't be misused by this account
+- [ ] [Both] Sign in with it and open every screen: blocked parts may show an error that needs hiding
+- [ ] Note: admins will see «فصل تجريبي» in their class lists
+
+## 7. Store page
+- [x] [Claude] Draft text, privacy answers, review notes
+- [ ] [Claude] Add Health data to `PrivacyInfo.xcprivacy`
+- [ ] [You] Approve the text and privacy policy
+- [ ] [You] Screenshots (6.9" iPhone), fake data only
+- [ ] [You] App Privacy answers, age rating, countries, price Free
+
+## 8. Submit and launch
+- [ ] [You] Choose the build, enter the reviewer account and notes, release set to **manual**
+- [ ] [You] Submit, then request unlisted distribution: https://developer.apple.com/support/unlisted-app-distribution/
+- [ ] [Both] If rejected, send me the message
+- [ ] [You] After approval, release and copy the App Store link
+- [ ] [Claude] Fill `ios_release.json` (version, build, url) and redeploy the website
+- [ ] [You] Send the link to the servants
+
+## Until it is approved
+iPhone servants can use the website: Safari > Share > Add to Home Screen.
+
+## Later releases
+- Same version as Android (1.0.N+N); Codemagic adds its counter to the build
+- Update `ios_release.json` only after Apple approves
+- Keep database changes compatible with the iPhone build still live
+- Leave `min_app_build` off while a build waits for review
+- Renew the Apple membership yearly
