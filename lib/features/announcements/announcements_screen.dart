@@ -45,6 +45,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       builder: (_) => AnnouncementReadsSheet(
         announcement: a,
         load: () => _repository.reads(a.id),
+        loadAnswers: () => _repository.answers(a.id),
+        remind: () => _repository.remind(a.id),
       ),
     );
     if (delete == true && mounted) await _delete(a);

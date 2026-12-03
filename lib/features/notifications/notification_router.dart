@@ -17,6 +17,7 @@ import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
 import '../announcements/announcement_dialog.dart';
+import '../announcements/announcement_poll_view.dart';
 import '../attendance/attendance_screen.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
@@ -252,7 +253,7 @@ Future<NotificationTarget> notificationTarget(
               sessionId: prep.sessionId,
               sessionDate: prep.sessionDate,
             ));
-    case 'event_added' || 'event_today':
+    case 'event_added' || 'event_today' || 'event_rsvp':
       final event = ref == null ? null : await lookups.event(ref);
       return open(event == null
           ? const EventsScreen()
@@ -316,7 +317,10 @@ Future<void> openNotification(
         },
       );
     case ShowText():
-      final announcement = n.kind == 'announcement';
+      // A reminder to answer opens the same question.
+      final announcement =
+          n.kind == 'announcement' || n.kind == 'poll_reminder';
+      final ref = n.refId;
       await showAnnouncementDialog(
         context,
         title: n.title,
@@ -325,6 +329,9 @@ Future<void> openNotification(
         icon: announcement ? Icons.campaign_rounded : Icons.notifications_rounded,
         iconColor: announcement ? AppColors.maroon : AppColors.navy,
         showLabel: announcement,
+        extra: announcement && ref != null
+            ? AnnouncementPollView.of(ref)
+            : null,
       );
   }
 }

@@ -26,6 +26,7 @@ class AnnouncementRepository {
     List<String> classIds = const <String>[],
     List<String> servantIds = const <String>[],
     bool includeGeneral = false,
+    PollDraft? poll,
   }) async {
     try {
       final result = await Db.client.rpc('send_announcement',
@@ -36,6 +37,7 @@ class AnnouncementRepository {
             classIds: classIds,
             servantIds: servantIds,
             includeGeneral: includeGeneral,
+            poll: poll,
           ));
       final map = result is Map ? result : const <String, dynamic>{};
       return (map['recipients'] as num?)?.toInt() ?? 0;
@@ -54,6 +56,7 @@ class AnnouncementRepository {
     List<String> classIds = const <String>[],
     List<String> servantIds = const <String>[],
     bool includeGeneral = false,
+    PollDraft? poll,
   }) =>
       {
         'p_title': title.trim(),
@@ -64,7 +67,62 @@ class AnnouncementRepository {
         if (audience == AnnouncementAudience.people)
           'p_servant_ids': servantIds,
         if (audience.isByGender && includeGeneral) 'p_include_general': true,
+        if (poll != null) ...{
+          'p_poll_options': poll.cleaned,
+          'p_poll_multi': poll.multi,
+          if (poll.closesAt != null)
+            'p_poll_closes_at': poll.closesAt!.toUtc().toIso8601String(),
+        },
       };
+
+  /// The question of [announcementId] as I see it; null when it has none.
+  Future<AnnouncementPoll?> poll(String announcementId) async {
+    try {
+      final data = await Db.client
+          .rpc('announcement_poll', params: {'p_id': announcementId});
+      return data is Map
+          ? AnnouncementPoll.fromMap(Map<String, dynamic>.from(data))
+          : null;
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Saves my answer and returns the question with the new counts.
+  Future<AnnouncementPoll> answer(
+      String announcementId, Set<int> choices) async {
+    try {
+      final data = await Db.client.rpc('answer_announcement', params: {
+        'p_id': announcementId,
+        'p_choices': choices.toList()..sort(),
+      });
+      return AnnouncementPoll.fromMap(Map<String, dynamic>.from(data as Map));
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Admin: everyone the question reached and what they chose.
+  Future<List<AnnouncementAnswer>> answers(String announcementId) async {
+    try {
+      final data = await Db.client.rpc('announcement_answers_summary',
+          params: {'p_id': announcementId});
+      return rows(data).map(AnnouncementAnswer.fromMap).toList();
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Admin: notifies those who have not answered; returns how many.
+  Future<int> remind(String announcementId) async {
+    try {
+      final data = await Db.client
+          .rpc('remind_announcement', params: {'p_id': announcementId});
+      return (data as num?)?.toInt() ?? 0;
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
 
   /// Everyone who got [announcementId], those who have not read it first.
   Future<List<AnnouncementRead>> reads(String announcementId) async {

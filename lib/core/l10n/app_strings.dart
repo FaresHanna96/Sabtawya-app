@@ -1613,6 +1613,50 @@ class AppStrings {
       'هيتشال الإعلان من عند كل اللي وصلهم. متأكد؟';
   static const requiredField = 'مطلوب';
 
+  // ── Who is coming to an event ──────────────────────────────────────────────
+  static const rsvpTitle = 'جاي معانا؟';
+  static const rsvpClosedTitle = 'مين خدام معانا';
+  static const rsvpWho = 'مين جاي؟';
+  static const rsvpAsk = 'اسأل الخدام';
+  static const rsvpMyClass = 'خدام فصلك';
+  static const rsvpAllServants = 'كل الخدام';
+  static const rsvpNoAnswer = 'لسه ما ردوش';
+  static String rsvpAsked(int n) =>
+      n == 0 ? 'مفيش حد محتاج يتسأل دلوقتي' : 'اتبعت السؤال لـ $n';
+
+  // ── Announcement questions ─────────────────────────────────────────────────
+  static const pollSection = 'إضافة سؤال';
+  static const pollAboutAnything =
+      'اسأل عن أي حاجة: العنوان ونص الإعلان هما السؤال، وهنا بتختار شكل الرد.';
+  static const pollTapToAnswer = 'اضغط على ردك';
+  static const pollAnswered = 'ردك اتسجل، وتقدر تغيّره';
+  static const pollNone = 'من غير سؤال';
+  static const pollRsvp = 'تأكيد حضور';
+  static const pollCustom = 'اختيارات من عندك';
+  static const rsvpChoices = ['جاي', 'مش جاي', 'لسه مش عارف'];
+  static String pollChoice(int n) => 'الاختيار $n';
+  static const pollAddChoice = 'اختيار كمان';
+  static const pollRemoveChoice = 'شيل الاختيار';
+  static const pollMulti = 'أكتر من إجابة';
+  static const pollCloses = 'الردود تتقفل';
+  static const pollNeverCloses = 'من غير ميعاد';
+  static const pollNeedsChoices = 'اكتب اختيارين على الأقل';
+  static const pollRepeated = 'فيه اختيار متكرر';
+  static const pollClosesInPast = 'ميعاد قفل الردود لازم يكون لسه جاي';
+  static const pollClosed = 'الردود اتقفلت';
+  static String pollOpenUntil(String when) => 'تقدر تغيّر ردك لحد $when';
+  static const pollOpen = 'تقدر تغيّر ردك في أي وقت';
+  static const pollTapMany = 'تقدر تختار أكتر من واحد';
+  static const pollNeedsConnection = 'الرد محتاج إنترنت. اتصل وجرّب تاني.';
+  static const pollLoadFailed = 'السؤال ما اتحمّلش. افتح الإعلان تاني.';
+  static const answersTab = 'الردود';
+  static String notAnswered(int n) => 'لسه ما ردوش ($n)';
+  static const everyoneAnswered = 'الكل رد';
+  static const remindUnanswered = 'فكّرهم بإشعار';
+  static String reminded(int n) =>
+      n == 0 ? 'اتفكّروا كلهم النهارده قبل كده' : 'اتبعت تذكير لـ $n';
+  static String answeredOf(int n, int total) => 'رد $n من $total';
+
   // ── Parent messages ────────────────────────────────────────────────────────
   static const parentMessages = 'رسالة للأهالي';
   static const newMessage = 'رسالة جديدة';
