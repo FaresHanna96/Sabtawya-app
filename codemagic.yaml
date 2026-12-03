@@ -1,0 +1,71 @@
+# iPhone builds on Codemagic, sent to TestFlight. Start them by hand.
+#
+# Set up once in Codemagic (Team settings):
+#  - Integrations > App Store Connect: add the API key, named "sabtawya-asc".
+#  - Code signing identities: an "Apple Distribution" certificate and an
+#    App Store provisioning profile for com.sabtawya.sabtawya.
+#
+# The Supabase keys below are the publishable ones, already in build_*.ps1.
+# Submitting to the App Store is always done by hand in App Store Connect.
+
+definitions:
+  ios: &ios
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: sabtawya-asc
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/archive/*.xcarchive/dSYMs
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  environment: &env
+    flutter: 3.47.8
+    xcode: latest
+    cocoapods: default
+    ios_signing:
+      distribution_type: app_store
+      bundle_identifier: com.sabtawya.sabtawya
+
+  scripts: &scripts
+    - name: Packages
+      script: flutter pub get
+    - name: Tests
+      script: flutter test
+    - name: Signing
+      script: xcode-project use-profiles
+    - name: Build the ipa
+      script: |
+        # The version and build are pubspec's (1.0.N+N), as on Android. Apple
+        # refuses the same build twice, so Codemagic's counter is added: 77.12
+        BUILD=$(sed -n 's/^version: *[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+        flutter build ipa --release \
+          --build-number="$BUILD.$PROJECT_BUILD_NUMBER" \
+          --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+          --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+          --export-options-plist=/Users/builder/export_options.plist
+
+workflows:
+  ios-dev:
+    <<: *ios
+    name: iPhone DEV (fake data, never submit to review)
+    environment:
+      <<: *env
+      vars:
+        SUPABASE_URL: https://atusdmohomycgqmhoovh.supabase.co
+        SUPABASE_ANON_KEY: sb_publishable_NxbpowUI1dV9Rl9e6hpLDA_mjBAgSlN
+    scripts: *scripts
+
+  ios-prod:
+    <<: *ios
+    name: iPhone PRODUCTION
+    environment:
+      <<: *env
+      vars:
+        SUPABASE_URL: https://fxclufgfkvfrhdleyndf.supabase.co
+        SUPABASE_ANON_KEY: sb_publishable_5j2lzDrUoKL3RUlJTIBoag_fU8ClIuT
+    scripts: *scripts
