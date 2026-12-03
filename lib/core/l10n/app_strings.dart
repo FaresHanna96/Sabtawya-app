@@ -31,8 +31,7 @@ class AppStrings {
   static const quickActionsHint =
       'جرّب: دوس مطوّل على أي تبويب تحت تلاقي اختصاراته';
   static const noResults = 'مفيش نتايج';
-  static const promoteClassesTitle = 'ترقية الفصول للسنة الجديدة';
-  static const promoteClassesConfirm = 'رقّي الفصول';
+  static const yearEndTitle = 'قفل السنة';
   static const retry = 'إعادة المحاولة';
   static const confirm = 'تأكيد';
   static const close = 'إغلاق';
