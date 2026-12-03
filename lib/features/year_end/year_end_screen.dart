@@ -11,6 +11,7 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/date_picker.dart';
+import '../../core/widgets/motion.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
 import 'certificate.dart';
@@ -118,14 +119,14 @@ class YearEndWizard extends StatefulWidget {
 }
 
 class _YearEndWizardState extends State<YearEndWizard> {
-  static const _titles = [
-    'مراجعة السنة',
-    'أبطال السنة — مين ياخد شهادة؟',
-    'الشهادات',
-    'السنة الجديدة',
-    'ترقية الفصول (معاينة)',
-    'مين هيكمّل مع الفصل؟',
-    'تأكيد',
+  static const _steps = [
+    (Icons.fact_check_rounded, 'مراجعة السنة', 'تنبيهات بس — تقدر تكمّل برضه.'),
+    (Icons.emoji_events_rounded, 'أبطال السنة', 'اختار مين ياخد شهادة.'),
+    (Icons.workspace_premium_rounded, 'الشهادات', 'شكلها كده في الطباعة.'),
+    (Icons.event_rounded, 'السنة الجديدة', 'راجع الاسم والتواريخ.'),
+    (Icons.trending_up_rounded, 'ترقية الفصول', 'معاينة — لسه مفيش حاجة اتغيّرت.'),
+    (Icons.groups_rounded, 'الخدام', 'بيطلعوا مع فصلهم، غيّر اللي محتاج بس.'),
+    (Icons.flag_rounded, 'تأكيد', 'آخر نظرة قبل قفل السنة.'),
   ];
 
   int _step = 0;
@@ -236,6 +237,16 @@ class _YearEndWizardState extends State<YearEndWizard> {
         padding: const EdgeInsets.all(16),
         children: [
           const SizedBox(height: 32),
+          if (!reduceMotion(context))
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.elasticOut,
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: const Icon(Icons.celebration_rounded,
+                  size: 72, color: AppColors.gold),
+            ),
           const EmptyState(
             icon: Icons.check_circle_outline,
             title: 'السنة اتقفلت',
@@ -251,23 +262,31 @@ class _YearEndWizardState extends State<YearEndWizard> {
         ],
       );
     }
-    final last = _step == _titles.length - 1;
+    final last = _step == _steps.length - 1;
     final ended = yearHasEnded(_data.year, widget.today ?? DateTime.now());
     return Column(
       children: [
-        LinearProgressIndicator(value: (_step + 1) / _titles.length),
+        _header(context),
         Expanded(
-          child: ListView(
-            key: ValueKey(_step),
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                '${_step + 1} من ${_titles.length} • ${_titles[_step]}',
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800),
+          child: AnimatedSwitcher(
+            duration: reduceMotion(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 280),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween(
+                        begin: const Offset(-0.08, 0), end: Offset.zero)
+                    .animate(animation),
+                child: child,
               ),
-              const SizedBox(height: 12),
-              ...switch (_step) {
+            ),
+            // Only the new step stays: two lists at once would overlap.
+            layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+            child: ListView(
+              key: ValueKey(_step),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              children: staggerAll(switch (_step) {
                 0 => _check(),
                 1 => _champions(),
                 2 => _certificates(),
@@ -275,8 +294,8 @@ class _YearEndWizardState extends State<YearEndWizard> {
                 4 => _promotion(),
                 5 => _servants(),
                 _ => _summary(),
-              },
-            ],
+              }),
+            ),
           ),
         ),
         Padding(
@@ -329,9 +348,73 @@ class _YearEndWizardState extends State<YearEndWizard> {
     );
   }
 
-  Widget _line(IconData icon, String title, [String? subtitle]) => Card(
+  /// The step's picture, name and one line about it, over a row of dots.
+  Widget _header(BuildContext context) {
+    final (icon, title, hint) = _steps[_step];
+    final quick =
+        reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 300);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < _steps.length; i++)
+                AnimatedContainer(
+                  duration: quick,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _step ? 24 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: i <= _step ? AppColors.gold : AppColors.navyTint,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TweenAnimationBuilder<double>(
+            key: ValueKey(_step),
+            tween: Tween(begin: 0.6, end: 1),
+            duration: quick,
+            curve: Curves.easeOutBack,
+            builder: (_, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: CircleAvatar(
+              radius: 28,
+              backgroundColor: AppColors.goldTint,
+              child: Icon(icon, size: 30, color: AppColors.maroon),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(title,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(
+            '$hint  (${_step + 1} من ${_steps.length})',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A soft card with an icon bubble.
+  Widget _line(IconData icon, String title,
+          [String? subtitle, Color color = AppColors.navy]) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(18),
+        ),
         child: ListTile(
-          leading: Icon(icon, color: AppColors.navy),
+          leading: CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.12),
+            child: Icon(icon, color: color),
+          ),
           title: Text(title),
           subtitle: subtitle == null ? null : Text(subtitle),
         ),
@@ -340,13 +423,12 @@ class _YearEndWizardState extends State<YearEndWizard> {
   List<Widget> _check() {
     Widget item(int count, String text, String done, [String? detail]) =>
         _line(
-          count == 0 ? Icons.check_circle_outline : Icons.warning_amber,
+          count == 0 ? Icons.check_rounded : Icons.priority_high_rounded,
           count == 0 ? done : '$count $text',
           count == 0 ? null : detail,
+          count == 0 ? AppColors.success : AppColors.warning,
         );
     return [
-      const Text('تنبيهات بس — تقدر تكمّل برضه.',
-          style: TextStyle(color: AppColors.muted)),
       item(_data.untaken, 'سبت الغياب ما اتسجلش فيه (لكل فصل)',
           'الغياب متسجل كله'),
       item(_data.missingInfo, 'مخدوم بياناته ناقصة', 'البيانات كاملة'),
@@ -373,14 +455,24 @@ class _YearEndWizardState extends State<YearEndWizard> {
       if (!yearHasEnded(_data.year, today))
         const Text('القايمة لحد النهارده، ولسه ممكن تتغيّر.',
             style: TextStyle(color: AppColors.muted)),
-      for (final entry in byClass.entries)
-        SectionCard(
-          title: entry.key,
-          child: Column(
+      for (final (i, entry) in byClass.entries.indexed)
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            initiallyExpanded: i == 0,
+            maintainState: false,
+            shape: const Border(),
+            title: Text(entry.key,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(
+              '${entry.value.where((a) => _chosen.contains(a.key)).length}'
+              ' من ${entry.value.length} شهادة',
+            ),
             children: [
               for (final a in entry.value)
                 CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
+                  dense: true,
                   value: _chosen.contains(a.key),
                   title: Text(a.childName),
                   subtitle: Text('${a.title} • ${a.points} نقطة'),
@@ -482,8 +574,6 @@ class _YearEndWizardState extends State<YearEndWizard> {
       ];
 
   List<Widget> _servants() => [
-        const Text('الخدام بيطلعوا مع فصلهم. غيّر اللي محتاج بس.',
-            style: TextStyle(color: AppColors.muted)),
         for (final s in _data.servants)
           Padding(
             padding: const EdgeInsets.only(top: 12),

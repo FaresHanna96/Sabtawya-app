@@ -245,7 +245,7 @@ children's jobs.
 
 ## 4. Year-end wizard
 
-**Built 2026-12-03 on branch `feat/year-end` (dev database only, not committed).**
+**Built 2026-12-03 and merged into `dev` (dev database only, not on production).**
 Where it differs from the text below: certificates are drawn with Flutter's text
 engine on a canvas (only the `pdf` package is new, no `printing`), carry the
 service logo and a verse (1 Tim 4:12); «قفل السنة» is a button on the current year's card in

@@ -117,89 +117,12 @@ class _AttendanceYearsScreenState extends State<AttendanceYearsScreen> {
               itemBuilder: (context, index) =>
                   staggered(index, Builder(builder: (context) {
                 final year = years[index];
-                return SectionCard(
-                  title: year.name,
-                  trailing: year.isCurrent
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.olive.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            AppStrings.currentYear,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.oliveText,
-                            ),
-                          ),
-                        )
-                      : null,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      InfoRow(
-                        label: AppStrings.startDate,
-                        value: AppDateUtils.formatDate(year.startDate),
-                        icon: Icons.play_arrow_outlined,
-                      ),
-                      InfoRow(
-                        label: AppStrings.endDate,
-                        value: AppDateUtils.formatDate(year.endDate),
-                        icon: Icons.stop_outlined,
-                      ),
-                      InfoRow(
-                        label: AppStrings.pointsPerActivity,
-                        value: '${year.pointsSundaySchool} / '
-                            '${year.pointsVespers} / ${year.pointsMass} / '
-                            '${year.pointsConfession}',
-                        icon: Icons.star_outline,
-                      ),
-                      InfoRow(
-                        label: AppStrings.maxPoints,
-                        value: '${year.maxPointsPerSession}',
-                        icon: Icons.emoji_events_outlined,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () => _addOrEdit(year),
-                            icon: const Icon(Icons.edit_outlined, size: 16),
-                            label: const Text(AppStrings.edit),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _generate(year),
-                            icon: const Icon(Icons.event_repeat, size: 16),
-                            label: const Text(AppStrings.generateSessions),
-                          ),
-                          if (!year.isCurrent)
-                            FilledButton.icon(
-                              onPressed: () => _setCurrent(year),
-                              icon: const Icon(Icons.check, size: 16),
-                              label: const Text(AppStrings.setAsCurrent),
-                            ),
-                        ],
-                      ),
-                      if (year.isCurrent) ...[
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: _yearEnd,
-                          style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.maroon),
-                          icon: const Icon(Icons.workspace_premium_rounded,
-                              size: 18),
-                          label: const Text(AppStrings.yearEndTitle),
-                        ),
-                      ],
-                    ],
-                  ),
+                return _YearCard(
+                  year: year,
+                  onEdit: () => _addOrEdit(year),
+                  onGenerate: () => _generate(year),
+                  onSetCurrent: () => _setCurrent(year),
+                  onYearEnd: _yearEnd,
                 );
               })),
             );
@@ -210,6 +133,155 @@ class _AttendanceYearsScreenState extends State<AttendanceYearsScreen> {
         onPressed: _addOrEdit,
         icon: const Icon(Icons.add),
         label: const Text(AppStrings.addAttendanceYear),
+      ),
+    );
+  }
+}
+
+/// One year at a glance: its dates, how far it has gone and its points. The
+/// rarer actions sit in the ⋮ menu.
+class _YearCard extends StatelessWidget {
+  const _YearCard({
+    required this.year,
+    required this.onEdit,
+    required this.onGenerate,
+    required this.onSetCurrent,
+    required this.onYearEnd,
+  });
+
+  final AttendanceYear year;
+  final VoidCallback onEdit;
+  final VoidCallback onGenerate;
+  final VoidCallback onSetCurrent;
+  final VoidCallback onYearEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = year.endDate.difference(year.startDate).inDays;
+    final gone = DateTime.now().difference(year.startDate).inDays;
+    final progress = total <= 0 ? 0.0 : (gone / total).clamp(0.0, 1.0);
+    final points = [
+      (Icons.menu_book_rounded, AppStrings.sundaySchool, year.pointsSundaySchool),
+      (Icons.nights_stay_rounded, AppStrings.vespers, year.pointsVespers),
+      (Icons.church_rounded, AppStrings.mass, year.pointsMass),
+      (Icons.favorite_rounded, AppStrings.confession, year.pointsConfession),
+    ];
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(year.name,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(
+                      '${AppDateUtils.formatDate(year.startDate)} – '
+                      '${AppDateUtils.formatDate(year.endDate)}',
+                      style: const TextStyle(
+                          fontSize: 12.5, color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (year.isCurrent)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.oliveTint,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    AppStrings.currentYear,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.oliveText,
+                    ),
+                  ),
+                ),
+              PopupMenuButton<VoidCallback>(
+                onSelected: (action) => action(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: onEdit, child: const Text(AppStrings.edit)),
+                  PopupMenuItem(
+                      value: onGenerate,
+                      child: const Text(AppStrings.generateSessions)),
+                ],
+              ),
+            ],
+          ),
+          if (year.isCurrent) ...[
+            const SizedBox(height: 12),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: progress),
+              duration: reduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (_, value, __) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: value,
+                  minHeight: 8,
+                  color: AppColors.olive,
+                  backgroundColor: AppColors.oliveTint,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final (icon, label, value) in points)
+                Expanded(
+                  child: Tooltip(
+                    message: label,
+                    child: Column(
+                      children: [
+                        Icon(icon, size: 20, color: AppColors.goldText),
+                        Text('$value',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(
+                          label.replaceFirst('حضور ', ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (year.isCurrent)
+            Bounce(
+              child: FilledButton.tonalIcon(
+                onPressed: onYearEnd,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.goldTint,
+                  foregroundColor: AppColors.maroon,
+                ),
+                icon: const Icon(Icons.workspace_premium_rounded),
+                label: const Text(AppStrings.yearEndTitle),
+              ),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: onSetCurrent,
+              icon: const Icon(Icons.check, size: 16),
+              label: const Text(AppStrings.setAsCurrent),
+            ),
+        ],
       ),
     );
   }
