@@ -1541,26 +1541,30 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       },
     );
 
-    return Stack(
-      children: [
-        RefreshIndicator(onRefresh: _refresh, child: list),
-        // Once the header has scrolled away: the date and the count stay in
-        // sight, and a tap goes back up to the search and the buttons.
-        PositionedDirectional(
-          top: 0,
-          start: 0,
-          end: 0,
-          child: IgnorePointer(
-            ignoring: !_showSticky,
-            child: AnimatedSlide(
-              offset: _showSticky ? Offset.zero : const Offset(0, -1.2),
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              child: _stickyBar(),
+    // The hidden pinned bar waits above the list: clipped, or it paints over
+    // what sits above the tab (the offline line).
+    return ClipRect(
+      child: Stack(
+        children: [
+          RefreshIndicator(onRefresh: _refresh, child: list),
+          // Once the header has scrolled away: the date and the count stay in
+          // sight, and a tap goes back up to the search and the buttons.
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: IgnorePointer(
+              ignoring: !_showSticky,
+              child: AnimatedSlide(
+                offset: _showSticky ? Offset.zero : const Offset(0, -1.2),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: _stickyBar(),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
