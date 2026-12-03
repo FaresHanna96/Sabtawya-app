@@ -807,18 +807,6 @@ class AppStrings {
   static const sendToServant = 'ابعته للخادم على واتساب';
   static const shareReport = 'مشاركة';
 
-  // Substitutes («مين غطّى؟»).
-  static const whoCovered = 'مين غطّى؟';
-  static const pickSubstitute = 'مين غطّى الفصل مكانه؟';
-  static const substituteSaved = 'اتسجّل ✓ وخد «خدمة»';
-  static const removeSubstitute = 'شيل التغطية';
-  static String coveredBy(String name) => 'غطّى مكانه: $name';
-  static String coveredFor(String name) => 'غطّى بدل $name';
-  static const coversTitle = 'التغطيات';
-  static String coveredForOn(String name, String date) =>
-      'غطّى بدل $name • $date';
-  static String wasCoveredByOn(String name, String date) =>
-      '$name غطّى مكانه • $date';
   static String profileBirthdayIn(int days) =>
       days == 1 ? 'عيد ميلاده بكرة' : 'عيد ميلاده بعد $days أيام';
 

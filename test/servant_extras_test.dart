@@ -6,7 +6,6 @@ import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/models/servant_activity.dart';
 import 'package:sabtawya/features/servant_activities/admin_servant_activities_screen.dart';
 import 'package:sabtawya/features/servant_activities/servant_badges.dart';
-import 'package:sabtawya/features/servant_activities/servant_covers.dart';
 import 'package:sabtawya/features/servant_activities/servant_year.dart';
 
 Widget _app(Widget child, {double scale = 1}) => MaterialApp(
@@ -131,73 +130,5 @@ void main() {
     ])));
     expect(find.byTooltip(AppStrings.trendUp(25)), findsOneWidget);
     expect(find.byTooltip(AppStrings.trendDown(12)), findsOneWidget);
-  });
-
-  group('substitutes', () {
-    test('ServantSubstitute.fromMap', () {
-      final s = ServantSubstitute.fromMap({
-        'id': '1',
-        'date': '2026-11-21',
-        'class_id': 'c',
-        'absent_servant_id': 'a',
-        'substitute_servant_id': 'b',
-      });
-      expect(s.date, DateTime(2026, 11, 21));
-      expect(s.substituteServantId, 'b');
-    });
-
-    testWidgets('footer asks «مين غطّى؟» and undoes a cover', (tester) async {
-      var asked = 0;
-      var removed = 0;
-      await tester.pumpWidget(_app(ServantCoverFooter(onAsk: () => asked++)));
-      await tester.tap(find.text(AppStrings.whoCovered));
-      expect(asked, 1);
-
-      await tester.pumpWidget(_app(ServantCoverFooter(
-        coveredBy: [(name: 'بيشوي', onRemove: () => removed++)],
-        coveredFor: const ['يوسف'],
-      )));
-      expect(find.text(AppStrings.coveredBy('بيشوي')), findsOneWidget);
-      expect(find.text(AppStrings.coveredFor('يوسف')), findsOneWidget);
-      expect(find.text(AppStrings.whoCovered), findsNothing);
-      await tester.tap(find.byTooltip(AppStrings.removeSubstitute));
-      expect(removed, 1);
-    });
-
-    testWidgets('covers card reads from the servant\'s side', (tester) async {
-      final subs = [
-        ServantSubstitute(
-          id: '1',
-          date: DateTime(2026, 11, 21),
-          classId: 'c',
-          absentServantId: 'a',
-          substituteServantId: 'me',
-        ),
-        ServantSubstitute(
-          id: '2',
-          date: DateTime(2026, 11, 14),
-          classId: 'c',
-          absentServantId: 'me',
-          substituteServantId: 'b',
-        ),
-      ];
-      final names = {'a': 'مينا', 'b': 'بيشوي'};
-      await tester.pumpWidget(_app(ServantCoversCard(
-        servantId: 'me',
-        subs: subs,
-        nameOf: (id) => names[id] ?? '',
-      )));
-      expect(find.textContaining('غطّى بدل مينا'), findsOneWidget);
-      expect(find.textContaining('بيشوي غطّى مكانه'), findsOneWidget);
-    });
-
-    testWidgets('covers card is hidden when empty', (tester) async {
-      await tester.pumpWidget(_app(ServantCoversCard(
-        servantId: 'me',
-        subs: const [],
-        nameOf: (_) => '',
-      )));
-      expect(find.text(AppStrings.coversTitle), findsNothing);
-    });
   });
 }

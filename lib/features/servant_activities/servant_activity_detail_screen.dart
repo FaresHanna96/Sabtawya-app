@@ -17,7 +17,6 @@ import '../../data/repositories/servant_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../state/session_controller.dart';
 import 'servant_badges.dart';
-import 'servant_covers.dart';
 import 'servant_day_widgets.dart' show ActivityDayTag, ServantReportEntryCard;
 import 'servant_year.dart';
 
@@ -48,7 +47,7 @@ class _ServantActivityDetailScreenState
 
   /// Whether they serve a class (preps expected) and their mobile; best
   /// effort, the page works without them.
-  Future<(bool, String?, Map<String, String>)> _servantInfo() async {
+  Future<(bool, String?)> _servantInfo() async {
     try {
       final r = await Future.wait([
         const ClassRepository().classesOfServant(widget.servantId),
@@ -58,13 +57,9 @@ class _ServantActivityDetailScreenState
       final me = (r[1] as List<Profile>)
           .where((p) => p.id == widget.servantId)
           .firstOrNull;
-      return (
-        classes.isNotEmpty,
-        me?.mobile,
-        {for (final p in r[1] as List<Profile>) p.id: p.fullName},
-      );
+      return (classes.isNotEmpty, me?.mobile);
     } catch (_) {
-      return (false, null, const <String, String>{});
+      return (false, null);
     }
   }
 
@@ -72,14 +67,6 @@ class _ServantActivityDetailScreenState
     final year = context.read<SessionController>().currentYear;
     final yearId = year?.id;
     final info = _servantInfo();
-    final subs = _repo
-        .substitutesForServant(
-          widget.servantId,
-          from: year?.startDate,
-          to: year?.endDate,
-        )
-        .catchError((Object _) => const <ServantSubstitute>[]);
-
     // This year only: the summary divides by this year's Saturdays.
     Future<List<ServantAttendance>> marks(String type) =>
         _repo.attendancesForServant(
@@ -122,8 +109,6 @@ class _ServantActivityDetailScreenState
       dates: _heldNewestFirst(results[6] as List<DateTime>),
       isClassServant: (await info).$1,
       mobile: (await info).$2,
-      names: (await info).$3,
-      subs: await subs,
     );
   }
 
@@ -254,14 +239,6 @@ class _ServantActivityDetailScreenState
                   badges: _year(data).badges(widget.servantId),
                 ),
                 const SizedBox(height: 12),
-                if (data.subs.isNotEmpty) ...[
-                  ServantCoversCard(
-                    servantId: widget.servantId,
-                    subs: data.subs,
-                    nameOf: (id) => data.names[id] ?? '',
-                  ),
-                  const SizedBox(height: 12),
-                ],
                 // ------------------------------------------------- Lesson Prep
                 _SectionHeader(title: AppStrings.lessonPrep),
                 const SizedBox(height: 8),
@@ -562,12 +539,7 @@ class _DetailData {
     this.activityDays = const [],
     this.isClassServant = false,
     this.mobile,
-    this.names = const {},
-    this.subs = const [],
   });
-
-  final Map<String, String> names;
-  final List<ServantSubstitute> subs;
 
   final bool isClassServant;
   final String? mobile;

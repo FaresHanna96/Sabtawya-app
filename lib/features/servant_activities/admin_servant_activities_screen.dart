@@ -29,7 +29,6 @@ import 'preps_inbox_screen.dart';
 import 'servant_activity_detail_screen.dart';
 import 'servant_marks.dart';
 import 'servant_day_widgets.dart';
-import 'servant_covers.dart';
 import 'servant_year.dart';
 import '../attendance/attendance_swipe.dart';
 
@@ -476,9 +475,6 @@ class _AttendanceTabState extends State<_AttendanceTab>
   /// The Saturday whose «everyone marked» was already celebrated.
   DateTime? _celebrated;
 
-  /// «مين غطّى؟» records on the selected Saturday.
-  List<ServantSubstitute> _subs = const [];
-
   final _dateScrollController = ScrollController();
 
   @override
@@ -674,16 +670,13 @@ class _AttendanceTabState extends State<_AttendanceTab>
       final selected = dates.isNotEmpty ? _nearestDate(dates) : null;
       List<ServantAttendance> att = [];
       List<LessonPrep> preps = [];
-      List<ServantSubstitute> subs = const [];
       if (selected != null) {
         final results = await Future.wait([
           _repo.servantAttendancesForDate(selected),
           _repo.allPrepsForDate(selected),
-          _subsOn(selected),
         ]);
         att = results[0] as List<ServantAttendance>;
         preps = results[1] as List<LessonPrep>;
-        subs = results[2] as List<ServantSubstitute>;
       }
       if (!mounted) return;
       setState(() {
@@ -696,7 +689,6 @@ class _AttendanceTabState extends State<_AttendanceTab>
         _selectedDate = selected;
         _marks.reset(att);
         _preps = preps;
-        _subs = subs;
         _loading = false;
       });
       _scrollToSelectedDate();
@@ -714,14 +706,12 @@ class _AttendanceTabState extends State<_AttendanceTab>
       _selectedDate = date;
       _marks.reset(const []);
       _preps = [];
-      _subs = const [];
       _loading = true;
     });
     try {
       final results = await Future.wait([
         _repo.servantAttendancesForDate(date),
         _repo.allPrepsForDate(date),
-        _subsOn(date),
       ]);
       if (!mounted) return;
       // A later tap on another Saturday wins over this answer.
@@ -729,7 +719,6 @@ class _AttendanceTabState extends State<_AttendanceTab>
       setState(() {
         _marks.reset(results[0] as List<ServantAttendance>);
         _preps = results[1] as List<LessonPrep>;
-        _subs = results[2] as List<ServantSubstitute>;
         _loading = false;
       });
     } catch (e) {
@@ -737,139 +726,6 @@ class _AttendanceTabState extends State<_AttendanceTab>
       setState(() => _loading = false);
       if (mounted) Ui.error(context, e);
     }
-  }
-
-  /// Best effort: the page works without the substitutes table.
-  Future<List<ServantSubstitute>> _subsOn(DateTime date) => _repo
-      .substitutesOn(date)
-      .catchError((Object _) => const <ServantSubstitute>[]);
-
-  String _nameOf(String id) {
-    for (final s in _servants) {
-      if (s.id == id) return s.fullName;
-    }
-    return '';
-  }
-
-  /// Marks and substitutes again after a substitute is saved or undone.
-  Future<void> _refreshDay(DateTime date) async {
-    final results = await Future.wait([
-      _repo.servantAttendancesForDate(date),
-      _subsOn(date),
-    ]);
-    if (!mounted || _selectedDate != date) return;
-    setState(() {
-      _marks.reset(results[0] as List<ServantAttendance>);
-      _subs = results[1] as List<ServantSubstitute>;
-    });
-  }
-
-  /// «مين غطّى؟»: pick who covered [absent]'s class; they get «خدمة».
-  Future<void> _pickSubstitute(Profile absent) async {
-    final date = _selectedDate;
-    final classId = _classIdOf[absent.id];
-    if (date == null || classId == null) return;
-    final candidates = orderServantsByClass(
-      [
-        for (final s in _servants)
-          if (s.id != absent.id) s
-      ],
-      classIdOf: _classIdOf,
-      classOrder: const {},
-    );
-    final picked = await showModalBottomSheet<Profile>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.7,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  AppStrings.pickSubstitute,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final s in candidates)
-                      ListTile(
-                        leading: const Icon(Icons.person_outline, size: 20),
-                        title: Text(s.fullName),
-                        subtitle: Text(
-                          _classOf[s.id] ?? AppStrings.generalServantShort,
-                        ),
-                        onTap: () => Navigator.of(context).pop(s),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    final ok = await Ui.runGuarded(
-      context,
-      () => _repo.recordSubstitute(
-        date: date,
-        classId: classId,
-        absentServantId: absent.id,
-        substituteServantId: picked.id,
-      ),
-      successMessage: AppStrings.substituteSaved,
-    );
-    if (ok) await _refreshDay(date);
-  }
-
-  Future<void> _removeSubstitute(ServantSubstitute sub) async {
-    final date = _selectedDate;
-    if (date == null) return;
-    final ok = await Ui.runGuarded(
-      context,
-      () => _repo.removeSubstitute(sub.id),
-    );
-    if (ok) await _refreshDay(date);
-  }
-
-  /// Under a row: who covered them (with undo), whom they covered, or
-  /// «مين غطّى؟» for a class servant with no «خدمة».
-  Widget? _coverFooter(Profile servant) {
-    final coveredBy = [
-      for (final s in _subs)
-        if (s.absentServantId == servant.id) s,
-    ];
-    final covering = [
-      for (final s in _subs)
-        if (s.substituteServantId == servant.id) s,
-    ];
-    final canAsk = coveredBy.isEmpty &&
-        _classIdOf[servant.id] != null &&
-        _find(servant.id, 'sunday_school') == null;
-    if (coveredBy.isEmpty && covering.isEmpty && !canAsk) return null;
-    return ServantCoverFooter(
-      coveredBy: [
-        for (final s in coveredBy)
-          (
-            name: _nameOf(s.substituteServantId),
-            onRemove: () => _removeSubstitute(s)
-          ),
-      ],
-      coveredFor: [for (final s in covering) _nameOf(s.absentServantId)],
-      onAsk: canAsk ? () => _pickSubstitute(servant) : null,
-    );
   }
 
   LessonPrep? _findPrep(String servantId) {
@@ -1217,7 +1073,6 @@ class _AttendanceTabState extends State<_AttendanceTab>
                           child: ServantDayRow(
                             name: servant.fullName,
                             className: _classOf[servant.id],
-                            footer: _coverFooter(servant),
                             onOpen: () => _openDetail(servant),
                             slots: [
                               ServantSlot(

@@ -8,7 +8,6 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../data/models/attendance.dart';
-import '../../data/models/profile.dart';
 import '../../data/models/servant_activity.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/supabase/db.dart';
@@ -16,8 +15,6 @@ import '../../state/session_controller.dart';
 import 'lesson_prep_screen.dart';
 import 'prep_review_sheet.dart';
 import 'servant_badges.dart';
-import 'servant_covers.dart';
-import '../../data/repositories/servant_repository.dart';
 import 'servant_summary_card.dart';
 import 'servant_year.dart';
 
@@ -53,7 +50,7 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
       );
     }
 
-    final (sessions, preps, marks, yearDates, activityDays, subs, people) =
+    final (sessions, preps, marks, yearDates, activityDays) =
         await (
       _repo.sessionsForClasses(classIds, yearId: year.id),
       // Status and Saturday only; a prep's page loads its files.
@@ -74,17 +71,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
       _repo
           .activityDatesForYear(year.id)
           .catchError((Object _) => const <DateTime>[]),
-      // «التغطيات», with names from the servants' directory; best effort.
-      _repo
-          .substitutesForServant(
-            Db.userId!,
-            from: year.startDate,
-            to: year.endDate,
-          )
-          .catchError((Object _) => const <ServantSubstitute>[]),
-      const ServantRepository()
-          .directory()
-          .catchError((Object _) => const <ServantContact>[]),
     ).wait;
     final counts = ServantActivityRepository.countByType(
       [
@@ -106,8 +92,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
       yearDates: yearDates,
       activityDays: activityDays,
       isClassServant: classIds.isNotEmpty,
-      subs: subs,
-      names: {for (final p in people) p.id: p.fullName},
     );
   }
 
@@ -301,14 +285,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                     noPrepDays: data.activityDays,
                   ).badges(Db.userId ?? ''),
                 ),
-                if (data.subs.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ServantCoversCard(
-                    servantId: Db.userId ?? '',
-                    subs: data.subs,
-                    nameOf: (id) => data.names[id] ?? '',
-                  ),
-                ],
                 const SizedBox(height: 20),
                 if (missed.isNotEmpty) ...[
                   _GroupTitle(
@@ -720,12 +696,7 @@ class _ActivitiesData {
     this.yearDates = const [],
     this.activityDays = const [],
     this.isClassServant = false,
-    this.subs = const [],
-    this.names = const {},
   });
-
-  final List<ServantSubstitute> subs;
-  final Map<String, String> names;
 
   /// Every Saturday of the year held or not (no breaks), for the badges.
   final List<DateTime> yearDates;
