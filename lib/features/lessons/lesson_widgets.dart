@@ -191,7 +191,11 @@ class LessonBlock extends StatelessWidget {
     this.showExtras = true,
     this.showDate = true,
     this.ownGrades = const {},
+    this.compact = false,
   });
+
+  /// A shorter lone-lesson card (the home).
+  final bool compact;
 
   final DateTime date;
   final DateTime firstDay;
@@ -243,6 +247,7 @@ class LessonBlock extends StatelessWidget {
               grade: entry.key,
               lesson: entry.value!,
               onTap: _prepTap(context, entry.key),
+              compact: compact,
             )
         else
         for (final entry in lessons.entries.where((e) => e.value != null))
@@ -427,8 +432,10 @@ class LessonSingle extends StatelessWidget {
     required this.grade,
     required this.lesson,
     this.onTap,
+    this.compact = false,
   });
 
+  final bool compact;
   final int grade;
 
   /// Set for the servant's own grade: the tag opens the lesson prep.
@@ -440,7 +447,9 @@ class LessonSingle extends StatelessWidget {
     final tap = onTap;
     final card = Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(12, 8, 12, 8)
+          : const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -474,19 +483,19 @@ class LessonSingle extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
           // The title gets the full width; the page is a chip under it, not a
           // loose number at the far edge.
           Text(
             lesson.title,
-            style: const TextStyle(
-              fontSize: 17,
-              height: 1.45,
+            style: TextStyle(
+              fontSize: compact ? 15.5 : 17,
+              height: compact ? 1.35 : 1.45,
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: compact ? 6 : 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -494,8 +503,8 @@ class LessonSingle extends StatelessWidget {
             children: [
               if (lesson.page != null)
                 Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  height: compact ? 30 : 44,
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
                   decoration: BoxDecoration(
                     color: AppColors.navy.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(999),
@@ -503,14 +512,14 @@ class LessonSingle extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.menu_book_rounded,
-                          size: 18, color: AppColors.navy),
+                      Icon(Icons.menu_book_rounded,
+                          size: compact ? 14 : 18, color: AppColors.navy),
                       const SizedBox(width: 6),
                       Text(
                         '${AppStrings.page} ${lesson.page}',
                         softWrap: false,
-                        style: const TextStyle(
-                          fontSize: 14,
+                        style: TextStyle(
+                          fontSize: compact ? 12 : 14,
                           fontWeight: FontWeight.w800,
                           color: AppColors.navy,
                         ),
@@ -525,19 +534,21 @@ class LessonSingle extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                   onTap: () => showLessonMaterials(context, lesson: lesson),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14),
+                    constraints:
+                        BoxConstraints(minHeight: compact ? 30 : 44),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 10 : 14),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.attach_file_rounded,
-                              size: 18, color: AppColors.skyText),
+                              size: compact ? 14 : 18, color: AppColors.skyText),
                           SizedBox(width: 6),
                           Text(
                             AppStrings.materialsLink,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: compact ? 11.5 : 13,
                               fontWeight: FontWeight.w800,
                               color: AppColors.skyText,
                             ),

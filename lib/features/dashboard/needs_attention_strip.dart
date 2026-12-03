@@ -71,8 +71,8 @@ class NeedsAttentionStrip extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Wrap(
-            spacing: compact ? 6 : 8,
-            runSpacing: compact ? 6 : 8,
+            spacing: 6,
+            runSpacing: 6,
             children: [
               for (final i in shown)
                 Material(
@@ -83,22 +83,22 @@ class NeedsAttentionStrip extends StatelessWidget {
                     onTap: () => onOpen(i.entryId),
                     child: ConstrainedBox(
                       constraints:
-                          BoxConstraints(minHeight: compact ? 30 : 44),
+                          BoxConstraints(minHeight: compact ? 26 : 32),
                       child: Padding(
                         padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 9 : 12),
+                            horizontal: compact ? 8 : 10),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(i.icon,
-                                size: compact ? 13 : 16,
+                                size: compact ? 12 : 14,
                                 color: AppColors.readable(i.color)),
                             SizedBox(width: compact ? 4 : 6),
                             Flexible(
                                 child: Text(
                               '${i.label} · ${counts[i.count]}',
                               style: TextStyle(
-                                fontSize: compact ? 11 : 12.5,
+                                fontSize: compact ? 10.5 : 11.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.readable(i.color),
                               ),
@@ -148,6 +148,7 @@ class _NeedsAttentionSectionState extends State<NeedsAttentionSection> {
     return MoreCounts.load(
       yearId: session.currentYear?.id,
       isAdmin: session.isAdmin,
+      userId: session.profile?.id,
       classIds: session.homeClassScope,
     );
   }

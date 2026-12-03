@@ -45,6 +45,7 @@ class _MoreScreenState extends State<MoreScreen> {
     return MoreCounts.load(
       yearId: session.currentYear?.id,
       isAdmin: session.isAdmin,
+      userId: session.profile?.id,
       classIds: session.homeClassScope,
     );
   }

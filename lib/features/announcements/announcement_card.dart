@@ -87,6 +87,25 @@ class AnnouncementCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (a.hasPoll) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.how_to_vote_rounded,
+                              size: 16, color: AppColors.navy),
+                          const SizedBox(width: 6),
+                          Text(
+                            AppStrings.answeredOf(
+                                a.answeredCount, a.recipients),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

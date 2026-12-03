@@ -76,7 +76,11 @@ class EventPaymentsView extends StatefulWidget {
     this.methodByChild = const {},
     this.phones = const {},
     this.whatsapps = const {},
+    this.summaryFooter,
   });
+
+  /// The lower part of the summary card («جاي معانا؟»).
+  final Widget? summaryFooter;
 
   /// Every child of the activity, in name order.
   final List<ChildEventBalance> balances;
@@ -219,6 +223,7 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
                   methods: widget.methodByChild.isEmpty
                       ? null
                       : _methodSum(widget.methodByChild),
+                  footer: widget.summaryFooter,
                 ),
               ),
             ),
@@ -721,7 +726,13 @@ class _Choice extends StatelessWidget {
 /// What the booked have paid of what they owe, over a bar, what is still to
 /// come (or that everything is in) and how the money came in.
 class _CollectionSummary extends StatelessWidget {
-  const _CollectionSummary({required this.balances, this.methods});
+  const _CollectionSummary({
+    required this.balances,
+    this.methods,
+    this.footer,
+  });
+
+  final Widget? footer;
 
   final List<ChildEventBalance> balances;
 
@@ -783,70 +794,69 @@ class _CollectionSummary extends StatelessWidget {
           (money.expected - money.collected).clamp(0.0, double.infinity);
       done = left <= 0;
       final accent = done ? AppColors.success : AppColors.olive;
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The ring fills and the collected amount counts up together.
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 900),
-            curve: Curves.easeOutCubic,
-            builder: (_, t, __) => Row(
-              children: [
-                ProgressRing(
-                  value: share * t,
-                  color: accent,
-                  child: done
-                      ? Icon(
-                          Icons.celebration_rounded,
-                          color: AppColors.success,
-                          size: 26 * t.clamp(0.5, 1.0),
-                        )
-                      : Text(
-                          '${(share * t * 100).round()}%',
-                          textScaler: TextScaler.noScaling,
-                          style: const TextStyle(
-                            fontSize: 15,
+      // The ring fills and the collected amount counts up together.
+      body = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, __) => Row(
+          children: [
+            ProgressRing(
+              value: share * t,
+              color: accent,
+              size: 52,
+              stroke: 6,
+              child: done
+                  ? Icon(
+                      Icons.celebration_rounded,
+                      color: AppColors.success,
+                      size: 22 * t.clamp(0.5, 1.0),
+                    )
+                  : Text(
+                      '${(share * t * 100).round()}%',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.oliveText,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.muted,
+                      ),
+                      children: [
+                        const TextSpan(text: '${AppStrings.collected} '),
+                        TextSpan(
+                          text: _money(money.collected * t),
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.25,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.oliveText,
+                            color:
+                                done ? AppColors.success : AppColors.oliveText,
                           ),
                         ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        AppStrings.collected,
-                        style: TextStyle(fontSize: 12, color: AppColors.muted),
-                      ),
-                      Text.rich(
                         TextSpan(
-                          children: [
-                            TextSpan(
-                              text: _money(money.collected * t),
-                              style: TextStyle(
-                                fontSize: 24,
-                                height: 1.25,
-                                fontWeight: FontWeight.w800,
-                                color: done
-                                    ? AppColors.success
-                                    : AppColors.oliveText,
-                              ),
-                            ),
-                            TextSpan(
-                              text:
-                                  ' ${AppStrings.ofAmount(_money(money.expected))}',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
+                          text:
+                              ' ${AppStrings.ofAmount(_money(money.expected))}',
                         ),
-                      ),
-                      const SizedBox(height: 4),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
                       _SoftChip(
                         icon: done
                             ? Icons.check_circle_rounded
@@ -854,48 +864,41 @@ class _CollectionSummary extends StatelessWidget {
                         text: done
                             ? AppStrings.allCollected
                             : AppStrings.leftShort(_money(left)),
-                        color: done ? AppColors.success : AppColors.warningText,
-                        background:
-                            done ? AppColors.card : AppColors.goldTint,
+                        color:
+                            done ? AppColors.success : AppColors.warningText,
+                        background: done ? AppColors.card : AppColors.goldTint,
                         strong: true,
                       ),
+                      _SoftChip(
+                        icon: Icons.groups_rounded,
+                        text: AppStrings.fromBooked(money.booked),
+                      ),
+                      if (methods != null) ...[
+                        _SoftChip(
+                          icon: Icons.payments_rounded,
+                          text: '${AppStrings.paymentMethodCash} '
+                              '${_money(methods!['cash']!)}',
+                        ),
+                        _SoftChip(
+                          icon: Icons.account_balance_wallet_rounded,
+                          text: '${AppStrings.paymentMethodTayo} '
+                              '${_money(methods!['tayo']!)}',
+                        ),
+                      ],
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _SoftChip(
-                icon: Icons.groups_rounded,
-                text: AppStrings.fromBooked(money.booked),
+                ],
               ),
-              if (methods != null) ...[
-                _SoftChip(
-                  icon: Icons.payments_rounded,
-                  text: '${AppStrings.paymentMethodCash} '
-                      '${_money(methods!['cash']!)}',
-                ),
-                _SoftChip(
-                  icon: Icons.account_balance_wallet_rounded,
-                  text: '${AppStrings.paymentMethodTayo} '
-                      '${_money(methods!['tayo']!)}',
-                ),
-              ],
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       );
     }
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: done
               ? AppColors.success.withValues(alpha: 0.25)
@@ -910,7 +913,12 @@ class _CollectionSummary extends StatelessWidget {
           ],
         ),
       ),
-      child: body,
+      child: footer == null
+          ? body
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [body, footer!],
+            ),
     );
   }
 }
@@ -934,7 +942,7 @@ class _SoftChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(8, 3, 10, 3),
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 1, 8, 1),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(20),
@@ -943,13 +951,13 @@ class _SoftChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: color),
+          Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 11.5,
                 height: 1.35,
                 fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
                 color: color,

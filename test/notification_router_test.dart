@@ -236,7 +236,7 @@ void main() {
   });
 
   test('an activity or competition opens itself, else its list', () async {
-    for (final kind in ['event_added', 'event_today']) {
+    for (final kind in ['event_added', 'event_today', 'event_rsvp']) {
       expect((await _screen<EventDetailScreen>(_n(kind, ref: 'e'))).event.id,
           'e');
       await _screen<EventsScreen>(_n(kind, ref: 'gone'));

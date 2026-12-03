@@ -17,6 +17,7 @@ import '../../data/repositories/class_repository.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
 import 'audience_selector.dart';
+import 'poll_editor.dart';
 import 'servant_picker_sheet.dart';
 
 /// Writes and sends one announcement. Pops with true once it is sent.
@@ -43,6 +44,7 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
   var _audience = AnnouncementAudience.all;
   final _classIds = <String>{};
   bool _includeGeneral = false;
+  PollDraft? _poll;
 
   /// The servants chosen by name, and the list they come from (loaded the
   /// first time it is needed).
@@ -107,6 +109,11 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
       Ui.info(context, AppStrings.pickPeopleFirst);
       return;
     }
+    final problem = _poll?.problem();
+    if (problem != null) {
+      Ui.info(context, problem);
+      return;
+    }
     if (!ConnectivityService.instance.isOnline) {
       Ui.info(context, AppStrings.announcementNeedsConnection);
       return;
@@ -130,6 +137,7 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
         classIds: _classIds.toList(),
         servantIds: _servantIds.toList(),
         includeGeneral: _includeGeneral,
+        poll: _poll,
       );
     });
     if (!ok || !mounted) return;
@@ -192,6 +200,10 @@ class _AnnouncementComposeScreenState extends State<AnnouncementComposeScreen> {
                         _messageCard(),
                         const SizedBox(height: 12),
                         _audienceCard(classes),
+                        const SizedBox(height: 12),
+                        PollEditor(
+                          onChanged: (poll) => _change(() => _poll = poll),
+                        ),
                       ],
                     ),
                   ),

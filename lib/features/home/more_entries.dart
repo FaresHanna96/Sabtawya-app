@@ -13,6 +13,7 @@ import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
 import '../children/missing_info_screen.dart';
 import '../competitions/competitions_screen.dart';
+import '../duty/duty_screen.dart';
 import '../events/events_screen.dart';
 import '../excel/export_screen.dart';
 import '../excel/import_children_screen.dart';
@@ -178,6 +179,15 @@ class MoreCatalog {
       group: MoreGroup.service,
       open: () => const LessonScheduleScreen(),
       keywords: const ['دروس', 'درس', 'منهج'],
+    ),
+    MoreEntry(
+      id: 'duty',
+      icon: Icons.assignment_ind_rounded,
+      title: AppStrings.dutyTitle,
+      color: AppColors.sky,
+      group: MoreGroup.service,
+      open: () => const DutyScreen(),
+      keywords: const ['مهام', 'دور', 'جدول', 'المنبر', 'الباب'],
     ),
     // Said before and after the lesson, by every servant.
     MoreEntry(

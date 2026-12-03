@@ -24,6 +24,7 @@ import '../../state/session_controller.dart';
 import '../attendance/attendance_history_screen.dart';
 import '../attendance/attendance_screen.dart';
 import '../badges/class_champions.dart';
+import '../children/follow_servant_widgets.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
 import '../children/child_contact_sheet.dart';
@@ -463,7 +464,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        _followUp(data),
+                        _followUp(data, overview.classId),
                         if (!context
                             .read<SessionController>()
                             .isOutsideClass(overview.classId))
@@ -737,7 +738,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
   }
 
   /// «متابعة الفصل»: what needs a look, counted from what the page loaded.
-  Widget _followUp(_ClassDetail data) {
+  Widget _followUp(_ClassDetail data, String classId) {
     final now = DateTime.now();
     final active = [
       for (final c in data.children)
@@ -745,8 +746,30 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     ];
     final streaks = data.streaks.values;
     final ids = {widget.classId};
+    // Absent and not followed up yet, the same as the follow-up screen.
+    final byId = {for (final c in active) c.id: c};
+    final toFollow = {
+      for (final s in streaks)
+        if (s.absentStreak >= 1 &&
+            byId.containsKey(s.childId) &&
+            !isFollowedUp(s, byId[s.childId]))
+          s.childId,
+    };
+    final showTeam = data.servants.isNotEmpty &&
+        active.isNotEmpty &&
+        !context.read<SessionController>().isOutsideClass(classId);
     final strip = ClassFollowUpStrip(
-      absent: streaks.where((s) => s.absentStreak >= 2).length,
+      team: showTeam
+          ? FollowTeamSection(
+              // Reloads its names when the servants change.
+              key: ValueKey('team|${data.servants.length}|$classId'),
+              classId: classId,
+              children: active,
+              toFollow: toFollow,
+              onChanged: _reload,
+            )
+          : null,
+      absent: toFollow.length,
       birthdays: active
           .where((c) => c.birthDate != null && c.birthDate!.month == now.month)
           .length,
