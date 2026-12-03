@@ -10,11 +10,10 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../data/models/attendance.dart';
-import '../../data/models/school_class.dart';
 import '../../data/repositories/attendance_repository.dart';
-import '../../data/repositories/class_repository.dart';
 import '../../state/session_controller.dart';
 import '../../core/widgets/date_picker.dart';
+import '../year_end/year_end_screen.dart';
 
 /// Admin-only management of attendance years.
 ///
@@ -45,6 +44,14 @@ class _AttendanceYearsScreenState extends State<AttendanceYearsScreen> {
       ),
     );
     if (saved == true) await _reload();
+  }
+
+  /// The wizard may have closed the year, so the list is read again.
+  Future<void> _yearEnd() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const YearEndScreen()),
+    );
+    if (mounted) await _reload();
   }
 
   Future<void> _setCurrent(AttendanceYear year) async {
@@ -180,6 +187,17 @@ class _AttendanceYearsScreenState extends State<AttendanceYearsScreen> {
                             ),
                         ],
                       ),
+                      if (year.isCurrent) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _yearEnd,
+                          style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.maroon),
+                          icon: const Icon(Icons.workspace_premium_rounded,
+                              size: 18),
+                          label: const Text(AppStrings.yearEndTitle),
+                        ),
+                      ],
                     ],
                   ),
                 );
@@ -309,38 +327,7 @@ class _YearFormScreenState extends State<_YearFormScreen> {
       },
       successMessage: AppStrings.saved,
     );
-    if (ok && mounted && existing == null) await _offerPromotion();
     if (ok && mounted) Navigator.of(context).pop(true);
-  }
-
-  /// A new year is when classes grow a grade; ask before renaming anything.
-  Future<void> _offerPromotion() async {
-    if (!Ui.requireOnline(context)) return;
-    const classes = ClassRepository();
-    final suffix = _name.text.trim();
-
-    // Look first: what would move, and how many children go with each class.
-    PromotionPlan? plan;
-    final looked = await Ui.runGuarded(
-      context,
-      () async => plan = await classes.previewPromotion(archiveSuffix: suffix),
-    );
-    if (!looked || plan == null || !mounted) return;
-
-    final confirmed = await Ui.confirm(
-      context,
-      title: AppStrings.promoteClassesTitle,
-      message: plan!.describe(),
-      confirmLabel: AppStrings.promoteClassesConfirm,
-    );
-    if (!confirmed || !mounted) return;
-    final session = context.read<SessionController>();
-    final ok = await Ui.runGuarded(
-      context,
-      () => classes.promoteGrades(archiveSuffix: suffix),
-      successMessage: AppStrings.saved,
-    );
-    if (ok) await session.refreshClasses();
   }
 
   @override

@@ -53,6 +53,7 @@ const TABLES: Record<string, string[]> = {
   servant_invites: ['id'],
   servant_substitutes: ['id'],
   attendance_years: ['id'],
+  year_awards: ['year_id', 'child_id', 'title'],
   attendance_sessions: ['id'],
   attendance_records: ['id'],
   child_visit_logs: ['id'],

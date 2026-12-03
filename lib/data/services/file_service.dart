@@ -73,6 +73,26 @@ class FileService {
     }
   }
 
+  /// Hands a PDF to the share sheet (the browser downloads it).
+  static Future<void> saveAndSharePdf({
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[
+            XFile.fromData(bytes,
+                name: fileName, mimeType: 'application/pdf'),
+          ],
+          fileNameOverrides: <String>[fileName],
+        ),
+      );
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   /// Hands a contacts file (`.vcf`) to the share sheet; the phone then offers
   /// to add every card in it to its contacts.
   static Future<void> saveAndShareVCard({

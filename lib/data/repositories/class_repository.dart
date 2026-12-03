@@ -70,35 +70,6 @@ class ClassRepository {
     }
   }
 
-  /// What the new-year promotion would do, without changing anything: a class
-  /// moves up as a whole (children, servants, patron and picture go with it),
-  /// the 6 classes are archived with their children, and fresh 3 classes are
-  /// added. Fails when this year's promotion has already been done.
-  Future<PromotionPlan> previewPromotion({required String archiveSuffix}) =>
-      _promote(archiveSuffix, dryRun: true);
-
-  /// Does the promotion in one transaction: all of it, or (on any failure) none.
-  Future<PromotionPlan> promoteGrades({required String archiveSuffix}) =>
-      _promote(archiveSuffix, dryRun: false);
-
-  Future<PromotionPlan> _promote(String archiveSuffix,
-      {required bool dryRun}) async {
-    try {
-      final result = await Db.client.rpc<dynamic>(
-        'promote_grades',
-        params: <String, dynamic>{
-          'p_archive_suffix': archiveSuffix.trim(),
-          'p_dry_run': dryRun,
-        },
-      );
-      return PromotionPlan.fromMap((result as Map).cast<String, dynamic>());
-    } catch (e) {
-      throw AppFailure.from(e);
-    }
-  }
-
-  /// `patron_photo_path` is left out on purpose: it is written only by
-  /// [setPatronPhoto], so editing a class can never blank out its picture.
   Future<void> update({
     required String classId,
     required String name,

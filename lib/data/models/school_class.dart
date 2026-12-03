@@ -98,7 +98,7 @@ class ClassOverview {
       );
 }
 
-/// What the new-year promotion does (or did): the answer of `promote_grades`.
+/// What the new-year promotion would do: the preview of `close_year`.
 class PromotionPlan {
   const PromotionPlan({
     required this.moves,
