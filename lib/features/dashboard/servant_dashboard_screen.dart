@@ -15,6 +15,7 @@ import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
 import '../children/child_form_screen.dart';
 import '../competitions/competitions_screen.dart';
+import '../duty/duty_card.dart';
 import '../events/events_screen.dart';
 import '../calendar/calendar_screen.dart';
 import 'home_status_card.dart';
@@ -153,6 +154,7 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                DutyCardSection(reloadToken: _loads),
                 FadeSlideIn(
                   index: 1,
                   child: NeedsAttentionSection(reloadToken: _loads),

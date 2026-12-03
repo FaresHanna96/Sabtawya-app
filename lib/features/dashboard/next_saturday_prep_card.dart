@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../data/models/duty.dart';
 import '../../data/models/lesson.dart';
+import '../../data/repositories/duty_repository.dart';
 import '../../data/repositories/lesson_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../state/session_controller.dart';
+import '../duty/duty_screen.dart';
 import '../lessons/lesson_widgets.dart';
 
 /// One class on the card: its name and whether its prep was sent.
@@ -27,7 +30,11 @@ class NextSaturdayCard extends StatefulWidget {
     this.lessonOpen = true,
     this.classes = const [],
     this.prepared = const {},
+    this.duty,
   });
+
+  /// That Saturday's roster (admin only); null hides its chip.
+  final DutyDay? duty;
 
   /// "السبت، 28 نوفمبر 2026 • هاتور - الأسبوع 3".
   final String dateLabel;
@@ -66,7 +73,8 @@ class _NextSaturdayCardState extends State<NextSaturdayCard> {
     }
     // Several grades fold; the chevron sits on the card's own header, so
     // there is one header, not a second «درس الأسبوع ده» row under it.
-    final foldable = lesson != null && widget.hasLesson && widget.lessonCount > 1;
+    final foldable =
+        lesson != null && widget.hasLesson && widget.lessonCount > 1;
     final header = Row(
       children: [
         Container(
@@ -123,7 +131,11 @@ class _NextSaturdayCardState extends State<NextSaturdayCard> {
               : header,
           if (widget.classes.isNotEmpty) ...[
             const SizedBox(height: 8),
-            PrepProgress(classes: widget.classes, prepared: widget.prepared),
+            PrepProgress(
+              classes: widget.classes,
+              prepared: widget.prepared,
+              duty: widget.duty,
+            ),
           ],
           if (lesson != null) ...[
             const SizedBox(height: 8),
@@ -151,7 +163,15 @@ class _NextSaturdayCardState extends State<NextSaturdayCard> {
 /// chip: green with a tick once that class's servant sent the lesson prep,
 /// amber «لسه» until then.
 class PrepProgress extends StatefulWidget {
-  const PrepProgress({super.key, required this.classes, required this.prepared});
+  const PrepProgress({
+    super.key,
+    required this.classes,
+    required this.prepared,
+    this.duty,
+  });
+
+  /// Shown as a second chip beside this one, its names behind a tap.
+  final DutyDay? duty;
 
   final List<PrepClass> classes;
   final Set<String> prepared;
@@ -169,6 +189,7 @@ class PrepProgress extends StatefulWidget {
 
 class _PrepProgressState extends State<PrepProgress> {
   late bool _open = widget.classes.length <= PrepProgress.openByDefaultUpTo;
+  bool _dutyOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +218,9 @@ class _PrepProgressState extends State<PrepProgress> {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              AppStrings.prepProgressTitle,
+              widget.duty == null
+                  ? AppStrings.prepProgressTitle
+                  : AppStrings.prepShort,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
@@ -205,7 +228,9 @@ class _PrepProgressState extends State<PrepProgress> {
           ),
           const SizedBox(width: 6),
           Text(
-            AppStrings.prepDoneOf(done, classes.length),
+            widget.duty == null
+                ? AppStrings.prepDoneOf(done, classes.length)
+                : '$done/${classes.length}',
             style: TextStyle(
                 fontSize: 12.5, fontWeight: FontWeight.w900, color: ink),
           ),
@@ -220,26 +245,32 @@ class _PrepProgressState extends State<PrepProgress> {
         ],
       ),
     );
+    final duty = widget.duty;
+    final jobs = duty == null || duty.isBreak ? const <DutyJob>[] : duty.jobs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: foldable
-              ? Semantics(
-                  button: true,
-                  label:
-                      _open ? AppStrings.hideClasses : AppStrings.showClasses,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => setState(() => _open = !_open),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      child: Center(child: chip),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            foldable
+                ? Semantics(
+                    button: true,
+                    label:
+                        _open ? AppStrings.hideClasses : AppStrings.showClasses,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => setState(() => _open = !_open),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Center(widthFactor: 1, child: chip),
+                      ),
                     ),
-                  ),
-                )
-              : chip,
+                  )
+                : chip,
+            if (jobs.isNotEmpty) _dutyChip(jobs),
+          ],
         ),
         AnimatedSize(
           duration: const Duration(milliseconds: 220),
@@ -258,6 +289,92 @@ class _PrepProgressState extends State<PrepProgress> {
                   ),
                 )
               : const SizedBox(width: double.infinity),
+        ),
+        if (jobs.isNotEmpty)
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _dutyOpen
+                ? _dutyList(jobs)
+                : const SizedBox(width: double.infinity),
+          ),
+      ],
+    );
+  }
+
+  Widget _dutyChip(List<DutyJob> jobs) {
+    final filled = jobs.where((j) => j.servant != null).length;
+    final ink = AppColors.readable(
+        filled == jobs.length ? AppColors.success : AppColors.sky);
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: () => setState(() => _dutyOpen = !_dutyOpen),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: ink.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.assignment_ind_rounded, size: 16, color: ink),
+                const SizedBox(width: 6),
+                Text(
+                  '${AppStrings.dutyShort} $filled/${jobs.length}',
+                  style: TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  _dutyOpen
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 18,
+                  color: ink,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dutyList(List<DutyJob> jobs) {
+    return Column(
+      children: [
+        for (final j in jobs)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(j.title,
+                      style: const TextStyle(
+                          fontSize: 12.5, color: AppColors.muted)),
+                ),
+                Text(
+                  j.servant ?? AppStrings.dutyNobody,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const DutyScreen()),
+            ),
+            child: const Text(AppStrings.dutyTitle),
+          ),
         ),
       ],
     );
@@ -347,6 +464,17 @@ class _NextSaturdaySectionState extends State<NextSaturdaySection> {
   late Future<LessonProgramme> _programme =
       const LessonRepository().programme();
   Future<Set<String>>? _prepared;
+  Future<DutyDay?>? _duty;
+
+  /// Null when it cannot be read: the card then has no roster chip.
+  Future<DutyDay?> _loadDuty() async {
+    try {
+      final days = await const DutyRepository().board(weeks: 1);
+      return days.isEmpty ? null : days.first;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<Set<String>> _loadPrepared() =>
       const ServantActivityRepository().classIdsWithPrep(_date);
@@ -356,7 +484,10 @@ class _NextSaturdaySectionState extends State<NextSaturdaySection> {
     super.didUpdateWidget(old);
     if (old.reloadToken != widget.reloadToken) {
       _programme = const LessonRepository().programme();
-      if (widget.showPrep) _prepared = _loadPrepared();
+      if (widget.showPrep) {
+        _prepared = _loadPrepared();
+        _duty = _loadDuty();
+      }
     }
   }
 
@@ -371,7 +502,10 @@ class _NextSaturdaySectionState extends State<NextSaturdaySection> {
               (id: c.classId, name: c.className),
           ]
         : const <PrepClass>[];
-    if (widget.showPrep) _prepared ??= _loadPrepared();
+    if (widget.showPrep) {
+      _prepared ??= _loadPrepared();
+      _duty ??= _loadDuty();
+    }
 
     return FutureBuilder<LessonProgramme>(
       future: _programme,
@@ -380,9 +514,8 @@ class _NextSaturdaySectionState extends State<NextSaturdaySection> {
           future: _prepared,
           builder: (context, prepSnap) {
             final programme = lessonSnap.data;
-            final ready = programme != null &&
-                !programme.isEmpty &&
-                firstDay != null;
+            final ready =
+                programme != null && !programme.isEmpty && firstDay != null;
             final prepared = prepSnap.data;
             final showPrep = widget.showPrep && prepared != null;
             if (!ready && !showPrep) return const SizedBox.shrink();
@@ -408,14 +541,18 @@ class _NextSaturdaySectionState extends State<NextSaturdaySection> {
                 ownGrades: ownGradesOf(session),
               );
             }
-            return NextSaturdayCard(
-              dateLabel: label,
-              lesson: lesson,
-              hasLesson: hasLesson,
-              lessonCount: lessonCount,
-              lessonOpen: widget.lessonOpen,
-              classes: showPrep ? classes : const [],
-              prepared: prepared ?? const {},
+            return FutureBuilder<DutyDay?>(
+              future: _duty,
+              builder: (context, dutySnap) => NextSaturdayCard(
+                duty: dutySnap.data,
+                dateLabel: label,
+                lesson: lesson,
+                hasLesson: hasLesson,
+                lessonCount: lessonCount,
+                lessonOpen: widget.lessonOpen,
+                classes: showPrep ? classes : const [],
+                prepared: prepared ?? const {},
+              ),
             );
           },
         );

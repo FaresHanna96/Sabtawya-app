@@ -1809,4 +1809,35 @@ class AppStrings {
   static String followChildren(int n) => '$n مخدوم';
   static String followUnassigned(int n) => '$n من غير خادم';
 
+  // جدول مهام السبت
+  static const dutyTitle = 'جدول السبت';
+  static const dutyFill = 'املا الجدول';
+  static const dutyFilled = 'الجدول اتملى لـ ٨ سبوت';
+  static const dutyNextSaturdays = 'السبوت الجاية';
+  static const dutyBreak = 'إجازة أو نشاط — مفيش جدول';
+  static const dutyNoSaturdays = 'مفيش سبوت جاية في السنة دي';
+  static const dutyNoJobs = 'مفيش مهام لسه';
+  static const dutyNotFilled = 'لسه ما اتملاش';
+  static const dutyNobody = 'مفيش حد';
+  static const dutyEdited = 'اتغيّر بالإيد';
+  static const dutyPickHint = 'غيّر الاسم للسبت ده بس. الدور بيكمل عادي بعده.';
+  static const dutyTheirTurn = 'صاحب الدور';
+  static const dutyJobs = 'مهام السبت';
+  static const dutyAddJob = 'مهمة جديدة';
+  static const dutyNoMembers = 'لسه مفيش خدام';
+  static const dutyJobName = 'اسم المهمة';
+  static const dutyNameRequired = 'اكتب اسم المهمة.';
+  static const dutyWholeService = 'الخدمة كلها';
+  static const dutyOneClass = 'فصل واحد';
+  static const dutyPickClass = 'اختار الفصل';
+  static const dutyMembers = 'الخدام بالدور';
+  static const dutyAddServant = 'إضافة خادم';
+  static const dutyDeleteJob = 'حذف المهمة';
+  static const dutyDeleteJobBody = 'هتتشال من الجدول من النهارده. السبوت اللي فاتت بتفضل في السجل.';
+  static const prepShort = 'التحضير';
+  static const dutyShort = 'المهام';
+  static const dutyHistory = 'السبوت اللي فاتت';
+  static const dutyNoHistory = 'لسه مفيش سبوت فاتت';
+  static const dutyYourTurn = 'دورك السبت ده';
+  static String dutyThisSaturday(String day) => 'السبت ده — $day';
 }

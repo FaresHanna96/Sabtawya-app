@@ -27,6 +27,7 @@ import '../classes/class_detail_screen.dart';
 import '../classes/classes_screen.dart';
 import '../competitions/competition_detail_screen.dart';
 import '../competitions/competitions_screen.dart';
+import '../duty/duty_screen.dart';
 import '../events/event_detail_screen.dart';
 import '../events/events_screen.dart';
 import '../home/update_check.dart';
@@ -171,6 +172,8 @@ Future<NotificationTarget> notificationTarget(
           : const ShowText();
     case 'decision' || 'profile_incomplete':
       return open(const MyProfileScreen());
+    case 'duty_reminder':
+      return open(const DutyScreen());
     case 'birthdays':
       return open(const BirthdayScreen(allClasses: true));
     case 'missing_info':
