@@ -54,6 +54,7 @@ Future<_Page> _pump(
   Map<String, String> whatsapps = const {},
   Size size = const Size(400, 1400),
   double scale = 1,
+  Widget? footer,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -78,6 +79,7 @@ Future<_Page> _pump(
         },
         phones: phones,
         whatsapps: whatsapps,
+        summaryFooter: footer,
         onOpen: (b) => page.opened.add(b.childId),
         onPay: (b) {
           page.paid.add(b.childId);
@@ -109,6 +111,21 @@ void main() {
     expect(_states.map(n).reduce((a, b) => a + b), n(EventFilter.booked));
     expect(_mixed.where(EventFilter.noPay.matches).single.childId, 'held');
     expect(_mixed.where(EventFilter.notBooked.matches).single.childId, 'none');
+  });
+
+  testWidgets('the footer sits inside the money card, booked or not',
+      (tester) async {
+    for (final balances in [_mixed, [_child('none')]]) {
+      await _pump(tester, balances: balances, footer: const Text('تحت'));
+      expect(
+        find.ancestor(
+          of: find.text('تحت'),
+          matching: find.byType(AnimatedContainer),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('the money card counts the booked only', (tester) async {

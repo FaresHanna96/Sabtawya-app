@@ -14,6 +14,7 @@ Future<void> showAnnouncementDialog(
   IconData icon = Icons.campaign_rounded,
   Color iconColor = AppColors.maroon,
   bool showLabel = true,
+  Widget? extra,
 }) =>
     showDialog<void>(
       context: context,
@@ -29,6 +30,7 @@ Future<void> showAnnouncementDialog(
                 body,
                 style: const TextStyle(fontSize: 14, height: 1.6),
               ),
+              if (extra != null) extra,
               const SizedBox(height: 12),
               Text(
                 showLabel

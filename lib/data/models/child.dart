@@ -82,6 +82,7 @@ class Child {
     this.lastHomeVisitNotes,
     this.createdAt,
     this.updatedAt,
+    this.followServantId,
   });
 
   final String id;
@@ -117,6 +118,10 @@ class Child {
   final String? lastHomeVisitNotes;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  /// الخادم المتابع. Read only here: left out of [toWriteMap], so an edit or
+  /// an import never changes it (see FollowRepository.assign).
+  final String? followServantId;
 
   bool get hasPhoto => photoPath != null && photoPath!.isNotEmpty;
 
@@ -171,6 +176,7 @@ class Child {
         lastHomeVisitNotes: asTextOrNull(map['last_home_visit_notes']),
         createdAt: asDateOrNull(map['created_at']),
         updatedAt: asDateOrNull(map['updated_at']),
+        followServantId: asTextOrNull(map['follow_servant_id']),
       );
 
   /// Columns the client is allowed to write. Audit columns are left to the
@@ -261,6 +267,7 @@ class Child {
         lastHomeVisitNotes: lastHomeVisitNotes,
         createdAt: createdAt,
         updatedAt: updatedAt,
+        followServantId: followServantId,
       );
 
   /// Returns a copy with the visit fields replaced. All four are required so
@@ -298,6 +305,7 @@ class Child {
         lastHomeVisitNotes: homeVisitNotes,
         createdAt: createdAt,
         updatedAt: updatedAt,
+        followServantId: followServantId,
       );
 
   static Child empty(String classId) => Child(

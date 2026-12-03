@@ -128,7 +128,7 @@ begin
     when insufficient_privilege then null;
   end;
   assert not has_function_privilege('anon',
-    'public.send_announcement(text,text,text,uuid[],uuid[],boolean)',
+    'public.send_announcement(text,text,text,uuid[],uuid[],boolean,text[],boolean,timestamptz)',
     'execute'), 'anon cannot send';
 
   raise exception 'ALL CHECKS PASSED';

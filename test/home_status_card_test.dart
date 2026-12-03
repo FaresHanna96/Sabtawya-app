@@ -135,7 +135,7 @@ void main() {
       );
       expect(find.text('إضافة'), findsOneWidget);
       expect(find.text(AppStrings.quickActions), findsOneWidget);
-      expect(t.getSize(find.byType(InkWell).first).height, 44);
+      expect(t.getSize(find.byType(InkWell).first).height, 34);
     });
 
     testWidgets('three go two to a row, the last spanning, no label cut',

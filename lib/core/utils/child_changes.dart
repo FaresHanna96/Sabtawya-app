@@ -22,6 +22,7 @@ const Map<String, String> _fieldLabels = <String, String>{
   'is_deacon': 'الشمامسة',
   'latitude': 'الموقع',
   'longitude': 'الموقع',
+  'follow_servant_id': 'الخادم المتابع',
 };
 
 /// The columns the database's revert_child_change can put back.

@@ -17,6 +17,7 @@ import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
 import 'add_payment_sheet.dart';
 import 'event_payments_view.dart';
+import 'event_rsvp_card.dart';
 import 'payment_sheet_view.dart';
 
 export 'add_payment_sheet.dart' show NewPayment, showAddPaymentSheet;
@@ -227,41 +228,59 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
         ),
       ),
-      body: SafeArea(
-        child: AsyncSection<List<ChildEventBalance>>(
-          key: _sectionKey,
-          load: _load,
-          builder: (context, balances, reload) {
-            if (balances.isEmpty) {
-              return const Center(
-                child: EmptyState(
-                  icon: Icons.groups_outlined,
-                  title: AppStrings.noChildren,
-                  body: AppStrings.noChildrenBody,
-                ),
-              );
-            }
-
-            final session = context.read<SessionController>();
-            return EventPaymentsView(
-              balances: balances,
-              filter: _filter,
-              classes: [
-                for (final c in session.visibleClasses)
-                  if (session.canHandleEvents(c.classId))
-                    (id: c.classId, name: c.className),
-              ],
-              methodByChild: _byChild,
-              phones: _phones,
-              whatsapps: _whatsapps,
-              onOpen: _openPayments,
-              onPay: _pay,
-            );
-          },
-        ),
-      ),
+      body: SafeArea(child: _children()),
     );
   }
+
+  /// Keeps its answer while the list around it is rebuilt.
+  final _rsvpKey = GlobalKey();
+
+  Widget _rsvp({required bool embedded}) => EventRsvpCard.of(
+        widget.event.id,
+        key: _rsvpKey,
+        embedded: embedded,
+        canAsk: context.read<SessionController>().canAskEvents,
+      );
+
+  Widget _children() => AsyncSection<List<ChildEventBalance>>(
+        key: _sectionKey,
+        load: _load,
+        builder: (context, balances, reload) {
+          if (balances.isEmpty) {
+            return Column(
+              children: [
+                _rsvp(embedded: false),
+                const Expanded(
+                  child: Center(
+                    child: EmptyState(
+                      icon: Icons.groups_outlined,
+                      title: AppStrings.noChildren,
+                      body: AppStrings.noChildrenBody,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          final session = context.read<SessionController>();
+          return EventPaymentsView(
+            balances: balances,
+            filter: _filter,
+            classes: [
+              for (final c in session.visibleClasses)
+                if (session.canHandleEvents(c.classId))
+                  (id: c.classId, name: c.className),
+            ],
+            methodByChild: _byChild,
+            phones: _phones,
+            whatsapps: _whatsapps,
+            onOpen: _openPayments,
+            onPay: _pay,
+            summaryFooter: _rsvp(embedded: true),
+          );
+        },
+      );
 }
 
 // ---------------------------------------------------------------------------

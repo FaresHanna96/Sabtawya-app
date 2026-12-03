@@ -5,8 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
 
 /// «متابعة الفصل»: one card, one row per thing that needs a look in this
-/// class (repeated absence, birthdays this month, missing details): what it
-/// is, a line on who, and the count. The committed children («أبطال
+/// class (this week's follow-up with who follows whom under it, birthdays this
+/// month, missing details): what it is, a line on who, and the count. The committed children («أبطال
 /// الالتزام») are in the ranking card. A row at zero is left out; with all
 /// three at zero nothing shows. A tap opens the matching screen for this
 /// class.
@@ -19,7 +19,12 @@ class ClassFollowUpStrip extends StatelessWidget {
     required this.onAbsent,
     required this.onBirthdays,
     required this.onMissing,
+    this.team,
   });
+
+  /// Who follows whom, under the follow-up row. With it the row stays even at
+  /// zero.
+  final Widget? team;
 
   final int absent;
   final int birthdays;
@@ -28,21 +33,23 @@ class ClassFollowUpStrip extends StatelessWidget {
   final VoidCallback onBirthdays;
   final VoidCallback onMissing;
 
-  bool get isEmpty => absent <= 0 && birthdays <= 0 && missing <= 0;
+  bool get isEmpty =>
+      team == null && absent <= 0 && birthdays <= 0 && missing <= 0;
 
   @override
   Widget build(BuildContext context) {
     if (isEmpty) return const SizedBox.shrink();
     final rows = <Widget>[
-      if (absent > 0)
+      if (absent > 0 || team != null)
         _Row(
           icon: Icons.phone_in_talk_rounded,
           count: absent,
-          label: AppStrings.followAbsent,
-          hint: AppStrings.followAbsentHint,
+          label: AppStrings.followThisWeek,
+          hint: AppStrings.followThisWeekHint,
           color: AppColors.coral,
           onTap: onAbsent,
         ),
+      if (team != null) team!,
       if (birthdays > 0)
         _Row(
           icon: Icons.cake_rounded,
@@ -72,7 +79,8 @@ class ClassFollowUpStrip extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
+            // The team belongs to the follow-up row above it: no line between.
+            if (i > 0 && !identical(rows[i], team))
               Divider(
                 height: 1,
                 indent: 48,

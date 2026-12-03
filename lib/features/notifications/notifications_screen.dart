@@ -217,6 +217,8 @@ class _ReadSwipe extends StatelessWidget {
 (IconData, Color) notificationLook(String kind) => switch (kind) {
       'signup' => (Icons.how_to_reg_rounded, AppColors.maroon),
       'announcement' => (Icons.campaign_rounded, AppColors.maroon),
+      'poll_reminder' => (Icons.how_to_vote_rounded, AppColors.maroon),
+      'duty_reminder' => (Icons.assignment_ind_rounded, AppColors.sky),
       'decision' => (Icons.verified_rounded, AppColors.olive),
       'prep_submitted' => (Icons.menu_book_rounded, AppColors.sky),
       'prep_reviewed' => (Icons.rate_review_rounded, AppColors.gold),
@@ -225,6 +227,7 @@ class _ReadSwipe extends StatelessWidget {
       'child_added' => (Icons.child_care_rounded, AppColors.olive),
       'attendance_taken' => (Icons.fact_check_rounded, AppColors.navy),
       'event_added' => (Icons.celebration_rounded, AppColors.olive),
+      'event_rsvp' => (Icons.event_available_rounded, AppColors.sky),
       'competition_added' => (Icons.emoji_events_rounded, AppColors.gold),
       'class_assigned' => (Icons.group_add_rounded, AppColors.sky),
       'class_activity' => (Icons.edit_note_rounded, AppColors.sky),

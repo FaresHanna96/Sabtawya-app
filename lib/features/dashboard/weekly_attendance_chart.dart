@@ -139,6 +139,7 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
                       week: shown[i],
                       date: _date(shown[i].date),
                       selected: i == picked,
+                      latest: identical(shown[i], head),
                       onTap: () => setState(() => _picked = i),
                     ),
                   ),
@@ -429,8 +430,8 @@ class _ClassCell extends StatelessWidget {
                 line.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
             Text(
@@ -507,8 +508,13 @@ class _Bar extends StatelessWidget {
     required this.week,
     required this.date,
     required this.selected,
+    required this.latest,
     required this.onTap,
   });
+
+  /// The newest recorded Saturday: framed and in full color, whichever bar is
+  /// tapped.
+  final bool latest;
 
   final WeeklyAttendance week;
   final String date;
@@ -535,87 +541,100 @@ class _Bar extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          SizedBox(
-            height: _region,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: pct / 100),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) {
-                final h = recorded ? (maxBar * v).clamp(4.0, maxBar) : 10.0;
-                return Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _DashPainter(
-                          atBottom: maxBar * WeeklyAttendanceChart.goal / 100,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 3,
-                      right: 3,
-                      bottom: 0,
-                      height: h,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: recorded
-                              ? (selected
-                                  ? color
-                                  : color.withValues(
-                                      alpha: week.isToday ? 0.25 : 0.45))
-                              : week.isBreak
-                                  ? AppColors.muted.withValues(alpha: 0.25)
-                                  : null,
-                          border: recorded || week.isBreak
-                              ? null
-                              : Border.all(
-                                  color: selected
-                                      ? AppColors.warning
-                                      : AppColors.muted.withValues(alpha: 0.5),
-                                ),
-                          borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(6)),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: h + 2,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: selected ? color : AppColors.muted,
+      child: Container(
+        // Every bar has the same box, so the framed one stays level.
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        decoration: BoxDecoration(
+          color: latest ? color.withValues(alpha: 0.12) : null,
+          border: Border.all(
+              color: latest ? color : Colors.transparent, width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            SizedBox(
+              height: _region,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: pct / 100),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, __) {
+                  final h = recorded ? (maxBar * v).clamp(4.0, maxBar) : 10.0;
+                  return Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _DashPainter(
+                            atBottom: maxBar * WeeklyAttendanceChart.goal / 100,
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              week.isToday ? AppStrings.todayBar : date,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                color: selected ? AppColors.navy : AppColors.muted,
+                      Positioned(
+                        left: 3,
+                        right: 3,
+                        bottom: 0,
+                        height: h,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: recorded
+                                ? (selected || latest
+                                    ? color
+                                    : color.withValues(
+                                        alpha: week.isToday ? 0.25 : 0.45))
+                                : week.isBreak
+                                    ? AppColors.muted.withValues(alpha: 0.25)
+                                    : null,
+                            border: recorded || week.isBreak
+                                ? null
+                                : Border.all(
+                                    color: selected
+                                        ? AppColors.warning
+                                        : AppColors.muted
+                                            .withValues(alpha: 0.5),
+                                  ),
+                            borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(6)),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: h + 2,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: latest ? 14 : 12,
+                              fontWeight: FontWeight.w800,
+                              color:
+                                  selected || latest ? color : AppColors.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                week.isToday ? AppStrings.todayBar : date,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight:
+                      selected || latest ? FontWeight.w800 : FontWeight.w500,
+                  color: selected || latest ? AppColors.navy : AppColors.muted,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

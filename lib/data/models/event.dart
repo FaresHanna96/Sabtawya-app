@@ -168,3 +168,51 @@ class EventPaymentSummary {
     );
   }
 }
+
+/// A servant and whether he is coming to an event (null = not answered).
+class RsvpPerson {
+  const RsvpPerson({required this.fullName, this.choice});
+
+  final String fullName;
+  final int? choice;
+
+  factory RsvpPerson.fromMap(Map<String, dynamic> map) => RsvpPerson(
+        fullName: asText(map['full_name']),
+        choice: map['choice'] == null ? null : asInt(map['choice']),
+      );
+}
+
+/// An event's «جاي معانا؟» as one person sees it.
+class EventRsvp {
+  const EventRsvp({
+    required this.counts,
+    this.mine,
+    this.closed = false,
+    this.classmates = const <RsvpPerson>[],
+  });
+
+  /// Positions in `AppStrings.rsvpChoices`.
+  final int? mine;
+  final List<int> counts;
+
+  /// The event's day has passed.
+  final bool closed;
+
+  /// The other servants of my class.
+  final List<RsvpPerson> classmates;
+
+  factory EventRsvp.fromMap(Map<String, dynamic> map) {
+    final counts = map['counts'] as List? ?? const [];
+    return EventRsvp(
+      mine: map['mine'] == null ? null : asInt(map['mine']),
+      counts: [
+        for (var i = 0; i < 3; i++) i < counts.length ? asInt(counts[i]) : 0,
+      ],
+      closed: map['closed'] == true,
+      classmates: [
+        for (final p in map['class'] as List? ?? const [])
+          RsvpPerson.fromMap(Map<String, dynamic>.from(p as Map)),
+      ],
+    );
+  }
+}

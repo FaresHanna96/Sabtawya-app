@@ -6,6 +6,50 @@ import '../supabase/db.dart';
 class EventRepository {
   const EventRepository();
 
+  Future<EventRsvp?> rsvp(String eventId) async {
+    try {
+      final data =
+          await Db.client.rpc('event_rsvp', params: {'p_event': eventId});
+      return data is Map
+          ? EventRsvp.fromMap(Map<String, dynamic>.from(data))
+          : null;
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  Future<EventRsvp> setRsvp(String eventId, int choice) async {
+    try {
+      final data = await Db.client.rpc('set_event_rsvp',
+          params: {'p_event': eventId, 'p_choice': choice});
+      return EventRsvp.fromMap(Map<String, dynamic>.from(data as Map));
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Askers: every servant and their answer.
+  Future<List<RsvpPerson>> rsvpList(String eventId) async {
+    try {
+      final data =
+          await Db.client.rpc('event_rsvp_list', params: {'p_event': eventId});
+      return rows(data).map(RsvpPerson.fromMap).toList();
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Askers: notifies those who have not answered; returns how many.
+  Future<int> askRsvp(String eventId) async {
+    try {
+      final data =
+          await Db.client.rpc('ask_event_rsvp', params: {'p_event': eventId});
+      return (data as num?)?.toInt() ?? 0;
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   Future<List<Event>> listEvents() async {
     try {
       final data = await Db.from(Db.tEvents)

@@ -31,8 +31,7 @@ class AppStrings {
   static const quickActionsHint =
       'جرّب: دوس مطوّل على أي تبويب تحت تلاقي اختصاراته';
   static const noResults = 'مفيش نتايج';
-  static const promoteClassesTitle = 'ترقية الفصول للسنة الجديدة';
-  static const promoteClassesConfirm = 'رقّي الفصول';
+  static const yearEndTitle = 'قفل السنة';
   static const retry = 'إعادة المحاولة';
   static const confirm = 'تأكيد';
   static const close = 'إغلاق';
@@ -528,7 +527,7 @@ class AppStrings {
   static const wholeYear = 'السنة كلها';
   static const allClasses = 'كل الفصول';
   static const pickClasses = 'اختر فصلاً أو أكثر';
-  static const absenceFollowUp = 'متابعة الغياب';
+  static const absenceFollowUp = 'افتقاد الغايبين';
   static const decliningAttendance = 'حضور في تراجع';
   static const decliningEmpty = 'مفيش مخدومين حضورهم في تراجع';
   static const decliningEmptyBody =
@@ -581,7 +580,6 @@ class AppStrings {
   static const followUpPhone = 'مكالمة تليفون';
   static const followUpHome = 'زيارة منزلية';
   static String followUpNote(int n) => 'افتقاد بعد غياب $n سبوت ورا بعض';
-  static String absentInARowShort(String n) => 'غياب $n سبوت';
   static String absentSaturdays(int n) => 'غايب $n سبوت ورا بعض';
   static const lastPresent = 'آخر حضور';
   static const followedUpOn = 'تم الافتقاد';
@@ -724,14 +722,14 @@ class AppStrings {
   static const markedAllPresent = 'اتعلّم الكل حاضر';
   static const markedAllCleared = 'اتمسحت العلامات';
   static String followedUpProgress(int done, int total) =>
-      'اتفتقد $done من $total النهارده';
+      'تم افتقاد $done من $total غايبين';
   static String draftRestored(int n) => n == 1
       ? 'رجّعنا علامات مخدوم ما اتحفظتش'
       : 'رجّعنا علامات $n مخدوم ما اتحفظتش';
   static const ignoreDraft = 'تجاهل';
   static const attendanceNotSaved = 'علامات الحضور لسه ما اتحفظتش';
   static const needsAttention = 'محتاج متابعة';
-  static const attnAbsence = 'غياب متكرر';
+  static const attnAbsence = absenceFollowUp;
   static const attnMissing = 'بيانات ناقصة';
   static const attnPreps = 'تحضيرات مستنية';
   static const attnInvites = 'طلبات انضمام';
@@ -807,18 +805,6 @@ class AppStrings {
   static const sendToServant = 'ابعته للخادم على واتساب';
   static const shareReport = 'مشاركة';
 
-  // Substitutes («مين غطّى؟»).
-  static const whoCovered = 'مين غطّى؟';
-  static const pickSubstitute = 'مين غطّى الفصل مكانه؟';
-  static const substituteSaved = 'اتسجّل ✓ وخد «خدمة»';
-  static const removeSubstitute = 'شيل التغطية';
-  static String coveredBy(String name) => 'غطّى مكانه: $name';
-  static String coveredFor(String name) => 'غطّى بدل $name';
-  static const coversTitle = 'التغطيات';
-  static String coveredForOn(String name, String date) =>
-      'غطّى بدل $name • $date';
-  static String wasCoveredByOn(String name, String date) =>
-      '$name غطّى مكانه • $date';
   static String profileBirthdayIn(int days) =>
       days == 1 ? 'عيد ميلاده بكرة' : 'عيد ميلاده بعد $days أيام';
 
@@ -921,7 +907,7 @@ class AppStrings {
   static const tourFollowUpServantBody =
       'في «المزيد» هتلاقي اللي محتاج متابعة: الغايبين والبيانات الناقصة وأعياد الميلاد، وعدد كل واحدة جنبها. اضغط على أي طفل تكلّم أهله أو تبعتلهم واتساب.';
   static const tourFollowUpGeneralBody =
-      'في «المزيد» هتلاقي «متابعة الغياب» و«بيانات ناقصة» لكل الفصول، وعدد كل واحدة جنبها. اضغط على أي واحدة تفتحلك القايمة.';
+      'في «المزيد» هتلاقي «افتقاد الغايبين» و«بيانات ناقصة» لكل الفصول، وعدد كل واحدة جنبها. اضغط على أي واحدة تفتحلك القايمة.';
   static const tourFollowUpAdminBody =
       'في «المزيد»: الغايبين، البيانات الناقصة، التحضيرات اللي مستنية مراجعة وطلبات الانضمام، كل واحدة بعددها.';
   static const tourPrepTitle = 'ارفع تحضيرك';
@@ -1614,6 +1600,50 @@ class AppStrings {
       'هيتشال الإعلان من عند كل اللي وصلهم. متأكد؟';
   static const requiredField = 'مطلوب';
 
+  // ── Who is coming to an event ──────────────────────────────────────────────
+  static const rsvpTitle = 'جاي معانا؟';
+  static const rsvpClosedTitle = 'مين خدام معانا';
+  static const rsvpWho = 'مين جاي؟';
+  static const rsvpAsk = 'اسأل الخدام';
+  static const rsvpMyClass = 'خدام فصلك';
+  static const rsvpAllServants = 'كل الخدام';
+  static const rsvpNoAnswer = 'لسه ما ردوش';
+  static String rsvpAsked(int n) =>
+      n == 0 ? 'مفيش حد محتاج يتسأل دلوقتي' : 'اتبعت السؤال لـ $n';
+
+  // ── Announcement questions ─────────────────────────────────────────────────
+  static const pollSection = 'إضافة سؤال';
+  static const pollAboutAnything =
+      'اسأل عن أي حاجة: العنوان ونص الإعلان هما السؤال، وهنا بتختار شكل الرد.';
+  static const pollTapToAnswer = 'اضغط على ردك';
+  static const pollAnswered = 'ردك اتسجل، وتقدر تغيّره';
+  static const pollNone = 'من غير سؤال';
+  static const pollRsvp = 'تأكيد حضور';
+  static const pollCustom = 'اختيارات من عندك';
+  static const rsvpChoices = ['جاي', 'مش جاي', 'لسه مش عارف'];
+  static String pollChoice(int n) => 'الاختيار $n';
+  static const pollAddChoice = 'اختيار كمان';
+  static const pollRemoveChoice = 'شيل الاختيار';
+  static const pollMulti = 'أكتر من إجابة';
+  static const pollCloses = 'الردود تتقفل';
+  static const pollNeverCloses = 'من غير ميعاد';
+  static const pollNeedsChoices = 'اكتب اختيارين على الأقل';
+  static const pollRepeated = 'فيه اختيار متكرر';
+  static const pollClosesInPast = 'ميعاد قفل الردود لازم يكون لسه جاي';
+  static const pollClosed = 'الردود اتقفلت';
+  static String pollOpenUntil(String when) => 'تقدر تغيّر ردك لحد $when';
+  static const pollOpen = 'تقدر تغيّر ردك في أي وقت';
+  static const pollTapMany = 'تقدر تختار أكتر من واحد';
+  static const pollNeedsConnection = 'الرد محتاج إنترنت. اتصل وجرّب تاني.';
+  static const pollLoadFailed = 'السؤال ما اتحمّلش. افتح الإعلان تاني.';
+  static const answersTab = 'الردود';
+  static String notAnswered(int n) => 'لسه ما ردوش ($n)';
+  static const everyoneAnswered = 'الكل رد';
+  static const remindUnanswered = 'فكّرهم بإشعار';
+  static String reminded(int n) =>
+      n == 0 ? 'اتفكّروا كلهم النهارده قبل كده' : 'اتبعت تذكير لـ $n';
+  static String answeredOf(int n, int total) => 'رد $n من $total';
+
   // ── Parent messages ────────────────────────────────────────────────────────
   static const parentMessages = 'رسالة للأهالي';
   static const newMessage = 'رسالة جديدة';
@@ -1734,4 +1764,67 @@ class AppStrings {
       'تقدر تفلتر أو ترتب أي عمود بالسهم اللي جنب العنوان';
   static const xlsLegendServant =
       'أرقام الأنشطة = عدد المرات اللي الخادم عملها. النسبة = عدد المرات ÷ عدد السبوت في السنة';
+
+  // ── الخادم المتابع ──────────────────────────────────────────────────────
+  static const followServant = 'الخادم المتابع';
+  static const followNone = 'من غير خادم';
+  static const followYou = 'أنت';
+  static const followAll = 'الفصل كله';
+  static const followEmptyHere = 'مفيش حد في القايمة دي';
+  static const followEmptyHereBody = 'جرّب قايمة خادم تاني.';
+  /// One name for the follow-up screen, wherever it is reached from.
+  static const followThisWeek = absenceFollowUp;
+  static const followMine = 'أنا';
+  static const followLongAbsent = 'غابوا سبتين أو أكتر';
+  static const followLastSaturday = 'غابوا السبت اللي فات';
+  static const followDone = 'اتفتقدوا';
+  static const followAgain = 'سجّل افتقاد تاني';
+  static const followLastContact = 'آخر افتقاد';
+  static const followPresent = 'مش غايبين';
+  static String followSaturdays(int n) => '$n سبوت';
+  static const followThisWeekHint = 'غابوا ولسه ما اتفتقدوش';
+  static const followWho = 'مين بيفتقد مين';
+  static const followAllDone = 'تمام';
+  static String followDue(int n) => '$n للافتقاد';
+  static const followSplitEvenly = 'وزّع بالتساوي';
+  static const followSplitPreview = 'معاينة التوزيع';
+  static const followSplitHint =
+      'للمخدومين اللي من غير خادم بس، والبيوت القريبة لنفس الخادم.';
+  static const followPick = 'اختار الخادم المتابع';
+  static const followChange = 'تغيير';
+  static const followNoPlace = 'مفيش مكان على الخريطة';
+  static String followChildren(int n) => '$n مخدوم';
+  static String followUnassigned(int n) => '$n من غير خادم';
+
+  // جدول مهام السبت
+  static const dutyTitle = 'جدول السبت';
+  static const dutyFill = 'املا الجدول';
+  static const dutyFilled = 'الجدول اتملى لـ ٨ سبوت';
+  static const dutyNextSaturdays = 'السبوت الجاية';
+  static const dutyBreak = 'إجازة أو نشاط — مفيش جدول';
+  static const dutyNoSaturdays = 'مفيش سبوت جاية في السنة دي';
+  static const dutyNoJobs = 'مفيش مهام لسه';
+  static const dutyNotFilled = 'لسه ما اتملاش';
+  static const dutyNobody = 'مفيش حد';
+  static const dutyEdited = 'اتغيّر بالإيد';
+  static const dutyPickHint = 'غيّر الاسم للسبت ده بس. الدور بيكمل عادي بعده.';
+  static const dutyTheirTurn = 'صاحب الدور';
+  static const dutyJobs = 'مهام السبت';
+  static const dutyAddJob = 'مهمة جديدة';
+  static const dutyNoMembers = 'لسه مفيش خدام';
+  static const dutyJobName = 'اسم المهمة';
+  static const dutyNameRequired = 'اكتب اسم المهمة.';
+  static const dutyWholeService = 'الخدمة كلها';
+  static const dutyOneClass = 'فصل واحد';
+  static const dutyPickClass = 'اختار الفصل';
+  static const dutyMembers = 'الخدام بالدور';
+  static const dutyAddServant = 'إضافة خادم';
+  static const dutyDeleteJob = 'حذف المهمة';
+  static const dutyDeleteJobBody = 'هتتشال من الجدول من النهارده. السبوت اللي فاتت بتفضل في السجل.';
+  static const prepShort = 'التحضير';
+  static const dutyShort = 'المهام';
+  static const dutyHistory = 'السبوت اللي فاتت';
+  static const dutyNoHistory = 'لسه مفيش سبوت فاتت';
+  static const dutyYourTurn = 'دورك السبت ده';
+  static String dutyThisSaturday(String day) => 'السبت ده — $day';
 }

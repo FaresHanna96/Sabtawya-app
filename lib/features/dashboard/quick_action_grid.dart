@@ -33,7 +33,7 @@ class QuickActionGrid extends StatelessWidget {
   /// still use the card). Saves a header and the card's padding.
   final bool compact;
 
-  static const _gap = 8.0;
+  static const _gap = 6.0;
 
   /// How many tiles share a row for [count] actions.
   @visibleForTesting
@@ -48,7 +48,7 @@ class QuickActionGrid extends StatelessWidget {
     if (compact && actions.length <= 4) {
       // A small titled section: one slim row of buttons, icon beside label.
       return Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         decoration: BoxDecoration(
           color: AppColors.card,
           borderRadius: BorderRadius.circular(16),
@@ -67,7 +67,7 @@ class QuickActionGrid extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // Two to a row so a label has room (three or four in one row cut
             // «إضافة مخدوم» short); a last one on its own spans the row.
             LayoutBuilder(
@@ -183,7 +183,7 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// A quick action as a slim button: the icon and the label side by side, 44
+/// A quick action as a slim button: the icon and the label side by side, 34
 /// high.
 class _SlimButton extends StatelessWidget {
   const _SlimButton({required this.action});
@@ -200,13 +200,13 @@ class _SlimButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: action.onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 34),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(action.icon, size: 18, color: ink),
+                Icon(action.icon, size: 15, color: ink),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
@@ -215,7 +215,7 @@ class _SlimButton extends StatelessWidget {
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                       color: ink,
                     ),

@@ -150,6 +150,10 @@ class SessionController extends ChangeNotifier {
   bool get canCreateEvents =>
       isAdmin || isGeneralServant || can(ServantPermission.eventsCreate);
 
+  /// «اسأل الخدام» on an event, and seeing everyone's answer.
+  bool get canAskEvents =>
+      canCreateEvents || can(ServantPermission.eventsAll);
+
   /// Booking and paying for a child of [classId] on a trip.
   bool canHandleEvents(String classId) =>
       isAdmin ||

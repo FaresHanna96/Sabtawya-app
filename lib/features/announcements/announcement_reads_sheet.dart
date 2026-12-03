@@ -9,19 +9,27 @@ import '../../core/widgets/async_section.dart';
 import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/whatsapp_icon.dart';
 import '../../data/models/announcement.dart';
+import 'announcement_answers_view.dart';
 import 'announcement_card.dart';
 
 /// One announcement and who got it: «لسه» (each with a WhatsApp nudge) and
-/// «قرأوه» (with when). Pops with true when the admin asks to delete it.
+/// «قرأوه» (with when). One with a question opens on «الردود» first. Pops with
+/// true when the admin asks to delete it.
 class AnnouncementReadsSheet extends StatelessWidget {
   const AnnouncementReadsSheet({
     super.key,
     required this.announcement,
     required this.load,
+    this.loadAnswers,
+    this.remind,
   });
 
   final Announcement announcement;
   final Future<List<AnnouncementRead>> Function() load;
+
+  /// Needed only when the announcement has a question.
+  final Future<List<AnnouncementAnswer>> Function()? loadAnswers;
+  final Future<int> Function()? remind;
 
   @override
   Widget build(BuildContext context) {
@@ -29,14 +37,20 @@ class AnnouncementReadsSheet extends StatelessWidget {
       expand: false,
       initialChildSize: 0.7,
       maxChildSize: 0.95,
-      builder: (context, controller) => AsyncSection<List<AnnouncementRead>>(
-        load: load,
+      builder: (context, controller) => AsyncSection<
+          (List<AnnouncementRead>, List<AnnouncementAnswer>?)>(
+        load: () async => (
+          await load(),
+          announcement.hasPoll ? await loadAnswers?.call() : null,
+        ),
         enableRefresh: false,
-        builder: (context, reads, reload) => DefaultTabController(
-          length: 2,
+        builder: (context, data, reload) => DefaultTabController(
+          length: data.$2 == null ? 2 : 3,
           child: _Content(
             announcement: announcement,
-            reads: reads,
+            reads: data.$1,
+            answers: data.$2,
+            remind: remind,
             controller: controller,
           ),
         ),
@@ -50,10 +64,14 @@ class _Content extends StatelessWidget {
     required this.announcement,
     required this.reads,
     required this.controller,
+    this.answers,
+    this.remind,
   });
 
   final Announcement announcement;
   final List<AnnouncementRead> reads;
+  final List<AnnouncementAnswer>? answers;
+  final Future<int> Function()? remind;
   final ScrollController controller;
 
   @override
@@ -98,6 +116,10 @@ class _Content extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         pillTabs(tabs: [
+          if (answers != null)
+            Tab(
+                text: '${AppStrings.answersTab} '
+                    '(${answers!.where((a) => a.answered).length})'),
           Tab(text: '${AppStrings.unreadTab} (${unread.length})'),
           Tab(text: '${AppStrings.readTab} (${read.length})'),
         ]),
@@ -107,7 +129,15 @@ class _Content extends StatelessWidget {
         AnimatedBuilder(
           animation: tabs,
           builder: (context, _) {
-            final showRead = tabs.index == 1;
+            final first = answers == null ? 0 : 1;
+            if (answers != null && tabs.index == 0) {
+              return AnnouncementAnswersView(
+                announcement: announcement,
+                answers: answers!,
+                remind: remind ?? () async => 0,
+              );
+            }
+            final showRead = tabs.index == first + 1;
             final rows = showRead ? read : unread;
             if (rows.isEmpty) {
               return Padding(

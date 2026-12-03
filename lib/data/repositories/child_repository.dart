@@ -63,10 +63,8 @@ class ChildRepository {
 
   Future<Child?> byId(String childId) async {
     try {
-      final data = await Db.from(Db.tChildren)
-          .select()
-          .eq('id', childId)
-          .maybeSingle();
+      final data =
+          await Db.from(Db.tChildren).select().eq('id', childId).maybeSingle();
       return data == null ? null : Child.fromMap(data);
     } catch (e) {
       throw AppFailure.from(e);
@@ -181,8 +179,7 @@ class ChildRepository {
   Future<List<Child>> byCodes(List<String> codes) async {
     if (codes.isEmpty) return <Child>[];
     try {
-      final data =
-          await Db.from(Db.tChildren).select().inFilter('code', codes);
+      final data = await Db.from(Db.tChildren).select().inFilter('code', codes);
       return rows(data).map(Child.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);
@@ -271,9 +268,7 @@ class ChildRepository {
     final value = text?.trim() ?? '';
     try {
       if (value.isEmpty) {
-        await Db.from(Db.tChildPrivateNotes)
-            .delete()
-            .eq('child_id', childId);
+        await Db.from(Db.tChildPrivateNotes).delete().eq('child_id', childId);
         return;
       }
       await Db.from(Db.tChildPrivateNotes).upsert(
@@ -299,6 +294,31 @@ class ChildRepository {
     }
   }
 
+  /// Who recorded the newest call or visit of each of [childIds].
+  Future<Map<String, String>> lastRecorders(List<String> childIds) async {
+    if (childIds.isEmpty) return const {};
+    try {
+      final data = await Db.from(Db.tChildVisitLogs)
+          .select(
+              '*, recorder:profiles!child_visit_logs_recorded_by_fkey(full_name)')
+          .inFilter('child_id', childIds)
+          .order('visit_date', ascending: false)
+          .order('created_at', ascending: false);
+      final newest = <String, ChildVisitLog>{};
+      for (final row in rows(data)) {
+        newest.putIfAbsent(
+            '${row['child_id']}', () => ChildVisitLog.fromMap(row));
+      }
+      return {
+        for (final e in newest.entries)
+          if ((e.value.recorderName ?? '').isNotEmpty)
+            e.key: e.value.recorderName!,
+      };
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   /// Who added, edited or recorded attendance for this child. Needs the
   /// network (a database function, so it is not kept for offline); callers
   /// treat a failure as "nothing to show".
@@ -317,10 +337,8 @@ class ChildRepository {
   /// is reported instead of pretending it worked.
   Future<void> deleteVisitLog(String id) async {
     try {
-      final deleted = await Db.from(Db.tChildVisitLogs)
-          .delete()
-          .eq('id', id)
-          .select('id');
+      final deleted =
+          await Db.from(Db.tChildVisitLogs).delete().eq('id', id).select('id');
       if (rows(deleted).isEmpty) {
         throw AppFailure('ما ينفعش تحذف الافتقاد ده (سجّله خادم تاني)');
       }

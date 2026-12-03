@@ -88,7 +88,6 @@ class Db {
   static const tServantLessonPreps = 'servant_lesson_preps';
   static const tServantLessonPrepPhotos = 'servant_lesson_prep_photos';
   static const tServantAttendances = 'servant_attendances';
-  static const tServantSubstitutes = 'servant_substitutes';
 
   // Tables – competitions (مسابقات)
   static const tCompetitions = 'competitions';
