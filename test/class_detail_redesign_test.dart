@@ -9,6 +9,7 @@ import 'package:sabtawya/features/badges/champions_entry_screen.dart';
 import 'package:sabtawya/features/badges/class_champions.dart';
 import 'package:sabtawya/features/badges/class_order_screen.dart';
 import 'package:sabtawya/features/children/child_tile.dart';
+import 'package:sabtawya/features/children/follow_servant_widgets.dart';
 import 'package:sabtawya/features/classes/class_detail_screen.dart';
 import 'package:sabtawya/features/classes/class_follow_up_strip.dart';
 import 'package:sabtawya/features/classes/class_saturday_status.dart';
@@ -71,8 +72,8 @@ void main() {
       await tester.pumpWidget(_rtl(_strip(absent: 3, birthdays: 2)));
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.classFollowUp), findsOneWidget);
-      expect(find.text(AppStrings.followAbsent), findsOneWidget);
-      expect(find.text(AppStrings.followAbsentHint), findsOneWidget);
+      expect(find.text(AppStrings.followThisWeek), findsOneWidget);
+      expect(find.text(AppStrings.followThisWeekHint), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text(AppStrings.followBirthdays), findsOneWidget);
       expect(find.text(AppStrings.followMissing), findsNothing);
@@ -85,6 +86,26 @@ void main() {
       expect(_strip().isEmpty, isTrue);
     });
 
+    testWidgets('who follows whom sits in the same card, even at zero',
+        (tester) async {
+      var opened = false;
+      await tester.pumpWidget(_rtl(ClassFollowUpStrip(
+        absent: 0,
+        birthdays: 0,
+        missing: 0,
+        onAbsent: () {},
+        onBirthdays: () {},
+        onMissing: () {},
+        team: FollowTeamRow(
+            label: 'مارك', children: 9, due: 3, onTap: () => opened = true),
+      )));
+      expect(find.text(AppStrings.classFollowUp), findsOneWidget);
+      expect(find.text(AppStrings.followThisWeek), findsOneWidget);
+      expect(find.text(AppStrings.followDue(3)), findsOneWidget);
+      await tester.tap(find.text('مارك'));
+      expect(opened, isTrue);
+    });
+
     testWidgets('each tile calls its own handler', (tester) async {
       final taps = <String>[];
       await tester.pumpWidget(_rtl(_strip(
@@ -93,7 +114,7 @@ void main() {
         missing: 3,
         taps: taps,
       )));
-      await tester.tap(find.text(AppStrings.followAbsent));
+      await tester.tap(find.text(AppStrings.followThisWeek));
       await tester.tap(find.text(AppStrings.followBirthdays));
       await tester.tap(find.text(AppStrings.followMissing));
       expect(taps, ['absent', 'birthdays', 'missing']);

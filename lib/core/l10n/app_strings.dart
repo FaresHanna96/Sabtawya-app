@@ -528,7 +528,7 @@ class AppStrings {
   static const wholeYear = 'السنة كلها';
   static const allClasses = 'كل الفصول';
   static const pickClasses = 'اختر فصلاً أو أكثر';
-  static const absenceFollowUp = 'متابعة الغياب';
+  static const absenceFollowUp = 'افتقاد الغايبين';
   static const decliningAttendance = 'حضور في تراجع';
   static const decliningEmpty = 'مفيش مخدومين حضورهم في تراجع';
   static const decliningEmptyBody =
@@ -581,7 +581,6 @@ class AppStrings {
   static const followUpPhone = 'مكالمة تليفون';
   static const followUpHome = 'زيارة منزلية';
   static String followUpNote(int n) => 'افتقاد بعد غياب $n سبوت ورا بعض';
-  static String absentInARowShort(String n) => 'غياب $n سبوت';
   static String absentSaturdays(int n) => 'غايب $n سبوت ورا بعض';
   static const lastPresent = 'آخر حضور';
   static const followedUpOn = 'تم الافتقاد';
@@ -724,14 +723,14 @@ class AppStrings {
   static const markedAllPresent = 'اتعلّم الكل حاضر';
   static const markedAllCleared = 'اتمسحت العلامات';
   static String followedUpProgress(int done, int total) =>
-      'اتفتقد $done من $total النهارده';
+      'تم افتقاد $done من $total غايبين';
   static String draftRestored(int n) => n == 1
       ? 'رجّعنا علامات مخدوم ما اتحفظتش'
       : 'رجّعنا علامات $n مخدوم ما اتحفظتش';
   static const ignoreDraft = 'تجاهل';
   static const attendanceNotSaved = 'علامات الحضور لسه ما اتحفظتش';
   static const needsAttention = 'محتاج متابعة';
-  static const attnAbsence = 'غياب متكرر';
+  static const attnAbsence = absenceFollowUp;
   static const attnMissing = 'بيانات ناقصة';
   static const attnPreps = 'تحضيرات مستنية';
   static const attnInvites = 'طلبات انضمام';
@@ -921,7 +920,7 @@ class AppStrings {
   static const tourFollowUpServantBody =
       'في «المزيد» هتلاقي اللي محتاج متابعة: الغايبين والبيانات الناقصة وأعياد الميلاد، وعدد كل واحدة جنبها. اضغط على أي طفل تكلّم أهله أو تبعتلهم واتساب.';
   static const tourFollowUpGeneralBody =
-      'في «المزيد» هتلاقي «متابعة الغياب» و«بيانات ناقصة» لكل الفصول، وعدد كل واحدة جنبها. اضغط على أي واحدة تفتحلك القايمة.';
+      'في «المزيد» هتلاقي «افتقاد الغايبين» و«بيانات ناقصة» لكل الفصول، وعدد كل واحدة جنبها. اضغط على أي واحدة تفتحلك القايمة.';
   static const tourFollowUpAdminBody =
       'في «المزيد»: الغايبين، البيانات الناقصة، التحضيرات اللي مستنية مراجعة وطلبات الانضمام، كل واحدة بعددها.';
   static const tourPrepTitle = 'ارفع تحضيرك';
@@ -1734,4 +1733,36 @@ class AppStrings {
       'تقدر تفلتر أو ترتب أي عمود بالسهم اللي جنب العنوان';
   static const xlsLegendServant =
       'أرقام الأنشطة = عدد المرات اللي الخادم عملها. النسبة = عدد المرات ÷ عدد السبوت في السنة';
+
+  // ── الخادم المتابع ──────────────────────────────────────────────────────
+  static const followServant = 'الخادم المتابع';
+  static const followNone = 'من غير خادم';
+  static const followYou = 'أنت';
+  static const followAll = 'الفصل كله';
+  static const followEmptyHere = 'مفيش حد في القايمة دي';
+  static const followEmptyHereBody = 'جرّب قايمة خادم تاني.';
+  /// One name for the follow-up screen, wherever it is reached from.
+  static const followThisWeek = absenceFollowUp;
+  static const followMine = 'أنا';
+  static const followLongAbsent = 'غابوا سبتين أو أكتر';
+  static const followLastSaturday = 'غابوا السبت اللي فات';
+  static const followDone = 'اتفتقدوا';
+  static const followAgain = 'سجّل افتقاد تاني';
+  static const followLastContact = 'آخر افتقاد';
+  static const followPresent = 'مش غايبين';
+  static String followSaturdays(int n) => '$n سبوت';
+  static const followThisWeekHint = 'غابوا ولسه ما اتفتقدوش';
+  static const followWho = 'مين بيفتقد مين';
+  static const followAllDone = 'تمام';
+  static String followDue(int n) => '$n للافتقاد';
+  static const followSplitEvenly = 'وزّع بالتساوي';
+  static const followSplitPreview = 'معاينة التوزيع';
+  static const followSplitHint =
+      'للمخدومين اللي من غير خادم بس، والبيوت القريبة لنفس الخادم.';
+  static const followPick = 'اختار الخادم المتابع';
+  static const followChange = 'تغيير';
+  static const followNoPlace = 'مفيش مكان على الخريطة';
+  static String followChildren(int n) => '$n مخدوم';
+  static String followUnassigned(int n) => '$n من غير خادم';
+
 }

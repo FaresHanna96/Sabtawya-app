@@ -108,6 +108,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       builder: (context, data, reload) {
         final stats = data.stats;
 
+        final chart = FadeSlideIn(
+          index: 6,
+          child: data.weeks.any((w) => w.recorded)
+              ? WeeklyAttendanceChart(
+                  weeks: data.weeks,
+                  classNames: {
+                    for (final c in context.read<SessionController>().myClasses)
+                      c.classId: c.className,
+                  },
+                  onRecord: _record,
+                )
+              : SectionCard(child: _lastSaturday(stats)),
+        );
         // Not a lazy ListView: it rebuilt each section as it scrolled back
         // into view, which replayed its entrance (after a delay) every time.
         return SingleChildScrollView(
@@ -116,82 +129,74 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           // On a phone one column in this order; on a wide window what to
           // act on stays at the start (the right) and the chart and the
           // activity feed move beside it.
-          child: TwoColumns(
-            main: [
-              // The week at a glance in one card (who, how the last Saturday
-              // went, the totals), then what needs doing (محتاج متابعة,
-              // today's birthdays on one line), the Saturday ahead (lesson and
-              // prep in one card) and the shortcuts. The chart is the detail.
-              FadeSlideIn(
-                index: 0,
-                child: HomeStatusCard(
-                  name: session.displayName,
-                  yearName: session.currentYear?.name,
-                  onRecord: _recordNow(data.weeks),
-                  totals: [
-                    HomeTotal(
-                      value: stats.childrenCount,
-                      label: AppStrings.totalChildren,
-                      icon: Icons.groups_rounded,
-                      sub: '${stats.boysCount} ${AppStrings.boys} • '
-                          '${stats.girlsCount} ${AppStrings.girls}',
-                    ),
-                    HomeTotal(
-                      value: stats.classesCount,
-                      label: AppStrings.totalClasses,
-                      icon: Icons.class_rounded,
-                    ),
-                    HomeTotal(
-                      value: stats.servantsCount,
-                      label: AppStrings.totalServants,
-                      icon: Icons.supervisor_account_rounded,
-                      sub: '${stats.adminsCount} ${AppStrings.adminsShort}',
-                    ),
-                  ],
+          // The chart sits above the shortcuts on a phone, and beside everything
+          // on a wide window.
+          child: LayoutBuilder(builder: (context, box) {
+            final wide = box.maxWidth >= 840;
+            return TwoColumns(
+              main: [
+                // The week at a glance in one card (who, how the last Saturday
+                // went, the totals), then what needs doing (محتاج متابعة,
+                // today's birthdays on one line), the Saturday ahead (lesson and
+                // prep in one card) and the shortcuts. The chart is the detail.
+                FadeSlideIn(
+                  index: 0,
+                  child: HomeStatusCard(
+                    name: session.displayName,
+                    yearName: session.currentYear?.name,
+                    onRecord: _recordNow(data.weeks),
+                    totals: [
+                      HomeTotal(
+                        value: stats.childrenCount,
+                        label: AppStrings.totalChildren,
+                        icon: Icons.groups_rounded,
+                        sub: '${stats.boysCount} ${AppStrings.boys} • '
+                            '${stats.girlsCount} ${AppStrings.girls}',
+                      ),
+                      HomeTotal(
+                        value: stats.classesCount,
+                        label: AppStrings.totalClasses,
+                        icon: Icons.class_rounded,
+                      ),
+                      HomeTotal(
+                        value: stats.servantsCount,
+                        label: AppStrings.totalServants,
+                        icon: Icons.supervisor_account_rounded,
+                        sub: '${stats.adminsCount} ${AppStrings.adminsShort}',
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              FadeSlideIn(
-                index: 1,
-                child: NeedsAttentionSection(reloadToken: _loads, compact: true),
-              ),
-              FadeSlideIn(
-                index: 2,
-                child: TodayBirthdaysSection(
-                  reloadToken: _loads,
-                  hideWhenEmpty: true,
-                  compact: true,
+                const SizedBox(height: 14),
+                FadeSlideIn(
+                  index: 1,
+                  child:
+                      NeedsAttentionSection(reloadToken: _loads, compact: true),
                 ),
-              ),
-              FadeSlideIn(
-                index: 3,
-                child: NextSaturdaySection(
-                  reloadToken: _loads,
-                  showPrep: true,
+                FadeSlideIn(
+                  index: 2,
+                  child: TodayBirthdaysSection(
+                    reloadToken: _loads,
+                    hideWhenEmpty: true,
+                    compact: true,
+                  ),
                 ),
-              ),
-              FadeSlideIn(index: 4, child: _quickActions()),
-              const SizedBox(height: 16),
-            ],
-            side: [
-              // The chart names its own Saturday; with nothing recorded yet
-              // the last Saturday keeps a card of its own.
-              FadeSlideIn(
-                index: 6,
-                child: data.weeks.any((w) => w.recorded)
-                    ? WeeklyAttendanceChart(
-                        weeks: data.weeks,
-                        classNames: {
-                          for (final c
-                              in context.read<SessionController>().myClasses)
-                            c.classId: c.className,
-                        },
-                        onRecord: _record,
-                      )
-                    : SectionCard(child: _lastSaturday(stats)),
-              ),
-            ],
-          ),
+                FadeSlideIn(
+                  index: 3,
+                  child: NextSaturdaySection(
+                    reloadToken: _loads,
+                    showPrep: true,
+                  ),
+                ),
+                if (!wide) chart,
+                FadeSlideIn(index: 4, child: _quickActions()),
+                const SizedBox(height: 16),
+              ],
+              side: [
+                if (wide) chart,
+              ],
+            );
+          }),
         );
       },
     );

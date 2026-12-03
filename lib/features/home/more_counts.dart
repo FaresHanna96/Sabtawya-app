@@ -4,6 +4,7 @@ import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/repositories/servant_repository.dart';
+import '../children/absence_followup_screen.dart';
 import '../children/missing_info.dart';
 import 'more_entries.dart';
 
@@ -16,6 +17,8 @@ class MoreCounts {
   static Future<Map<MoreCount, int>> load({
     required String? yearId,
     required bool isAdmin,
+    // For «افتقاد الغايبين»: the children this person follows.
+    String? userId,
     // The classes the numbers are about; null for every visible one.
     Set<String>? classIds,
   }) async {
@@ -39,16 +42,25 @@ class MoreCounts {
     }
 
     await Future.wait([
-      // The same rule as متابعة الغياب: 2 Saturdays or more in a row.
+      // The same rule as the «افتقاد الغايبين» screen: absent and not
+      // contacted since; only my own children when some are given to me.
       if (yearId != null)
         put(MoreCount.absence, () async {
-          final streaks = await reports.streaks(
-            yearId: yearId,
-            minAbsent: 2,
-            minPresent: 999,
-          );
+          final (streaks, kids) = await (
+            reports.streaks(yearId: yearId, minAbsent: 1, minPresent: 999),
+            myChildren(),
+          ).wait;
+          final byId = {for (final c in kids) c.id: c};
+          final own = {
+            for (final c in kids)
+              if (userId != null && c.followServantId == userId) c.id,
+          };
           return streaks
-              .where((s) => s.absentStreak >= 2 && mine(s.classId))
+              .where((s) =>
+                  s.absentStreak >= 1 &&
+                  mine(s.classId) &&
+                  (own.isEmpty || own.contains(s.childId)) &&
+                  !isFollowedUp(s, byId[s.childId]))
               .length;
         }),
       // These two ask for the same children at the same moment, which the

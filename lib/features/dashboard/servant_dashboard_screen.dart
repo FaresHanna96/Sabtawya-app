@@ -98,6 +98,30 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
         // The chart names its own Saturday; with nothing recorded yet the
         // last Saturday gets a small card instead.
         final hasChart = data.weeks.any((w) => w.recorded);
+        final chart = <Widget>[
+          if (hasChart) ...[
+            FadeSlideIn(
+              index: 5,
+              child: WeeklyAttendanceChart(
+                weeks: data.weeks,
+                classNames: {
+                  for (final c in classes) c.classId: c.className,
+                },
+                benchmark: data.service,
+                onRecord: (classId, date) => _push(AttendanceScreen(
+                  showAppBar: true,
+                  initialClassId: classId,
+                  initialDate: date,
+                )),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          // With nothing recorded yet there is no chart to name the
+          // Saturday, so the last one keeps a small card of its own.
+          if (!hasChart)
+            FadeSlideIn(index: 5, child: SectionCard(child: lastSaturday)),
+        ];
         // Not a lazy ListView: it rebuilt each section as it scrolled back
         // into view, which replayed its entrance (after a delay) every time.
         return SingleChildScrollView(
@@ -105,105 +129,89 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           // One column on a phone; beside each other on a wide window (the
           // chart next to the rest), as on the admin home.
-          child: TwoColumns(
-            main: [
-              // Same shape as the admin home: the week at a glance, what needs
-              // doing, the Saturday ahead, then the shortcuts.
-              FadeSlideIn(
-                index: 0,
-                child: HomeStatusCard(
-                  name: session.displayName,
-                  yearName: session.currentYear?.name,
-                  onRecord: data.weeks.isNotEmpty && data.weeks.last.inProgress
-                      ? () => _push(AttendanceScreen(
-                            showAppBar: true,
-                            initialDate: data.weeks.last.date,
-                          ))
-                      : null,
-                  totals: servantHomeTotals(classes),
-                ),
-              ),
-              const SizedBox(height: 14),
-              FadeSlideIn(
-                index: 1,
-                child: NeedsAttentionSection(reloadToken: _loads),
-              ),
-              FadeSlideIn(
-                index: 2,
-                child: TodayBirthdaysSection(
-                  reloadToken: _loads,
-                  hideWhenEmpty: true,
-                  compact: true,
-                ),
-              ),
-              FadeSlideIn(
-                index: 3,
-                child: NextSaturdaySection(
-                  reloadToken: _loads,
-                ),
-              ),
-              FadeSlideIn(
-                index: 4,
-                child: QuickActionGrid(
-                  compact: true,
-                  actions: [
-                    // Attendance and «تحضيراتي» are bottom tabs already.
-                    QuickAction(
-                      Icons.person_add_alt_1_rounded,
-                      AppStrings.addChild,
-                      AppColors.olive,
-                      () => _push(const ChildFormScreen()),
-                    ),
-                    // Competitions are not for every servant of a class.
-                    if (session.canManageCompetitions)
-                      QuickAction(
-                        Icons.emoji_events_rounded,
-                        AppStrings.weeklyCompetition,
-                        AppColors.gold,
-                        () => _push(const CompetitionsScreen()),
-                      ),
-                    QuickAction(
-                      Icons.event_rounded,
-                      AppStrings.events,
-                      AppColors.coral,
-                      () => _push(const EventsScreen()),
-                    ),
-                    QuickAction(
-                      Icons.calendar_month_rounded,
-                      AppStrings.calendarTitle,
-                      AppColors.sky,
-                      () => _push(const CalendarScreen()),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-            side: [
-              if (hasChart) ...[
+          // The chart sits above the shortcuts on a phone, and beside everything
+          // on a wide window.
+          child: LayoutBuilder(builder: (context, box) {
+            final wide = box.maxWidth >= 840;
+            return TwoColumns(
+              main: [
+                // Same shape as the admin home: the week at a glance, what needs
+                // doing, the Saturday ahead, then the shortcuts.
                 FadeSlideIn(
-                  index: 5,
-                  child: WeeklyAttendanceChart(
-                    weeks: data.weeks,
-                    classNames: {
-                      for (final c in classes) c.classId: c.className,
-                    },
-                    benchmark: data.service,
-                    onRecord: (classId, date) => _push(AttendanceScreen(
-                      showAppBar: true,
-                      initialClassId: classId,
-                      initialDate: date,
-                    )),
+                  index: 0,
+                  child: HomeStatusCard(
+                    name: session.displayName,
+                    yearName: session.currentYear?.name,
+                    onRecord:
+                        data.weeks.isNotEmpty && data.weeks.last.inProgress
+                            ? () => _push(AttendanceScreen(
+                                  showAppBar: true,
+                                  initialDate: data.weeks.last.date,
+                                ))
+                            : null,
+                    totals: servantHomeTotals(classes),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FadeSlideIn(
+                  index: 1,
+                  child: NeedsAttentionSection(reloadToken: _loads),
+                ),
+                FadeSlideIn(
+                  index: 2,
+                  child: TodayBirthdaysSection(
+                    reloadToken: _loads,
+                    hideWhenEmpty: true,
+                    compact: true,
+                  ),
+                ),
+                FadeSlideIn(
+                  index: 3,
+                  child: NextSaturdaySection(
+                    reloadToken: _loads,
+                  ),
+                ),
+                if (!wide) ...chart,
+                FadeSlideIn(
+                  index: 4,
+                  child: QuickActionGrid(
+                    compact: true,
+                    actions: [
+                      // Attendance and «تحضيراتي» are bottom tabs already.
+                      QuickAction(
+                        Icons.person_add_alt_1_rounded,
+                        AppStrings.addChild,
+                        AppColors.olive,
+                        () => _push(const ChildFormScreen()),
+                      ),
+                      // Competitions are not for every servant of a class.
+                      if (session.canManageCompetitions)
+                        QuickAction(
+                          Icons.emoji_events_rounded,
+                          AppStrings.weeklyCompetition,
+                          AppColors.gold,
+                          () => _push(const CompetitionsScreen()),
+                        ),
+                      QuickAction(
+                        Icons.event_rounded,
+                        AppStrings.events,
+                        AppColors.coral,
+                        () => _push(const EventsScreen()),
+                      ),
+                      QuickAction(
+                        Icons.calendar_month_rounded,
+                        AppStrings.calendarTitle,
+                        AppColors.sky,
+                        () => _push(const CalendarScreen()),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
               ],
-              // With nothing recorded yet there is no chart to name the
-              // Saturday, so the last one keeps a small card of its own.
-              if (!hasChart)
-                FadeSlideIn(index: 5, child: SectionCard(child: lastSaturday)),
-            ],
-          ),
+              side: [if (wide) ...chart],
+            );
+          }),
         );
       },
     );
