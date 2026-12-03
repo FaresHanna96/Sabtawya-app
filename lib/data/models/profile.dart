@@ -99,6 +99,7 @@ class Profile {
     this.birthDate,
     this.createdAt,
     this.rejectedAt,
+    this.deletionRequestedAt,
     this.permissions = const <ServantPermission>{},
   });
 
@@ -123,6 +124,9 @@ class Profile {
   /// Set when an admin refused the sign-up request.
   final DateTime? rejectedAt;
 
+  /// Set while the servant's «حذف حسابي» request waits for أمين الخدمة.
+  final DateTime? deletionRequestedAt;
+
   bool get isAdmin => role == AppRole.admin;
   bool get isGeneralServant => role == AppRole.generalServant;
 
@@ -142,6 +146,7 @@ class Profile {
         birthDate: asDateOrNull(map['birth_date']),
         createdAt: asDateOrNull(map['created_at']),
         rejectedAt: asDateOrNull(map['rejected_at']),
+        deletionRequestedAt: asDateOrNull(map['deletion_requested_at']),
         permissions: ServantPermission.fromWire(map['permissions']),
       );
 }

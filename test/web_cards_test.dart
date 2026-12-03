@@ -151,13 +151,14 @@ void main() {
     });
 
     test('the worker never saves the update check or the downloads', () {
-      final live = RegExp(r'(version\.json|\.apk|apk\.html|stats\.html)$');
+      final live = RegExp(r'(version\.json|\.apk|apk\.html|stats\.html|privacy\.html)$');
       expect(read('web/app-sw.js'), contains(live.pattern));
       for (final path in [
         '/version.json',
         '/sabtawya.apk',
         '/apk.html',
-        '/stats.html'
+        '/stats.html',
+        '/privacy.html'
       ]) {
         expect(live.hasMatch(path), isTrue, reason: path);
       }

@@ -154,8 +154,10 @@ class PushService {
   /// by itself.
   Future<void> registerDevice({bool fromTap = false}) async {
     try {
+      final options = DefaultFirebaseOptions.current;
+      if (options == null) return; // no Firebase app on this platform yet
       if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: DefaultFirebaseOptions.current);
+        await Firebase.initializeApp(options: options);
       }
       final messaging = FirebaseMessaging.instance;
       if (!kIsWeb && !_tapsListening) {

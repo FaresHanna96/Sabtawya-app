@@ -16,6 +16,7 @@ import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/whatsapp_icon.dart';
 import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
+import '../../data/repositories/account_deletion_repository.dart';
 import '../../data/models/school_class.dart';
 import '../../data/repositories/class_repository.dart';
 import '../../data/repositories/servant_repository.dart';
@@ -156,6 +157,15 @@ class _ServantsScreenState extends State<ServantsScreen> {
     if (ok) await _reload();
   }
 
+  Future<void> _refuseDeletion(Profile servant) async {
+    final ok = await Ui.runGuarded(
+      context,
+      () => const AccountDeletionRepository().refuse(servant.id),
+      successMessage: AppStrings.saved,
+    );
+    if (ok) await _reload();
+  }
+
   Future<void> _deleteInvite(ServantInvite invite) async {
     final confirmed = await Ui.confirm(
       context,
@@ -202,6 +212,7 @@ class _ServantsScreenState extends State<ServantsScreen> {
                 : null,
             onToggleActive: () => _toggleActive(servant),
             onDelete: () => _deleteServant(servant),
+            onRefuseDeletion: () => _refuseDeletion(servant),
           ),
         ),
     ];
@@ -495,6 +506,7 @@ class _ServantCard extends StatelessWidget {
     required this.onPermissions,
     required this.onToggleActive,
     required this.onDelete,
+    required this.onRefuseDeletion,
   });
 
   final Profile servant;
@@ -505,6 +517,7 @@ class _ServantCard extends StatelessWidget {
   final VoidCallback? onPermissions;
   final VoidCallback onToggleActive;
   final VoidCallback onDelete;
+  final VoidCallback onRefuseDeletion;
 
   Color get _roleColor => switch (servant.role) {
         AppRole.admin => AppColors.maroon,
@@ -609,6 +622,13 @@ class _ServantCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (servant.deletionRequestedAt != null) ...[
+                        const SizedBox(height: 6),
+                        const _Pill(
+                          text: AppStrings.deletionAsked,
+                          color: AppColors.danger,
+                        ),
+                      ],
                       if (onPermissions != null) ...[
                         const SizedBox(height: 8),
                         _PermissionsButton(
@@ -652,9 +672,22 @@ class _ServantCard extends StatelessWidget {
                   PopupMenuButton<String>(
                     tooltip: AppStrings.moreActions,
                     icon: const Icon(Icons.more_vert, color: AppColors.muted),
-                    onSelected: (v) =>
-                        v == 'active' ? onToggleActive() : onDelete(),
+                    onSelected: (v) => switch (v) {
+                      'active' => onToggleActive(),
+                      'keep' => onRefuseDeletion(),
+                      _ => onDelete(),
+                    },
                     itemBuilder: (_) => [
+                      if (servant.deletionRequestedAt != null)
+                        const PopupMenuItem(
+                          value: 'keep',
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.undo_rounded),
+                            title: Text(AppStrings.deletionRefuse),
+                          ),
+                        ),
                       PopupMenuItem(
                         value: 'active',
                         child: ListTile(

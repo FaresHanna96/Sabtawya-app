@@ -406,6 +406,16 @@ class AppStrings {
   static const confirmDeleteServant =
       'حساب الخادم ده هيتمسح نهائي مع تحضيراته وحضوره. مفيش رجوع.';
   static const removeServant = 'إزالة من الفصل';
+  static const privacyPolicy = 'سياسة الخصوصية';
+  static const deleteMyAccount = 'حذف حسابي';
+  static const deleteMyAccountBody =
+      'هيتبعت طلب لأمين الخدمة. لما يوافق، حسابك وبياناتك الشخصية هيتمسحوا نهائي، وسجلات الفصل بتفضل للخدمة.';
+  static const deleteMyAccountSend = 'ابعت الطلب';
+  static const deletionPending = 'طلب حذف الحساب مستني الموافقة';
+  static const deletionWithdrawBody = 'تحب تسحب الطلب وتفضل بحسابك؟';
+  static const deletionWithdraw = 'اسحب الطلب';
+  static const deletionAsked = 'طلب حذف حسابه';
+  static const deletionRefuse = 'رفض طلب الحذف';
   static const servantAssigned = 'الخادم اتعيّن';
   static const servantMoved = 'الخادم اتنقل للفصل الجديد';
   static const servantRemoved = 'الخادم اتشال';
@@ -590,6 +600,7 @@ class AppStrings {
       'كل المخدومين حضروا الفترة اللي فاتت. ربنا يبارك';
   static String updateAvailable(String v) => 'فيه إصدار جديد ($v)';
   static const updateNow = 'حدّث دلوقتي';
+  static const updateFromStore = 'حدّث من App Store';
   static String visitBy(String name) => 'بواسطة $name';
   static const changeHistory = 'سجل التغييرات';
   static String showAllCount(int n) => 'عرض الكل ($n)';

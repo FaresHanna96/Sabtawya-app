@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/data/services/caller_id_service.dart';
 import 'package:sabtawya/features/settings/caller_id_tile.dart';
 
 void main() {
@@ -52,6 +54,13 @@ void main() {
     await show(tester, on: true, onScreen: () => true);
     expect(find.text(AppStrings.callerIdScreenAllow), findsNothing);
   }, variant: android);
+
+  test('the iPhone app has no caller name row, and no switch', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(CallerIdService.listed, isFalse);
+    expect(CallerIdService.supported, isFalse);
+  });
 
   testWidgets('switched off: no button', (tester) async {
     await show(tester, on: false, onScreen: () => false);

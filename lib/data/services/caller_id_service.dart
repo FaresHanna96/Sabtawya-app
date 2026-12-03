@@ -7,8 +7,9 @@ import '../repositories/class_repository.dart';
 
 /// "Show caller name": a call from a saved family shows who it is, even when
 /// the servant never saved the number. The phone does the showing (an
-/// Android notification, an iPhone call-directory label); this hands it the
-/// numbers of the servant's own children and families.
+/// Android notification); this hands it the numbers of the servant's own
+/// children and families. Not on iPhone yet: the call-directory extension in
+/// ios/CallerId is not part of the Xcode project (see its SETUP.md).
 ///
 /// The numbers stay on the phone, are sent nowhere, and are removed when the
 /// feature is switched off or the servant signs out.
@@ -21,11 +22,13 @@ class CallerIdService {
   /// the session for a servant who sees more classes than they serve.
   static Set<String>? classScope;
 
-  /// Only the phone apps can do it, never the website.
-  static bool get supported =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+  /// Only the Android app can do it.
+  static bool get supported => _android;
+
+  /// Whether Settings has the row at all. The website keeps it, switched off,
+  /// with the reason; the iPhone app leaves it out, as Apple refuses apps that
+  /// talk about Android.
+  static bool get listed => kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
 
   /// On and allowed by the phone.
   static Future<bool> isEnabled() async {
@@ -79,9 +82,7 @@ class CallerIdService {
     try {
       final allowed =
           await _channel.invokeMethod<bool>('requestPermissions') ?? false;
-      // iPhone has no prompt: the servant switches the extension on in
-      // Settings, so the numbers are saved first and work from then on.
-      if (allowed || defaultTargetPlatform == TargetPlatform.iOS) {
+      if (allowed) {
         await _setFlag('user_off', false);
         await _push();
       }
@@ -118,7 +119,6 @@ class CallerIdService {
   static Future<void> start() async {
     try {
       if (supported &&
-          defaultTargetPlatform == TargetPlatform.android &&
           !await _flag('user_off') &&
           (await _channel.invokeMethod<bool>('hasPermissions') ?? false)) {
         await _push();
@@ -133,7 +133,7 @@ class CallerIdService {
   /// Time to ask for the phone's permission: Android, not asked before, not
   /// switched off by the servant, not already on.
   static Future<bool> needsPrompt() async {
-    if (!supported || defaultTargetPlatform != TargetPlatform.android) {
+    if (!supported) {
       return false;
     }
     try {

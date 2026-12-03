@@ -81,6 +81,14 @@ if ($LASTEXITCODE -eq 0) {
             armv7 = [ordered]@{ url = "https://sabtawya.vercel.app/sabtawya-armv7.apk"; sha256 = $hash32 }
         }
     }
+    # The iPhone app follows its own entry: Apple approves a build days after
+    # the APK is out. ios_release.json says which build is on the App Store
+    # (update it only after approval); with no url, iPhones are told nothing.
+    $iosFile = "$PSScriptRoot\ios_release.json"
+    if (Test-Path $iosFile) {
+        $ios = Get-Content $iosFile -Raw | ConvertFrom-Json
+        if ($ios.url) { $info.ios = $ios }
+    }
     $info | ConvertTo-Json -Depth 4 | Set-Content -Path build/web/version.json -Encoding ascii
 
     # The download page reads version.json, but its built-in text is what shows

@@ -26,6 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ar</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>لحفظ موقع بيت المخدوم عند الضغط على زر تحديد الموقع</string>
 	<key>NSCameraUsageDescription</key>
 	<string>لتصوير صورة المخدوم وإضافتها إلى ملفه</string>
 	<key>NSPhotoLibraryUsageDescription</key>

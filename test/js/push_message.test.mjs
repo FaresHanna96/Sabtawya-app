@@ -20,6 +20,18 @@ test('the message keeps its target, text, data and tap link', () => {
   assert.equal(send({}).webpush.fcm_options.link, '/');
 });
 
+test('an iPhone app push plays a sound and sets the icon badge', () => {
+  const aps = send({ notification_id: 'n1', badge: '3' }).apns.payload.aps;
+  assert.equal(aps.sound, 'default');
+  assert.equal(aps.badge, 3);
+});
+
+test('an iPhone app push without a count leaves the badge alone', () => {
+  const aps = send({}).apns.payload.aps;
+  assert.equal('badge' in aps, false);
+  assert.equal(aps.sound, 'default');
+});
+
 test('an installation ID is sent in its own field', () => {
   const { message } = fcmRequest({ fid: 'f' }, 't', 'b', {});
   assert.equal(message.fid, 'f');

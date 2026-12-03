@@ -6,10 +6,21 @@ export function fcmRequest(
   body: string,
   data: Record<string, string>,
 ) {
+  const badge = Number.parseInt(data.badge ?? '', 10);
   return {
     message: {
       ...target,
       notification: { title, body },
+      // The iPhone app: iOS plays no sound and leaves the icon's number as it
+      // was unless the push says so.
+      apns: {
+        payload: {
+          aps: {
+            sound: 'default',
+            ...(Number.isNaN(badge) ? {} : { badge }),
+          },
+        },
+      },
       // What a tap opens, and the unread count the service worker shows on
       // the app icon.
       data,

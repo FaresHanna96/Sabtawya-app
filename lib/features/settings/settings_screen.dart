@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/services/sync_service.dart';
@@ -11,7 +12,9 @@ import '../../state/session_controller.dart';
 import '../auth/change_password_screen.dart';
 import '../profile/my_profile_screen.dart';
 import 'absence_alert_tile.dart';
+import '../../data/services/caller_id_service.dart';
 import 'caller_id_tile.dart';
+import 'delete_account_tile.dart';
 import 'notifications_tile.dart';
 import 'push_diagnostics_screen.dart';
 import 'web_app_tiles.dart';
@@ -74,6 +77,7 @@ class SettingsScreen extends StatelessWidget {
                 title: AppStrings.changePassword,
                 onTap: () => _push(context, const ChangePasswordScreen()),
               ),
+              const DeleteAccountTile(),
               _SettingsRow(
                 icon: Icons.logout_rounded,
                 color: AppColors.danger,
@@ -84,10 +88,19 @@ class SettingsScreen extends StatelessWidget {
             ]),
             const _GroupTitle(AppStrings.moreApp),
             _GroupCard(children: [
-              const CallerIdTile(),
+              if (CallerIdService.listed) const CallerIdTile(),
               const NotificationsTile(),
               const PushDiagnosticsTile(),
               const InstallTile(),
+              _SettingsRow(
+                icon: Icons.privacy_tip_rounded,
+                color: AppColors.sky,
+                title: AppStrings.privacyPolicy,
+                onTap: () => launchUrl(
+                  Uri.parse('https://sabtawya.vercel.app/privacy.html'),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
             ]),
             const SecurityGroup(
               title: _GroupTitle(AppStrings.securityGroup),

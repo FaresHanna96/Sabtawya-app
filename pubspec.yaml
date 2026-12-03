@@ -44,6 +44,7 @@ dev_dependencies:
 
 flutter_launcher_icons:
   android: true
+  # iOS icons are committed as made from the logo on white (Apple refuses transparency).
   ios: false
   image_path: "assets/images/logo.png"
 

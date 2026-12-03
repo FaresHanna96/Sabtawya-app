@@ -957,11 +957,17 @@ mixin _InstallLogic<T extends StatefulWidget> on State<T> {
   /// The button's label to match [_onButton].
   String get _buttonLabel => web
       ? AppStrings.updateReload
-      : _problem != null && !_canRetry
+      : update.storeUrl != null
+          ? AppStrings.updateFromStore
+          : _problem != null && !_canRetry
           ? AppStrings.updateOpenPage
           : AppStrings.updateNow;
 
-  void _openPage() => launchUrl(_page, mode: LaunchMode.externalApplication);
+  /// The App Store on an iPhone, else our download page.
+  void _openPage() => launchUrl(
+        update.storeUrl == null ? _page : Uri.parse(update.storeUrl!),
+        mode: LaunchMode.externalApplication,
+      );
 
   void _start() {
     // A download is already running: a second tap must not start another.
@@ -1248,7 +1254,7 @@ class _ForcedUpdateScreenState extends State<ForcedUpdateScreen>
                     // Always there: an installer that is cancelled or never
                     // opens tells the app nothing, and this screen has no
                     // other way out. The web page installs the same APK.
-                    if (!web) ...[
+                    if (!web && update.storeUrl == null) ...[
                       const SizedBox(height: 8),
                       TextButton(
                         onPressed: _openPage,

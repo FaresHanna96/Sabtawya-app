@@ -13,6 +13,7 @@ class AppUpdate {
     required this.build,
     this.apkUrl,
     this.sha256,
+    this.storeUrl,
     this.forced = false,
   });
 
@@ -27,6 +28,9 @@ class AppUpdate {
   /// app. Null when version.json does not list them (then the download page).
   final String? apkUrl;
   final String? sha256;
+
+  /// The App Store page: how an iPhone updates, never by an APK.
+  final String? storeUrl;
 
   bool get canInstallInApp =>
       apkUrl != null && sha256 != null && sha256!.length == 64;
@@ -67,8 +71,10 @@ class UpdateService {
     http.Client? client,
     bool web = kIsWeb,
     int current = kAppBuild,
+    bool? ios,
   }) async =>
-      (await checkNow(client: client, web: web, current: current)).update;
+      (await checkNow(client: client, web: web, current: current, ios: ios))
+          .update;
 
   /// The check the servant asks for (المزيد): unlike [check] it tells "up to
   /// date" apart from "could not check". On the web it reads the site's own
@@ -77,7 +83,9 @@ class UpdateService {
     http.Client? client,
     bool web = kIsWeb,
     int current = kAppBuild,
+    bool? ios,
   }) async {
+    final iPhone = !web && (ios ?? defaultTargetPlatform == TargetPlatform.iOS);
     final c = client ?? http.Client();
     try {
       final url = web
@@ -103,6 +111,12 @@ class UpdateService {
       if (json['build'] is! int || json['version'] is! String) {
         return const UpdateCheck.failed();
       }
+      if (iPhone) {
+        final u = newerInStore(json, current: current);
+        return u == null
+            ? const UpdateCheck.upToDate()
+            : UpdateCheck.available(u);
+      }
       final u = newerThanThis(
         json,
         current: current,
@@ -126,6 +140,26 @@ class UpdateService {
     if (v.contains('android_arm64')) return 'arm64';
     if (v.contains('android_arm')) return 'armv7';
     return 'arm64';
+  }
+
+  /// The iPhone's update: version.json's `ios` entry, written only once Apple
+  /// has approved that build, with its own `min_build`.
+  @visibleForTesting
+  static AppUpdate? newerInStore(Object? json, {int current = kAppBuild}) {
+    final entry = json is Map ? json['ios'] : null;
+    if (entry is! Map) return null;
+    final build = entry['build'];
+    final version = entry['version'];
+    final url = entry['url'];
+    if (build is! int || version is! String || url is! String) return null;
+    if (url.isEmpty || build <= current) return null;
+    final minBuild = entry['min_build'];
+    return AppUpdate(
+      version: version,
+      build: build,
+      forced: minBuild is int && current < minBuild,
+      storeUrl: url,
+    );
   }
 
   /// The update described by [json], when its build is newer than this one.

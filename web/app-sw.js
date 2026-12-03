@@ -19,7 +19,7 @@ let slow = false;
 
 // Always the live one, or nothing: the update check, the downloads and the
 // public pages.
-const LIVE_ONLY = /(version\.json|\.apk|apk\.html|stats\.html)$/;
+const LIVE_ONLY = /(version\.json|\.apk|apk\.html|stats\.html|privacy\.html)$/;
 
 self.addEventListener('install', function () {
   self.skipWaiting();
