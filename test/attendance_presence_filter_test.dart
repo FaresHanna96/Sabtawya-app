@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
@@ -520,6 +521,54 @@ void main() {
     expect(field, findsNothing);
     expect(listed(tester), contains(_came));
     expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('the hidden pinned bar paints nothing over what is above',
+      (tester) async {
+    // As in the shell: the offline line sits right above the tab.
+    const line = Color(0xFFFF0000);
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final shot = GlobalKey();
+    await tester.pumpWidget(ChangeNotifierProvider<SessionController>.value(
+      value: _Session(),
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: RepaintBoundary(
+          key: shot,
+          child: Column(
+            children: [
+              const SizedBox(
+                  width: 360, height: 30, child: ColoredBox(color: line)),
+              Expanded(
+                child: AttendanceScreen(initialDate: DateTime(2026, 11, 28)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await _settle(tester);
+
+    final boundary =
+        shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final bytes = (await image.toByteData())!;
+      for (var y = 0; y < 30; y++) {
+        for (var x = 0; x < 360; x += 4) {
+          final at = (y * image.width + x) * 4;
+          expect(
+            [bytes.getUint8(at), bytes.getUint8(at + 1), bytes.getUint8(at + 2)],
+            [255, 0, 0],
+            reason: 'covered at $x,$y',
+          );
+        }
+      }
+      image.dispose();
+    });
     await close(tester);
   });
 
