@@ -12,23 +12,17 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
-  79: [
-    WhatsNewItem(Icons.emoji_events_rounded, 'قفل السنة',
-        'لأمين الخدمة من «سنوات الحضور»، تحت السنة الحالية: مراجعة السنة، شهادات الأبطال، السنة الجديدة وترقية الفصول خطوة بخطوة.'),
-  ],
-  78: [
-    WhatsNewItem(Icons.assignment_ind_rounded, 'جدول مهام السبت',
-        'من «المزيد» شوف مين عليه إيه كل سبت، وهيجيلك إشعار الجمعة بالليل والسبت الصبح لو عليك مهمة.'),
-  ],
-  77: [
+  76: [
+    WhatsNewItem(Icons.diversity_1_rounded, 'افتقاد الغايبين',
+        'مخدومينك والغايبين في شاشة واحدة، ومن نفس الكارت تتصل وتسجل الافتقاد. وتقدروا توزعوا المخدومين على بعض من صفحة الفصل.'),
     WhatsNewItem(Icons.event_available_rounded, 'مين جاي النشاط؟',
         'من صفحة النشاط الترفيهي قول جاي ولا لأ، وشوف رد خدام فصلك.'),
     WhatsNewItem(Icons.how_to_vote_rounded, 'سؤال وتأكيد حضور مع الإعلان',
         'الإعلان ممكن يبقى معاه سؤال: ترد بضغطة وتغيّر ردك لحد ما يتقفل، وأمين الخدمة يشوف مين رد.'),
-  ],
-  76: [
-    WhatsNewItem(Icons.diversity_1_rounded, 'افتقاد الغايبين',
-        'مخدومينك والغايبين في شاشة واحدة، ومن نفس الكارت تتصل وتسجل الافتقاد. وتقدروا توزعوا المخدومين على بعض من صفحة الفصل.'),
+    WhatsNewItem(Icons.assignment_ind_rounded, 'جدول مهام السبت',
+        'من «المزيد» شوف مين عليه إيه كل سبت، وهيجيلك إشعار الجمعة بالليل والسبت الصبح لو عليك مهمة.'),
+    WhatsNewItem(Icons.emoji_events_rounded, 'قفل السنة',
+        'لأمين الخدمة من «سنوات الحضور»، تحت السنة الحالية: مراجعة السنة، شهادات الأبطال، السنة الجديدة وترقية الفصول خطوة بخطوة.'),
   ],
   75: [
     WhatsNewItem(Icons.menu_book_rounded, 'كارت الدرس أوضح',

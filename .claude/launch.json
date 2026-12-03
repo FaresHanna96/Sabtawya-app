@@ -2,6 +2,13 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "follow-dev",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8098", "--directory", "D:\\Projects\\sabtawya\\.claude\\worktrees\\follow-servant\\build\\web_dev"],
+      "port": 8098,
+      "autoPort": false
+    },
+    {
       "name": "sabtawya-web",
       "runtimeExecutable": "D:\\dev\\flutter\\bin\\flutter.bat",
       "runtimeArgs": [
