@@ -181,6 +181,14 @@ class DutyBoardView extends StatelessWidget {
           title: AppStrings.dutyThisSaturday(_short(first.date)),
           child: _day(first),
         ),
+        if (onFill != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onFill,
+            icon: const Icon(Icons.autorenew_rounded),
+            label: const Text(AppStrings.dutyFill),
+          ),
+        ],
         if (rest.isNotEmpty) ...[
           const SizedBox(height: 12),
           SectionCard(
@@ -209,14 +217,6 @@ class DutyBoardView extends StatelessWidget {
                     ),
               ],
             ),
-          ),
-        ],
-        if (onFill != null) ...[
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: onFill,
-            icon: const Icon(Icons.autorenew_rounded),
-            label: const Text(AppStrings.dutyFill),
           ),
         ],
       ],
