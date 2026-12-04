@@ -81,10 +81,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text(AppStrings.dutyFill));
     await tester.tap(find.text('ساندرا'));
+    await tester.scrollUntilVisible(find.text(AppStrings.dutyFill), 200);
+    await tester.tap(find.text(AppStrings.dutyFill));
     expect(filled, isTrue);
     expect(tapped?.roleId, 'r2');
+    await tester.scrollUntilVisible(find.text(AppStrings.dutyBreak), -100);
     expect(find.text(AppStrings.dutyBreak), findsOneWidget);
   });
 

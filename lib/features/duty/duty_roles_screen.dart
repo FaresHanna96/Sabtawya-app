@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/arabic_sort.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
@@ -13,6 +14,24 @@ import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
 
 const _duty = DutyRepository();
+
+/// Saves the job, then fills the schedule so its names show right away.
+Future<void> saveDutyRole(
+  DutyRepository repo, {
+  String? id,
+  required String name,
+  String? classId,
+  required List<String> servantIds,
+}) async {
+  await repo.saveRole(
+      id: id, name: name, classId: classId, servantIds: servantIds);
+  try {
+    await repo.fill();
+  } catch (_) {
+    // The job is saved; failing here would make a retry add it twice.
+    // «املا الجدول» is still there.
+  }
+}
 
 /// The admin's list of jobs.
 class DutyRolesScreen extends StatefulWidget {
@@ -136,7 +155,8 @@ class _DutyRoleScreenState extends State<DutyRoleScreen> {
     if (!Ui.requireOnline(context)) return;
     final done = await Ui.runGuarded(
       context,
-      () => _duty.saveRole(
+      () => saveDutyRole(
+        _duty,
         id: widget.role?.id,
         name: _name.text.trim(),
         classId: _oneClass ? _classId : null,
@@ -162,29 +182,16 @@ class _DutyRoleScreenState extends State<DutyRoleScreen> {
   }
 
   Future<void> _addServant() async {
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.7),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final s in widget.servants)
-                if (!_members.contains(s.id))
-                  ListTile(
-                    title: Text(s.fullName),
-                    onTap: () => Navigator.of(context).pop(s.id),
-                  ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => DutyServantPicker(servants: [
+        for (final s in widget.servants)
+          if (!_members.contains(s.id)) s,
+      ]),
     );
-    if (picked != null && mounted) setState(() => _members.add(picked));
+    if (picked != null && mounted) setState(() => _members.addAll(picked));
   }
 
   @override
@@ -284,6 +291,79 @@ class _DutyRoleScreenState extends State<DutyRoleScreen> {
           const SizedBox(height: 16),
           FilledButton(onPressed: _save, child: const Text(AppStrings.save)),
         ],
+      ),
+    );
+  }
+}
+
+/// Tick several servants at once; they join in the order they were ticked.
+class DutyServantPicker extends StatefulWidget {
+  const DutyServantPicker({super.key, required this.servants});
+
+  final List<Profile> servants;
+
+  @override
+  State<DutyServantPicker> createState() => _DutyServantPickerState();
+}
+
+class _DutyServantPickerState extends State<DutyServantPicker> {
+  final _picked = <String>[];
+  var _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final query = ArabicSort.key(_query);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: TextField(
+                  decoration: const InputDecoration(
+                    hintText: AppStrings.dutySearchServant,
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final s in widget.servants)
+                      if (ArabicSort.key(s.fullName).contains(query))
+                        CheckboxListTile(
+                          key: ValueKey(s.id),
+                          title: Text(s.fullName),
+                          value: _picked.contains(s.id),
+                          onChanged: (on) => setState(() => on == true
+                              ? _picked.add(s.id)
+                              : _picked.remove(s.id)),
+                        ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _picked.isEmpty
+                        ? null
+                        : () => Navigator.of(context).pop(_picked),
+                    child: Text(AppStrings.dutyAddPicked(_picked.length)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

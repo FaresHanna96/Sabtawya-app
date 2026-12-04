@@ -1806,6 +1806,16 @@ class AppStrings {
   static const dutyNoJobs = 'مفيش مهام لسه';
   static const dutyNotFilled = 'لسه ما اتملاش';
   static const dutyNobody = 'مفيش حد';
+  static const dutyPickServants = '+ اختار خدام';
+  static String dutyUnassigned(int n) => switch (n) {
+        1 => 'مهمة واحدة لسه من غير خدام',
+        2 => 'مهمتين لسه من غير خدام',
+        <= 10 => '$n مهام لسه من غير خدام',
+        _ => '$n مهمة لسه من غير خدام',
+      };
+  static const dutyManage = 'المهام والخدام';
+  static const dutySearchServant = 'دوّر على خادم';
+  static String dutyAddPicked(int n) => 'إضافة ($n)';
   static const dutyEdited = 'اتغيّر بالإيد';
   static const dutyPickHint = 'غيّر الاسم للسبت ده بس. الدور بيكمل عادي بعده.';
   static const dutyTheirTurn = 'صاحب الدور';

@@ -65,6 +65,27 @@ class _DutyScreenState extends State<DutyScreen> {
     if (done) await _reload();
   }
 
+  /// A job with nobody: straight to its servants.
+  Future<void> _assign(DutyJob job) async {
+    if (!Ui.requireOnline(context)) return;
+    List<DutyRole> roles = const [];
+    List<Profile> servants = const [];
+    final loaded = await Ui.runGuarded(context, () async {
+      (roles, servants) = await (
+        _duty.roles(),
+        const ServantRepository().servants(includeInactive: false),
+      ).wait;
+    });
+    if (!loaded || !mounted) return;
+    final role = roles.where((r) => r.id == job.roleId).firstOrNull;
+    if (role != null) {
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => DutyRoleScreen(role: role, servants: servants),
+      ));
+    }
+    await _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAdmin = context.watch<SessionController>().isAdmin;
@@ -84,7 +105,7 @@ class _DutyScreenState extends State<DutyScreen> {
             TextButton(
               onPressed: _editRoles,
               style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text(AppStrings.edit),
+              child: const Text(AppStrings.dutyManage),
             ),
         ],
       ),
@@ -95,6 +116,7 @@ class _DutyScreenState extends State<DutyScreen> {
           days: days,
           onFill: isAdmin ? _fill : null,
           onTapJob: isAdmin ? _change : null,
+          onAssign: isAdmin ? _assign : null,
         ),
       ),
     );
@@ -108,6 +130,7 @@ class DutyBoardView extends StatelessWidget {
     required this.days,
     this.onFill,
     this.onTapJob,
+    this.onAssign,
   });
 
   final List<DutyDay> days;
@@ -115,6 +138,9 @@ class DutyBoardView extends StatelessWidget {
   /// Null for everyone but the admin.
   final VoidCallback? onFill;
   final void Function(DutyDay day, DutyJob job)? onTapJob;
+
+  /// Tapping a job with nobody; null for everyone but the admin.
+  final void Function(DutyJob job)? onAssign;
 
   @override
   Widget build(BuildContext context) {
@@ -128,15 +154,25 @@ class DutyBoardView extends StatelessWidget {
     }
     final first = days.first;
     final rest = days.skip(1).toList();
+    final empty = first.jobs.where(_isEmpty).length;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        if (onFill != null) ...[
-          FilledButton.icon(
-            onPressed: onFill,
-            icon: const Icon(Icons.autorenew_rounded),
-            label: const Text(AppStrings.dutyFill),
+        if (onAssign != null && empty > 0) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: _warningBox,
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, color: _warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(AppStrings.dutyUnassigned(empty),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
         ],
@@ -174,9 +210,26 @@ class DutyBoardView extends StatelessWidget {
             ),
           ),
         ],
+        if (onFill != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onFill,
+            icon: const Icon(Icons.autorenew_rounded),
+            label: const Text(AppStrings.dutyFill),
+          ),
+        ],
       ],
     );
   }
+
+  static const _warning = Color(0xFFB45309);
+  static final _warningBox = BoxDecoration(
+    color: const Color(0xFFFFF4E0),
+    borderRadius: BorderRadius.circular(14),
+  );
+
+  static bool _isEmpty(DutyJob job) =>
+      job.servantId == null && job.servant == null;
 
   static String _short(DateTime d) =>
       '${d.day} ${AppDateUtils.monthName(d.month)}';
@@ -200,20 +253,47 @@ class DutyBoardView extends StatelessWidget {
     }
     return Column(
       children: [
-        for (final job in day.jobs)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(job.title,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            subtitle: Text(
-              job.servant ?? AppStrings.dutyNobody,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            trailing:
-                job.edited ? const Chip(label: Text(AppStrings.dutyEdited)) : null,
-            onTap: onTapJob == null ? null : () => onTapJob!(day, job),
-          ),
+        for (final job in day.jobs) _jobCard(day, job),
       ],
+    );
+  }
+
+  Widget _jobCard(DutyDay day, DutyJob job) {
+    final empty = _isEmpty(job);
+    final assign = empty && onAssign != null;
+    final onTap = assign
+        ? () => onAssign!(job)
+        : onTapJob == null
+            ? null
+            : () => onTapJob!(day, job);
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      color: assign ? _warningBox.color : const Color(0xFFF4F6FB),
+      child: ListTile(
+        leading: Icon(
+          empty ? Icons.person_add_alt_1_rounded : Icons.assignment_ind_rounded,
+          color: assign ? _warning : AppColors.navy,
+        ),
+        title: Text(job.title,
+            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+        subtitle: Text(
+          assign
+              ? AppStrings.dutyPickServants
+              : job.servant ?? AppStrings.dutyNobody,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: assign ? _warning : null,
+          ),
+        ),
+        trailing: job.edited
+            ? const Chip(label: Text(AppStrings.dutyEdited))
+            : onTap == null
+                ? null
+                : const Icon(AppIcons.forward),
+        onTap: onTap,
+      ),
     );
   }
 }
