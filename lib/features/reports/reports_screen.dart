@@ -9,7 +9,6 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/async_section.dart';
-import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/date_granularity_filter.dart';
@@ -160,14 +159,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
   List<SessionScore>? get _rangeRows =>
       _sessions?.where((r) => _inClasses(r.classId)).toList();
 
-  Future<void> _reload() =>
-      _sectionKey.currentState?.reload() ?? Future.value();
+  /// A reload asked for here (class filter, retry) is running: the old numbers
+  /// stay on screen under the loader.
+  bool _reloading = false;
+  int _reloadToken = 0;
+
+  Future<void> _reload() async {
+    final section = _sectionKey.currentState;
+    if (section == null) return;
+    final token = ++_reloadToken;
+    setState(() => _reloading = true);
+    await section.reload();
+    if (mounted && token == _reloadToken) setState(() => _reloading = false);
+  }
 
   /// Exports the tab on screen with the class and period currently chosen.
   Future<void> _exportCurrent(int tab) async {
     final data = _latest;
     if (_exporting || data == null) return;
-    if (_rangeLoading) {
+    if (_rangeLoading || _reloading) {
       Ui.info(context, AppStrings.loading);
       return;
     }
@@ -370,7 +380,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
               Expanded(
                 child: AsyncSection<_ReportsData>(
-                  loading: const SkeletonList(),
                   key: _sectionKey,
                   load: _load,
                   builder: (context, data, reload) {
@@ -428,7 +437,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 color: AppColors.warning),
                             actions: [
                               TextButton(
-                                onPressed: reload,
+                                onPressed: _reload,
                                 child: const Text(AppStrings.retry),
                               ),
                             ],
@@ -444,10 +453,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   _activityTab(data.activity),
                                 ],
                               ),
-                              // While the Saturdays in the chosen range load:
-                              // the branded loader over the (dimmed) list, so
-                              // it is clear something is happening.
-                              if (_rangeLoading)
+                              // While the numbers reload, or the Saturdays in
+                              // the chosen range load: the branded loader over
+                              // the (dimmed) list, so it is clear something is
+                              // happening.
+                              if (_reloading || _rangeLoading)
                                 Positioned.fill(
                                   child: ColoredBox(
                                     color: Colors.white.withValues(alpha: 0.7),

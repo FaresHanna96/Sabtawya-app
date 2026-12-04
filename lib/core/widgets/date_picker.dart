@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 
 /// The app's date picker: tap a day and it is chosen, with no OK / Cancel to
 /// press afterwards (outside the dialog or the X closes it without a pick).
+/// «النهارده» picks today, and is off when today is outside the allowed dates.
 ///
 /// The same named parameters as [showDatePicker], so it is a drop-in.
 Future<DateTime?> pickDate({
@@ -62,6 +63,10 @@ class _PickDateDialogState extends State<_PickDateDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final todayAllowed =
+        !today.isBefore(DateUtils.dateOnly(widget.firstDate)) &&
+            !today.isAfter(DateUtils.dateOnly(widget.lastDate));
     return Dialog(
       clipBehavior: Clip.antiAlias,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -109,6 +114,16 @@ class _PickDateDialogState extends State<_PickDateDialog> {
                   },
                   onDateChanged: _onDate,
                 ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: TextButton.icon(
+                onPressed: todayAllowed
+                    ? () => Navigator.of(context).pop(today)
+                    : null,
+                icon: const Icon(Icons.today_rounded, size: 20),
+                label: const Text(AppStrings.pickDateToday),
               ),
             ),
           ],

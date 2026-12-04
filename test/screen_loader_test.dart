@@ -1,5 +1,6 @@
-// المخدومين, الحضور, the activities, the competitions and the announcements
-// show the logo loader until their data arrives (the pale skeleton rows were
+// المخدومين, الحضور, the activities, the competitions, the announcements and
+// the reports
+// (ابطال الطايو) show the logo loader until their data arrives (the pale skeleton rows were
 // read as "no loader").
 import 'dart:async';
 import 'dart:io';
@@ -21,6 +22,7 @@ import 'package:sabtawya/features/attendance/attendance_screen.dart';
 import 'package:sabtawya/features/children/children_screen.dart';
 import 'package:sabtawya/features/competitions/competitions_screen.dart';
 import 'package:sabtawya/features/events/events_screen.dart';
+import 'package:sabtawya/features/reports/reports_screen.dart';
 import 'package:sabtawya/state/session_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -116,6 +118,7 @@ void main() {
     'events': () => const EventsScreen(),
     'competitions': () => const CompetitionsScreen(),
     'announcements': () => const AnnouncementsScreen(),
+    'reports': () => const ReportsScreen(),
   };
 
   for (final entry in screens.entries) {

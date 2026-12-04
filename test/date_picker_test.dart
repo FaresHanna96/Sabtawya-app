@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/widgets/date_picker.dart';
 
@@ -90,4 +91,65 @@ void main() {
     final color = text.style?.color ?? style.style.color;
     expect(color, Colors.white);
   });
+
+  Future<void> openWith(
+    WidgetTester tester,
+    void Function(DateTime?) onResult, {
+    required DateTime first,
+    required DateTime last,
+  }) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => onResult(await pickDate(
+            context: context,
+            initialDate: first,
+            firstDate: first,
+            lastDate: last,
+          )),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  final today = DateUtils.dateOnly(DateTime.now());
+  DateTime shift(int days) =>
+      DateTime(today.year, today.month, today.day + days);
+  final button = find.ancestor(
+      of: find.text(AppStrings.pickDateToday),
+      matching: find.bySubtype<TextButton>());
+
+  testWidgets('النهارده picks today from any month', (tester) async {
+    DateTime? result;
+    await openWith(tester, (d) => result = d,
+        first: shift(-400), last: shift(400));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(result, today);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('النهارده works when today is the last day, whatever the hour',
+      (tester) async {
+    DateTime? result;
+    await openWith(tester, (d) => result = d, first: shift(-30), last: today);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(result, today);
+  });
+
+  for (final range in {
+    'before': (shift(1), shift(30)),
+    'after': (shift(-30), shift(-1)),
+  }.entries) {
+    testWidgets('النهارده is off when today is ${range.key} the allowed dates',
+        (tester) async {
+      await openWith(tester, (_) {},
+          first: range.value.$1, last: range.value.$2);
+      expect(tester.widget<TextButton>(button).onPressed, isNull);
+    });
+  }
 }
