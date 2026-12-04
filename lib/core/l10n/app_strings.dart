@@ -1797,7 +1797,7 @@ class AppStrings {
   static String followUnassigned(int n) => '$n من غير خادم';
 
   // جدول مهام السبت
-  static const dutyTitle = 'جدول السبت';
+  static const dutyTitle = 'توزيع خدمة السبت';
   static const dutyFill = 'املا الجدول';
   static const dutyFilled = 'الجدول اتملى لـ ٨ سبوت';
   static const dutyNextSaturdays = 'السبوت الجاية';

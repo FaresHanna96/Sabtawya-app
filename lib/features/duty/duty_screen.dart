@@ -17,7 +17,7 @@ import 'duty_roles_screen.dart';
 
 const _duty = DutyRepository();
 
-/// «جدول السبت»: this Saturday's jobs, and the next four below.
+/// «توزيع خدمة السبت»: this Saturday's jobs, and the next four below.
 class DutyScreen extends StatefulWidget {
   const DutyScreen({super.key});
 
