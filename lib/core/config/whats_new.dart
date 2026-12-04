@@ -12,6 +12,10 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  77: [
+    WhatsNewItem(Icons.assignment_ind_rounded, 'توزيع خدمة السبت أسهل',
+        '«جدول السبت» بقى اسمه «توزيع خدمة السبت»: كل مهمة في كارت، والاسم بيظهر للسبت ده أول ما تحفظ. ولأمين الخدمة: اختيار كذا خادم مرة واحدة، وزرار «وزّع السبوت الجاية».'),
+  ],
   76: [
     WhatsNewItem(Icons.diversity_1_rounded, 'افتقاد الغايبين',
         'مخدومينك والغايبين في شاشة واحدة، ومن نفس الكارت تتصل وتسجل الافتقاد. وتقدروا توزعوا المخدومين على بعض من صفحة الفصل.'),
