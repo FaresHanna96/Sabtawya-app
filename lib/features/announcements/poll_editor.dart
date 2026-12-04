@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/date_picker.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
@@ -55,7 +56,7 @@ class _PollEditorState extends State<PollEditor> {
 
   Future<void> _pickClosing() async {
     final now = DateTime.now();
-    final date = await showDatePicker(
+    final date = await pickDate(
       context: context,
       initialDate: _closesAt ?? now.add(const Duration(days: 2)),
       firstDate: DateTime(now.year, now.month, now.day),

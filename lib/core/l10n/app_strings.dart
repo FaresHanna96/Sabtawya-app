@@ -439,6 +439,8 @@ class AppStrings {
   static const years = 'سنة';
   static const pickDateTitle = 'اختر التاريخ';
   static const pickDateToday = 'النهارده';
+  static const pickDateChooseToday = 'اختار النهارده';
+  static const pickDateTodayOutside = 'النهارده برّه الفترة المتاحة';
   static const pickBirthDate = 'اختر تاريخ الميلاد';
   static const addPhoto = 'إضافة صورة';
   static const changePhoto = 'تغيير الصورة';

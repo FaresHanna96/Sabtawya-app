@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/utils/app_date_utils.dart';
 import 'package:sabtawya/core/widgets/date_picker.dart';
 
 Future<void> _open(
@@ -118,9 +119,8 @@ void main() {
   final today = DateUtils.dateOnly(DateTime.now());
   DateTime shift(int days) =>
       DateTime(today.year, today.month, today.day + days);
-  final button = find.ancestor(
-      of: find.text(AppStrings.pickDateToday),
-      matching: find.bySubtype<TextButton>());
+  // The one button in the footer, whatever its label says.
+  final button = find.bySubtype<FilledButton>();
 
   testWidgets('النهارده picks today from any month', (tester) async {
     DateTime? result;
@@ -149,7 +149,33 @@ void main() {
         (tester) async {
       await openWith(tester, (_) {},
           first: range.value.$1, last: range.value.$2);
-      expect(tester.widget<TextButton>(button).onPressed, isNull);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(find.text(AppStrings.pickDateTodayOutside), findsOneWidget);
     });
   }
+
+  testWidgets('the header shows the tapped day before the dialog closes',
+      (tester) async {
+    DateTime? result;
+    await _open(tester, (d) => result = d);
+    await tester.tap(find.text('10'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text(AppDateUtils.formatDayDate(DateTime(2026, 11, 10))),
+        findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(result, DateTime(2026, 11, 10));
+  });
+
+  testWidgets('closing while the choice settles picks nothing', (tester) async {
+    DateTime? result = DateTime(1999);
+    await _open(tester, (d) => result = d);
+    await tester.tap(find.text('10'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('open'), findsOneWidget);
+  });
 }
