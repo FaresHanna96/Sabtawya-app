@@ -68,10 +68,11 @@ class DutyRepository {
     }
   }
 
-  /// «املا الجدول»: the next eight Saturdays.
-  Future<void> fill() async {
+  /// The next [weeks] Saturdays; «وزّع السبوت الجاية» takes eight. Days already
+  /// filled further ahead are filled again, never cut.
+  Future<void> fill({int weeks = 8}) async {
     try {
-      await Db.client.rpc('generate_duty_roster', params: {'p_weeks': 8});
+      await Db.client.rpc('generate_duty_roster', params: {'p_weeks': weeks});
     } catch (e) {
       throw AppFailure.from(e);
     }

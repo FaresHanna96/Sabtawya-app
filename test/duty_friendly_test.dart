@@ -30,7 +30,7 @@ class _Repo extends DutyRepository {
   }
 
   @override
-  Future<void> fill() async => calls.add('fill');
+  Future<void> fill({int weeks = 8}) async => calls.add('fill $weeks');
 }
 
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
@@ -55,10 +55,20 @@ void main() {
     expect(assigned?.roleId, 'r2');
   });
 
+  testWidgets('the admin opens jobs and servants from inside the page',
+      (tester) async {
+    var opened = false;
+    await _pump(
+        tester, DutyBoardView(days: [_day], onManage: () => opened = true));
+    await tester.tap(find.text(AppStrings.dutyManage));
+    expect(opened, isTrue);
+  });
+
   testWidgets('a servant gets no guide and no assign prompt', (tester) async {
     await _pump(tester, DutyBoardView(days: [_day]));
     expect(find.text(AppStrings.dutyUnassigned(2)), findsNothing);
     expect(find.text(AppStrings.dutyPickServants), findsNothing);
+    expect(find.text(AppStrings.dutyManage), findsNothing);
     expect(find.text(AppStrings.dutyNobody), findsNWidgets(2));
   });
 
@@ -95,10 +105,10 @@ void main() {
     expect(picked, ['b', 'c']);
   });
 
-  test('saving a job fills the schedule', () async {
+  test('saving a job fills this Saturday only', () async {
     final repo = _Repo();
     await saveDutyRole(repo, name: 'الباب', servantIds: ['a']);
-    expect(repo.calls, ['save', 'fill']);
+    expect(repo.calls, ['save', 'fill 1']);
   });
 
   test('a failed save does not fill', () async {

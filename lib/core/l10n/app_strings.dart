@@ -1798,7 +1798,7 @@ class AppStrings {
 
   // جدول مهام السبت
   static const dutyTitle = 'توزيع خدمة السبت';
-  static const dutyFill = 'املا الجدول';
+  static const dutyFill = 'وزّع السبوت الجاية';
   static const dutyFilled = 'الجدول اتملى لـ ٨ سبوت';
   static const dutyNextSaturdays = 'السبوت الجاية';
   static const dutyBreak = 'إجازة أو نشاط — مفيش جدول';
@@ -1814,6 +1814,7 @@ class AppStrings {
         _ => '$n مهمة لسه من غير خدام',
       };
   static const dutyManage = 'المهام والخدام';
+  static const dutyManageHint = 'ضيف مهمة أو غيّر مين بيخدم فيها';
   static const dutySearchServant = 'دوّر على خادم';
   static String dutyAddPicked(int n) => 'إضافة ($n)';
   static const dutyEdited = 'اتغيّر بالإيد';

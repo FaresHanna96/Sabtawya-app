@@ -101,12 +101,6 @@ class _DutyScreenState extends State<DutyScreen> {
                   builder: (_) => const DutyHistoryScreen()),
             ),
           ),
-          if (isAdmin)
-            TextButton(
-              onPressed: _editRoles,
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text(AppStrings.dutyManage),
-            ),
         ],
       ),
       body: AsyncSection<List<DutyDay>>(
@@ -117,6 +111,7 @@ class _DutyScreenState extends State<DutyScreen> {
           onFill: isAdmin ? _fill : null,
           onTapJob: isAdmin ? _change : null,
           onAssign: isAdmin ? _assign : null,
+          onManage: isAdmin ? _editRoles : null,
         ),
       ),
     );
@@ -131,6 +126,7 @@ class DutyBoardView extends StatelessWidget {
     this.onFill,
     this.onTapJob,
     this.onAssign,
+    this.onManage,
   });
 
   final List<DutyDay> days;
@@ -142,11 +138,15 @@ class DutyBoardView extends StatelessWidget {
   /// Tapping a job with nobody; null for everyone but the admin.
   final void Function(DutyJob job)? onAssign;
 
+  /// Opens the jobs and their servants; null for everyone but the admin.
+  final VoidCallback? onManage;
+
   @override
   Widget build(BuildContext context) {
     if (days.isEmpty) {
-      return ListView(children: const [
-        EmptyState(
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        if (onManage != null) _manage(),
+        const EmptyState(
           icon: Icons.event_busy_outlined,
           title: AppStrings.dutyNoSaturdays,
         ),
@@ -159,6 +159,7 @@ class DutyBoardView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
+        if (onManage != null) ...[_manage(), const SizedBox(height: 12)],
         if (onAssign != null && empty > 0) ...[
           Container(
             padding: const EdgeInsets.all(12),
@@ -221,6 +222,21 @@ class DutyBoardView extends StatelessWidget {
       ],
     );
   }
+
+  Widget _manage() => Card(
+        margin: EdgeInsets.zero,
+        color: AppColors.navy,
+        child: ListTile(
+          leading: const Icon(Icons.groups_rounded, color: Colors.white),
+          title: const Text(AppStrings.dutyManage,
+              style:
+                  TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          subtitle: const Text(AppStrings.dutyManageHint,
+              style: TextStyle(color: Colors.white70, fontSize: 12)),
+          trailing: const Icon(AppIcons.forward, color: Colors.white),
+          onTap: onManage,
+        ),
+      );
 
   static const _warning = Color(0xFFB45309);
   static final _warningBox = BoxDecoration(

@@ -15,7 +15,8 @@ import '../../state/session_controller.dart';
 
 const _duty = DutyRepository();
 
-/// Saves the job, then fills the schedule so its names show right away.
+/// Saves the job, then fills this Saturday so its name shows right away; the
+/// later weeks wait for «وزّع السبوت الجاية».
 Future<void> saveDutyRole(
   DutyRepository repo, {
   String? id,
@@ -26,10 +27,10 @@ Future<void> saveDutyRole(
   await repo.saveRole(
       id: id, name: name, classId: classId, servantIds: servantIds);
   try {
-    await repo.fill();
+    await repo.fill(weeks: 1);
   } catch (_) {
     // The job is saved; failing here would make a retry add it twice.
-    // «املا الجدول» is still there.
+    // «وزّع السبوت الجاية» is still there.
   }
 }
 
