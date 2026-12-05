@@ -218,6 +218,8 @@ class _ReadSwipe extends StatelessWidget {
       'signup' => (Icons.how_to_reg_rounded, AppColors.maroon),
       'announcement' => (Icons.campaign_rounded, AppColors.maroon),
       'poll_reminder' => (Icons.how_to_vote_rounded, AppColors.maroon),
+      'poll_answer' => (Icons.mark_chat_read_rounded, AppColors.navy),
+      'rsvp_answer' => (Icons.event_seat_rounded, AppColors.olive),
       'duty_reminder' => (Icons.assignment_ind_rounded, AppColors.sky),
       'decision' => (Icons.verified_rounded, AppColors.olive),
       'prep_submitted' => (Icons.menu_book_rounded, AppColors.sky),

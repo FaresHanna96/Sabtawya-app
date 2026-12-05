@@ -18,6 +18,7 @@ import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
 import '../announcements/announcement_dialog.dart';
 import '../announcements/announcement_poll_view.dart';
+import '../announcements/announcements_screen.dart';
 import '../attendance/attendance_screen.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
@@ -256,7 +257,10 @@ Future<NotificationTarget> notificationTarget(
               sessionId: prep.sessionId,
               sessionDate: prep.sessionDate,
             ));
-    case 'event_added' || 'event_today' || 'event_rsvp':
+    // Answers to the admin's question: that announcement, on «الردود».
+    case 'poll_answer' when viewer.isAdmin && ref != null:
+      return open(AnnouncementsScreen(openId: ref));
+    case 'event_added' || 'event_today' || 'event_rsvp' || 'rsvp_answer':
       final event = ref == null ? null : await lookups.event(ref);
       return open(event == null
           ? const EventsScreen()

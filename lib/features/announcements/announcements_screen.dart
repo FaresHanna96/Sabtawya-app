@@ -15,7 +15,10 @@ import 'announcement_reads_sheet.dart';
 /// Tapping one shows who has and has not read it, with a WhatsApp nudge for
 /// those who have not.
 class AnnouncementsScreen extends StatefulWidget {
-  const AnnouncementsScreen({super.key});
+  const AnnouncementsScreen({super.key, this.openId});
+
+  /// Opened at once when it is in the list (a notice about its answers).
+  final String? openId;
 
   @override
   State<AnnouncementsScreen> createState() => _AnnouncementsScreenState();
@@ -24,6 +27,19 @@ class AnnouncementsScreen extends StatefulWidget {
 class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   static const _repository = AnnouncementRepository();
   final _sectionKey = GlobalKey<AsyncSectionState<List<Announcement>>>();
+  bool _opened = false;
+
+  /// Opens [AnnouncementsScreen.openId] once, after the list first shows.
+  void _openRequested(List<Announcement> items) {
+    final id = widget.openId;
+    if (_opened || id == null) return;
+    _opened = true;
+    final a = items.where((a) => a.id == id).firstOrNull;
+    if (a == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showReads(a);
+    });
+  }
 
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
@@ -79,6 +95,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           key: _sectionKey,
           load: _repository.sent,
           builder: (context, items, reload) {
+            _openRequested(items);
             if (items.isEmpty) {
               return ListView(
                 children: const [

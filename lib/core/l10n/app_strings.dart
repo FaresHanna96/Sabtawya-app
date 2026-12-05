@@ -1647,6 +1647,9 @@ class AppStrings {
       n == 0 ? 'اتفكّروا كلهم النهارده قبل كده' : 'اتبعت تذكير لـ $n';
   static String answeredOf(int n, int total) => 'رد $n من $total';
 
+  /// One choice and how many chose it, on the sent announcement's card.
+  static String optionCount(String option, int n) => '$option: $n';
+
   // ── Parent messages ────────────────────────────────────────────────────────
   static const parentMessages = 'رسالة للأهالي';
   static const newMessage = 'رسالة جديدة';

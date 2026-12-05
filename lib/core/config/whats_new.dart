@@ -12,6 +12,12 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  79: [
+    WhatsNewItem(Icons.mark_chat_read_rounded, 'يوصلك إشعار بالردود',
+        'لما حد يرد على سؤال إعلانك أو على «مين جاي؟» اللي سألته في النشاط، يجيلك إشعار يفتحلك الردود. والردود الكتير بتتجمع في إشعار واحد عشان متتزحمش.'),
+    WhatsNewItem(Icons.how_to_vote_rounded, 'عدد كل اختيار في الإعلانات',
+        'في «الإعلانات» كارت الإعلان اللي معاه سؤال بيوريك كل اختيار وعدد اللي اختاروه، وتفتحه تشوف مين اختار إيه.'),
+  ],
   78: [
     WhatsNewItem(Icons.today_rounded, 'اختيار التاريخ أسهل',
         'منتقي التاريخ بقى متحرك وأوضح، وفيه زرار «اختار النهارده». وفي «ابطال الطايو» بيظهر تحميل وأنت مستني الأرقام.'),

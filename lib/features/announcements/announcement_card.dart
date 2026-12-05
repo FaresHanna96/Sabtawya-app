@@ -105,6 +105,10 @@ class AnnouncementCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (a.pollCounts.length == a.pollOptions.length) ...[
+                        const SizedBox(height: 6),
+                        PollCountsRow(announcement: a),
+                      ],
                     ],
                   ],
                 ),
@@ -113,6 +117,41 @@ class AnnouncementCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Each choice of the question with how many chose it, as small chips. The
+/// names are in «الردود» when the card is opened.
+class PollCountsRow extends StatelessWidget {
+  const PollCountsRow({super.key, required this.announcement});
+
+  final Announcement announcement;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = announcement;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (var i = 0; i < a.pollOptions.length; i++)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.navy.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              AppStrings.optionCount(a.pollOptions[i], a.pollCounts[i]),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

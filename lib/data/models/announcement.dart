@@ -49,6 +49,7 @@ class Announcement {
     this.pollOptions = const <String>[],
     this.pollClosesAt,
     this.answeredCount = 0,
+    this.pollCounts = const <int>[],
   });
 
   final String id;
@@ -71,6 +72,9 @@ class Announcement {
   final List<String> pollOptions;
   final DateTime? pollClosesAt;
   final int answeredCount;
+
+  /// How many chose each of [pollOptions]; empty from an older database.
+  final List<int> pollCounts;
 
   bool get hasPoll => pollOptions.isNotEmpty;
 
@@ -125,6 +129,9 @@ class Announcement {
             : const <String>[],
         pollClosesAt: asDateOrNull(map['poll_closes_at'])?.toLocal(),
         answeredCount: asInt(map['answered_count']),
+        pollCounts: map['poll_counts'] is List
+            ? [for (final c in map['poll_counts'] as List) asInt(c)]
+            : const <int>[],
       );
 }
 
