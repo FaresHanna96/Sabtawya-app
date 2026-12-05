@@ -189,7 +189,11 @@ class EventRsvp {
     this.mine,
     this.closed = false,
     this.classmates = const <RsvpPerson>[],
+    this.askedAt,
   });
+
+  /// When I last asked the others («اسأل الخدام»); null when I never did.
+  final DateTime? askedAt;
 
   /// Positions in `AppStrings.rsvpChoices`.
   final int? mine;
@@ -213,6 +217,7 @@ class EventRsvp {
         for (final p in map['class'] as List? ?? const [])
           RsvpPerson.fromMap(Map<String, dynamic>.from(p as Map)),
       ],
+      askedAt: asDateOrNull(map['asked_at'])?.toLocal(),
     );
   }
 }

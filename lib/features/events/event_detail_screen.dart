@@ -239,7 +239,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         widget.event.id,
         key: _rsvpKey,
         embedded: embedded,
-        canAsk: context.read<SessionController>().canAskEvents,
+        seesEveryone: context.read<SessionController>().canAskEvents,
+        asksClass: !context.read<SessionController>().asksAllServants,
       );
 
   Widget _children() => AsyncSection<List<ChildEventBalance>>(
@@ -247,10 +248,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         load: _load,
         builder: (context, balances, reload) {
           if (balances.isEmpty) {
-            return Column(
-              children: [
-                _rsvp(embedded: false),
-                const Expanded(
+            // Scrolls, so the «جاي معانا؟» card fits a small phone too.
+            return CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _rsvp(embedded: false)),
+                const SliverFillRemaining(
+                  hasScrollBody: false,
                   child: Center(
                     child: EmptyState(
                       icon: Icons.groups_outlined,
