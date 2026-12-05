@@ -1605,6 +1605,7 @@ class AppStrings {
 
   // ── Who is coming to an event ──────────────────────────────────────────────
   static const rsvpTitle = 'جاي معانا؟';
+  static const rsvpForServants = 'للخدام';
   static const rsvpClosedTitle = 'مين خدام معانا';
   static const rsvpWho = 'مين جاي؟';
   static const rsvpAsk = 'اسأل الخدام';

@@ -77,6 +77,8 @@ void main() {
       ),
     );
     expect(find.text(AppStrings.rsvpPickAnswer), findsOneWidget);
+    // It asks the servants, not the children.
+    expect(find.text(AppStrings.rsvpForServants), findsOneWidget);
     await t.tap(find.text('جاي'));
     await t.pumpAndSettle();
     expect(sent, 0);

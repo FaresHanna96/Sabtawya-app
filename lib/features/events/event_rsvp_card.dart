@@ -372,6 +372,7 @@ class _Header extends StatelessWidget {
                   color: AppColors.navy,
                 ),
               ),
+              if (!rsvp.closed) const _ServantsTag(),
               AnimatedSwitcher(
                 duration: _motion(context, 320),
                 transitionBuilder: (child, a) => FadeTransition(
@@ -402,6 +403,35 @@ class _Header extends StatelessWidget {
       ],
     );
   }
+}
+
+/// «للخدام»: this asks the servants, not the children.
+class _ServantsTag extends StatelessWidget {
+  const _ServantsTag();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+        decoration: const ShapeDecoration(
+          color: AppColors.navyTint,
+          shape: StadiumBorder(),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.badge_rounded, size: 13, color: AppColors.navy),
+            SizedBox(width: 3),
+            Text(
+              AppStrings.rsvpForServants,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 /// One answer to tap, slim: its icon beside its words. It sinks a little
