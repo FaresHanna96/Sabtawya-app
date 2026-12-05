@@ -5,10 +5,10 @@ Set<String> _ids(Iterable<MoreEntry> e) => {for (final x in e) x.id};
 
 void main() {
   group('who sees what', () {
-    test('a general servant has no import, export or admin entries', () {
+    test('a general servant has export but no import or admin entries', () {
       final ids = _ids(MoreCatalog.entriesFor(MoreRole.generalServant));
       expect(ids, isNot(contains('import')));
-      expect(ids, isNot(contains('export')));
+      expect(ids, contains('export'));
       expect(ids, isNot(contains('servants')));
       expect(ids, contains('competitions'));
       expect(ids, contains('servantDirectory'));

@@ -158,7 +158,8 @@ class MoreCatalog {
       group: MoreGroup.reports,
       open: () => const ExportScreen(),
       keywords: const ['اكسل', 'excel', 'تصدير'],
-      roles: _noGeneral,
+      // Everyone: a خادم عام exports every class, a خادم the classes they see.
+      // The servants' reports inside stay the admin's.
     ),
     MoreEntry(
       id: 'import',
