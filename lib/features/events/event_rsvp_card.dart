@@ -354,12 +354,14 @@ class RsvpPeopleSheet extends StatelessWidget {
                 ),
               ],
             ),
-            for (final p in people)
-              if (p.choice == choice)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 8, start: 28),
-                  child: Text(p.fullName, style: const TextStyle(fontSize: 15)),
-                ),
+            const SizedBox(height: 8),
+            PeopleChips(
+              names: [
+                for (final p in people)
+                  if (p.choice == choice) p.fullName,
+              ],
+              color: choice == null ? AppColors.muted : rsvpLook(choice).$2,
+            ),
           ],
       ],
     );

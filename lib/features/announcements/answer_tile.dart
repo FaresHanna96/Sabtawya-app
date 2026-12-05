@@ -106,3 +106,76 @@ class AnswerTile extends StatelessWidget {
     );
   }
 }
+
+/// One person in a list of answers: their initial in a circle and their name,
+/// in the colour of what they chose.
+class PersonChip extends StatelessWidget {
+  const PersonChip({
+    super.key,
+    required this.name,
+    this.color = AppColors.navy,
+  });
+
+  final String name;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    final initial = trimmed.isEmpty ? '?' : trimmed.characters.first;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 10, 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 11,
+            backgroundColor: color,
+            child: Text(
+              initial,
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              name,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [names] as chips that wrap onto as many lines as they need.
+class PeopleChips extends StatelessWidget {
+  const PeopleChips({
+    super.key,
+    required this.names,
+    this.color = AppColors.navy,
+  });
+
+  final List<String> names;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final n in names) PersonChip(name: n, color: color),
+        ],
+      );
+}
