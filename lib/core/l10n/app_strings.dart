@@ -1609,17 +1609,13 @@ class AppStrings {
   static const rsvpWho = 'مين جاي؟';
   static const rsvpAsk = 'اسأل الخدام';
   static const rsvpAskClass = 'اسأل خدام فصلي';
-  static const rsvpAskHint = 'هيوصل إشعار للي لسه ما ردوش بس';
-  static const rsvpAskAgain = 'فكّرهم تاني';
+  static const rsvpAskAgain = 'فكّرهم';
   static String rsvpAskedNote(String since, int waiting) => waiting == 0
       ? 'سألت $since، والكل رد 👏'
       : 'سألت $since • لسه $waiting ما ردوش';
   static const rsvpPickAnswer = 'اختار ردك بضغطة';
   static String rsvpYourAnswer(String choice) => 'ردك: «$choice» • تقدر تغيّره';
   static const rsvpClosedNote = 'اليوم عدّى والردود اتقفلت';
-  static const rsvpResults = 'الردود';
-  static const rsvpShowAll = 'عرض الكل';
-  static const rsvpComing = 'جايين';
   static const rsvpMe = 'إنت';
   static String rsvpStat(String label, int n) => '$label $n';
   static const rsvpMyClass = 'خدام فصلك';

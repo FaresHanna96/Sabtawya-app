@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -9,12 +11,12 @@ import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
 import '../announcements/answer_tile.dart';
 
-/// «جاي معانا؟» on an event, in three parts that read on their own:
-/// my answer (big buttons, no numbers on them), «الردود» (how many chose
-/// what, who is coming, and «عرض الكل»), and asking those who have not
-/// answered, with when I last asked. A خادم asks their class
-/// («اسأل خدام فصلي»); أمين الخدمة and a خادم عام ask everyone. [embedded] it
-/// is the lower part of the payments summary card, else a card of its own.
+/// «جاي معانا؟» on an event, kept small: one line with the question and my
+/// answer, one row of slim buttons, one line of counts with «مين جاي؟» (the
+/// names are in its sheet), and one line to ask those who have not answered.
+/// A خادم asks their class («اسأل خدام فصلي»); أمين الخدمة and a خادم عام
+/// ask everyone. [embedded] it is the lower part of the payments summary
+/// card, else a card of its own.
 class EventRsvpCard extends StatefulWidget {
   const EventRsvpCard({
     super.key,
@@ -164,18 +166,40 @@ class _EventRsvpCardState extends State<EventRsvpCard> {
   Widget build(BuildContext context) {
     final rsvp = _rsvp;
     if (rsvp == null) return const SizedBox.shrink();
-    final section = _section(rsvp);
+    // Grows and shrinks smoothly when a line comes or goes.
+    final section = AnimatedSize(
+      duration: _motion(context, 300),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: _section(rsvp),
+    );
     if (widget.embedded) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [const Divider(height: 12), section],
+        children: [const Divider(height: 12), _Appear(child: section)],
       );
     }
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-        child: section,
+    return _Appear(
+      rise: 14,
+      child: Card(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        clipBehavior: Clip.antiAlias,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppColors.goldTint.withValues(alpha: rsvp.closed ? 0 : 0.7),
+                Colors.white,
+              ],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: section,
+          ),
+        ),
       ),
     );
   }
@@ -189,8 +213,7 @@ class _EventRsvpCardState extends State<EventRsvpCard> {
               scope.where((p) => p.choice == i).length,
           ];
     final waiting =
-        scope.isEmpty ? null : scope.where((p) => p.choice == null).length;
-    final anyAnswer = counts.any((c) => c > 0);
+        scope.isEmpty ? 0 : scope.where((p) => p.choice == null).length;
     // Those the ask reaches who have not answered (never me).
     final toAsk = widget.asksClass
         ? rsvp.classmates.where((p) => p.choice == null).length
@@ -200,63 +223,88 @@ class _EventRsvpCardState extends State<EventRsvpCard> {
     final canAsk = widget.ask != null &&
         !rsvp.closed &&
         (!widget.asksClass || rsvp.classmates.isNotEmpty);
+    final showCounts = counts.any((c) => c > 0) || scope.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Header(rsvp: rsvp),
         if (!rsvp.closed) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             children: [
               for (var i = 0; i < AppStrings.rsvpChoices.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
+                if (i > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: _AnswerButton(
-                    index: i,
-                    chosen: rsvp.mine == i,
-                    onTap: _busy ? null : () => _answer(i),
+                  child: _Appear(
+                    delay: 70 * (i + 1),
+                    child: _AnswerButton(
+                      index: i,
+                      chosen: rsvp.mine == i,
+                      onTap: _busy ? null : () => _answer(i),
+                    ),
                   ),
                 ),
               ],
             ],
           ),
         ],
-        if (anyAnswer || scope.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _Results(
+        if (showCounts) ...[
+          const SizedBox(height: 8),
+          _CountsLine(
             counts: counts,
             waiting: waiting,
-            coming: [
-              for (final p in scope)
-                if (p.choice == 0) p.fullName,
-            ],
-            scopeLabel: scope.isEmpty
-                ? null
-                : _everyone == null
-                    ? AppStrings.rsvpMyClass
-                    : AppStrings.rsvpAllServants,
             onShowAll: scope.isEmpty ? null : () => _showAll(scope),
           ),
         ],
-        if (canAsk) ...[
-          const SizedBox(height: 12),
-          _AskPart(
+        if (canAsk)
+          _AskLine(
             askedAt: rsvp.askedAt,
             waiting: toAsk,
-            label: widget.asksClass
-                ? AppStrings.rsvpAskClass
-                : AppStrings.rsvpAsk,
+            label:
+                widget.asksClass ? AppStrings.rsvpAskClass : AppStrings.rsvpAsk,
             busy: _busy,
             onAsk: _ask,
           ),
-        ],
       ],
     );
   }
 }
 
-/// The question and where I stand: «اختار ردك بضغطة», «ردك: «جاي»» or that
-/// the day has passed.
+/// How long a motion takes, or none when the phone asks for less motion.
+Duration _motion(BuildContext context, int ms) =>
+    MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Duration(milliseconds: ms);
+
+/// Slides and fades its child in once, when it first shows.
+class _Appear extends StatelessWidget {
+  const _Appear({required this.child, this.delay = 0, this.rise = 10});
+
+  final Widget child;
+  final int delay;
+  final double rise;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = _motion(context, 420 + delay);
+    if (duration == Duration.zero) return child;
+    final start = delay / (420 + delay);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: duration,
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(
+            offset: Offset(0, rise * (1 - v)), child: child),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// «جاي معانا؟» with a waving badge and, on the same line, my answer (it
+/// slides in when it changes) or that the day has passed.
 class _Header extends StatelessWidget {
   const _Header({required this.rsvp});
 
@@ -270,39 +318,82 @@ class _Header extends StatelessWidget {
         : mine == null
             ? AppStrings.rsvpPickAnswer
             : AppStrings.rsvpYourAnswer(AppStrings.rsvpChoices[mine]);
+    final noteColor = mine == null || rsvp.closed
+        ? AppColors.muted
+        : AppColors.readable(rsvpLook(mine).$2);
     return Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: AppColors.gold.withValues(alpha: 0.16),
-            shape: BoxShape.circle,
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: _motion(context, 900),
+          curve: Curves.elasticOut,
+          builder: (_, v, child) => Transform.scale(scale: v, child: child),
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: rsvp.closed
+                    ? const [AppColors.muted, AppColors.navyLight]
+                    : const [AppColors.gold, AppColors.coral],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (rsvp.closed ? AppColors.muted : AppColors.coral)
+                      .withValues(alpha: 0.35),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Icon(
+              rsvp.closed
+                  ? Icons.event_busy_rounded
+                  : Icons.emoji_people_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
           ),
-          child: const Icon(Icons.celebration_rounded,
-              color: AppColors.gold, size: 22),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 rsvp.closed ? AppStrings.rsvpClosedTitle : AppStrings.rsvpTitle,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy,
                 ),
               ),
-              Text(
-                note,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: mine == null ? FontWeight.w500 : FontWeight.w700,
-                  color: mine == null || rsvp.closed
-                      ? AppColors.muted
-                      : AppColors.readable(rsvpLook(mine).$2),
+              AnimatedSwitcher(
+                duration: _motion(context, 320),
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0, 0.5),
+                      end: Offset.zero,
+                    ).animate(
+                        CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  note,
+                  key: ValueKey(note),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight:
+                        mine == null ? FontWeight.w500 : FontWeight.w700,
+                    color: noteColor,
+                  ),
                 ),
               ),
             ],
@@ -313,8 +404,10 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// One answer to tap: its icon and words, filled and ticked when chosen.
-class _AnswerButton extends StatelessWidget {
+/// One answer to tap, slim: its icon beside its words. It sinks a little
+/// under the finger, and when chosen it fills with its colour, glows and
+/// pops, and its icon turns into a tick.
+class _AnswerButton extends StatefulWidget {
   const _AnswerButton({
     required this.index,
     required this.chosen,
@@ -326,46 +419,114 @@ class _AnswerButton extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
+  State<_AnswerButton> createState() => _AnswerButtonState();
+}
+
+class _AnswerButtonState extends State<_AnswerButton> {
+  bool _pressed = false;
+
+  void _press(bool down) {
+    if (_pressed != down && mounted) setState(() => _pressed = down);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final (icon, color) = rsvpLook(index);
+    final (icon, color) = rsvpLook(widget.index);
+    final chosen = widget.chosen;
     final radius = BorderRadius.circular(14);
     final ink = chosen ? Colors.white : AppColors.readable(color);
+    final fast = _motion(context, 160);
+    final soft = _motion(context, 300);
     return Semantics(
       button: true,
       selected: chosen,
-      child: Material(
-        color: chosen ? color : color.withValues(alpha: 0.06),
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: color.withValues(alpha: chosen ? 1 : 0.4),
-            width: chosen ? 1.5 : 1,
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(chosen ? Icons.check_circle_rounded : icon,
-                      color: ink, size: 22),
-                  const SizedBox(height: 2),
-                  Text(
-                    AppStrings.rsvpChoices[index],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.25,
-                      fontWeight: FontWeight.w800,
-                      color: ink,
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1,
+        duration: fast,
+        curve: Curves.easeOut,
+        child: TweenAnimationBuilder<double>(
+          // A small pop each time it becomes the answer.
+          key: ValueKey(chosen),
+          tween: Tween(begin: chosen ? 0.9 : 1, end: 1),
+          duration: _motion(context, 520),
+          curve: Curves.elasticOut,
+          builder: (_, s, child) => Transform.scale(scale: s, child: child),
+          child: AnimatedContainer(
+            duration: soft,
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minHeight: 40),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              color: chosen ? null : color.withValues(alpha: 0.07),
+              gradient: chosen
+                  ? LinearGradient(
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
+                      colors: [
+                        Color.lerp(color, Colors.white, 0.12)!,
+                        color,
+                      ],
+                    )
+                  : null,
+              border: Border.all(
+                color: color.withValues(alpha: chosen ? 0 : 0.35),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: chosen ? 0.38 : 0),
+                  blurRadius: chosen ? 12 : 0,
+                  offset: Offset(0, chosen ? 4 : 0),
+                ),
+              ],
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: widget.onTap,
+                onTapDown: widget.onTap == null ? null : (_) => _press(true),
+                onTapUp: (_) => _press(false),
+                onTapCancel: () => _press(false),
+                borderRadius: radius,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedSwitcher(
+                            duration: soft,
+                            transitionBuilder: (child, a) => ScaleTransition(
+                              scale: CurvedAnimation(
+                                  parent: a, curve: Curves.easeOutBack),
+                              child: child,
+                            ),
+                            child: Icon(
+                              chosen ? Icons.check_circle_rounded : icon,
+                              key: ValueKey(chosen),
+                              color: ink,
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          AnimatedDefaultTextStyle(
+                            duration: soft,
+                            style: TextStyle(
+                              fontFamily:
+                                  DefaultTextStyle.of(context).style.fontFamily,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: ink,
+                            ),
+                            child: Text(AppStrings.rsvpChoices[widget.index]),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -375,137 +536,186 @@ class _AnswerButton extends StatelessWidget {
   }
 }
 
-/// «الردود»: a pill per answer with its count (and those who have not
-/// answered), who is coming as chips, and «عرض الكل».
-class _Results extends StatelessWidget {
-  const _Results({
+/// One slim bar split by the answers' colours (grey for no answer yet): it
+/// fills in when it shows and slides when an answer changes.
+class _ResultsBar extends StatelessWidget {
+  const _ResultsBar({required this.counts, required this.waiting});
+
+  final List<int> counts;
+  final int waiting;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      for (var i = 0; i < counts.length; i++) (counts[i], rsvpLook(i).$2),
+      (waiting, AppColors.muted.withValues(alpha: 0.25)),
+    ];
+    final total = parts.fold<int>(0, (sum, p) => sum + p.$1);
+    if (total == 0) return const SizedBox.shrink();
+    final duration = _motion(context, 700);
+    return ExcludeSemantics(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final shown = [
+            for (var k = 0; k < parts.length; k++)
+              if (parts[k].$1 > 0) k,
+          ];
+          final room = box.maxWidth - 2 * (shown.length - 1) - 0.5;
+          return TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            builder: (_, grow, __) => ClipRect(
+              child: Row(
+                children: [
+                  for (var k = 0; k < parts.length; k++)
+                    AnimatedContainer(
+                      duration: duration,
+                      curve: Curves.easeOutCubic,
+                      width: parts[k].$1 == 0
+                          ? 0
+                          : room * parts[k].$1 / total * grow,
+                      height: 7,
+                      margin: EdgeInsetsDirectional.only(
+                        end: parts[k].$1 == 0 || k == shown.last ? 0 : 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: parts[k].$2,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A number that rolls up when it changes.
+class _RollingCount extends StatelessWidget {
+  const _RollingCount({required this.n, required this.style});
+
+  final int n;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: _motion(context, 360),
+        transitionBuilder: (child, a) => ClipRect(
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, 0.8), end: Offset.zero)
+                .animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
+            child: FadeTransition(opacity: a, child: child),
+          ),
+        ),
+        child: Text('$n', key: ValueKey(n), style: style),
+      );
+}
+
+/// The results bar, then how many chose each answer (same icons and
+/// colours as the buttons) and how many have not answered, with «مين جاي؟»
+/// for the names.
+class _CountsLine extends StatelessWidget {
+  const _CountsLine({
     required this.counts,
     required this.waiting,
-    required this.coming,
-    required this.scopeLabel,
     required this.onShowAll,
   });
 
-  static const _shown = 8;
-
   final List<int> counts;
-  final int? waiting;
-  final List<String> coming;
-  final String? scopeLabel;
+  final int waiting;
   final VoidCallback? onShowAll;
 
   @override
   Widget build(BuildContext context) {
-    Widget pill(IconData icon, Color color, String text) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-          ),
+    Widget stat(IconData icon, Color color, int n, String label) => Semantics(
+          label: AppStrings.rsvpStat(label, n),
+          excludeSemantics: true,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 16, color: color),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.readable(color),
-                  ),
+              const SizedBox(width: 3),
+              _RollingCount(
+                n: n,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.readable(color),
                 ),
               ),
             ],
           ),
         );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.navy.withValues(alpha: 0.1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  scopeLabel == null
-                      ? AppStrings.rsvpResults
-                      : '${AppStrings.rsvpResults} • $scopeLabel',
-                  style: const TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w800),
-                ),
-              ),
-              if (onShowAll != null)
-                TextButton.icon(
-                  onPressed: onShowAll,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.groups_rounded, size: 18),
-                  label: const Text(AppStrings.rsvpShowAll),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (var i = 0; i < counts.length; i++)
-                pill(rsvpLook(i).$1, rsvpLook(i).$2,
-                    AppStrings.rsvpStat(AppStrings.rsvpChoices[i], counts[i])),
-              if (waiting != null && waiting! > 0)
-                pill(Icons.schedule_rounded, AppColors.muted,
-                    AppStrings.rsvpStat(AppStrings.rsvpNoAnswer, waiting!)),
-            ],
-          ),
-          if (coming.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              '${AppStrings.rsvpComing} (${coming.length})',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ResultsBar(counts: counts, waiting: waiting),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (var i = 0; i < counts.length; i++)
+                    stat(rsvpLook(i).$1, rsvpLook(i).$2, counts[i],
+                        AppStrings.rsvpChoices[i]),
+                  if (waiting > 0)
+                    stat(Icons.schedule_rounded, AppColors.muted, waiting,
+                        AppStrings.rsvpNoAnswer),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final n in coming.take(_shown))
-                  PersonChip(name: n, color: rsvpLook(0).$2),
-                if (coming.length > _shown)
-                  Text(
-                    AppStrings.andOthers(coming.length - _shown),
-                    style: const TextStyle(
-                        fontSize: 12.5, color: AppColors.muted),
-                  ),
-              ],
-            ),
+            if (onShowAll != null)
+              TextButton.icon(
+                onPressed: onShowAll,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: AppColors.navyTint,
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.groups_rounded, size: 18),
+                label: const Text(AppStrings.rsvpWho),
+              ),
           ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Asking those who have not answered. Before: the button and who it
-/// reaches. After: when I asked and how many are still waiting, with
-/// «فكّرهم تاني» while some are.
-class _AskPart extends StatelessWidget {
-  const _AskPart({
+/// A bell that rings once when it shows.
+class _RingingBell extends StatelessWidget {
+  const _RingingBell();
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: _motion(context, 1100),
+        builder: (_, v, child) => Transform.rotate(
+          // A swing that fades out: about three back-and-forths.
+          angle: math.sin(v * math.pi * 6) * 0.35 * (1 - v),
+          alignment: Alignment.topCenter,
+          child: child,
+        ),
+        child: const Icon(Icons.notifications_active_rounded, size: 18),
+      );
+}
+
+/// One line to ask: the button, or after asking when I asked and how many
+/// are still waiting, with «فكّرهم» while some are. It cross-fades between
+/// the two.
+class _AskLine extends StatelessWidget {
+  const _AskLine({
     required this.askedAt,
     required this.waiting,
     required this.label,
@@ -522,65 +732,53 @@ class _AskPart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final asked = askedAt;
-    final button = OutlinedButton.icon(
+    final button = TextButton.icon(
       onPressed: busy ? null : onAsk,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: AppColors.card,
-        minimumSize: const Size.fromHeight(44),
-        shape: const StadiumBorder(),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 34),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
       ),
-      icon: const Icon(Icons.notifications_active_outlined, size: 20),
-      label: Text(asked == null ? label : AppStrings.rsvpAskAgain),
+      icon: const _RingingBell(),
+      label: Text(
+        asked == null ? label : AppStrings.rsvpAskAgain,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
-    if (asked == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          button,
-          const SizedBox(height: 4),
-          const Text(
-            AppStrings.rsvpAskHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11.5, color: AppColors.muted),
-          ),
-        ],
-      );
-    }
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: AppColors.navy.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final Widget line = asked == null
+        ? Row(
+            key: const ValueKey('ask'),
+            children: [Flexible(child: button)],
+          )
+        : Row(
+            key: ValueKey('asked$waiting'),
             children: [
               Icon(
                 waiting == 0
                     ? Icons.done_all_rounded
                     : Icons.mark_email_read_rounded,
-                size: 20,
-                color: waiting == 0 ? AppColors.success : AppColors.navy,
+                size: 16,
+                color: waiting == 0 ? AppColors.success : AppColors.muted,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   AppStrings.rsvpAskedNote(
                       AppDateUtils.sinceLabel(asked), waiting),
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ),
+              if (waiting > 0) Flexible(child: button),
             ],
-          ),
-          if (waiting > 0) ...[
-            const SizedBox(height: 8),
-            button,
-          ],
-        ],
+          );
+    return AnimatedSwitcher(
+      duration: _motion(context, 350),
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SizeTransition(sizeFactor: a, child: child),
       ),
+      child: line,
     );
   }
 }
@@ -613,9 +811,7 @@ class RsvpPeopleSheet extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  choice == null
-                      ? Icons.schedule_rounded
-                      : rsvpLook(choice).$1,
+                  choice == null ? Icons.schedule_rounded : rsvpLook(choice).$1,
                   size: 20,
                   color: choice == null ? AppColors.muted : rsvpLook(choice).$2,
                 ),

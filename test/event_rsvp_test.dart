@@ -40,6 +40,9 @@ EventRsvp _rsvp({
       classmates: classmates,
     );
 
+Finder _stat(String label) => find
+    .byWidgetPredicate((w) => w is Semantics && w.properties.label == label);
+
 Finder _chip(String name) =>
     find.ancestor(of: find.text(name), matching: find.byType(PersonChip));
 
@@ -79,16 +82,18 @@ void main() {
     expect(sent, 0);
     expect(find.text(AppStrings.rsvpYourAnswer('جاي')), findsOneWidget);
     // My class and me: two coming, one has not answered.
-    expect(find.text(AppStrings.rsvpStat('جاي', 2)), findsOneWidget);
-    expect(find.text(AppStrings.rsvpStat(AppStrings.rsvpNoAnswer, 1)),
-        findsOneWidget);
-    expect(_chip(AppStrings.rsvpMe), findsOneWidget);
-    expect(_chip('مينا'), findsOneWidget);
+    expect(_stat(AppStrings.rsvpStat('جاي', 2)), findsOneWidget);
+    expect(
+        _stat(AppStrings.rsvpStat(AppStrings.rsvpNoAnswer, 1)), findsOneWidget);
     expect(t.takeException(), isNull);
 
-    await t.tap(find.text(AppStrings.rsvpShowAll));
+    // The names are one tap away.
+    expect(_chip('مينا'), findsNothing);
+    await t.tap(find.text(AppStrings.rsvpWho));
     await t.pumpAndSettle();
-    expect(find.text(AppStrings.rsvpMyClass), findsWidgets);
+    expect(find.text(AppStrings.rsvpMyClass), findsOneWidget);
+    expect(_chip(AppStrings.rsvpMe), findsOneWidget);
+    expect(_chip('مينا'), findsOneWidget);
     expect(find.text('${AppStrings.rsvpNoAnswer} (1)'), findsOneWidget);
   });
 
@@ -109,7 +114,6 @@ void main() {
       ),
     );
     expect(find.text(AppStrings.rsvpAsk), findsNothing);
-    expect(find.text(AppStrings.rsvpAskHint), findsOneWidget);
     await t.tap(find.text(AppStrings.rsvpAskClass));
     await t.pumpAndSettle();
     expect(asked, 1);
@@ -166,15 +170,17 @@ void main() {
         ask: () async => 1,
       ),
     );
-    expect(find.byType(InkWell).evaluate().where((e) {
-      final w = e.widget as InkWell;
-      return w.onTap != null && w.child is ConstrainedBox;
-    }), isEmpty);
+    expect(
+        find.byType(InkWell).evaluate().where((e) {
+          final w = e.widget as InkWell;
+          return w.onTap != null && w.child is ConstrainedBox;
+        }),
+        isEmpty);
     expect(answered, isFalse);
     expect(find.text(AppStrings.rsvpClosedTitle), findsOneWidget);
     expect(find.text(AppStrings.rsvpClosedNote), findsOneWidget);
     expect(find.text(AppStrings.rsvpAsk), findsNothing);
-    expect(find.text(AppStrings.rsvpStat('مش جاي', 1)), findsOneWidget);
+    expect(_stat(AppStrings.rsvpStat('مش جاي', 1)), findsOneWidget);
   });
 
   testWidgets('the admin sees everyone and asks everyone', (t) async {
@@ -194,13 +200,30 @@ void main() {
         },
       ),
     );
-    expect(find.textContaining(AppStrings.rsvpAllServants), findsOneWidget);
-    expect(_chip('جورج'), findsOneWidget);
     await t.tap(find.text(AppStrings.rsvpAsk));
     await t.pumpAndSettle();
     expect(asked, isTrue);
-    await t.tap(find.text(AppStrings.rsvpShowAll));
+    await t.tap(find.text(AppStrings.rsvpWho));
     await t.pumpAndSettle();
+    expect(find.text(AppStrings.rsvpAllServants), findsOneWidget);
+    expect(_chip('جورج'), findsOneWidget);
     expect(find.text('بيتر'), findsOneWidget);
+  });
+
+  testWidgets('the card stays small, even with large text', (t) async {
+    await _pump(
+      t,
+      EventRsvpCard(
+        load: () async => _rsvp(
+            mine: 0, askedAt: DateTime.now().subtract(const Duration(days: 1))),
+        answer: (c) async => _rsvp(mine: c),
+        ask: () async => 1,
+        asksClass: true,
+      ),
+    );
+    // The test font is far wider than Cairo (about 230 there): under 40%
+    // of the screen even so.
+    expect(t.getSize(find.byType(Card)).height, lessThan(400));
+    expect(t.takeException(), isNull);
   });
 }
