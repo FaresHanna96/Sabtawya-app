@@ -42,13 +42,13 @@ begin
          = 'إجازة: امتحانات', 'title: other';
   assert public.lesson_break_title('holiday', null, null) = 'إجازة', 'title: none';
   assert public.lesson_break_title('activity', null, null)
-         = 'نشاط ترفيهي', 'title: activity';
+         = 'رحلة أو نشاط', 'title: activity';
   assert public.lesson_break_title('activity', 'trip', null)
-         = 'نشاط ترفيهي: رحلة', 'title: activity trip';
+         = 'رحلة', 'title: activity trip';
   assert public.lesson_break_title('activity', 'party', null)
-         = 'نشاط ترفيهي: حفلة', 'title: party';
+         = 'حفلة', 'title: party';
   assert public.lesson_break_title('activity', 'fun_day', null)
-         = 'نشاط ترفيهي: يوم ترفيهي', 'title: fun day';
+         = 'يوم ترفيهي', 'title: fun day';
 
   -- A new holiday: stored, trimmed, and named in the notice.
   insert into public.lesson_breaks (break_date, shift, kind, reason, reason_detail)
@@ -87,7 +87,8 @@ begin
   assert v_row.reason = 'other' and v_row.reason_detail = 'امتحانات',
     'a نشاط ترفيهي keeps the reason';
   execute v_read into v_count, v_title, v_body using v_servant;
-  assert v_title like '%نشاط ترفيهي: امتحانات%', 'activity title: ' || v_title;
+  assert v_title like '%امتحانات%' and v_title not like '%إجازة: امتحانات%',
+    'activity title: ' || v_title;
   delete from public.notifications where user_id = v_servant;
 
   -- A reason the kind of day does not offer is dropped.

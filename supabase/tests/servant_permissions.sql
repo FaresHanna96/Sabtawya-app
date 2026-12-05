@@ -344,7 +344,7 @@ begin
    where user_id = v_servant and kind like 'permission_%';
   assert v_count = 4, 'saving or removing announces nothing';
 
-  -- ── «إضافة نشاط ترفيهي» ────────────────────────────────────────────────
+  -- ── «إضافة رحلة أو نشاط» ──────────────────────────────────────────────
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_servant, 'role', 'authenticated')::text, true);
   set local role authenticated;

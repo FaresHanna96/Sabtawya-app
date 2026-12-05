@@ -81,11 +81,11 @@ void main() {
         'إجازة: عيد الصليب',
       );
       expect(day(LessonBreakKind.activity, LessonBreakReason.trip).title,
-          'نشاط ترفيهي: رحلة');
+          'رحلة');
       expect(day(LessonBreakKind.activity, LessonBreakReason.party).title,
-          'نشاط ترفيهي: حفلة');
+          'حفلة');
       expect(day(LessonBreakKind.activity, LessonBreakReason.funDay).title,
-          'نشاط ترفيهي: يوم ترفيهي');
+          'يوم ترفيهي');
       expect(LessonBreakReason.fromWire('fun_day'), LessonBreakReason.funDay);
       expect(
         day(LessonBreakKind.holiday, LessonBreakReason.other, 'امتحانات').title,
@@ -95,7 +95,7 @@ void main() {
 
     test('is only the kind for a day with no reason', () {
       expect(day(LessonBreakKind.holiday).title, 'إجازة');
-      expect(day(LessonBreakKind.activity).title, 'نشاط ترفيهي');
+      expect(day(LessonBreakKind.activity).title, 'رحلة أو نشاط');
     });
 
     test('an unknown reason from the database is no reason', () {
@@ -380,7 +380,7 @@ void main() {
     ));
     expect(tester.takeException(), isNull);
     expect(find.text(long), findsOneWidget);
-    expect(find.text('نشاط ترفيهي — الدرس اتأجل للأسبوع اللي بعده'),
+    expect(find.text('رحلة أو نشاط — الدرس اتأجل للأسبوع اللي بعده'),
         findsOneWidget);
     expect(find.text('إجازة — مفيش درس'), findsOneWidget);
   });

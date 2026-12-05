@@ -75,9 +75,14 @@ class LessonBreak {
     return words == null || words.isEmpty ? null : words;
   }
 
-  /// «إجازة: عيد الصليب», or just the kind. The database words its notices the
-  /// same way (lesson_break_title).
-  String get title => why == null ? kind.label : '${kind.label}: $why';
+  /// «إجازة: عيد الصليب», a رحلة أو نشاط by its reason alone («رحلة»,
+  /// «حفلة»), or just the kind. The database words its notices the same way
+  /// (lesson_break_title).
+  String get title => why == null
+      ? kind.label
+      : kind == LessonBreakKind.activity
+          ? why!
+          : '${kind.label}: $why';
 
   /// A نشاط ترفيهي whose children's attendance IS taken: the day counts for
   /// the children like a normal day. Never true for an إجازة.

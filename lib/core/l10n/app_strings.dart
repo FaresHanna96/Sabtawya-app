@@ -305,8 +305,8 @@ class AppStrings {
   static const permissionEvents = 'رحلات كل الفصول';
   static const permissionEventsHint = 'يسجّل حجز ودفع أي مخدوم';
   static const viewOnly = 'للعرض بس';
-  static const permissionCreateEvent = 'إضافة نشاط ترفيهي';
-  static const permissionCreateEventHint = 'يضيف نشاط جديد للخدمة';
+  static const permissionCreateEvent = 'إضافة رحلة أو نشاط';
+  static const permissionCreateEventHint = 'يضيف رحلة أو نشاط جديد للخدمة';
   static const permissionOpensViewAll = 'بتفتح «كل الفصول» معاها';
   static const permissionsGroupClasses = 'الفصول والمخدومين';
   static const permissionsGroupService = 'الخدمة';
@@ -941,12 +941,12 @@ class AppStrings {
       'اختار إيه اللي يحصل للدرس وللحضور علشان تحفظ';
   static const breakReasonTextHint = 'اكتب السبب';
   static const breakHoliday = 'إجازة';
-  static const breakActivity = 'نشاط ترفيهي';
+  static const breakActivity = 'رحلة أو نشاط';
   static const breakNone = 'يوم درس عادي';
-  static const markNoLesson = 'إجازة / نشاط ترفيهي';
+  static const markNoLesson = 'إجازة / رحلة أو نشاط';
   static const breakSheetTitle = 'فيه درس السبت ده؟';
   static const breakNoneHint = 'السبت ده فيه درس زي العادة';
-  static const breakActivityHint = 'رحلة أو يوم نشاط';
+  static const breakActivityHint = 'رحلة، حفلة أو يوم نشاط';
   static const breakHolidayHint = 'عيد أو إجازة';
   static const breakWhatNext = 'إيه اللي يحصل للدرس؟';
   static const breakPostponeTitle = 'الدرس يتأجل أسبوع';
@@ -1292,16 +1292,16 @@ class AppStrings {
   static const confirmDeleteCompetition = 'تحذف المسابقة دي وكل علاماتها؟';
 
   // ------------------------------------------------------------------- events
-  static const events = 'نشاطات ترفيهية';
-  static const addEvent = 'إضافة نشاط';
+  static const events = 'الرحلات والأنشطة';
+  static const addEvent = 'إضافة رحلة أو نشاط';
   static const editEvent = 'تعديل النشاط';
   static const deleteEvent = 'حذف النشاط';
   static const eventTitleLabel = 'اسم النشاط';
   static const eventDateLabel = 'تاريخ النشاط';
   static const eventCost = 'التكلفة (ج.م)';
   static const eventDescription = 'وصف (اختياري)';
-  static const noEvents = 'مفيش نشاطات ترفيهية';
-  static const noEventsBody = 'ضيف نشاط علشان تبدأ.';
+  static const noEvents = 'مفيش رحلات ولا أنشطة';
+  static const noEventsBody = 'ضيف رحلة أو نشاط علشان تبدأ.';
   static const eventTitleRequired = 'اسم النشاط مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
   static const eventCostInvalid = 'التكلفة لازم تكون أكبر من صفر';
@@ -1642,6 +1642,7 @@ class AppStrings {
   static const answersTab = 'الردود';
   static String notAnswered(int n) => 'لسه ما ردوش ($n)';
   static const everyoneAnswered = 'الكل رد';
+  static const nobodyChose = 'محدش اختاره لسه';
   static const remindUnanswered = 'فكّرهم بإشعار';
   static String reminded(int n) =>
       n == 0 ? 'اتفكّروا كلهم النهارده قبل كده' : 'اتبعت تذكير لـ $n';

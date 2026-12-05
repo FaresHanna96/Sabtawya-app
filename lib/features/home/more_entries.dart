@@ -216,7 +216,7 @@ class MoreCatalog {
       color: AppColors.olive,
       group: MoreGroup.service,
       open: () => const EventsScreen(),
-      keywords: const ['رحلة', 'حفلة', 'نشاط', 'اشتراك'],
+      keywords: const ['رحلة', 'رحلات', 'حفلة', 'نشاط', 'ترفيهي', 'اشتراك'],
     ),
     // A servant of a class has no competitions.
     MoreEntry(
