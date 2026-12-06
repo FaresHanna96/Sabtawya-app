@@ -1267,6 +1267,114 @@ class AppStrings {
   // ------------------------------------------------------------------- events
   static const events = 'الرحلات والأنشطة';
   static const addEvent = 'إضافة رحلة أو نشاط';
+
+  // The tabs of an activity's page, and its overview.
+  static const eventTabOverview = 'نظرة عامة';
+  static const eventTabResponsibilities = 'المسؤوليات';
+  static const eventTabPreps = 'التحضيرات';
+  static const eventTabPayments = 'الدفع';
+  static const eventAbout = 'عن النشاط';
+  static const eventOverviewAttention = 'محتاج انتباهك';
+  static const eventOverviewMine = 'عليك في النشاط ده';
+  static const eventBooked = 'الحاجزين';
+  // The leader of an activity.
+  static const eventLeader = 'قائد النشاط';
+  static const eventNoLeader = 'لسه ما اتحددش قائد';
+  static const eventPickLeader = 'اختار قائد النشاط';
+  static const eventNoLeaderOption = 'بدون قائد';
+  static const eventLeaderHint =
+      'القائد بيراجع التحضيرات ويتابع كل المسؤوليات.';
+  // Jobs (المسؤوليات) of an activity.
+  static const jobsMine = 'بتاعتي';
+  static const jobsOpen = 'المفتوحة';
+  static const jobUnassigned = 'بلا مسؤول';
+  static const jobSelfAdded = 'أضافها الخادم';
+  static const jobStateTodo = 'مطلوبة';
+  static const jobStateDoing = 'شغال عليها';
+  static const jobStateDone = 'تمت';
+  static const jobChecklist = 'قائمتك';
+  static const jobNoItems = 'لسه مفيش بنود';
+  static const jobAddItem = 'أضف بند';
+  static const jobNotes = 'ملاحظات التقدّم';
+  static const jobNotesHint = 'اكتب آخر التطورات';
+  static const jobSave = 'حفظ';
+  static const jobHandOver = 'سلّمها / اطلب مساعدة';
+  static const jobRemove = 'حذف المسؤولية';
+  static const jobRemoveBody = 'المسؤولية هتتشال من النشاط وكل بنودها.';
+  static String prepUploadProgress(int done, int total) => 'بنرفع $done من $total';
+  static String eventDutiesTitle(String title) => 'عليك في «$title»';
+  static const prepNudge = 'ذكّره الآن';
+  static const prepNudged = 'اتبعت التذكير';
+  static const prepsAdd = 'اطلب تحضير من خادم';
+  static const prepsEmpty = 'مفيش تحضيرات لسه';
+  static const prepsEmptyBody =
+      'أمين الخدمة يطلب من الخدام تحضيرات روحية: كلمة، تأمل، قصة قديس، ترانيم.';
+  static String prepsStartReview(int n) => 'ابدأ مراجعة $n تحضير ←';
+  static const prepOverdue = 'متأخر';
+  static const prepDueLabel = 'الموعد';
+  static const prepStatusAssigned = 'مطلوب';
+  static const prepTopicLabel = 'موضوع التحضير';
+  static const prepBriefLabel = 'المطلوب بالظبط (اختياري)';
+  static const prepTopics = [
+    'كلمة الرحلة',
+    'تأمل روحي',
+    'قصة قديس',
+    'ترانيم وصلاة',
+  ];
+  static const prepWho = 'مين هيحضّر؟';
+  static const prepAssignSave = 'طلب التحضير';
+  static const prepFulfilSend = 'إرسال للمراجعة';
+  static const prepCancelRequest = 'إلغاء الطلب';
+  static const prepCancelBody = 'هيتشال الطلب من الخادم.';
+  static const prepFilesTitle = 'الملفات';
+  static const prepAddFiles = 'أضف صور أو ملف PDF';
+  static const prepCamera = 'تصوير';
+  static const prepPhotos = 'صور';
+  static const prepPdf = 'PDF';
+  static const prepNoFilesYet = 'لسه ما اتضافتش ملفات';
+  static const paymentDeadline = 'آخر ميعاد للدفع';
+  static const paymentDeadlineHint = 'اختياري: بنفكّر أمين الخدمة قبلها بيوم';
+  static const paymentOverdue = 'عدّى الميعاد';
+  static const prepEventSubmitted = 'اتبعت للمراجعة';
+  static const prepEventAssigned = 'اتطلب التحضير';
+  static const jobsAdd = 'مسؤولية جديدة';
+  static const jobsAddOwn = 'أضف مسؤولية لنفسي';
+  static const jobTitleLabel = 'اسم المسؤولية';
+  static const jobNoteLabel = 'ملاحظة (اختياري)';
+  static const jobTemplatesLabel = 'قوالب سريعة';
+  static const jobTemplates = [
+    'مواصلات',
+    'أكل ومياه',
+    'إسعافات أولية',
+    'كشف الأسماء',
+    'الألعاب والمسابقات',
+  ];
+  static const jobWho = 'مين عليها؟';
+  static const jobDueLabel = 'الموعد النهائي';
+  static const jobNoDue = 'من غير موعد';
+  static const jobAssignSave = 'تكليف وإرسال إشعار';
+  static const jobAddOwnSave = 'إضافة';
+  static const jobAddOwnHint =
+      'هتظهر لأمين الخدمة بعلامة «أضافها الخادم» ويوصله إشعار.';
+  static const jobHandOverTitle = 'سلّمها أو اطلب مساعدة';
+  static const jobHandOverFull = 'أسلّمها بالكامل';
+  static const jobHandOverHelper = 'أضيفه معايا';
+  static const jobHandOverConfirm = 'تأكيد';
+  static const jobHandOverHint =
+      'أمين الخدمة والخادم الجديد يوصلهم إشعار، وأمين الخدمة يقدر يرجّعها.';
+  static const noJobs = 'مفيش مسؤوليات لسه';
+  static const noJobsBody = 'أمين الخدمة هيوزّعها هنا.';
+  static String jobDue(String date) => 'قبل $date';
+  static String myOpenJobs(int n) =>
+      n == 1 ? 'عندك مسؤولية لسه مخلصتهاش' : 'عندك $n مسؤوليات لسه مخلصتهاش';
+  static String myPrepsTodo(int n) =>
+      n == 1 ? 'تحضير مطلوب منك' : '$n تحضيرات مطلوبة منك';
+  static String myPrepsReturned(int n) =>
+      n == 1 ? 'تحضير رجع لك بتعليق' : '$n تحضيرات رجعت لك بتعليق';
+  static String prepsToReview(int n) =>
+      n == 1 ? 'تحضير مستني مراجعتك' : '$n تحضيرات مستنية مراجعتك';
+  static String jobsUnassigned(int n) =>
+      n == 1 ? 'مسؤولية مفيش حد عليها' : '$n مسؤوليات مفيش حد عليها';
   static const editEvent = 'تعديل النشاط';
   static const deleteEvent = 'حذف النشاط';
   static const eventTitleLabel = 'اسم النشاط';

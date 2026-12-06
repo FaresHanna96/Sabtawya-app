@@ -82,6 +82,7 @@ class EventRepository {
     required double cost,
     String? description,
     String? yearId,
+    DateTime? paymentDeadline,
   }) async {
     try {
       final userId = Db.userId;
@@ -94,6 +95,9 @@ class EventRepository {
             if (description != null && description.trim().isNotEmpty)
               'description': description.trim(),
             if (yearId != null) 'year_id': yearId,
+            if (paymentDeadline != null)
+              'payment_deadline':
+                  paymentDeadline.toIso8601String().split('T').first,
             'created_by': userId,
           })
           .select()
@@ -110,6 +114,8 @@ class EventRepository {
     DateTime? eventDate,
     double? cost,
     String? description,
+    DateTime? paymentDeadline,
+    bool clearPaymentDeadline = false,
   }) async {
     try {
       final patch = <String, dynamic>{
@@ -117,6 +123,10 @@ class EventRepository {
         if (eventDate != null)
           'event_date': eventDate.toIso8601String().split('T').first,
         if (cost != null) 'cost': cost,
+        if (paymentDeadline != null)
+          'payment_deadline':
+              paymentDeadline.toIso8601String().split('T').first,
+        if (clearPaymentDeadline) 'payment_deadline': null,
         if (description != null)
           'description': description.trim().isEmpty ? null : description.trim(),
       };

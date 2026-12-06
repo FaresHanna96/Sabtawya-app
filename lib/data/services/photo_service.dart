@@ -124,6 +124,7 @@ class PhotoService {
     required String bucket,
     required String ownerId,
     required XFile file,
+    String? baseName,
   }) async {
     try {
       final bytes = await file.readAsBytes();
@@ -135,16 +136,34 @@ class PhotoService {
           : kind.extension;
       final mime =
           kind == FileKind.unknown ? _mimeOf(extension) : kind.mimeType;
+      final data = Uint8List.fromList(bytes);
+      final options = FileOptions(contentType: mime);
+      final files = Db.client.storage.from(bucket);
+
+      // A given [baseName] is the file's name as it is (no timestamp), with
+      // «-2», «-3» when that name is taken; if storage refuses it, the
+      // timestamp name below is used instead.
+      if (baseName != null && baseName.isNotEmpty) {
+        for (var n = 1; n <= 30; n++) {
+          final path =
+              '$ownerId/$baseName${n == 1 ? '' : '-$n'}.$extension';
+          try {
+            await files.uploadBinary(path, data, fileOptions: options);
+            return path;
+          } on StorageException catch (e) {
+            final taken = e.statusCode == '409' ||
+                e.message.toLowerCase().contains('exist') ||
+                e.message.toLowerCase().contains('duplicate');
+            if (!taken) break;
+          }
+        }
+      }
+
       // Files uploaded side by side get a counter too, so two in the same
       // millisecond never share a path.
       final path = '$ownerId/${DateTime.now().millisecondsSinceEpoch}'
           '${_seq++}.$extension';
-
-      await Db.client.storage.from(bucket).uploadBinary(
-            path,
-            Uint8List.fromList(bytes),
-            fileOptions: FileOptions(contentType: mime),
-          );
+      await files.uploadBinary(path, data, fileOptions: options);
       return path;
     } catch (e) {
       throw AppFailure.from(e);

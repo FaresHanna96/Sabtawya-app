@@ -12,10 +12,13 @@ import '../../core/widgets/date_cube.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../data/models/event.dart';
+import '../../data/models/event_hub.dart';
+import '../../data/repositories/event_hub_repository.dart';
 import '../../data/repositories/event_repository.dart';
 import '../../state/session_controller.dart';
 import 'event_detail_screen.dart';
 import 'event_form_screen.dart';
+import 'event_hub_badges.dart';
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
@@ -32,10 +35,12 @@ class _EventsScreenState extends State<EventsScreen> {
   /// Money per activity; arrives after the list and fills the badges in. An
   /// activity with no entry (or a failed load) shows its cost as before.
   Map<String, EventPaymentSummary> _summaries = const {};
+  Map<String, EventHubSummary> _hub = const {};
 
   Future<List<Event>> _load() async {
     final events = await _repository.listEvents();
     unawaited(_loadSummaries());
+    unawaited(_loadHub());
     return events;
   }
 
@@ -47,6 +52,15 @@ class _EventsScreenState extends State<EventsScreen> {
       // Just no badges.
     }
   }
+  Future<void> _loadHub() async {
+    try {
+      final s = await const EventHubRepository().summaries();
+      if (mounted) setState(() => _hub = s);
+    } catch (_) {
+      // Just no badges.
+    }
+  }
+
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
 
@@ -123,6 +137,7 @@ class _EventsScreenState extends State<EventsScreen> {
                       child: _EventTile(
                         event: e,
                         summary: _summaries[e.id],
+                        hub: _hub[e.id],
                         isAdmin: isAdmin,
                         onTap: () => _open(e),
                         onEdit: () => _edit(e),
@@ -155,6 +170,7 @@ class _EventTile extends StatelessWidget {
   const _EventTile({
     required this.event,
     this.summary,
+    this.hub,
     required this.isAdmin,
     required this.onTap,
     required this.onEdit,
@@ -163,6 +179,7 @@ class _EventTile extends StatelessWidget {
 
   final Event event;
   final EventPaymentSummary? summary;
+  final EventHubSummary? hub;
   final bool isAdmin;
   final VoidCallback onTap;
   final VoidCallback onEdit;
@@ -208,6 +225,10 @@ class _EventTile extends StatelessWidget {
                         color: AppColors.muted,
                       ),
                     ),
+                    if (hub != null) ...[
+                      const SizedBox(height: 4),
+                      EventHubBadges(summary: hub),
+                    ],
                   ],
                 ),
               ),

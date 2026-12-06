@@ -15,6 +15,7 @@ import '../../state/session_controller.dart';
 import '../lessons/lesson_widgets.dart';
 import '../../data/services/photo_service.dart';
 import '../../data/supabase/db.dart';
+import 'prep_files.dart';
 import 'prep_timeline.dart';
 
 /// How a review sheet ended: the prep was reviewed, skipped («تخطي», only
@@ -33,6 +34,7 @@ Future<PrepReviewResult> showPrepReviewSheet(
   String? position,
   bool canSkip = false,
   PrepEventsLoader? loadEvents,
+  bool allowShare = true,
 }) async {
   final result = await showModalBottomSheet<PrepReviewResult>(
     context: context,
@@ -46,6 +48,7 @@ Future<PrepReviewResult> showPrepReviewSheet(
       position: position,
       canSkip: canSkip,
       loadEvents: loadEvents,
+      allowShare: allowShare,
     ),
   );
   return result ?? PrepReviewResult.closed;
@@ -59,7 +62,11 @@ class PrepReviewSheet extends StatefulWidget {
     this.position,
     this.canSkip = false,
     this.loadEvents,
+    this.allowShare = true,
   });
+
+  /// False for an activity's prep: «مشاركة كمثال» is for lesson preps only.
+  final bool allowShare;
 
   /// Reads the timeline (replaced in tests).
   final PrepEventsLoader? loadEvents;
@@ -250,7 +257,16 @@ class _PrepReviewSheetState extends State<PrepReviewSheet> {
                         itemBuilder: (_, i) => Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: _StorageImage(
-                              storagePath: prep.photos[i].storagePath),
+                            storagePath: prep.photos[i].storagePath,
+                            // The stored name is a timestamp: call a PDF
+                            // «ملف PDF» (numbered when there are several).
+                            pdfLabel: prepFileLabel(
+                              prep.photos[i].storagePath,
+                              prep.photos.length > 1
+                                  ? '${AppStrings.pdfFile} ${i + 1}'
+                                  : AppStrings.pdfFile,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -275,7 +291,8 @@ class _PrepReviewSheetState extends State<PrepReviewSheet> {
                       ),
                   ],
                   // No session (a test) counts as not an admin.
-                  if (context.read<SessionController?>()?.isAdmin ?? false) ...[
+                  if (widget.allowShare &&
+                      (context.read<SessionController?>()?.isAdmin ?? false)) ...[
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -387,7 +404,10 @@ class _PrepReviewSheetState extends State<PrepReviewSheet> {
       return;
     }
     // Accepted with "مشاركة كمثال" ticked: share it once it is accepted.
-    final shareAfter = status == 'accepted' && _share && !widget.prep.isShared;
+    final shareAfter = widget.allowShare &&
+        status == 'accepted' &&
+        _share &&
+        !widget.prep.isShared;
     final target = shareAfter ? await _lessonOfPrep() : null;
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -431,8 +451,9 @@ IconData prepStatusIcon(String status) => switch (status) {
     };
 
 class _StorageImage extends StatefulWidget {
-  const _StorageImage({required this.storagePath});
+  const _StorageImage({required this.storagePath, required this.pdfLabel});
   final String storagePath;
+  final String pdfLabel;
 
   @override
   State<_StorageImage> createState() => _StorageImageState();
@@ -461,8 +482,7 @@ class _StorageImageState extends State<_StorageImage> {
         child: ListTile(
           leading: const Icon(Icons.picture_as_pdf_outlined,
               color: AppColors.danger),
-          title: Text(widget.storagePath.split('/').last,
-              style: const TextStyle(fontSize: 13)),
+          title: Text(widget.pdfLabel, style: const TextStyle(fontSize: 13)),
           trailing: const Icon(Icons.open_in_new, size: 18),
           onTap: () => launchUrl(Uri.parse(_url!)),
         ),

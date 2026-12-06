@@ -1,0 +1,262 @@
+import 'parsers.dart';
+import 'servant_activity.dart';
+
+/// The tabs of an activity's page.
+enum EventHubTab { overview, responsibilities, preps, payments }
+
+/// How an activity stands on jobs and spiritual preps, and what is waiting
+/// for the person looking. Read from `event_hub_summary(p_event)`.
+class EventHubSummary {
+  const EventHubSummary({
+    this.jobsDone = 0,
+    this.jobsTotal = 0,
+    this.jobsUnassigned = 0,
+    this.prepsAccepted = 0,
+    this.prepsTotal = 0,
+    this.prepsPending = 0,
+    this.myOpenJobs = 0,
+    this.myPrepsTodo = 0,
+    this.myPrepsReturned = 0,
+    this.leaderId,
+    this.leaderName,
+    this.iLead = false,
+  });
+
+  final int jobsDone;
+  final int jobsTotal;
+
+  /// Jobs nobody is on.
+  final int jobsUnassigned;
+  final int prepsAccepted;
+  final int prepsTotal;
+
+  /// Sent and waiting for the admin's review.
+  final int prepsPending;
+
+  /// For the person looking: jobs not done, preps asked of them and not sent,
+  /// and preps sent back with a comment.
+  final int myOpenJobs;
+  final int myPrepsTodo;
+  final int myPrepsReturned;
+
+  /// The servant the admin named to lead the activity, and whether that is me.
+  final String? leaderId;
+  final String? leaderName;
+  final bool iLead;
+
+  /// A leader reviews the activity's preps (an admin does too: the caller
+  /// adds that from the session).
+  bool get canReview => iLead;
+
+  bool get needsMe => myOpenJobs + myPrepsTodo + myPrepsReturned > 0;
+
+  /// Something for the admin to do: preps to review, jobs with nobody on them.
+  bool get needsAdmin => prepsPending + jobsUnassigned > 0;
+
+  factory EventHubSummary.fromMap(Map<String, dynamic> map) => EventHubSummary(
+        jobsDone: asInt(map['jobs_done']),
+        jobsTotal: asInt(map['jobs_total']),
+        jobsUnassigned: asInt(map['jobs_unassigned']),
+        prepsAccepted: asInt(map['preps_accepted']),
+        prepsTotal: asInt(map['preps_total']),
+        prepsPending: asInt(map['preps_pending']),
+        myOpenJobs: asInt(map['my_open_jobs']),
+        myPrepsTodo: asInt(map['my_preps_todo']),
+        myPrepsReturned: asInt(map['my_preps_returned']),
+        leaderId: asTextOrNull(map['leader_id']),
+        leaderName: asTextOrNull(map['leader_name']),
+        iLead: map['i_lead'] == true,
+      );
+}
+
+/// Where a job stands: asked, being worked on, finished.
+enum ResponsibilityState {
+  todo('todo'),
+  doing('doing'),
+  done('done');
+
+  const ResponsibilityState(this.wire);
+
+  /// The name the database uses.
+  final String wire;
+
+  static ResponsibilityState fromWire(String? value) => values.firstWhere(
+        (s) => s.wire == value,
+        orElse: () => ResponsibilityState.todo,
+      );
+}
+
+/// One line of a servant's own checklist inside a job.
+class ResponsibilityItem {
+  const ResponsibilityItem({
+    required this.id,
+    required this.text,
+    required this.done,
+    this.position = 0,
+  });
+
+  final String id;
+  final String text;
+  final bool done;
+  final int position;
+
+  factory ResponsibilityItem.fromMap(Map<String, dynamic> map) =>
+      ResponsibilityItem(
+        id: asText(map['id']),
+        text: asText(map['text']),
+        done: map['done'] == true,
+        position: asInt(map['position']),
+      );
+}
+
+/// A job of an activity (buses, food, games ...): who is on it, where it
+/// stands and the servant's checklist.
+class EventResponsibility {
+  const EventResponsibility({
+    required this.id,
+    required this.eventId,
+    required this.title,
+    required this.state,
+    this.note,
+    this.dueDate,
+    this.selfAdded = false,
+    this.assignees = const [],
+    this.items = const [],
+  });
+
+  final String id;
+  final String eventId;
+  final String title;
+  final String? note;
+  final DateTime? dueDate;
+  final ResponsibilityState state;
+
+  /// The servant added it for themself (the admin did not assign it).
+  final bool selfAdded;
+  final List<({String id, String name})> assignees;
+  final List<ResponsibilityItem> items;
+
+  bool get isDone => state == ResponsibilityState.done;
+
+  /// Nobody is on it.
+  bool get unassigned => assignees.isEmpty;
+
+  bool isMine(String userId) => assignees.any((a) => a.id == userId);
+
+  /// The checklist: how many lines are ticked of how many.
+  ({int done, int total}) get progress =>
+      (done: items.where((i) => i.done).length, total: items.length);
+
+  factory EventResponsibility.fromMap(Map<String, dynamic> map) =>
+      EventResponsibility(
+        id: asText(map['id']),
+        eventId: asText(map['event_id']),
+        title: asText(map['title']),
+        note: asTextOrNull(map['note']),
+        dueDate: asDateOrNull(map['due_date']),
+        state: ResponsibilityState.fromWire(asTextOrNull(map['state'])),
+        selfAdded: map['self_added'] == true,
+        assignees: [
+          for (final a in map['assignees'] as List? ?? const [])
+            (
+              id: asText((a as Map)['id']),
+              name: asText(a['name']),
+            ),
+        ],
+        items: [
+          for (final i in map['items'] as List? ?? const [])
+            ResponsibilityItem.fromMap(Map<String, dynamic>.from(i as Map)),
+        ],
+      );
+}
+
+/// A servant a job can be given or handed to.
+typedef HubServant = ({String id, String name});
+
+
+/// Where a spiritual prep of an activity stands.
+enum EventPrepStatus {
+  /// Asked of the servant, nothing sent yet.
+  assigned,
+
+  /// Sent, waiting for the reviewer.
+  pending,
+
+  /// Sent back with a comment.
+  commented,
+  accepted;
+
+  static EventPrepStatus fromWire(String? wire) => values.firstWhere(
+        (s) => s.name == wire,
+        orElse: () => EventPrepStatus.assigned,
+      );
+}
+
+/// A spiritual prep (the trip's word, a reflection, a saint's story, hymns)
+/// asked of one servant for an activity.
+class EventPrep {
+  const EventPrep({
+    required this.id,
+    required this.eventId,
+    required this.servantId,
+    required this.servantName,
+    required this.title,
+    this.brief,
+    this.dueDate,
+    this.status = EventPrepStatus.assigned,
+    this.adminComment,
+    this.photos = const [],
+    this.submittedAt,
+  });
+
+  final String id;
+  final String eventId;
+  final String servantId;
+  final String servantName;
+
+  /// The topic, e.g. «كلمة الرحلة».
+  final String title;
+
+  /// What أمين الخدمة asked for.
+  final String? brief;
+  final DateTime? dueDate;
+  final EventPrepStatus status;
+  final String? adminComment;
+  final List<LessonPrepPhoto> photos;
+  final DateTime? submittedAt;
+
+  bool get isOpenForServant =>
+      status == EventPrepStatus.assigned || status == EventPrepStatus.commented;
+
+  factory EventPrep.fromMap(Map<String, dynamic> map) => EventPrep(
+        id: asText(map['id']),
+        eventId: asText(map['event_id']),
+        servantId: asText(map['servant_id']),
+        servantName: asText(map['servant_name']),
+        title: asText(map['title']),
+        brief: asTextOrNull(map['brief']),
+        dueDate: asDateOrNull(map['due_date']),
+        status: EventPrepStatus.fromWire(asTextOrNull(map['status'])),
+        adminComment: asTextOrNull(map['admin_comment']),
+        photos: [
+          for (final f in (map['photos'] as List? ?? const []))
+            LessonPrepPhoto.fromMap(Map<String, dynamic>.from(f as Map)),
+        ],
+        submittedAt: asDateOrNull(map['submitted_at']),
+      );
+
+  /// The same prep as a lesson prep, so the existing review sheet and
+  /// timeline show it. An unanswered request reads as pending; the topic
+  /// stands where a lesson prep shows its class.
+  LessonPrep toLessonPrep() => LessonPrep(
+        id: id,
+        servantId: servantId,
+        servantName: servantName,
+        sessionId: '',
+        sessionDate: dueDate ?? submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+        status: status == EventPrepStatus.assigned ? 'pending' : status.name,
+        photos: photos,
+        adminComment: adminComment,
+        className: title,
+      );
+}

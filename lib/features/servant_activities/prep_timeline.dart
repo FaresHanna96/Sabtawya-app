@@ -50,7 +50,7 @@ class _PrepTimelineState extends State<PrepTimeline> {
   Widget _fold(List<PrepEvent> events) {
     final written = [
       for (final e in events)
-        if (e.body != null) e.body!,
+        if (e.body != null && e.kind != 'assigned') e.body!,
     ];
     if (events.isEmpty) written.add(_latest);
     if (written.isEmpty) return const SizedBox.shrink();
@@ -193,12 +193,14 @@ class _Entry extends StatelessWidget {
     // The same colour and icon as the status each step leads to.
     final status = switch (event.kind) {
       'accepted' => 'accepted',
-      'resent' => 'pending',
+      'resent' || 'submitted' || 'assigned' => 'pending',
       _ => 'commented',
     };
     final label = switch (event.kind) {
       'accepted' => AppStrings.prepEventAccepted,
       'resent' => AppStrings.prepEventResent,
+      'submitted' => AppStrings.prepEventSubmitted,
+      'assigned' => AppStrings.prepEventAssigned,
       _ => AppStrings.prepEventComment,
     };
     final color = prepStatusColor(status);

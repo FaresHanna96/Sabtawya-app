@@ -98,6 +98,9 @@ class Db {
 
   // Tables – events (فعاليات)
   static const tEvents = 'events';
+  static const tEventResponsibilityItems = 'event_responsibility_items';
+  static const tEventPrepPhotos = 'event_prep_photos';
+  static const tEventPrepEvents = 'event_prep_events';
   static const tEventPayments = 'event_payments';
   static const tEventReservations = 'event_reservations';
 

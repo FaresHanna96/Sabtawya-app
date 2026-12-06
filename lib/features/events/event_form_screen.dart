@@ -38,6 +38,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
   );
 
   late DateTime _eventDate = widget.event?.eventDate ?? DateTime.now();
+  late DateTime? _deadline = widget.event?.paymentDeadline;
 
   @override
   void dispose() {
@@ -63,6 +64,22 @@ class _EventFormScreenState extends State<EventFormScreen> {
     }
   }
 
+  Future<void> _pickDeadline() async {
+    final picked = await pickDate(
+      context: context,
+      initialDate: _deadline ?? _eventDate,
+      firstDate: DateTime(2020),
+      lastDate: _eventDate,
+      helpText: AppStrings.paymentDeadline,
+    );
+    if (picked != null) {
+      setState(() {
+        _dirty = true;
+        _deadline = picked;
+      });
+    }
+  }
+
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
@@ -81,6 +98,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
             eventDate: _eventDate,
             cost: cost,
             description: description,
+            paymentDeadline: _deadline,
+            clearPaymentDeadline: _deadline == null,
           );
         } else {
           await _repository.createEvent(
@@ -88,6 +107,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
             eventDate: _eventDate,
             cost: cost,
             description: description.isEmpty ? null : description,
+            paymentDeadline: _deadline,
           );
         }
       },
@@ -171,6 +191,35 @@ class _EventFormScreenState extends State<EventFormScreen> {
                     if (n <= 0) return AppStrings.eventCostInvalid;
                     return null;
                   },
+                ),
+                const SizedBox(height: 16),
+                InkWell(
+                  key: const Key('payment-deadline'),
+                  onTap: _pickDeadline,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: AppStrings.paymentDeadline,
+                      helperText: AppStrings.paymentDeadlineHint,
+                      prefixIcon: const Icon(Icons.event_busy_outlined),
+                      suffixIcon: _deadline == null
+                          ? const Icon(Icons.edit_calendar_outlined, size: 20)
+                          : IconButton(
+                              tooltip: AppStrings.delete,
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => setState(() {
+                                _dirty = true;
+                                _deadline = null;
+                              }),
+                            ),
+                    ),
+                    child: Text(
+                      _deadline == null
+                          ? '—'
+                          : AppDateUtils.formatDate(_deadline!),
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 FilledButton.icon(

@@ -35,6 +35,28 @@ String pickedSummary(List<PickedPrepFile> files) {
   return '${parts.join(' + ')} · ${sizeLabel(total)}';
 }
 
+/// What a prep file is stored as: "2026-12-06-مينا جورج" (the Saturday, then
+/// the servant), spaces as «_» and no characters a storage key dislikes.
+String prepFileBaseName(DateTime saturday, String servantName) {
+  final d = '${saturday.year}-${saturday.month.toString().padLeft(2, '0')}'
+      '-${saturday.day.toString().padLeft(2, '0')}';
+  final name = servantName
+      .replaceAll(RegExp(r'[\\/:*?"<>|#%&{}\[\]^`~]'), '')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), '_');
+  return name.isEmpty ? d : '$d-$name';
+}
+
+/// A stored file's name for people ("2026-12-06-مينا جورج"), read back from
+/// its path; [fallback] for older files, whose name is only a timestamp.
+String prepFileLabel(String storagePath, String fallback) {
+  final last = storagePath.split('/').last;
+  final dot = last.lastIndexOf('.');
+  final stem = dot < 0 ? last : last.substring(0, dot);
+  if (RegExp(r'^\d+$').hasMatch(stem)) return fallback;
+  return stem.replaceAll('_', ' ');
+}
+
 /// "2.1 ميجا" / "350 ك.ب".
 String sizeLabel(int bytes) {
   if (bytes >= 1024 * 1024) {

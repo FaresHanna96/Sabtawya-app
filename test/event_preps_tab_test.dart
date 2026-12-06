@@ -1,0 +1,276 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/utils/app_failure.dart';
+import 'package:sabtawya/data/models/event.dart';
+import 'package:sabtawya/data/models/event_hub.dart';
+import 'package:sabtawya/data/models/servant_activity.dart';
+import 'package:sabtawya/data/repositories/event_hub_repository.dart';
+import 'package:sabtawya/features/events/event_preps_tab.dart';
+
+final _event = Event(
+  id: 'e1',
+  title: 'رحلة',
+  eventDate: DateTime(2026, 12, 18),
+  cost: 10,
+  createdBy: 'a',
+  createdAt: DateTime(2026, 12, 1),
+);
+
+EventPrep _prep(String id, String title, EventPrepStatus status,
+        {String servant = 'سارة',
+        String servantId = 's1',
+        int photos = 0,
+        DateTime? due}) =>
+    EventPrep(
+      id: id,
+      eventId: 'e1',
+      servantId: servantId,
+      servantName: servant,
+      title: title,
+      status: status,
+      dueDate: due,
+      photos: [
+        for (var i = 0; i < photos; i++)
+          LessonPrepPhoto(id: '$id-$i', prepId: id, storagePath: '$id/$i.jpg'),
+      ],
+    );
+
+class _Repo extends EventHubRepository {
+  _Repo(this.items);
+  List<EventPrep> items;
+  final reviews = <(String, String, String?)>[];
+  final assigned = <Map<String, Object?>>[];
+  final submitted = <String>[];
+  final cancelled = <String>[];
+  final nudged = <String>[];
+  Object? nudgeError;
+
+  @override
+  Future<List<EventPrep>> preps(String eventId) async => items;
+
+  @override
+  Future<List<HubServant>> servants() async => const [
+        (id: 's1', name: 'سارة'),
+        (id: 's2', name: 'مينا'),
+      ];
+
+  @override
+  Future<List<PrepEvent>> prepEvents(String prepId) async => const [];
+
+  @override
+  Future<void> reviewPrep(
+      {required String id, required String status, String? comment}) async {
+    reviews.add((id, status, comment));
+  }
+
+  @override
+  Future<String> assignPrep({
+    required String eventId,
+    required String servantId,
+    required String title,
+    String? brief,
+    DateTime? due,
+  }) async {
+    assigned.add(
+        {'servant': servantId, 'title': title, 'brief': brief, 'due': due});
+    return 'new';
+  }
+
+  @override
+  Future<void> submitPrep(String id) async => submitted.add(id);
+
+  @override
+  Future<void> cancelPrep(String id) async => cancelled.add(id);
+
+  @override
+  Future<void> nudgePrep(String id) async {
+    if (nudgeError != null) throw nudgeError!;
+    nudged.add(id);
+  }
+}
+
+Future<void> _pump(WidgetTester t, _Repo repo,
+    {bool admin = false, String me = 's1', double scale = 1.0}) async {
+  t.view.physicalSize = const Size(360, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(
+    theme: AppTheme.light(),
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+      child: Directionality(textDirection: TextDirection.rtl, child: app!),
+    ),
+    home: Scaffold(
+      body: EventPrepsTab(
+        event: _event,
+        repo: repo,
+        myId: me,
+        isAdmin: admin,
+        canReview: admin,
+      ),
+    ),
+  ));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a servant sees their preps and has no add button', (t) async {
+    await _pump(t, _Repo([_prep('p1', 'كلمة الرحلة', EventPrepStatus.assigned)]));
+    expect(find.text('كلمة الرحلة'), findsOneWidget);
+    expect(find.text(AppStrings.prepsAdd), findsNothing);
+  });
+
+  testWidgets('the deadline shows on the row, late ones are marked',
+      (t) async {
+    await _pump(
+      t,
+      _Repo([
+        _prep('p1', 'كلمة الرحلة', EventPrepStatus.assigned,
+            due: DateTime(2020, 1, 1)),
+        _prep('p2', 'تأمل', EventPrepStatus.assigned,
+            due: DateTime(2099, 1, 1)),
+      ]),
+    );
+    expect(find.text(AppStrings.prepOverdue), findsOneWidget);
+    expect(find.textContaining(AppStrings.prepDueLabel), findsNWidgets(2));
+  });
+
+  group('the servant fulfils a prep', () {
+    testWidgets('sending waits for a file', (t) async {
+      final repo =
+          _Repo([_prep('p1', 'كلمة الرحلة', EventPrepStatus.assigned)]);
+      await _pump(t, repo);
+      await t.tap(find.text('كلمة الرحلة'));
+      await t.pumpAndSettle();
+      final send = find.widgetWithText(FilledButton, AppStrings.prepFulfilSend);
+      expect(t.widget<FilledButton>(send).onPressed, isNull);
+    });
+
+    testWidgets('a returned prep with files can be sent again', (t) async {
+      final repo = _Repo([
+        _prep('p1', 'كلمة الرحلة', EventPrepStatus.commented, photos: 1),
+      ]);
+      await _pump(t, repo);
+      await t.tap(find.text('كلمة الرحلة'));
+      await t.pumpAndSettle();
+      final send = find.widgetWithText(FilledButton, AppStrings.prepResend);
+      expect(t.widget<FilledButton>(send).onPressed, isNotNull);
+      await t.tap(send);
+      await t.pumpAndSettle();
+      expect(repo.submitted, ['p1']);
+    });
+  });
+
+  group('the admin', () {
+    final items = [
+      _prep('p1', 'كلمة الرحلة', EventPrepStatus.accepted, photos: 1),
+      _prep('p2', 'تأمل روحي', EventPrepStatus.pending, photos: 1, servant: 'مينا', servantId: 's2'),
+      _prep('p3', 'قصة قديس', EventPrepStatus.pending, photos: 1),
+    ];
+
+    testWidgets('sees the pending ones first and can start a review run',
+        (t) async {
+      await _pump(t, _Repo(items), admin: true, me: 'admin');
+      expect(find.text(AppStrings.prepsStartReview(2)), findsOneWidget);
+      final first = t.getTopLeft(find.text('تأمل روحي')).dy;
+      final accepted = t.getTopLeft(find.text('كلمة الرحلة')).dy;
+      expect(first, lessThan(accepted));
+    });
+
+    testWidgets('accepting a prep reviews it as accepted, no share switch',
+        (t) async {
+      final repo = _Repo(items);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text('تأمل روحي'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text(AppStrings.sharePrep), findsNothing);
+      await t.tap(find.text(AppStrings.acceptPrep));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(repo.reviews, [('p2', 'accepted', null)]);
+    });
+
+    testWidgets('gives a prep out: topic chip, servant, then save', (t) async {
+      final repo = _Repo(items);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text(AppStrings.prepsAdd));
+      await t.pumpAndSettle();
+      final save =
+          find.widgetWithText(FilledButton, AppStrings.prepAssignSave);
+      expect(t.widget<FilledButton>(save).onPressed, isNull);
+      await t.tap(find.widgetWithText(ActionChip, AppStrings.prepTopics.first));
+      await t.pump();
+      expect(t.widget<FilledButton>(save).onPressed, isNull,
+          reason: 'no servant yet');
+      await t.tap(find.widgetWithText(ChoiceChip, 'مينا'));
+      await t.pump();
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(repo.assigned.single['servant'], 's2');
+      expect(repo.assigned.single['title'], AppStrings.prepTopics.first);
+    });
+
+    testWidgets('reminds a servant who has not started, once per tap',
+        (t) async {
+      final repo = _Repo([
+        _prep('p9', 'ترانيم', EventPrepStatus.assigned,
+            servant: 'مينا', servantId: 's2')
+      ]);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text('ترانيم'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.prepNudge));
+      await t.pumpAndSettle();
+      expect(repo.nudged, ['p9']);
+    });
+
+    testWidgets('shows the server refusal when reminded too soon', (t) async {
+      final repo = _Repo([
+        _prep('p9', 'ترانيم', EventPrepStatus.assigned,
+            servant: 'مينا', servantId: 's2')
+      ])
+        ..nudgeError = AppFailure('اتبعتله تذكير من شوية، استنى شوية.');
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text('ترانيم'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.prepNudge));
+      await t.pumpAndSettle();
+      expect(find.text('اتبعتله تذكير من شوية، استنى شوية.'), findsOneWidget);
+      expect(repo.nudged, isEmpty);
+    });
+
+    testWidgets('cancels a request nobody has started', (t) async {
+      final repo = _Repo(
+          [_prep('p9', 'ترانيم', EventPrepStatus.assigned, servant: 'مينا', servantId: 's2')]);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text('ترانيم'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.prepCancelRequest));
+      await t.pumpAndSettle();
+      // The confirmation dialog.
+      await t.tap(find.text(AppStrings.prepCancelRequest).last);
+      await t.pumpAndSettle();
+      expect(repo.cancelled, ['p9']);
+    });
+  });
+
+  testWidgets('fits a small phone with large text', (t) async {
+    await _pump(
+      t,
+      _Repo([
+        _prep('p1', 'كلمة الرحلة الطويلة جداً عن المحبة والخدمة',
+            EventPrepStatus.pending,
+            due: DateTime(2020, 1, 1), photos: 1),
+      ]),
+      admin: true,
+      me: 'admin',
+      scale: 1.5,
+    );
+    expect(tester(t), isNull);
+  });
+}
+
+Object? tester(WidgetTester t) => t.takeException();

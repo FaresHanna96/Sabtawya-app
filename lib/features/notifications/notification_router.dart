@@ -8,6 +8,7 @@ import '../../data/models/app_notification.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/models/event.dart';
+import '../../data/models/event_hub.dart';
 import '../../data/models/lesson.dart';
 import '../../data/models/servant_activity.dart';
 import '../../data/repositories/competition_repository.dart';
@@ -152,6 +153,24 @@ DateTime? dayOfSlot(
   return null;
 }
 
+/// The tab of an activity's page a hub notification is about (null for any
+/// other kind).
+EventHubTab? eventHubTabForKind(String kind) => switch (kind) {
+      'resp_assigned' ||
+      'resp_changed' ||
+      'resp_handover' ||
+      'resp_self_added' ||
+      'event_due' =>
+        EventHubTab.responsibilities,
+      'prep_assigned' ||
+      'event_prep_submitted' ||
+      'event_prep_reviewed' ||
+      'event_prep_nudge' =>
+        EventHubTab.preps,
+      'event_leader' => EventHubTab.overview,
+      _ => null,
+    };
+
 /// Where [n] leads for [viewer].
 Future<NotificationTarget> notificationTarget(
   AppNotification n, {
@@ -265,6 +284,12 @@ Future<NotificationTarget> notificationTarget(
       return open(event == null
           ? const EventsScreen()
           : EventDetailScreen(event: event));
+    case _ when eventHubTabForKind(n.kind) != null:
+      final event = ref == null ? null : await lookups.event(ref);
+      return open(event == null
+          ? const EventsScreen()
+          : EventDetailScreen(
+              event: event, initialTab: eventHubTabForKind(n.kind)!));
     // Old entries a plain servant may still hold have nothing to open.
     case 'competition_added' when seesCompetitions:
       final competition = ref == null ? null : await lookups.competition(ref);

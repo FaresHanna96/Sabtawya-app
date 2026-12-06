@@ -1,0 +1,221 @@
+import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/app_failure.dart';
+import '../models/event_hub.dart';
+import '../models/servant_activity.dart';
+import '../services/photo_service.dart';
+import '../supabase/db.dart';
+
+/// Reads and writes the hub of an activity: its jobs, its leader and the
+/// numbers of the overview. Every write is a database function, which also
+/// tells the right people.
+class EventHubRepository {
+  const EventHubRepository();
+
+  Future<T> _guard<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  Future<void> _rpc(String name, Map<String, dynamic> params) =>
+      _guard(() async {
+        await Db.client.rpc(name, params: params);
+      });
+
+  // ------------------------------------------------------------------ jobs
+
+  Future<List<EventResponsibility>> responsibilities(String eventId) =>
+      _guard(() async {
+        final data = await Db.client
+            .rpc('event_job_list', params: {'p_event': eventId});
+        return [
+          for (final m in (data as List? ?? const []))
+            EventResponsibility.fromMap(Map<String, dynamic>.from(m as Map)),
+        ];
+      });
+
+  /// The servants a job can be given or handed to.
+  Future<List<HubServant>> servants() => _guard(() async {
+        final data = await Db.client.rpc('hub_servants');
+        return [
+          for (final m in rows(data))
+            (id: m['id'] as String, name: m['name'] as String),
+        ];
+      });
+
+  Future<String> assign({
+    required String eventId,
+    required String title,
+    required String? note,
+    required DateTime? due,
+    required List<String> servantIds,
+  }) =>
+      _guard(() async {
+        final id = await Db.client.rpc('assign_responsibility', params: {
+          'p_event': eventId,
+          'p_title': title,
+          'p_note': note,
+          'p_due': due == null ? null : AppDateUtils.toIsoDate(due),
+          'p_servants': servantIds,
+        });
+        return id as String;
+      });
+
+  /// A servant adds a job for themself.
+  Future<String> addOwn({
+    required String eventId,
+    required String title,
+    DateTime? due,
+  }) =>
+      _guard(() async {
+        final id = await Db.client.rpc('add_own_responsibility', params: {
+          'p_event': eventId,
+          'p_title': title,
+          'p_due': due == null ? null : AppDateUtils.toIsoDate(due),
+        });
+        return id as String;
+      });
+
+  Future<void> setState(String id, ResponsibilityState state) =>
+      _rpc('set_responsibility_state', {'p_id': id, 'p_state': state.wire});
+
+  Future<void> saveNote(String id, String note) =>
+      _rpc('save_responsibility_note', {'p_id': id, 'p_note': note});
+
+  Future<void> handOver(String id, String toServantId,
+          {required bool asHelper}) =>
+      _rpc('hand_over_responsibility', {
+        'p_id': id,
+        'p_to': toServantId,
+        'p_mode': asHelper ? 'helper' : 'transfer',
+      });
+
+  Future<void> remove(String id) =>
+      _rpc('remove_responsibility', {'p_id': id});
+
+  // ------------------------------------------------------------- checklist
+
+  Future<void> addItem(String responsibilityId, String text, int position) =>
+      _guard(() async {
+        await Db.from(Db.tEventResponsibilityItems).insert({
+          'responsibility_id': responsibilityId,
+          'text': text,
+          'position': position,
+        });
+      });
+
+  Future<void> toggleItem(String itemId, bool done) => _guard(() async {
+        await Db.from(Db.tEventResponsibilityItems)
+            .update({'done': done}).eq('id', itemId);
+      });
+
+  Future<void> deleteItem(String itemId) => _guard(() async {
+        await Db.from(Db.tEventResponsibilityItems).delete().eq('id', itemId);
+      });
+
+  // ---------------------------------------------------------------- leader
+
+  /// Admin: names the servant who leads the activity (null clears it).
+  Future<void> setLeader(String eventId, String? servantId) =>
+      _rpc('set_event_leader', {'p_event': eventId, 'p_servant': servantId});
+
+  // --------------------------------------------------------------- summary
+
+  /// The numbers of every recent or coming activity, by activity id.
+  Future<Map<String, EventHubSummary>> summaries() => _guard(() async {
+        final data = await Db.client.rpc('event_hub_summaries');
+        final map = Map<String, dynamic>.from(data as Map? ?? const {});
+        return {
+          for (final e in map.entries)
+            e.key: EventHubSummary.fromMap(Map<String, dynamic>.from(e.value as Map)),
+        };
+      });
+
+  Future<EventHubSummary> summary(String eventId) => _guard(() async {
+        final data = await Db.client
+            .rpc('event_hub_summary', params: {'p_event': eventId});
+        return data is Map
+            ? EventHubSummary.fromMap(Map<String, dynamic>.from(data))
+            : const EventHubSummary();
+      });
+
+  // ------------------------------------------------------------------ preps
+
+  /// The activity's preps: a reviewer sees all, a servant only their own.
+  Future<List<EventPrep>> preps(String eventId) => _guard(() async {
+        final data =
+            await Db.client.rpc('event_prep_list', params: {'p_event': eventId});
+        return [
+          for (final m in (data as List? ?? const []))
+            EventPrep.fromMap(Map<String, dynamic>.from(m as Map)),
+        ];
+      });
+
+  Future<String> assignPrep({
+    required String eventId,
+    required String servantId,
+    required String title,
+    String? brief,
+    DateTime? due,
+  }) =>
+      _guard(() async {
+        final id = await Db.client.rpc('assign_event_prep', params: {
+          'p_event': eventId,
+          'p_servant': servantId,
+          'p_title': title,
+          'p_brief': brief,
+          'p_due': due == null ? null : AppDateUtils.toIsoDate(due),
+        });
+        return id as String;
+      });
+
+  /// أمين الخدمة reminds the servant of a prep not started (once per 6 hours).
+  Future<void> nudgePrep(String id) => _rpc('nudge_event_prep', {'p_id': id});
+
+  Future<void> cancelPrep(String id) => _rpc('cancel_event_prep', {'p_id': id});
+
+  /// Sends a prep (or sends it again after a comment) for review.
+  Future<void> submitPrep(String id) => _rpc('submit_event_prep', {'p_id': id});
+
+  Future<void> reviewPrep({
+    required String id,
+    required String status,
+    String? comment,
+  }) =>
+      _rpc('review_event_prep',
+          {'p_id': id, 'p_status': status, 'p_comment': comment});
+
+  /// Saves already uploaded files (path `<prepId>/<name>`) on the prep.
+  Future<void> addPrepPhotos(String prepId, List<String> storagePaths) =>
+      _guard(() async {
+        if (storagePaths.isEmpty) return;
+        await Db.from(Db.tEventPrepPhotos).insert([
+          for (final path in storagePaths)
+            <String, dynamic>{'prep_id': prepId, 'storage_path': path},
+        ]);
+      });
+
+  Future<void> removePrepPhoto(LessonPrepPhoto photo) async {
+    await _guard(() async {
+      await Db.from(Db.tEventPrepPhotos).delete().eq('id', photo.id);
+    });
+    // The row is what screens read; a file left behind is harmless.
+    try {
+      await PhotoService.remove(
+        bucket: Db.bucketServantSubmissions,
+        path: photo.storagePath,
+      );
+    } catch (_) {}
+  }
+
+  /// The prep's timeline, oldest first (readable by its servant and reviewers).
+  Future<List<PrepEvent>> prepEvents(String prepId) => _guard(() async {
+        final data = await Db.from(Db.tEventPrepEvents)
+            .select('id, kind, body, author_name, created_at')
+            .eq('prep_id', prepId)
+            .order('created_at', ascending: true);
+        return rows(data).map(PrepEvent.fromMap).toList();
+      });
+}

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:sabtawya/data/repositories/auth_repository.dart';
+import 'package:sabtawya/state/session_controller.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/models/servant_activity.dart';
 import 'package:sabtawya/features/servant_activities/prep_review_sheet.dart';
@@ -15,6 +19,18 @@ final _prep = LessonPrep(
   className: '3 ولاد',
 );
 
+class _NoAuth extends AuthRepository {
+  const _NoAuth();
+  @override
+  Stream<AuthState> get authChanges => const Stream.empty();
+}
+
+class _Admin extends SessionController {
+  _Admin() : super(auth: const _NoAuth());
+  @override
+  bool get isAdmin => true;
+}
+
 class _Run {
   PrepReviewResult? result;
   final reviews = <(String, String?)>[];
@@ -27,12 +43,16 @@ Future<_Run> _open(
   LessonPrep? prep,
   List<PrepEvent> events = const [],
   Object? failure,
+  bool asAdmin = false,
+  bool allowShare = true,
 }) async {
   final run = _Run();
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
+  await tester.pumpWidget(ChangeNotifierProvider<SessionController?>.value(
+    value: asAdmin ? _Admin() : SessionController(auth: const _NoAuth()),
+    child: MaterialApp(
     theme: ThemeData(
       snackBarTheme:
           const SnackBarThemeData(behavior: SnackBarBehavior.floating),
@@ -48,6 +68,7 @@ Future<_Run> _open(
                   run.reviews.add((status, comment)),
               position: position,
               canSkip: canSkip,
+              allowShare: allowShare,
               loadEvents: (_) async => failure != null ? throw failure : events,
             );
           },
@@ -55,7 +76,7 @@ Future<_Run> _open(
         ),
       ),
     ),
-  ));
+  )));
   await tester.tap(find.text('open'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
@@ -68,6 +89,18 @@ Future<void> _showComments(WidgetTester tester, int n) async {
 }
 
 void main() {
+  testWidgets('a lesson prep offers sharing it as an example to the admin',
+      (tester) async {
+    await _open(tester, asAdmin: true);
+    expect(find.text(AppStrings.sharePrep), findsOneWidget);
+  });
+
+  testWidgets('an event prep is never shared as a lesson example',
+      (tester) async {
+    await _open(tester, asAdmin: true, allowShare: false);
+    expect(find.text(AppStrings.sharePrep), findsNothing);
+  });
+
   testWidgets('shows who sent it, the class and the place in the run',
       (tester) async {
     await _open(tester, position: AppStrings.prepPosition(2, 7), canSkip: true);

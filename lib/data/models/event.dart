@@ -10,6 +10,7 @@ class Event {
     required this.createdAt,
     this.description,
     this.yearId,
+    this.paymentDeadline,
   });
 
   final String id;
@@ -18,6 +19,9 @@ class Event {
   final DateTime eventDate;
   final double cost;
   final String? yearId;
+
+  /// The last day to pay; null when none was set.
+  final DateTime? paymentDeadline;
   final String createdBy;
   final DateTime createdAt;
 
@@ -28,6 +32,7 @@ class Event {
         eventDate: asDate(map['event_date']),
         cost: asDouble(map['cost']),
         yearId: asTextOrNull(map['year_id']),
+        paymentDeadline: asDateOrNull(map['payment_deadline']),
         createdBy: asText(map['created_by']),
         createdAt: asDate(map['created_at']),
       );
@@ -38,6 +43,7 @@ class Event {
     DateTime? eventDate,
     double? cost,
     String? yearId,
+    DateTime? paymentDeadline,
   }) =>
       Event(
         id: id,
@@ -46,6 +52,7 @@ class Event {
         eventDate: eventDate ?? this.eventDate,
         cost: cost ?? this.cost,
         yearId: yearId ?? this.yearId,
+        paymentDeadline: paymentDeadline ?? this.paymentDeadline,
         createdBy: createdBy,
         createdAt: createdAt,
       );

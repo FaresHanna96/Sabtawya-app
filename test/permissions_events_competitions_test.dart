@@ -10,6 +10,7 @@ import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/data/models/app_notification.dart';
 import 'package:sabtawya/data/models/event.dart';
+import 'package:sabtawya/data/models/event_hub.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
@@ -170,6 +171,7 @@ void main() {
           builder: (context, app) =>
               Directionality(textDirection: TextDirection.rtl, child: app!),
           home: EventDetailScreen(
+            initialTab: EventHubTab.payments,
             event: Event(
               id: 'e',
               title: 'رحلة',
