@@ -87,7 +87,7 @@ void main() {
       {
         'called':
             child('called').withVisits(
-            phoneVisitDate: DateTime(2026, 11, 20),
+            phoneVisitDate: DateTime.now(),
             phoneVisitNotes: null,
             homeVisitDate: null,
             homeVisitNotes: null),
@@ -133,7 +133,7 @@ void main() {
         body: FollowCard(
           name: 'Kid',
           child: child('Kid').withVisits(
-              phoneVisitDate: DateTime(2026, 12, 3),
+              phoneVisitDate: DateTime.now(),
               phoneVisitNotes: null,
               homeVisitDate: null,
               homeVisitNotes: null),

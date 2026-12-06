@@ -750,9 +750,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     final byId = {for (final c in active) c.id: c};
     final toFollow = {
       for (final s in streaks)
-        if (s.absentStreak >= 1 &&
-            byId.containsKey(s.childId) &&
-            !isFollowedUp(s, byId[s.childId]))
+        if (byId.containsKey(s.childId) && needsFollowUp(s, byId[s.childId]))
           s.childId,
     };
     final showTeam = data.servants.isNotEmpty &&

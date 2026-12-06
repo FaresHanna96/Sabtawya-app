@@ -2088,10 +2088,6 @@ class ExcelService {
   /// Keeps the rows down to the table's heading ([rows] of them) in view while
   /// scrolling. Left unchanged if the sheet's view is not the plain shape the
   /// excel package writes.
-  @visibleForTesting
-  static String freezeRows(String sheetXml, int rows) =>
-      _freezeRows(sheetXml, rows);
-
   static String _freezeRows(String xml, int rows) {
     if (rows < 1 || xml.contains('<pane ')) return xml;
     final view = RegExp(r'<sheetView\b([^>]*?)\s*/>').firstMatch(xml);

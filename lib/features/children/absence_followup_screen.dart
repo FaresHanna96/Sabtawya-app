@@ -30,19 +30,19 @@ import 'follow_up_call.dart';
     followSections(Iterable<ChildStreak> absent, Map<String, Child> children) {
   final sorted = absent.where((s) => s.absentStreak >= 1).toList()
     ..sort((a, b) => b.absentStreak.compareTo(a.absentStreak));
-  bool done(ChildStreak s) => isFollowedUp(s, children[s.childId]);
+  bool todo(ChildStreak s) => needsFollowUp(s, children[s.childId]);
   return (
     long: [
       for (final s in sorted)
-        if (!done(s) && s.absentStreak >= 2) s,
+        if (todo(s) && s.absentStreak >= 2) s,
     ],
     lastWeek: [
       for (final s in sorted)
-        if (!done(s) && s.absentStreak == 1) s,
+        if (todo(s) && s.absentStreak == 1) s,
     ],
     done: [
       for (final s in sorted)
-        if (done(s)) s,
+        if (!todo(s)) s,
     ],
   );
 }
@@ -383,12 +383,23 @@ DateTime? lastVisitOf(Child? child) {
   return a.isAfter(b) ? a : b;
 }
 
-/// Followed up already: someone visited after the last time they came.
-bool isFollowedUp(ChildStreak s, Child? child) {
+/// Followed up already: someone visited after the last time they came, and
+/// this week. The list starts over every Saturday (the session day), so a
+/// child who keeps missing is called again each week.
+bool isFollowedUp(ChildStreak s, Child? child, {DateTime? now}) {
   final visit = lastVisitOf(child);
+  if (visit == null) return false;
+  final weekStart = AppDateUtils.lastSaturday(now ?? DateTime.now());
+  if (visit.isBefore(weekStart)) return false;
   final lastPresent = s.lastPresentDate;
-  return visit != null && (lastPresent == null || !visit.isBefore(lastPresent));
+  return lastPresent == null || !visit.isBefore(lastPresent);
 }
+
+/// Still to follow up: absent for a Saturday or more, and nobody has visited
+/// since. The one rule behind the home strip, the badge on المزيد, the class
+/// page and this screen's lists.
+bool needsFollowUp(ChildStreak s, Child? child) =>
+    s.absentStreak >= 1 && !isFollowedUp(s, child);
 
 /// "اتفتقد 2 من 4 النهارده" with a bar that fills as cards are done.
 @visibleForTesting

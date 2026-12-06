@@ -120,15 +120,6 @@ void main() {
     });
   });
 
-  test('classes sort lowest score first, a class with no servant on top', () {
-    final list = [
-      health(name: 'ب'),
-      health(name: 'أ', present: 20),
-      health(name: 'ج', servants: 0),
-    ]..sort(ClassHealth.byConcern);
-    expect(list.map((c) => c.className), ['ج', 'أ', 'ب']);
-  });
-
   test('parses the database row', () {
     final h = ClassHealth.fromMap(const {
       'class_id': 'x',

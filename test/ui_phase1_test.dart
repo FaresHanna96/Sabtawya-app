@@ -84,7 +84,10 @@ void main() {
         gender: Gender.girl,
         isActive: true,
       );
-      expect(isFollowedUp(_streak(lastPresent: present), base), isFalse);
+      // Tuesday 10 Nov 2026: the week began on Saturday 7 Nov.
+      final now = DateTime(2026, 11, 10);
+      expect(isFollowedUp(_streak(lastPresent: present), base, now: now),
+          isFalse);
       final visited = Child(
         id: 'k',
         classId: 'c',
@@ -93,7 +96,13 @@ void main() {
         isActive: true,
         lastPhoneVisitDate: DateTime(2026, 11, 10),
       );
-      expect(isFollowedUp(_streak(lastPresent: present), visited), isTrue);
+      expect(isFollowedUp(_streak(lastPresent: present), visited, now: now),
+          isTrue);
+      // The next Saturday the list starts over: the same call no longer counts.
+      expect(
+          isFollowedUp(_streak(lastPresent: present), visited,
+              now: DateTime(2026, 11, 14)),
+          isFalse);
       final old = Child(
         id: 'k',
         classId: 'c',
@@ -102,7 +111,8 @@ void main() {
         isActive: true,
         lastHomeVisitDate: DateTime(2026, 10, 1),
       );
-      expect(isFollowedUp(_streak(lastPresent: present), old), isFalse);
+      expect(isFollowedUp(_streak(lastPresent: present), old, now: now),
+          isFalse);
     });
 
     testWidgets('progress strip shows the count and fills the bar',

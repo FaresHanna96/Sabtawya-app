@@ -234,14 +234,6 @@ class ClassHealth {
     return s >= scoreAmber ? HealthLevel.amber : HealthLevel.red;
   }
 
-  /// Lowest score first (no score last), then by name.
-  static int byConcern(ClassHealth a, ClassHealth b) {
-    final sa = a.servantsCount == 0 ? -1 : (a.score ?? 101);
-    final sb = b.servantsCount == 0 ? -1 : (b.score ?? 101);
-    final c = sa.compareTo(sb);
-    return c != 0 ? c : a.className.compareTo(b.className);
-  }
-
   /// [classes] with the attendance % of [byClass] (class id → percent).
   static List<ClassHealth> joinAttendance(
     List<ClassHealth> classes,

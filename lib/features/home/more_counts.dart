@@ -57,10 +57,9 @@ class MoreCounts {
           };
           return streaks
               .where((s) =>
-                  s.absentStreak >= 1 &&
                   mine(s.classId) &&
                   (own.isEmpty || own.contains(s.childId)) &&
-                  !isFollowedUp(s, byId[s.childId]))
+                  needsFollowUp(s, byId[s.childId]))
               .length;
         }),
       // These two ask for the same children at the same moment, which the
