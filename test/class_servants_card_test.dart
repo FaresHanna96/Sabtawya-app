@@ -59,8 +59,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('م'), findsOneWidget);
-    expect(ServantRow.initialOf('  ناهد'), 'ن');
-    expect(ServantRow.initialOf(''), '؟');
   });
 
   test('a servant always has the same colour', () {

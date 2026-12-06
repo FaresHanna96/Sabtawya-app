@@ -8,6 +8,7 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../data/models/profile.dart';
 import '../../data/models/school_class.dart';
 import '../../data/repositories/class_repository.dart';
@@ -373,9 +374,7 @@ class _ClassAssignmentsCard extends StatelessWidget {
                                 radius: 16,
                                 backgroundColor: accent.withValues(alpha: 0.16),
                                 child: Text(
-                                  a.servantName.trim().isEmpty
-                                      ? '؟'
-                                      : a.servantName.trim().characters.first,
+                                  avatarInitial(a.servantName),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.readable(accent),

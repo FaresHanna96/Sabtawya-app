@@ -1,3 +1,4 @@
+import '../../core/utils/percent.dart';
 import 'child.dart';
 import 'parsers.dart';
 
@@ -477,7 +478,7 @@ class ChildActivityRate {
   /// confession.
   List<int> get counts => [sundaySchool, vespers, mass, confession];
 
-  double rate(int count) => held > 0 ? count / held * 100 : 0;
+  double rate(int count) => percentOf(count, held);
 
   factory ChildActivityRate.fromMap(Map<String, dynamic> map) =>
       ChildActivityRate(
@@ -508,7 +509,7 @@ class ClassWeek {
   final int children;
   final bool recorded;
 
-  double get percentage => children > 0 ? present / children * 100 : 0;
+  double get percentage => percentOf(present, children);
 }
 
 /// Attendance on one Saturday across the classes shown: who came, out of the
@@ -544,7 +545,7 @@ class WeeklyAttendance {
   final bool isBreak;
   final bool isToday;
 
-  double get percentage => children > 0 ? present / children * 100 : 0;
+  double get percentage => percentOf(present, children);
 
   /// At least one class took attendance.
   bool get recorded =>

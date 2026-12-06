@@ -8,6 +8,7 @@ import '../../core/utils/whatsapp.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/round_action_button.dart';
 import '../../core/widgets/whatsapp_icon.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../data/models/profile.dart';
 
 /// الخدام المعينون: the servants of a class, one row each: a coloured initial,
@@ -145,12 +146,6 @@ class ServantRow extends StatelessWidget {
     return _palette[sum % _palette.length];
   }
 
-  /// The first letter of the name, for the avatar.
-  static String initialOf(String name) {
-    final trimmed = name.trim();
-    return trimmed.isEmpty ? '؟' : String.fromCharCode(trimmed.runes.first);
-  }
-
   @override
   Widget build(BuildContext context) {
     final color = colorFor(servant.servantName);
@@ -168,7 +163,7 @@ class ServantRow extends StatelessWidget {
               radius: 21,
               backgroundColor: color.withValues(alpha: 0.15),
               child: Text(
-                initialOf(servant.servantName),
+                avatarInitial(servant.servantName),
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,

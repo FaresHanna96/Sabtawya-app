@@ -8,6 +8,7 @@ import '../../core/services/update_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../state/session_controller.dart';
 import '../profile/my_profile_screen.dart';
 import '../settings/settings_screen.dart';
@@ -299,13 +300,6 @@ class _MoreViewState extends State<MoreView> {
 
 // --------------------------------------------------------------- header
 
-/// The first letter of the first name: "مينا فايز" -> "م" ("؟" when empty).
-@visibleForTesting
-String profileAvatarLetter(String name) {
-  final t = name.trim();
-  return t.isEmpty ? '؟' : t.characters.first;
-}
-
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     required this.name,
@@ -361,7 +355,7 @@ class _ProfileHeader extends StatelessWidget {
                     ],
                   ),
                   child: Text(
-                    profileAvatarLetter(name),
+                    avatarInitial(name),
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,

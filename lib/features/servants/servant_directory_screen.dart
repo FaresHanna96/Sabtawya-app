@@ -11,6 +11,7 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/whatsapp_icon.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
 import '../../data/repositories/servant_repository.dart';
@@ -133,9 +134,7 @@ class ServantContactCard extends StatelessWidget {
               radius: 20,
               backgroundColor: tint.withValues(alpha: 0.14),
               child: Text(
-                servant.fullName.trim().isEmpty
-                    ? '?'
-                    : servant.fullName.trim().characters.first,
+                avatarInitial(servant.fullName),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,

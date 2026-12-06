@@ -12,6 +12,7 @@ import '../../core/widgets/async_section.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/date_granularity_filter.dart';
+import '../../core/utils/percent.dart';
 import '../../data/models/reports.dart';
 import '../../data/models/school_class.dart';
 import '../../data/repositories/badge_repository.dart';
@@ -930,7 +931,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _scoreCard(_ChildScore r, int rank, {required bool showClass}) {
     final ratio =
-        r.maxPoints > 0 ? r.attendancePoints / r.maxPoints * 100 : 0.0;
+        percentOf(r.attendancePoints, r.maxPoints);
     final color = _pctColor(ratio);
     return Card(
       margin: EdgeInsets.zero,
@@ -1031,7 +1032,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     double classRate(List<ChildActivityRate> kids, int i) {
       final held = kids.fold<int>(0, (a, k) => a + k.held);
       final came = kids.fold<int>(0, (a, k) => a + k.counts[i]);
-      return held > 0 ? came / held * 100 : 0;
+      return percentOf(came, held);
     }
 
     final several = order.length > 1;
@@ -1186,7 +1187,7 @@ class _ChildScore {
 
   /// Attendance: Saturdays came over Saturdays held.
   double get percentage =>
-      sessionsTotal > 0 ? sessionsAttended / sessionsTotal * 100 : 0;
+      percentOf(sessionsAttended, sessionsTotal);
 }
 
 class _ClassScore {
@@ -1211,13 +1212,13 @@ class _ClassScore {
   final int held;
 
   /// Attendance: Saturdays came over Saturdays held.
-  double get percentage => held > 0 ? attended / held * 100 : 0;
+  double get percentage => percentOf(attended, held);
 }
 
 /// Saturdays came over Saturdays held, as a percentage; 0 when none held.
 @visibleForTesting
 double overallAttendancePct(int attended, int held) =>
-    held > 0 ? attended / held * 100 : 0;
+    percentOf(attended, held);
 
 /// Classes: best attendance first, points breaking ties.
 int _byAttendance(double pa, int a, double pb, int b) {

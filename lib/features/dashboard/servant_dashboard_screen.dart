@@ -180,7 +180,7 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                     compact: true,
                     actions: [
                       // Attendance and «تحضيراتي» are bottom tabs already.
-                      QuickAction(
+                      DashboardShortcut(
                         Icons.person_add_alt_1_rounded,
                         AppStrings.addChild,
                         AppColors.olive,
@@ -188,19 +188,19 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                       ),
                       // Competitions are not for every servant of a class.
                       if (session.canManageCompetitions)
-                        QuickAction(
+                        DashboardShortcut(
                           Icons.emoji_events_rounded,
                           AppStrings.weeklyCompetition,
                           AppColors.gold,
                           () => _push(const CompetitionsScreen()),
                         ),
-                      QuickAction(
+                      DashboardShortcut(
                         Icons.event_rounded,
                         AppStrings.events,
                         AppColors.coral,
                         () => _push(const EventsScreen()),
                       ),
-                      QuickAction(
+                      DashboardShortcut(
                         Icons.calendar_month_rounded,
                         AppStrings.calendarTitle,
                         AppColors.sky,

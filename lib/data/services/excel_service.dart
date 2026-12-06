@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ranking.dart';
+import '../../core/utils/percent.dart';
 import '../models/attendance.dart';
 import '../models/child.dart';
 import '../models/competition.dart';
@@ -928,7 +929,7 @@ class ExcelService {
       {String? scope}) {
     final (book, sheet) = _book(AppStrings.overallReport);
     double pctOf(ChildScoreRow r) =>
-        r.total > 0 ? r.attended / r.total * 100 : 0;
+        percentOf(r.attended, r.total);
     // [rows] come best first: rank restarts at 1 in each class.
     final places = _placesByClass<ChildScoreRow>(
       rows,
@@ -977,7 +978,7 @@ class ExcelService {
   static List<int> classScoresWorkbook(List<ClassScoreRow> rows,
       {String? scope}) {
     final (book, sheet) = _book(AppStrings.classReport);
-    double pctOf(ClassScoreRow r) => r.held > 0 ? r.attended / r.held * 100 : 0;
+    double pctOf(ClassScoreRow r) => percentOf(r.attended, r.held);
     _banner(
       sheet,
       AppStrings.classReport,
@@ -1221,7 +1222,7 @@ class ExcelService {
               ? null
               : IntCellValue(byCompetition[c.id]![child.id]!),
         IntCellValue(total),
-        _pct(totalMax > 0 ? total / totalMax * 100 : 0),
+        _pct(percentOf(total, totalMax)),
       ]);
     }
 
@@ -1265,7 +1266,7 @@ class ExcelService {
           _text(rows[i].fullName),
           _text(classNameOf(rows[i].classId)),
           IntCellValue(mark),
-          _pct(c.maxMark > 0 ? mark / c.maxMark * 100 : 0),
+          _pct(percentOf(mark, c.maxMark)),
         ]);
       }
     }
@@ -1412,7 +1413,7 @@ class ExcelService {
     final (book, sheet) = _book(AppStrings.exportServantYearly);
 
     double rate(int count) =>
-        totalSessions > 0 ? count / totalSessions * 100 : 0;
+        percentOf(count, totalSessions);
     double overall(ServantActivitySummary s) =>
         (rate(s.sundaySchoolCount) +
             rate(s.servantMeetingCount) +
@@ -2136,5 +2137,5 @@ class _MonthlyChild {
   final int held;
   final int points;
 
-  double get percentage => held > 0 ? attended / held * 100 : 0;
+  double get percentage => percentOf(attended, held);
 }

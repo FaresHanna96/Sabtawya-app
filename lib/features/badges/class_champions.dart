@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../data/models/child.dart';
 import '../../data/models/reports.dart';
 import '../../data/repositories/badge_repository.dart';
@@ -438,7 +439,6 @@ class _Initial extends StatelessWidget {
     if (c != null && c.hasPhoto) {
       return ChildAvatar(child: c, size: size);
     }
-    final t = name.trim();
     return Container(
       width: size,
       height: size,
@@ -448,7 +448,7 @@ class _Initial extends StatelessWidget {
         color: AppColors.navyTint,
       ),
       child: Text(
-        t.isEmpty ? '؟' : String.fromCharCode(t.runes.first),
+        avatarInitial(name),
         style: TextStyle(
           fontSize: size * 0.4,
           fontWeight: FontWeight.w800,

@@ -222,13 +222,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         // Attendance is a bottom tab and the import is in Children and
         // المزيد, so they are not repeated here.
         if (canEditChildren)
-          QuickAction(
+          DashboardShortcut(
             Icons.person_add_alt_1_rounded,
             AppStrings.addChild,
             AppColors.navy,
             () => _push(const ChildFormScreen()),
           ),
-        QuickAction(
+        DashboardShortcut(
           Icons.calendar_month_rounded,
           AppStrings.calendarTitle,
           AppColors.gold,

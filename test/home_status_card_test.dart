@@ -128,8 +128,8 @@ void main() {
         QuickActionGrid(
           compact: true,
           actions: [
-            QuickAction(Icons.add, 'إضافة', Colors.blue, () {}),
-            QuickAction(Icons.event, 'التقويم', Colors.orange, () {}),
+            DashboardShortcut(Icons.add, 'إضافة', Colors.blue, () {}),
+            DashboardShortcut(Icons.event, 'التقويم', Colors.orange, () {}),
           ],
         ),
       );
@@ -145,9 +145,9 @@ void main() {
         QuickActionGrid(
           compact: true,
           actions: [
-            QuickAction(Icons.add, 'إضافة مخدوم', Colors.green, () {}),
-            QuickAction(Icons.event, 'نشاطات ترفيهية', Colors.red, () {}),
-            QuickAction(Icons.today, 'التقويم', Colors.orange, () {}),
+            DashboardShortcut(Icons.add, 'إضافة مخدوم', Colors.green, () {}),
+            DashboardShortcut(Icons.event, 'نشاطات ترفيهية', Colors.red, () {}),
+            DashboardShortcut(Icons.today, 'التقويم', Colors.orange, () {}),
           ],
         ),
         width: 330,
@@ -170,7 +170,7 @@ void main() {
           compact: true,
           actions: [
             for (var i = 0; i < 5; i++)
-              QuickAction(Icons.add, 'عمل $i', Colors.blue, () {}),
+              DashboardShortcut(Icons.add, 'عمل $i', Colors.blue, () {}),
           ],
         ),
       );

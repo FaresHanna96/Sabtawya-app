@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/features/dashboard/quick_action_grid.dart';
 
-List<QuickAction> _actions(int n) => [
+List<DashboardShortcut> _actions(int n) => [
       for (var i = 0; i < n; i++)
-        QuickAction(
+        DashboardShortcut(
           Icons.star,
           // One long label, so a row has a two-line tile.
           i == 3 ? 'نشاطات ترفيهية طويلة جدا' : 'إجراء $i',

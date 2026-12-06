@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_initial.dart';
 
 /// One answer to tap: a big row with its name, how many chose it, and a bar
 /// showing that share. The chosen one is filled and ticked.
@@ -114,8 +115,7 @@ class PersonChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trimmed = name.trim();
-    final initial = trimmed.isEmpty ? '?' : trimmed.characters.first;
+    final initial = avatarInitial(name);
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 10, 4),
       decoration: BoxDecoration(

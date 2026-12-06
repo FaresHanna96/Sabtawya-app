@@ -399,7 +399,7 @@ class _SummaryTabState extends State<_SummaryTab>
             final s = shown[index - 1];
             final card = Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: ServantRow(
+              child: ServantActivityRow(
                 summary: s,
                 held: data.totalSessions,
                 prepHeld: data.prepSessions,
@@ -1367,8 +1367,8 @@ List<Profile> orderServantsByClass(
 /// One servant on one compact row: the name, the preps ("تحضير 5/8" and
 /// what waits for review), and the four activities as percentages.
 @visibleForTesting
-class ServantRow extends StatelessWidget {
-  const ServantRow({
+class ServantActivityRow extends StatelessWidget {
+  const ServantActivityRow({
     super.key,
     required this.summary,
     required this.held,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../data/models/event.dart';
 
 /// Where a child stands with an activity's money, and how the list and the
@@ -41,7 +42,6 @@ class StatusAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trimmed = name.trim();
     return ExcludeSemantics(
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -56,7 +56,7 @@ class StatusAvatar extends StatelessWidget {
         child: state == PayState.paid
             ? Icon(Icons.check_rounded, size: radius, color: state.color)
             : Text(
-                trimmed.isEmpty ? '؟' : trimmed.characters.first,
+                avatarInitial(name),
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   fontSize: radius * 0.85,

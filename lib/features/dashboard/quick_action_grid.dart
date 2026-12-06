@@ -6,8 +6,8 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 
 /// One shortcut on a home page.
-class QuickAction {
-  const QuickAction(this.icon, this.label, this.color, this.onTap);
+class DashboardShortcut {
+  const DashboardShortcut(this.icon, this.label, this.color, this.onTap);
 
   final IconData icon;
   final String label;
@@ -27,7 +27,7 @@ class QuickActionGrid extends StatelessWidget {
     this.compact = false,
   });
 
-  final List<QuickAction> actions;
+  final List<DashboardShortcut> actions;
 
   /// A bare row of tiles, no titled card around them (up to four; more
   /// still use the card). Saves a header and the card's padding.
@@ -95,7 +95,7 @@ class QuickActionGrid extends StatelessWidget {
       );
     }
     final perRow = QuickActionGrid.perRow(actions.length);
-    final rows = <List<QuickAction>>[];
+    final rows = <List<DashboardShortcut>>[];
     for (var i = 0; i < actions.length; i += perRow) {
       rows.add(actions.sublist(i, (i + perRow).clamp(0, actions.length)));
     }
@@ -138,7 +138,7 @@ class QuickActionGrid extends StatelessWidget {
 class _Tile extends StatelessWidget {
   const _Tile({required this.action});
 
-  final QuickAction action;
+  final DashboardShortcut action;
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +188,7 @@ class _Tile extends StatelessWidget {
 class _SlimButton extends StatelessWidget {
   const _SlimButton({required this.action});
 
-  final QuickAction action;
+  final DashboardShortcut action;
 
   @override
   Widget build(BuildContext context) {

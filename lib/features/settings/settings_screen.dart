@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/utils/avatar_initial.dart';
 import '../../state/session_controller.dart';
 import '../auth/change_password_screen.dart';
 import '../profile/my_profile_screen.dart';
@@ -141,11 +142,6 @@ class _ProfileCard extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
 
-  static String _initial(String name) {
-    final t = name.trim();
-    return t.isEmpty ? '؟' : t.characters.first;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -161,7 +157,7 @@ class _ProfileCard extends StatelessWidget {
                 radius: 23,
                 backgroundColor: AppColors.navy,
                 child: Text(
-                  _initial(name),
+                  avatarInitial(name),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
