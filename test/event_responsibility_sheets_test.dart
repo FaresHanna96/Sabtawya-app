@@ -31,6 +31,7 @@ class _Repo extends EventHubRepository {
   final assigned = <Map<String, Object?>>[];
   final own = <String>[];
   final handed = <(String, String, bool)>[];
+  final setWho = <(String, List<String>)>[];
   Object? handOverError;
 
   @override
@@ -65,6 +66,10 @@ class _Repo extends EventHubRepository {
     own.add(title);
     return 'own';
   }
+
+  @override
+  Future<void> setAssignees(String id, List<String> servantIds) async =>
+      setWho.add((id, servantIds));
 
   @override
   Future<void> handOver(String id, String toServantId,
@@ -190,6 +195,61 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('الخادم ده عليه المسؤولية دي أصلاً.'), findsOneWidget);
       expect(repo.handed, isEmpty);
+    });
+  });
+
+  group('the admin changes who is on a job', () {
+    testWidgets('only the admin sees «غيّر المسؤول», not the hand-over',
+        (t) async {
+      await _pump(t, _Repo(), admin: true);
+      await t.tap(find.text('الأكل والمياه'));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.jobChangeWho), findsOneWidget);
+      expect(find.text(AppStrings.jobHandOver), findsNothing);
+    });
+
+    testWidgets('a servant sees the hand-over, not «غيّر المسؤول»',
+        (t) async {
+      await _pump(t, _Repo(), admin: false);
+      await t.tap(find.text('الأكل والمياه'));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.jobChangeWho), findsNothing);
+      expect(find.text(AppStrings.jobHandOver), findsOneWidget);
+    });
+
+    testWidgets('swaps the servants: current ones start picked', (t) async {
+      final repo = _Repo();
+      await _pump(t, repo, admin: true);
+      await t.tap(find.text('الأكل والمياه'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.jobChangeWho));
+      await t.pumpAndSettle();
+      final save = find.byKey(const Key('servant-picker-save'));
+      // Nothing changed yet: save is off.
+      expect(t.widget<FilledButton>(save).onPressed, isNull);
+      await t.tap(find.widgetWithText(FilterChip, 'مريم'));
+      await t.tap(find.widgetWithText(FilterChip, 'مينا'));
+      await t.pump();
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(repo.setWho.single.$1, 'j1');
+      expect(repo.setWho.single.$2, ['s2']);
+    });
+
+    testWidgets('can leave a job with no one', (t) async {
+      final repo = _Repo();
+      await _pump(t, repo, admin: true);
+      await t.tap(find.text('الأكل والمياه'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.jobChangeWho));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilterChip, 'مريم'));
+      await t.pump();
+      expect(find.text(AppStrings.jobChangeWhoNone), findsOneWidget);
+      await t.tap(find.byKey(const Key('servant-picker-save')));
+      await t.pumpAndSettle();
+      expect(repo.setWho.single.$1, 'j1');
+      expect(repo.setWho.single.$2, isEmpty);
     });
   });
 }

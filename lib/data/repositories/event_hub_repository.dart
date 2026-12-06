@@ -92,6 +92,11 @@ class EventHubRepository {
         'p_mode': asHelper ? 'helper' : 'transfer',
       });
 
+  /// Admin: sets exactly who is on a job (empty leaves it with no one).
+  Future<void> setAssignees(String id, List<String> servantIds) =>
+      _rpc('set_responsibility_assignees',
+          {'p_id': id, 'p_servants': servantIds});
+
   Future<void> remove(String id) =>
       _rpc('remove_responsibility', {'p_id': id});
 
@@ -175,6 +180,10 @@ class EventHubRepository {
   Future<void> nudgePrep(String id) => _rpc('nudge_event_prep', {'p_id': id});
 
   Future<void> cancelPrep(String id) => _rpc('cancel_event_prep', {'p_id': id});
+
+  /// Admin: moves a prep not sent yet (or sent back) to another servant.
+  Future<void> reassignPrep(String id, String servantId) =>
+      _rpc('reassign_event_prep', {'p_id': id, 'p_servant': servantId});
 
   /// Sends a prep (or sends it again after a comment) for review.
   Future<void> submitPrep(String id) => _rpc('submit_event_prep', {'p_id': id});

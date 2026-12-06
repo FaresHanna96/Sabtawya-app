@@ -13,6 +13,7 @@ import '../../data/services/photo_service.dart';
 import '../../data/supabase/db.dart';
 import '../servant_activities/prep_files.dart';
 import '../servant_activities/prep_timeline.dart';
+import 'responsibility_sheets.dart' show pickServants;
 
 Future<void> _sheet(BuildContext context, Widget child) =>
     showModalBottomSheet<void>(
@@ -332,6 +333,25 @@ class _PrepSheetState extends State<_PrepSheet> {
         successMessage: AppStrings.prepNudged);
   }
 
+  Future<void> _reassign() async {
+    final picked = await pickServants(
+      context,
+      title: AppStrings.prepReassign,
+      hint: AppStrings.prepReassignHint,
+      servants: widget.repo.servants(),
+      current: {_prep.servantId},
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final ok = await Ui.runGuarded(
+      context,
+      () => widget.repo.reassignPrep(_prep.id, picked.first),
+      successMessage: AppStrings.prepReassignDone,
+    );
+    if (!ok || !mounted) return;
+    widget.onDone();
+    Navigator.of(context).pop();
+  }
+
   Future<void> _cancel() async {
     final yes = await Ui.confirm(
       context,
@@ -393,6 +413,17 @@ class _PrepSheetState extends State<_PrepSheet> {
             const SizedBox(height: 10),
             Text('${AppStrings.prepFilesTitle}: ${prep.photos.length}',
                 style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          ],
+          if (widget.canCancel &&
+              (prep.status == EventPrepStatus.assigned ||
+                  prep.status == EventPrepStatus.commented)) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('prep-reassign'),
+              onPressed: _reassign,
+              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+              label: const Text(AppStrings.prepReassign),
+            ),
           ],
           if (widget.canCancel && prep.status == EventPrepStatus.assigned) ...[
             const SizedBox(height: 12),

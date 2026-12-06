@@ -44,6 +44,7 @@ class _Repo extends EventHubRepository {
   final assigned = <Map<String, Object?>>[];
   final submitted = <String>[];
   final cancelled = <String>[];
+  final moved = <(String, String)>[];
   final nudged = <String>[];
   Object? nudgeError;
 
@@ -83,6 +84,10 @@ class _Repo extends EventHubRepository {
 
   @override
   Future<void> cancelPrep(String id) async => cancelled.add(id);
+
+  @override
+  Future<void> reassignPrep(String id, String servantId) async =>
+      moved.add((id, servantId));
 
   @override
   Future<void> nudgePrep(String id) async {
@@ -240,6 +245,32 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('اتبعتله تذكير من شوية، استنى شوية.'), findsOneWidget);
       expect(repo.nudged, isEmpty);
+    });
+
+    testWidgets('moves a prep to another servant, not to the same one',
+        (t) async {
+      final repo = _Repo(
+          [_prep('p9', 'ترانيم', EventPrepStatus.assigned, servant: 'مينا', servantId: 's2')]);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text('ترانيم'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.prepReassign));
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'مينا'), findsNothing);
+      await t.tap(find.widgetWithText(FilterChip, 'سارة'));
+      await t.pump();
+      await t.tap(find.byKey(const Key('servant-picker-save')));
+      await t.pumpAndSettle();
+      expect(repo.moved, [('p9', 's1')]);
+    });
+
+    testWidgets('a prep waiting for review cannot be moved', (t) async {
+      final repo = _Repo(
+          [_prep('p9', 'ترانيم', EventPrepStatus.pending, servant: 'مينا', servantId: 's2')]);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text('ترانيم'));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.prepReassign), findsNothing);
     });
 
     testWidgets('cancels a request nobody has started', (t) async {

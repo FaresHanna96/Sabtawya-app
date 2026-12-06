@@ -1351,7 +1351,7 @@ class AppStrings {
   ];
   static const jobWho = 'مين عليها؟';
   static const jobDueLabel = 'الموعد النهائي';
-  static const jobNoDue = 'من غير موعد';
+  static const jobNoDue = 'حدّد آخر موعد (اختياري)';
   static const jobAssignSave = 'تكليف وإرسال إشعار';
   static const jobAddOwnSave = 'إضافة';
   static const jobAddOwnHint =
@@ -1362,6 +1362,15 @@ class AppStrings {
   static const jobHandOverConfirm = 'تأكيد';
   static const jobHandOverHint =
       'أمين الخدمة والخادم الجديد يوصلهم إشعار، وأمين الخدمة يقدر يرجّعها.';
+  static const jobChangeWho = 'غيّر المسؤول';
+  static const jobChangeWhoHint =
+      'اختار مين عليها. اللي اتضاف واللي اتشال يوصلهم إشعار.';
+  static const jobChangeWhoNone = 'من غير مسؤول';
+  static const prepReassign = 'حوّل لخادم تاني';
+  static const prepReassignHint =
+      'التحضير هيتنقل للخادم ده ويبدأ من الأول، والخادمين يوصلهم إشعار.';
+  static const prepReassignDone = 'التحضير اتحوّل';
+  static const prepEventReassigned = 'اتحوّل لخادم تاني';
   static const noJobs = 'مفيش مسؤوليات لسه';
   static const noJobsBody = 'أمين الخدمة هيوزّعها هنا.';
   static String jobDue(String date) => 'قبل $date';

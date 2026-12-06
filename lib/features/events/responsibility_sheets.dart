@@ -88,6 +88,19 @@ class _JobSheetState extends State<_JobSheet> {
     setState(() => _job = fresh);
   }
 
+  Future<void> _changeWho() async {
+    final picked = await pickServants(
+      context,
+      title: AppStrings.jobChangeWho,
+      hint: AppStrings.jobChangeWhoHint,
+      servants: widget.repo.servants(),
+      current: {for (final a in _job.assignees) a.id},
+      multiple: true,
+    );
+    if (picked == null || !mounted) return;
+    await _change(() => widget.repo.setAssignees(_job.id, picked));
+  }
+
   Future<void> _remove() async {
     final yes = await Ui.confirm(
       context,
@@ -121,11 +134,23 @@ class _JobSheetState extends State<_JobSheet> {
                   ? AppStrings.jobUnassigned
                   : job.assignees.map((a) => a.name).join('، '),
               if (job.dueDate != null)
-                AppStrings.jobDue(AppDateUtils.formatDate(job.dueDate!)),
+                '${AppStrings.jobDueLabel}: ${AppDateUtils.formatDate(job.dueDate!)}',
               if (job.selfAdded) AppStrings.jobSelfAdded,
             ].join(' • '),
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
+          if (widget.isAdmin) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                key: const Key('job-change-who'),
+                onPressed: _changeWho,
+                icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                label: const Text(AppStrings.jobChangeWho),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (widget.canEdit) _stateSegments(job) else _stateChip(job),
           const SizedBox(height: 14),
@@ -159,7 +184,7 @@ class _JobSheetState extends State<_JobSheet> {
             const SizedBox(height: 12),
             Row(
               children: [
-                if (widget.onHandOver != null)
+                if (widget.onHandOver != null && !widget.isAdmin)
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () async {
@@ -170,7 +195,8 @@ class _JobSheetState extends State<_JobSheet> {
                           textAlign: TextAlign.center),
                     ),
                   ),
-                if (widget.onHandOver != null) const SizedBox(width: 10),
+                if (widget.onHandOver != null && !widget.isAdmin)
+                  const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
                     onPressed: () => _change(
@@ -622,6 +648,126 @@ class _HandOverSheetState extends State<_HandOverSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Picks servants: several ([multiple]) or one. [current] starts selected
+/// (with one pick it is left out, being who has it now). Null when closed.
+Future<List<String>?> pickServants(
+  BuildContext context, {
+  required String title,
+  required String hint,
+  required Future<List<HubServant>> servants,
+  Set<String> current = const {},
+  bool multiple = false,
+}) =>
+    showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _ServantPicker(
+        title: title,
+        hint: hint,
+        servants: servants,
+        current: current,
+        multiple: multiple,
+      ),
+    );
+
+class _ServantPicker extends StatefulWidget {
+  const _ServantPicker({
+    required this.title,
+    required this.hint,
+    required this.servants,
+    required this.current,
+    required this.multiple,
+  });
+
+  final String title;
+  final String hint;
+  final Future<List<HubServant>> servants;
+  final Set<String> current;
+  final bool multiple;
+
+  @override
+  State<_ServantPicker> createState() => _ServantPickerState();
+}
+
+class _ServantPickerState extends State<_ServantPicker> {
+  late final Set<String> _picked =
+      widget.multiple ? {...widget.current} : <String>{};
+
+  bool get _changed => widget.multiple
+      ? _picked.length != widget.current.length ||
+          !_picked.containsAll(widget.current)
+      : _picked.isNotEmpty;
+
+  void _toggle(String id) => setState(() {
+        if (widget.multiple) {
+          if (!_picked.remove(id)) _picked.add(id);
+        } else {
+          _picked
+            ..clear()
+            ..add(id);
+        }
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        Text(widget.title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(widget.hint,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+        const SizedBox(height: 10),
+        FutureBuilder<List<HubServant>>(
+          future: widget.servants,
+          builder: (context, snap) {
+            if (snap.hasError) return const Text(AppStrings.loadFailed);
+            if (!snap.hasData) {
+              return const Padding(
+                padding: EdgeInsets.all(12),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return Wrap(
+              spacing: 6,
+              children: [
+                for (final s in snap.data!)
+                  if (widget.multiple || !widget.current.contains(s.id))
+                    FilterChip(
+                      label: Text(s.name),
+                      selected: _picked.contains(s.id),
+                      onSelected: (_) => _toggle(s.id),
+                    ),
+              ],
+            );
+          },
+        ),
+        if (widget.multiple && _picked.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(AppStrings.jobChangeWhoNone,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.danger)),
+          ),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const Key('servant-picker-save'),
+          onPressed:
+              _changed ? () => Navigator.of(context).pop(_picked.toList()) : null,
+          child: const Text(AppStrings.jobHandOverConfirm),
+        ),
+      ],
     );
   }
 }
