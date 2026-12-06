@@ -2,35 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_widgets.dart';
 import '../../data/models/class_health.dart';
-import '../classes/class_detail_screen.dart';
 
-/// صحة الفصول, kept light on the home page: one short line per class that
-/// needs something (a colored dot, the name, its biggest problem), the few
-/// worst first, and the classes doing well folded into one line. Everything
-/// else is one tap away, in the class's sheet.
-///
-/// أمين الخدمة sees every class; a servant sees their own class(es) only (the
-/// database decides which rows come back).
-class ClassHealthSection extends StatefulWidget {
-  const ClassHealthSection({
-    super.key,
-    required this.classes,
-    this.title = AppStrings.classHealthTitle,
-    this.framed = true,
-    this.showChildren = false,
-  });
-
-  final List<ClassHealth> classes;
-  final String title;
-
-  /// False when the lines sit inside another card (the servant's "فصلي").
-  final bool framed;
-
-  /// Adds "10 طفل" next to each class name.
-  final bool showChildren;
-
+/// How a class's health is coloured, worded and drawn. The list that used to
+/// live here is gone: the class page and the classes tab draw their own rows.
+abstract final class ClassHealthSection {
   static Color colorOf(HealthLevel level) => switch (level) {
         HealthLevel.red => AppColors.danger,
         HealthLevel.amber => AppColors.warning,
@@ -51,161 +27,8 @@ class ClassHealthSection extends StatefulWidget {
         HealthArea.followUp => Icons.phone_in_talk_outlined,
         HealthArea.presence => Icons.groups_outlined,
       };
-
-  @override
-  State<ClassHealthSection> createState() => _ClassHealthSectionState();
 }
 
-class _ClassHealthSectionState extends State<ClassHealthSection> {
-  @override
-  Widget build(BuildContext context) {
-    final sorted = [...widget.classes]..sort(ClassHealth.byConcern);
-    final needy = sorted.where((c) => c.level != HealthLevel.green).length;
-    final lines = [
-      for (final c in sorted)
-        _Line(
-          health: c,
-          showChildren: widget.showChildren,
-          onTap: () => _open(c),
-        ),
-    ];
-    if (!widget.framed) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: lines,
-      );
-    }
-
-    return SectionCard(
-      title: widget.title,
-      icon: Icons.monitor_heart_outlined,
-      accent: needy == 0 ? AppColors.success : AppColors.coral,
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              needy == 0
-                  ? AppStrings.allClassesHealthy
-                  : AppStrings.healthScoreHint,
-              style: const TextStyle(fontSize: 12, color: AppColors.muted),
-            ),
-          ),
-          ...lines,
-        ],
-      ),
-    );
-  }
-
-  Future<void> _open(ClassHealth c) => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (sheet) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: ClassHealthDetail(
-              health: c,
-              onOpenClass: () {
-                Navigator.of(sheet).pop();
-                Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ClassDetailScreen(classId: c.classId),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      );
-}
-
-/// "3 بنات ........ 62%" over a thin bar, and under it the one thing to fix
-/// (only when the class is not green).
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.health,
-    required this.onTap,
-    this.showChildren = false,
-  });
-
-  final ClassHealth health;
-  final VoidCallback onTap;
-  final bool showChildren;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = ClassHealthSection.colorOf(health.level);
-    final score = health.score;
-    final reasons = health.reasons;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: health.className),
-                      if (showChildren)
-                        TextSpan(
-                          text: '  ${health.activeChildren} '
-                              '${AppStrings.childrenTitle}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                    ]),
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Text(
-                  score == null ? '—' : '$score%',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.readable(color),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Icon(AppIcons.forward, size: 18, color: AppColors.muted),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (score ?? 0) / 100,
-                minHeight: 6,
-                color: color,
-                backgroundColor: AppColors.muted.withValues(alpha: 0.12),
-              ),
-            ),
-            if (health.level != HealthLevel.green && reasons.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                reasons.first.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// A class's whole picture: what to look at, then each measure as a bar, and
 /// its page. In a sheet on tap, or straight in «متابعة فصلي» for a servant

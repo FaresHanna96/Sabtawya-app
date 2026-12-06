@@ -2,13 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// The icon and colour of a «تأكيد حضور» answer, by its position.
-(IconData, Color) rsvpLook(int i) => switch (i) {
-      0 => (Icons.check_circle_rounded, AppColors.success),
-      1 => (Icons.cancel_rounded, AppColors.danger),
-      _ => (Icons.help_rounded, AppColors.gold),
-    };
-
 /// One answer to tap: a big row with its name, how many chose it, and a bar
 /// showing that share. The chosen one is filled and ticked.
 class AnswerTile extends StatelessWidget {

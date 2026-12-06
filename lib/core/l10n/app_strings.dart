@@ -16,7 +16,6 @@ class AppStrings {
   static const cancel = 'إلغاء';
   static const delete = 'حذف';
   static const edit = 'تعديل';
-  static const add = 'إضافة';
   static const search = 'بحث';
   static const enableNotifications = 'فعّل الإشعارات';
   static const enableNotificationsBody =
@@ -60,10 +59,7 @@ class AppStrings {
   static const somethingWentWrong = 'حصلت مشكلة، جرّب تاني';
   static const noPermission = 'مالكش صلاحية تعمل ده';
   static const refresh = 'تحديث';
-  static const apply = 'تطبيق';
-  static const select = 'اختر';
   static const unknown = 'غير معروف';
-  static const reset = 'إعادة ضبط';
 
   // ------------------------------------------------------------------- auth
   static const login = 'تسجيل الدخول';
@@ -173,7 +169,6 @@ class AppStrings {
   static const classHealthHow = 'الفصل ماشي إزاي؟';
   static const addNewChild = 'ضيف مخدوم جديد للفصل';
   static const classAttendanceHistory = 'حضور الفصل كل سبت';
-  static const addNewChildHint = 'اسمه وتاريخ ميلاده ورقم أهله';
   // The class page's short action labels, under round icons.
   static const quickHistory = 'حضور كل سبت';
   static const quickMessage = 'رسالة للأهالي';
@@ -271,7 +266,6 @@ class AppStrings {
   static const patronPhoto = 'صورة الشفيع';
   static const noPatron = 'لسه ما اتحدّدش شفيع';
   static const childrenCount = 'عدد المخدومين';
-  static const servantsCount = 'عدد الخدام';
   static const assignedServants = 'خدام الفصل';
   static const servantIsMe = 'أنت';
   static const servantInactive = 'غير مفعّل';
@@ -353,10 +347,8 @@ class AppStrings {
       'مفيش خدام في الفصل ده لسه. أمين الخدمة هو اللي بيعيّن الخدام.';
   static const classFollowUp = 'متابعة الفصل';
   static String pointsOf(int n) => '$n طايو';
-  static const followAbsent = 'غياب متكرر';
   static const followBirthdays = 'أعياد الشهر';
   static const followMissing = 'بيانات ناقصة';
-  static const followAbsentHint = 'غابوا سبتين أو أكتر ورا بعض';
   static const followBirthdaysHint = 'عيد ميلادهم الشهر ده';
   static const followMissingHint = 'ناقصهم تاريخ الميلاد';
   static const championsTitle = 'أبطال الالتزام';
@@ -382,8 +374,6 @@ class AppStrings {
   static String prepDoneOf(int n, int total) => '$n من $total';
   static const cameLastSaturday = 'حضر السبت اللي فات';
   static const neverCame = 'لسه ما حضرش';
-  static const actionMessage = 'رسالة للأهالي';
-  static const actionContacts = 'أرقام الأهالي';
   static const servantNameRequired = 'اسم الخادم مطلوب';
 
   // ------------------------------------------------------------- assignments
@@ -450,9 +440,7 @@ class AppStrings {
   static const photoTooLarge = 'حجم الصورة كبير. الحد الأقصى 5 ميجابايت.';
   static const photoTypeNotSupported =
       'صيغة الصورة مش مدعومة. استخدم JPG أو PNG.';
-  static const motherName = 'اسم الأم';
   static const motherMobile = 'موبايل الأم';
-  static const fatherName = 'اسم الأب';
   static const fatherMobile = 'موبايل الأب';
   static const confessionFather = 'أب الاعتراف';
   static const school = 'المدرسة';
@@ -466,7 +454,6 @@ class AppStrings {
   static const extraInfo = 'بيانات إضافية (اختياري)';
   static const extraInfoHint = 'الوالدين، الكنيسة، المدرسة، السكن، ملاحظات';
   static const childNameRequired = 'اسم المخدوم مطلوب';
-  static const mobileInvalid = 'رقم الموبايل مش صح';
   static const mobileEgyptInvalid = 'رقم موبايل مصري: 11 رقم يبدأ بـ 01';
   static String similarChildHint(String name, String className) =>
       'في مخدوم شبهه: $name — $className';
@@ -499,10 +486,6 @@ class AppStrings {
   static const visitNotesOptional = 'ملاحظات (اختياري)';
   static const visitNotesHint = 'مثلاً: ردّت والدته وقالت إنه تعبان';
   static const recordVisit = 'سجّل الافتقاد';
-  static const lastPhoneVisit = 'آخر افتقاد تليفون';
-  static const lastHomeVisit = 'آخر افتقاد منزلي';
-  static const visitNotes = 'ملاحظات الافتقاد';
-  static const noVisitYet = 'لسه ما اتعملش';
   static const pickVisitDate = 'اختر تاريخ الافتقاد';
   static const visitsSaved = 'اتحفظت بيانات الافتقاد';
   static const visitHistory = 'سجل الافتقادات';
@@ -583,7 +566,6 @@ class AppStrings {
   static const followUpPhone = 'مكالمة تليفون';
   static const followUpHome = 'زيارة منزلية';
   static String followUpNote(int n) => 'افتقاد بعد غياب $n سبوت ورا بعض';
-  static String absentSaturdays(int n) => 'غايب $n سبوت ورا بعض';
   static const lastPresent = 'آخر حضور';
   static const followedUpOn = 'تم الافتقاد';
   static const notFollowedUp = 'لسه ما اتفتقدش';
@@ -1011,7 +993,6 @@ class AppStrings {
   static const noLessonThisWeek = 'مفيش درس الأسبوع ده';
   static const jumpToUpcomingLesson = 'الأسبوع الجاي';
   static const lessonUpcoming = 'القادم';
-  static const lessonNoClass = 'بلا درس';
   static const page = 'ص';
   static const pulpit = 'المنبر';
   static const hymns = 'الترانيم / الألحان';
@@ -1031,10 +1012,8 @@ class AppStrings {
   static const noSessionsTitle = 'مفيش جلسات حضور';
   static const noSessionsBody =
       'لسه ما اتعملتش جلسات للفصل ده. راجع سنة الحضور من إعدادات أمين الخدمة.';
-  static const presentCount = 'الحاضرون';
   static const recordedCount = 'تم تسجيلهم';
   static const presentOf = 'حضر';
-  static const showAll = 'عرض الكل';
   static String showMoreCount(int n) => 'عرض المزيد ($n)';
   static const pastSaturdays = 'السبوت السابقة';
   static const upcomingSaturdays = 'باقي السنة';
@@ -1112,7 +1091,6 @@ class AppStrings {
   static const sessionsGenerated = 'الجلسات اتعملت';
   static const yearNameRequired = 'اسم السنة مطلوب';
   static const endBeforeStart = 'تاريخ النهاية لازم يكون بعد تاريخ البداية';
-  static const totalSessions = 'عدد الجلسات';
   static const maxPoints = 'الحد الأقصى للطايوهات';
 
   // ----------------------------------------------------------------- reports
@@ -1160,7 +1138,6 @@ class AppStrings {
   static const importErrorMobile = 'رقم موبايل مش صح';
   static const importErrorBirthDate = 'تاريخ ميلاد مش صح';
   static const importWillMoveClass = 'هيتنقل للفصل ده';
-  static const rowNumber = 'صف';
   static const export = 'تصدير';
   static const exportTitle = 'تصدير Excel';
   static const excelReportsTitle = 'تقارير Excel';
@@ -1170,7 +1147,6 @@ class AppStrings {
   static const exportYearlyAttendance = 'الحضور السنوي';
   static const exportClassReport = 'تقرير الفصل';
   static const exportDone = 'اتعمل الملف';
-  static const share = 'مشاركة الملف';
 
   // -------------------------------------------------------- servant activities
   static const myActivities = 'تحضيراتي';
@@ -1207,10 +1183,8 @@ class AppStrings {
   static const missedPrepsTitle = 'التحضيرات اللي ما اتبعتتش';
   static const prepMarkedByHand = 'تحضير اتسجّل يدوي';
   static const acceptPrep = 'قبول';
-  static const addComment = 'تعليقات';
   static const noLessonPreps = 'مفيش تحضيرات مرفوعة';
   static const noLessonPrepsBody = 'ارفع تحضيرك لأول سبت.';
-  static const recordAttendance = 'تسجيل الحضور';
   static const noAttendanceRecords = 'مفيش سجلات حضور';
   static const pickPhotos = 'اختيار صور';
   static const pickPdf = 'اختيار PDF';
@@ -1257,7 +1231,6 @@ class AppStrings {
   static String uploadFailedSome(int n) => n == 1
       ? 'ملف واحد ما اترفعش — جرّب تاني'
       : '$n ملفات ما اترفعوش — جرّب تاني';
-  static const pendingPreps = 'تحضيرات قيد المراجعة';
 
   // -------------------------------------------------------------- competitions
   static const competitions = 'المسابقات';
@@ -1317,7 +1290,6 @@ class AppStrings {
   static const cancelReservation = 'إلغاء الحجز';
   static const cancelReservationBody =
       'حجز المخدوم ده في الرحلة هيتلغى. المدفوعات ما بتتأثرش.';
-  static const reservedBadge = 'حاجز';
   static const reservedSaved = 'اتحجز';
   static const reservationCancelled = 'الحجز اتلغى';
   static const reservedUnpaidStatus = 'حاجز (لسه ما دفعش)';
@@ -1403,10 +1375,8 @@ class AppStrings {
   static String inCompetitions(int n) =>
       n == 1 ? 'في مسابقة واحدة' : 'في $n مسابقات';
   static const collected = 'محصَّل';
-  static const expected = 'متوقع';
   static const partialPay = 'بدأ الدفع';
   static const bookedTab = 'حاجزين';
-  static const notPaidTab = 'ما دفعش';
   static const nobodyHere = 'مفيش';
   static const nobodyHereBody = 'جرّب فلتر تاني أو امسح البحث';
   static const bookedNoPay = 'حاجز بدون دفع';
@@ -1436,7 +1406,6 @@ class AppStrings {
   // ---------------------------------------------------------------- settings
   static const settingsTitle = 'الإعدادات';
   static const account = 'الحساب';
-  static const about = 'عن التطبيق';
   static const version = 'الإصدار';
   static const changePassword = 'تغيير كلمة المرور';
   static const currentPassword = 'كلمة المرور الحالية';
@@ -1445,7 +1414,6 @@ class AppStrings {
   static const confirmNewPasswordRequired = 'تأكيد كلمة المرور الجديدة مطلوب';
   // ---- UI polish: labels, tooltips
   static const pillChildren = 'مخدومين';
-  static const pillServants = 'خدام';
 
   // ── المزيد ────────────────────────────────────────────────────────────────
   static const moreFollowUp = 'المتابعة';
@@ -1592,7 +1560,6 @@ class AppStrings {
   static String readOf(int read, int total) => 'قرأه $read من $total';
   static const notReadYet = 'لسه ما قراش';
   static const readAt = 'قرأه';
-  static const announcementReads = 'مين قرأ الإعلان';
   static const remindOnWhatsApp = 'تذكير على واتساب';
   static String announcementReminder(String first, String title) =>
       'سلام ونعمة يا $first، فيه إعلان جديد في تطبيق سبتاوية: «$title». '
@@ -1678,10 +1645,6 @@ class AppStrings {
 
   // ── Class health ───────────────────────────────────────────────────────────
   static const classHealthTitle = 'متابعة الفصول';
-  static const myClassHealthTitle = 'متابعة فصلي';
-  static const noClassHealth = 'لسه مفيش بيانات لمتابعة الفصول';
-  static const noClassHealthBody =
-      'الدرجة بتظهر بعد أول سبت يتسجّل فيه الحضور.';
   static const allClassesHealthy =
       'كل الفصول ماشية كويس السنة دي. ربنا يبارك تعبكم!';
   static const healthServants = 'الخدام';
@@ -1812,7 +1775,6 @@ class AppStrings {
   static const followChange = 'تغيير';
   static const followNoPlace = 'مفيش مكان على الخريطة';
   static String followChildren(int n) => '$n مخدوم';
-  static String followUnassigned(int n) => '$n من غير خادم';
 
   // جدول مهام السبت
   static const dutyTitle = 'توزيع خدمة السبت';

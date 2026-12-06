@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/services/connectivity_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/online_action.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/rsvp_look.dart';
 import '../../data/models/announcement.dart';
 import 'answer_tile.dart';
 
@@ -23,14 +24,14 @@ class AnnouncementAnswersView extends StatelessWidget {
   final Future<int> Function() remind;
 
   Future<void> _remind(BuildContext context) async {
-    if (!ConnectivityService.instance.isOnline) {
-      Ui.info(context, AppStrings.announcementNeedsConnection);
-      return;
-    }
     var count = 0;
-    final ok = await Ui.runGuarded(context, () async {
-      count = await remind();
-    });
+    final ok = await runOnline(
+      context,
+      () async {
+        count = await remind();
+      },
+      offlineMessage: AppStrings.announcementNeedsConnection,
+    );
     if (ok && context.mounted) Ui.success(context, AppStrings.reminded(count));
   }
 
@@ -45,7 +46,7 @@ class AnnouncementAnswersView extends StatelessWidget {
     final closed = closes != null && !closes.isAfter(DateTime.now());
     final options = announcement.pollOptions;
     // «تأكيد حضور» keeps its colours and icons.
-    final rsvp = options.join('|') == AppStrings.rsvpChoices.join('|');
+    final rsvp = isRsvpOptions(options);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -3,10 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/services/connectivity_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/online_action.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/rsvp_look.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
 import '../announcements/answer_tile.dart';
@@ -97,19 +98,17 @@ class _EventRsvpCardState extends State<EventRsvpCard> {
     }
   }
 
-  bool _online() {
-    if (ConnectivityService.instance.isOnline) return true;
-    Ui.info(context, AppStrings.pollNeedsConnection);
-    return false;
-  }
-
   Future<void> _answer(int choice) async {
-    if (_busy || _rsvp?.mine == choice || !_online()) return;
+    if (_busy || _rsvp?.mine == choice) return;
     setState(() => _busy = true);
     EventRsvp? next;
-    await Ui.runGuarded(context, () async {
-      next = await widget.answer(choice);
-    });
+    await runOnline(
+      context,
+      () async {
+        next = await widget.answer(choice);
+      },
+      offlineMessage: AppStrings.pollNeedsConnection,
+    );
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -119,12 +118,16 @@ class _EventRsvpCardState extends State<EventRsvpCard> {
   }
 
   Future<void> _ask() async {
-    if (_busy || !_online()) return;
+    if (_busy) return;
     setState(() => _busy = true);
     var count = 0;
-    final ok = await Ui.runGuarded(context, () async {
-      count = await widget.ask!();
-    });
+    final ok = await runOnline(
+      context,
+      () async {
+        count = await widget.ask!();
+      },
+      offlineMessage: AppStrings.pollNeedsConnection,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/services/connectivity_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
-import '../../core/utils/ui.dart';
+import '../../core/utils/online_action.dart';
+import '../../core/widgets/rsvp_look.dart';
 import '../../data/models/announcement.dart';
 import '../../data/repositories/announcement_repository.dart';
 import 'answer_tile.dart';
@@ -57,15 +57,15 @@ class _AnnouncementPollViewState extends State<AnnouncementPollView> {
   Future<void> _tap(int i) async {
     final choices = _poll?.tapped(i);
     if (choices == null || _saving) return;
-    if (!ConnectivityService.instance.isOnline) {
-      Ui.info(context, AppStrings.pollNeedsConnection);
-      return;
-    }
     setState(() => _saving = true);
     AnnouncementPoll? next;
-    await Ui.runGuarded(context, () async {
-      next = await widget.answer(choices);
-    });
+    await runOnline(
+      context,
+      () async {
+        next = await widget.answer(choices);
+      },
+      offlineMessage: AppStrings.pollNeedsConnection,
+    );
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -98,7 +98,7 @@ class _AnnouncementPollViewState extends State<AnnouncementPollView> {
     if (poll == null) return const SizedBox.shrink();
     final total = poll.counts.fold<int>(0, (s, c) => s + c);
     // «تأكيد حضور» keeps its colours and icons.
-    final rsvp = poll.options.join('|') == AppStrings.rsvpChoices.join('|');
+    final rsvp = isRsvpOptions(poll.options);
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Column(
