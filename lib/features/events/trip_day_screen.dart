@@ -1,0 +1,345 @@
+import 'package:flutter/material.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptics.dart';
+import '../../core/utils/ui.dart';
+import '../../core/widgets/app_widgets.dart';
+import '../../core/widgets/async_section.dart';
+import '../../core/widgets/celebration.dart';
+import '../../core/widgets/illustrations.dart';
+import '../../core/widgets/motion.dart';
+import '../../core/widgets/pill_tabs.dart';
+import '../../data/models/event.dart';
+import '../../data/repositories/event_repository.dart';
+import 'event_look.dart';
+
+enum _Show { all, on, notYet }
+
+/// The trip day: every booked child by class, one tap when they get on the
+/// bus, and a live «28 من 32 ركبوا». For the admin, the leader and the
+/// servants going.
+class TripDayScreen extends StatefulWidget {
+  const TripDayScreen({
+    super.key,
+    required this.event,
+    this.repo = const EventRepository(),
+  });
+
+  final Event event;
+  final EventRepository repo;
+
+  @override
+  State<TripDayScreen> createState() => _TripDayScreenState();
+}
+
+class _TripDayScreenState extends State<TripDayScreen>
+    with SingleTickerProviderStateMixin {
+  final _sectionKey = GlobalKey<AsyncSectionState<List<TripRider>>>();
+  late final TabController _tabs = TabController(length: 3, vsync: this)
+    ..addListener(() {
+      if (!_tabs.indexIsChanging) setState(() {});
+    });
+  final _search = TextEditingController();
+  String _query = '';
+
+  /// The list as ticked on this phone (updated at once, saved behind).
+  List<TripRider> _riders = const [];
+  bool _cheered = false;
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<List<TripRider>> _load() async {
+    final list = await widget.repo.checkins(widget.event.id);
+    _riders = list;
+    _cheered = list.isNotEmpty && list.every((r) => r.checked);
+    return list;
+  }
+
+  int get _on => _riders.where((r) => r.checked).length;
+
+  Future<void> _set(Iterable<TripRider> who, bool on) async {
+    final ids = {
+      for (final r in who)
+        if (r.checked != on) r.childId
+    };
+    if (ids.isEmpty) return;
+    on ? Haptics.success() : Haptics.select();
+    final before = _riders;
+    setState(() {
+      _riders = [
+        for (final r in _riders) ids.contains(r.childId) ? r.withChecked(on) : r
+      ];
+    });
+    final ok = await Ui.runGuarded(context, () async {
+      for (final id in ids) {
+        await widget.repo.setCheckin(widget.event.id, id, on);
+      }
+    });
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _riders = before);
+      return;
+    }
+    final all = _riders.isNotEmpty && _riders.every((r) => r.checked);
+    if (all && !_cheered) {
+      _cheered = true;
+      Celebration.show(context);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text(AppStrings.tripDayAllOn)));
+    } else if (!all) {
+      _cheered = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(AppStrings.tripDayTitle),
+        bottom: PreferredSize(
+          preferredSize:
+              Size.fromHeight(MediaQuery.textScalerOf(context).scale(30) + 52),
+          child: Column(
+            children: [
+              Text(
+                widget.event.title,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 48,
+                child: pillTabs(
+                  controller: _tabs,
+                  onDark: true,
+                  tabs: const [
+                    Tab(text: AppStrings.tripDayAll),
+                    Tab(text: AppStrings.tripDayOn),
+                    Tab(text: AppStrings.tripDayNotYet),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: AsyncSection<List<TripRider>>(
+          key: _sectionKey,
+          load: _load,
+          builder: (context, _, reload) => _body(),
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    if (_riders.isEmpty) {
+      return ListView(children: const [
+        SizedBox(height: 40),
+        EmptyState(
+          illustration: IllustrationKind.events,
+          title: AppStrings.tripDayEmpty,
+          body: AppStrings.tripDayEmptyBody,
+        ),
+      ]);
+    }
+    final show = _Show.values[_tabs.index];
+    final q = _query.trim();
+    final shown = [
+      for (final r in _riders)
+        if ((q.isEmpty || r.childName.contains(q)) &&
+            switch (show) {
+              _Show.all => true,
+              _Show.on => r.checked,
+              _Show.notYet => !r.checked,
+            })
+          r
+    ];
+    final byClass = <String, List<TripRider>>{};
+    for (final r in shown) {
+      byClass.putIfAbsent(r.className, () => []).add(r);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        _counter(),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _search,
+          onChanged: (v) => setState(() => _query = v),
+          decoration: const InputDecoration(
+            hintText: AppStrings.tripDaySearch,
+            prefixIcon: Icon(Icons.search_rounded),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(AppStrings.tripDayHint,
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        for (final entry in byClass.entries) ...[
+          const SizedBox(height: 14),
+          _classHeader(entry.key, entry.value),
+          const SizedBox(height: 6),
+          for (var i = 0; i < entry.value.length; i++)
+            FadeSlideIn(
+              key: ValueKey('rider-${entry.value[i].childId}'),
+              index: i,
+              child: _RiderTile(
+                rider: entry.value[i],
+                onTap: () => _set([entry.value[i]], !entry.value[i].checked),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _counter() {
+    final total = _riders.length;
+    final on = _on;
+    final done = on == total;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: done ? AppColors.successTint : AppColors.goldTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          AnimatedRing(
+            value: total == 0 ? 0 : on / total,
+            color: done ? AppColors.success : AppColors.gold,
+            track: Colors.black12,
+            centerColor: AppColors.navy,
+            center: '${total == 0 ? 0 : (on * 100 / total).round()}%',
+            size: 52,
+            stroke: 6,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: PopOnIncrease(
+              value: on,
+              peak: 1.08,
+              child: Text(
+                done
+                    ? AppStrings.tripDayAllOn
+                    : AppStrings.tripDayCount(on, total),
+                key: const ValueKey('trip-count'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: done ? AppColors.success : AppColors.navy,
+                ),
+              ),
+            ),
+          ),
+          const Icon(Icons.directions_bus_rounded,
+              size: 30, color: AppColors.navy),
+        ],
+      ),
+    );
+  }
+
+  Widget _classHeader(String name, List<TripRider> riders) {
+    final allOn = riders.every((r) => r.checked);
+    final on = riders.where((r) => r.checked).length;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '$name  ($on/${riders.length})',
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () => _set(riders, !allOn),
+          icon: Icon(allOn ? Icons.undo_rounded : Icons.done_all_rounded,
+              size: 18),
+          label: Text(
+              allOn ? AppStrings.tripDayNotYet : AppStrings.tripDayAllClass),
+        ),
+      ],
+    );
+  }
+}
+
+class _RiderTile extends StatelessWidget {
+  const _RiderTile({required this.rider, required this.onTap});
+
+  final TripRider rider;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = rider.checked;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Bounce(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: on ? AppColors.successTint : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: on
+                  ? AppColors.success.withValues(alpha: 0.5)
+                  : const Color(0xFFE9EAF0),
+            ),
+          ),
+          child: Row(
+            children: [
+              InitialAvatar(
+                  name: rider.childName,
+                  color: on ? AppColors.success : AppColors.navy),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  rider.childName,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: on ? AppColors.success : null,
+                  ),
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (child, a) =>
+                    ScaleTransition(scale: a, child: child),
+                child: Container(
+                  key: ValueKey(on),
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: on ? AppColors.success : Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: on ? AppColors.success : AppColors.muted,
+                      width: 2,
+                    ),
+                  ),
+                  child: on
+                      ? const Icon(Icons.check_rounded,
+                          color: Colors.white, size: 22)
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

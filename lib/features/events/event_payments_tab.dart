@@ -10,7 +10,9 @@ import '../../core/widgets/async_section.dart';
 import '../../core/utils/phone.dart';
 import '../../core/utils/whatsapp.dart';
 import '../../data/models/event.dart';
+import '../../data/models/school_class.dart';
 import '../../data/repositories/child_repository.dart';
+import '../../data/repositories/class_repository.dart';
 import '../../data/repositories/event_repository.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
@@ -25,9 +27,16 @@ export 'add_payment_sheet.dart' show NewPayment, showAddPaymentSheet;
 /// filters, paying, reserving and the Excel export. The shell
 /// ([EventDetailScreen]) puts the export button in its bar and calls [export].
 class EventPaymentsTab extends StatefulWidget {
-  const EventPaymentsTab({super.key, required this.event});
+  const EventPaymentsTab({
+    super.key,
+    required this.event,
+    this.canManage = false,
+  });
 
   final Event event;
+
+  /// The admin or the activity's leader: every class, and any payment.
+  final bool canManage;
 
   @override
   State<EventPaymentsTab> createState() => EventPaymentsTabState();
@@ -44,6 +53,16 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
 
   /// What the list is showing.
   final _filter = ValueNotifier<EventFilter>(EventFilter.all);
+
+  @override
+  void didUpdateWidget(covariant EventPaymentsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Learnt that I lead it: read again, with every class this time.
+    if (oldWidget.canManage != widget.canManage) _reload();
+  }
+
+  /// Every class, when I run the activity (for the class chips).
+  List<SchoolClass>? _allClasses;
 
   @override
   void dispose() {
@@ -65,11 +84,19 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
   Future<List<ChildEventBalance>> _load() async {
     final session = context.read<SessionController>();
     // Only the children whose payments this person sees: another class's
-    // would all look unpaid.
+    // would all look unpaid. Whoever runs the activity sees every class.
+    final manage = widget.canManage;
     final balances = [
       for (final b in await _repository.balances(widget.event.id))
-        if (session.canHandleEvents(b.classId)) b,
+        if (manage || session.canHandleEvents(b.classId)) b,
     ];
+    if (manage && _allClasses == null) {
+      try {
+        _allClasses = await const ClassRepository().list();
+      } catch (_) {
+        // Only the chips miss the other classes.
+      }
+    }
     try {
       final children = await const ChildRepository().all();
       final phones = <String, String>{};
@@ -154,6 +181,7 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
       context,
       event: widget.event,
       balance: balance,
+      canManage: widget.canManage,
       onChanged: _reload,
     );
   }
@@ -233,11 +261,17 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
           return EventPaymentsView(
             balances: balances,
             filter: _filter,
-            classes: [
-              for (final c in session.visibleClasses)
-                if (session.canHandleEvents(c.classId))
-                  (id: c.classId, name: c.className),
-            ],
+            classes: widget.canManage && _allClasses != null
+                ? [
+                    for (final c in _allClasses!)
+                      if (balances.any((b) => b.classId == c.id))
+                        (id: c.id, name: c.name),
+                  ]
+                : [
+                    for (final c in session.visibleClasses)
+                      if (session.canHandleEvents(c.classId))
+                        (id: c.classId, name: c.className),
+                  ],
             methodByChild: _byChild,
             phones: _phones,
             whatsapps: _whatsapps,
@@ -259,6 +293,7 @@ Future<void> showChildPaymentSheet(
   required Event event,
   required ChildEventBalance balance,
   required VoidCallback onChanged,
+  bool canManage = false,
 }) =>
     showModalBottomSheet<void>(
       context: context,
@@ -269,6 +304,7 @@ Future<void> showChildPaymentSheet(
       builder: (_) => _PaymentHistorySheet(
         event: event,
         balance: balance,
+        canManage: canManage,
         onChanged: onChanged,
       ),
     );
@@ -278,11 +314,13 @@ class _PaymentHistorySheet extends StatefulWidget {
     required this.event,
     required this.balance,
     required this.onChanged,
+    this.canManage = false,
   });
 
   final Event event;
   final ChildEventBalance balance;
   final VoidCallback onChanged;
+  final bool canManage;
 
   @override
   State<_PaymentHistorySheet> createState() => _PaymentHistorySheetState();
@@ -401,7 +439,7 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
       reserved: _reserved,
       loading: _loading,
       error: _error,
-      canDelete: (p) => isAdmin || p.paidBy == myId,
+      canDelete: (p) => isAdmin || widget.canManage || p.paidBy == myId,
       onAdd: _addPayment,
       onToggleReservation: _toggleReservation,
       onDelete: _delete,

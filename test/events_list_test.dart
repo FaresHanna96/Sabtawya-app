@@ -1,0 +1,171 @@
+// The trips and activities list: الجاية / اللي فاتت / بتاعتي, the big card
+// for the nearest one, and the search.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/data/models/event.dart';
+import 'package:sabtawya/data/models/event_hub.dart';
+import 'package:sabtawya/data/models/profile.dart';
+import 'package:sabtawya/features/events/event_cards.dart';
+import 'package:sabtawya/features/events/events_screen.dart';
+import 'package:sabtawya/state/session_controller.dart';
+
+import 'support/permission_session.dart';
+
+final _today = DateTime(2026, 12, 10);
+
+Event _e(String id, String title, DateTime day,
+        {EventKind kind = EventKind.trip, String? place}) =>
+    Event(
+      id: id,
+      title: title,
+      eventDate: day,
+      cost: 100,
+      createdBy: 'a',
+      createdAt: DateTime(2026, 11, 1),
+      kind: kind,
+      place: place,
+    );
+
+final _events = [
+  _e('near', 'رحلة الدير', DateTime(2026, 12, 15), place: 'دير الأنبا بيشوي'),
+  _e('far', 'مؤتمر الشتاء', DateTime(2027, 1, 9), kind: EventKind.conference),
+  _e('old', 'دوري الكرة', DateTime(2026, 11, 20), kind: EventKind.activity),
+];
+
+Future<void> _pump(WidgetTester t,
+    {Map<String, EventHubSummary> hub = const {},
+    Map<String, EventPaymentSummary> money = const {},
+    AppRole role = AppRole.admin}) async {
+  t.view.physicalSize = const Size(400, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(ChangeNotifierProvider<SessionController>(
+    key: ValueKey(role),
+    create: (_) => PermissionSession(role: role),
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      builder: (context, app) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: Directionality(textDirection: TextDirection.rtl, child: app!),
+      ),
+      home: EventsScreen(
+        today: _today,
+        loader: () async => (_events, money, hub),
+      ),
+    ),
+  ));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  group('eventsFor', () {
+    test('coming ones nearest first, past ones latest first', () {
+      expect(
+          eventsFor(EventsView.upcoming, _events, today: _today)
+              .map((e) => e.id),
+          ['near', 'far']);
+      expect(
+          eventsFor(EventsView.past, _events, today: _today).map((e) => e.id),
+          ['old']);
+    });
+
+    test('mine: I lead it, I am going, or I have something in it', () {
+      final hub = {
+        'near': const EventHubSummary(myRsvp: 0),
+        'far': const EventHubSummary(myRsvp: 1),
+        'old': const EventHubSummary(iLead: true),
+      };
+      expect(
+          eventsFor(EventsView.mine, _events, hub: hub, today: _today)
+              .map((e) => e.id),
+          ['old', 'near']);
+    });
+
+    test('the search looks at the name and the place', () {
+      expect(
+          eventsFor(EventsView.upcoming, _events, query: 'بيشوي', today: _today)
+              .map((e) => e.id),
+          ['near']);
+    });
+  });
+
+  testWidgets('the nearest coming one is the big card with its countdown',
+      (t) async {
+    await _pump(t);
+    expect(find.byType(EventHeroCard), findsOneWidget);
+    expect(find.text(AppStrings.eventsUpcoming), findsOneWidget);
+    expect(find.text('5'), findsOneWidget, reason: 'five days left');
+    expect(find.textContaining('دير الأنبا بيشوي'), findsOneWidget);
+    expect(find.text('مؤتمر الشتاء'), findsOneWidget);
+    expect(find.text('دوري الكرة'), findsNothing,
+        reason: 'past ones are on their own tab');
+  });
+
+  testWidgets('the past tab lists what is over, without the big card',
+      (t) async {
+    await _pump(t);
+    await t.tap(find.text(AppStrings.eventsPast));
+    await t.pumpAndSettle();
+    expect(find.text('دوري الكرة'), findsOneWidget);
+    expect(find.byType(EventHeroCard), findsNothing);
+  });
+
+  testWidgets('mine with nothing of mine explains what goes there', (t) async {
+    await _pump(t);
+    await t.tap(find.text(AppStrings.eventsMine));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventsNoneMine), findsOneWidget);
+  });
+
+  testWidgets('the add button is for those who may add', (t) async {
+    await _pump(t);
+    expect(find.text(AppStrings.addEvent), findsOneWidget);
+    await _pump(t, role: AppRole.servant);
+    expect(find.text(AppStrings.addEvent), findsNothing);
+  });
+
+  testWidgets(
+      'the big card counts those who paid nothing apart from '
+      'those who started', (t) async {
+    // 9 booked: 7 paid nothing, 2 paid part of it.
+    await _pump(t, money: {
+      'near': const EventPaymentSummary(
+          booked: 9, unpaid: 9, started: 2, collected: 300, expected: 900),
+    });
+    expect(find.text(AppStrings.unpaidCount(7)), findsOneWidget);
+    expect(find.text(AppStrings.startedCount(2)), findsOneWidget);
+    expect(find.text(AppStrings.unpaidCount(9)), findsNothing);
+  });
+
+  testWidgets('the admin edits and deletes, the big card included', (t) async {
+    await _pump(t);
+    expect(find.byKey(const ValueKey('event-menu-near')), findsOneWidget,
+        reason: 'the big card has the menu too');
+    await t.tap(find.byKey(const ValueKey('event-menu-far')));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.editEvent), findsWidgets);
+    expect(find.text(AppStrings.deleteEvent), findsOneWidget);
+  });
+
+  testWidgets('the leader edits their activity only, and never deletes it',
+      (t) async {
+    await _pump(t,
+        role: AppRole.servant,
+        hub: {'far': const EventHubSummary(iLead: true)});
+    expect(find.byKey(const ValueKey('event-menu-near')), findsNothing,
+        reason: 'not their activity');
+    await t.tap(find.byKey(const ValueKey('event-menu-far')));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.editEvent), findsWidgets);
+    expect(find.text(AppStrings.deleteEvent), findsNothing);
+  });
+
+  testWidgets('a plain servant has no menu at all', (t) async {
+    await _pump(t, role: AppRole.servant);
+    expect(find.byKey(const ValueKey('event-menu-far')), findsNothing);
+    expect(find.byKey(const ValueKey('event-menu-near')), findsNothing);
+  });
+}

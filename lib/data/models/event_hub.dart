@@ -20,6 +20,10 @@ class EventHubSummary {
     this.leaderId,
     this.leaderName,
     this.iLead = false,
+    this.myRsvp,
+    this.canCheckIn = false,
+    this.checkedIn = 0,
+    this.booked,
   });
 
   final int jobsDone;
@@ -44,6 +48,24 @@ class EventHubSummary {
   final String? leaderName;
   final bool iLead;
 
+  /// My answer to «جاي معانا؟»: 0 جاي, 1 مش جاي, 2 لسه مش عارف; null when I
+  /// have not answered.
+  final int? myRsvp;
+
+  /// I may tick children onto the bus on the trip day (admin, leader, or
+  /// going). Only filled for one activity.
+  final bool canCheckIn;
+
+  /// Children ticked onto the bus.
+  final int checkedIn;
+
+  /// Children booked in every class (the seat count); null from an old server.
+  final int? booked;
+
+  /// I take part in it: I lead it, answered «جاي», or have something in it.
+  bool get involvesMe =>
+      iLead || myRsvp == 0 || myOpenJobs + myPrepsTodo + myPrepsReturned > 0;
+
   /// A leader reviews the activity's preps (an admin does too: the caller
   /// adds that from the session).
   bool get canReview => iLead;
@@ -66,6 +88,10 @@ class EventHubSummary {
         leaderId: asTextOrNull(map['leader_id']),
         leaderName: asTextOrNull(map['leader_name']),
         iLead: map['i_lead'] == true,
+        myRsvp: map['my_rsvp'] == null ? null : asInt(map['my_rsvp']),
+        canCheckIn: map['can_check_in'] == true,
+        checkedIn: asInt(map['checked_in']),
+        booked: map['booked'] == null ? null : asInt(map['booked']),
       );
 }
 
@@ -181,7 +207,6 @@ class EventResponsibility {
 /// A servant a job can be given or handed to.
 typedef HubServant = ({String id, String name});
 
-
 /// Where a spiritual prep of an activity stands.
 enum EventPrepStatus {
   /// Asked of the servant, nothing sent yet.
@@ -268,7 +293,8 @@ class EventPrep {
         servantId: servants.isEmpty ? '' : servants.first.id,
         servantName: servantName,
         sessionId: '',
-        sessionDate: dueDate ?? submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+        sessionDate:
+            dueDate ?? submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
         status: status == EventPrepStatus.assigned ? 'pending' : status.name,
         photos: photos,
         adminComment: adminComment,

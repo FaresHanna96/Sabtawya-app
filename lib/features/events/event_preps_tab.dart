@@ -11,6 +11,7 @@ import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import '../servant_activities/prep_review_sheet.dart';
+import 'event_look.dart';
 import 'event_prep_sheets.dart';
 
 enum _PrepFilter { all, pending, commented, accepted }
@@ -85,7 +86,8 @@ class EventPrepsTabState extends State<EventPrepsTab>
           ],
       };
 
-  Future<void> _review(EventPrep prep, {String? position, bool canSkip = false}) async {
+  Future<void> _review(EventPrep prep,
+      {String? position, bool canSkip = false}) async {
     await showPrepReviewSheet(
       context,
       prep: prep.toLessonPrep(),
@@ -97,7 +99,8 @@ class EventPrepsTabState extends State<EventPrepsTab>
         if (!mounted) return;
         await Ui.runGuarded(
           context,
-          () => widget.repo.reviewPrep(id: prep.id, status: status, comment: comment),
+          () => widget.repo
+              .reviewPrep(id: prep.id, status: status, comment: comment),
         );
         if (mounted) await reload();
       },
@@ -119,8 +122,8 @@ class EventPrepsTabState extends State<EventPrepsTab>
           if (!mounted) return;
           await Ui.runGuarded(
             context,
-            () => widget.repo
-                .reviewPrep(id: pending[i].id, status: status, comment: comment),
+            () => widget.repo.reviewPrep(
+                id: pending[i].id, status: status, comment: comment),
           );
         },
       );
@@ -144,25 +147,38 @@ class EventPrepsTabState extends State<EventPrepsTab>
     );
   }
 
+  final _fabShown = ValueNotifier(true);
+
+  @override
+  void dispose() {
+    _fabShown.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return Stack(children: [
-      Positioned.fill(child: _list()),
+      Positioned.fill(
+        child: HideOnScroll.listener(visible: _fabShown, child: _list()),
+      ),
       if (widget.isAdmin)
         PositionedDirectional(
           end: 16,
           bottom: 16,
-          child: FloatingActionButton.extended(
-            heroTag: 'add-prep-${widget.event.id}',
-            onPressed: () => showAssignPrepSheet(
-              context,
-              event: widget.event,
-              repo: widget.repo,
-              onDone: reload,
+          child: HideOnScroll(
+            visible: _fabShown,
+            child: FloatingActionButton.extended(
+              heroTag: 'add-prep-${widget.event.id}',
+              onPressed: () => showAssignPrepSheet(
+                context,
+                event: widget.event,
+                repo: widget.repo,
+                onDone: reload,
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text(AppStrings.prepsAdd),
             ),
-            icon: const Icon(Icons.add),
-            label: const Text(AppStrings.prepsAdd),
           ),
         ),
     ]);
@@ -188,26 +204,19 @@ class EventPrepsTabState extends State<EventPrepsTab>
           ];
           final shown = _shown(preps);
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
             children: [
               if (widget.canReview) ...[
-                SegmentedButton<_PrepFilter>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                        value: _PrepFilter.all, label: Text(AppStrings.all)),
-                    ButtonSegment(
-                        value: _PrepFilter.pending,
-                        label: Text(AppStrings.prepPending)),
-                    ButtonSegment(
-                        value: _PrepFilter.commented,
-                        label: Text(AppStrings.prepCommented)),
-                    ButtonSegment(
-                        value: _PrepFilter.accepted,
-                        label: Text(AppStrings.prepAccepted)),
-                  ],
-                  selected: {_filter},
-                  onSelectionChanged: (s) => setState(() => _filter = s.first),
+                FilterChipsRow<_PrepFilter>(
+                  values: _PrepFilter.values,
+                  selected: _filter,
+                  label: (f) => switch (f) {
+                    _PrepFilter.all => AppStrings.all,
+                    _PrepFilter.pending => AppStrings.prepPending,
+                    _PrepFilter.commented => AppStrings.prepCommented,
+                    _PrepFilter.accepted => AppStrings.prepAccepted,
+                  },
+                  onSelected: (f) => setState(() => _filter = f),
                 ),
                 if (pending.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -266,10 +275,8 @@ class _PrepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final due = prep.dueDate;
-    final today = AppDateUtils.dateOnly(DateTime.now());
     final open = prep.status == EventPrepStatus.assigned ||
         prep.status == EventPrepStatus.commented;
-    final late = due != null && open && due.isBefore(today);
     final color = _color(prep.status);
     return Card(
       margin: EdgeInsets.zero,
@@ -280,6 +287,10 @@ class _PrepCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
+              if (showServant && prep.servantName.isNotEmpty) ...[
+                InitialAvatar(name: prep.servantName, color: color),
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,44 +299,35 @@ class _PrepCard extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      children: [
+                    Text(
+                      [
                         if (showServant && prep.servantName.isNotEmpty)
-                          Text(prep.servantName,
-                              style: const TextStyle(
-                                  fontSize: 12, color: AppColors.muted)),
+                          prep.servantName,
                         if (due != null)
-                          Text(
-                            '• ${AppStrings.prepDueLabel}: ${AppDateUtils.formatDate(due)}',
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.muted),
-                          ),
-                        if (late)
-                          const Text(AppStrings.prepOverdue,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.danger)),
-                      ],
+                          '${AppStrings.prepDueLabel}: ${AppDateUtils.formatDate(due)}',
+                      ].join(' • '),
+                      style:
+                          const TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
+                    if (due != null && open) ...[
+                      const SizedBox(height: 5),
+                      DueTag(due: due),
+                    ],
                   ],
                 ),
               ),
               Container(
                 margin: const EdgeInsetsDirectional.only(start: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(_label(prep.status),
                     style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: color)),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.readable(color))),
               ),
             ],
           ),

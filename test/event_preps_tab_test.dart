@@ -104,7 +104,8 @@ Future<void> _pump(WidgetTester t, _Repo repo,
   await t.pumpWidget(MaterialApp(
     theme: AppTheme.light(),
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+      data:
+          MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(textDirection: TextDirection.rtl, child: app!),
     ),
     home: Scaffold(
@@ -122,13 +123,13 @@ Future<void> _pump(WidgetTester t, _Repo repo,
 
 void main() {
   testWidgets('a servant sees their preps and has no add button', (t) async {
-    await _pump(t, _Repo([_prep('p1', 'كلمة الرحلة', EventPrepStatus.assigned)]));
+    await _pump(
+        t, _Repo([_prep('p1', 'كلمة الرحلة', EventPrepStatus.assigned)]));
     expect(find.text('كلمة الرحلة'), findsOneWidget);
     expect(find.text(AppStrings.prepsAdd), findsNothing);
   });
 
-  testWidgets('the deadline shows on the row, late ones are marked',
-      (t) async {
+  testWidgets('the deadline shows on the row, late ones are marked', (t) async {
     await _pump(
       t,
       _Repo([
@@ -138,7 +139,8 @@ void main() {
             due: DateTime(2099, 1, 1)),
       ]),
     );
-    expect(find.text(AppStrings.prepOverdue), findsOneWidget);
+    // Far past: «متأخر … أيام»; far ahead: no tag.
+    expect(find.textContaining(AppStrings.prepOverdue), findsOneWidget);
     expect(find.textContaining(AppStrings.prepDueLabel), findsNWidgets(2));
   });
 
@@ -171,7 +173,8 @@ void main() {
   group('the admin', () {
     final items = [
       _prep('p1', 'كلمة الرحلة', EventPrepStatus.accepted, photos: 1),
-      _prep('p2', 'تأمل روحي', EventPrepStatus.pending, photos: 1, servant: 'مينا', servantId: 's2'),
+      _prep('p2', 'تأمل روحي', EventPrepStatus.pending,
+          photos: 1, servant: 'مينا', servantId: 's2'),
       _prep('p3', 'قصة قديس', EventPrepStatus.pending, photos: 1),
     ];
 
@@ -203,8 +206,7 @@ void main() {
       await _pump(t, repo, admin: true, me: 'admin');
       await t.tap(find.text(AppStrings.prepsAdd));
       await t.pumpAndSettle();
-      final save =
-          find.widgetWithText(FilledButton, AppStrings.prepAssignSave);
+      final save = find.widgetWithText(FilledButton, AppStrings.prepAssignSave);
       expect(t.widget<FilledButton>(save).onPressed, isNull);
       await t.tap(find.widgetWithText(ActionChip, AppStrings.prepTopics.first));
       await t.pump();
@@ -232,17 +234,17 @@ void main() {
       await t.pump();
       await t.tap(find.widgetWithText(FilterChip, 'سارة'));
       await t.pump();
-      await t.tap(
-          find.widgetWithText(FilledButton, AppStrings.prepAssignSave));
+      await t.tap(find.widgetWithText(FilledButton, AppStrings.prepAssignSave));
       await t.pumpAndSettle();
       expect((repo.assigned.single['servants']! as List).toSet(), {'s1', 's2'});
     });
 
-    testWidgets('a servant on a shared prep sees who else is on it',
-        (t) async {
+    testWidgets('a servant on a shared prep sees who else is on it', (t) async {
       final repo = _Repo([
-        _prep('p9', 'ترانيم', EventPrepStatus.assigned,
-            servants: const [(id: 's1', name: 'سارة'), (id: 's2', name: 'مينا')])
+        _prep('p9', 'ترانيم', EventPrepStatus.assigned, servants: const [
+          (id: 's1', name: 'سارة'),
+          (id: 's2', name: 'مينا')
+        ])
       ]);
       await _pump(t, repo, me: 's2');
       expect(find.text('سارة، مينا'), findsOneWidget);
@@ -283,8 +285,10 @@ void main() {
 
     testWidgets('changes who a prep is asked of: adds a second servant',
         (t) async {
-      final repo = _Repo(
-          [_prep('p9', 'ترانيم', EventPrepStatus.assigned, servant: 'مينا', servantId: 's2')]);
+      final repo = _Repo([
+        _prep('p9', 'ترانيم', EventPrepStatus.assigned,
+            servant: 'مينا', servantId: 's2')
+      ]);
       await _pump(t, repo, admin: true, me: 'admin');
       await t.tap(find.text('ترانيم'));
       await t.pumpAndSettle();
@@ -299,8 +303,10 @@ void main() {
     });
 
     testWidgets('a prep waiting for review cannot be moved', (t) async {
-      final repo = _Repo(
-          [_prep('p9', 'ترانيم', EventPrepStatus.pending, servant: 'مينا', servantId: 's2')]);
+      final repo = _Repo([
+        _prep('p9', 'ترانيم', EventPrepStatus.pending,
+            servant: 'مينا', servantId: 's2')
+      ]);
       await _pump(t, repo, admin: true, me: 'admin');
       await t.tap(find.text('ترانيم'));
       await t.pumpAndSettle();
@@ -308,8 +314,10 @@ void main() {
     });
 
     testWidgets('cancels a request nobody has started', (t) async {
-      final repo = _Repo(
-          [_prep('p9', 'ترانيم', EventPrepStatus.assigned, servant: 'مينا', servantId: 's2')]);
+      final repo = _Repo([
+        _prep('p9', 'ترانيم', EventPrepStatus.assigned,
+            servant: 'مينا', servantId: 's2')
+      ]);
       await _pump(t, repo, admin: true, me: 'admin');
       await t.tap(find.text('ترانيم'));
       await t.pumpAndSettle();

@@ -1,0 +1,112 @@
+// The trip-day bus list: tick children on, the count follows, a failed save
+// puts the tick back.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/utils/app_failure.dart';
+import 'package:sabtawya/data/models/event.dart';
+import 'package:sabtawya/data/repositories/event_repository.dart';
+import 'package:sabtawya/features/events/trip_day_screen.dart';
+
+final _event = Event(
+  id: 'e1',
+  title: 'رحلة الدير',
+  eventDate: DateTime(2026, 12, 18),
+  cost: 100,
+  createdBy: 'a',
+  createdAt: DateTime(2026, 12, 1),
+  kind: EventKind.trip,
+);
+
+TripRider _r(String id, String name, String cls, {bool on = false}) =>
+    TripRider(
+        childId: id,
+        childName: name,
+        classId: cls,
+        className: 'فصل $cls',
+        checked: on);
+
+class _Repo extends EventRepository {
+  _Repo(this.riders, {this.fail = false});
+  final List<TripRider> riders;
+  final bool fail;
+  final calls = <(String, bool)>[];
+
+  @override
+  Future<List<TripRider>> checkins(String eventId) async => riders;
+
+  @override
+  Future<void> setCheckin(String eventId, String childId, bool on) async {
+    calls.add((childId, on));
+    if (fail) throw AppFailure('تسجيل الركوب بيفتح يوم الرحلة بس');
+  }
+}
+
+Future<void> _pump(WidgetTester t, _Repo repo) async {
+  t.view.physicalSize = const Size(400, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(
+    theme: AppTheme.light(),
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: Directionality(textDirection: TextDirection.rtl, child: app!),
+    ),
+    home: TripDayScreen(event: _event, repo: repo),
+  ));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('tapping a child ticks them on and the count follows', (t) async {
+    final repo = _Repo([
+      _r('c1', 'مينا', 'a'),
+      _r('c2', 'مارك', 'a', on: true),
+      _r('c3', 'كيرلس', 'b'),
+    ]);
+    await _pump(t, repo);
+    expect(find.text(AppStrings.tripDayCount(1, 3)), findsOneWidget);
+    expect(find.textContaining('فصل a'), findsOneWidget);
+    expect(find.textContaining('فصل b'), findsOneWidget);
+
+    await t.tap(find.text('مينا'));
+    await t.pumpAndSettle();
+    expect(repo.calls, [('c1', true)]);
+    expect(find.text(AppStrings.tripDayCount(2, 3)), findsOneWidget);
+  });
+
+  testWidgets('a whole class at once, then everyone is on', (t) async {
+    final repo = _Repo([
+      _r('c1', 'مينا', 'a'),
+      _r('c2', 'مارك', 'a'),
+    ]);
+    await _pump(t, repo);
+    await t.tap(find.text(AppStrings.tripDayAllClass));
+    await t.pumpAndSettle();
+    expect(repo.calls.map((c) => c.$1).toSet(), {'c1', 'c2'});
+    expect(find.text(AppStrings.tripDayAllOn), findsWidgets);
+  });
+
+  testWidgets('a refused save puts the tick back', (t) async {
+    final repo = _Repo([_r('c1', 'مينا', 'a')], fail: true);
+    await _pump(t, repo);
+    await t.tap(find.text('مينا'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.tripDayCount(0, 1)), findsOneWidget);
+  });
+
+  testWidgets('the «لسه» tab shows only who is not on yet', (t) async {
+    await _pump(
+        t, _Repo([_r('c1', 'مينا', 'a'), _r('c2', 'مارك', 'a', on: true)]));
+    await t.tap(find.text(AppStrings.tripDayNotYet).first);
+    await t.pumpAndSettle();
+    expect(find.text('مينا'), findsOneWidget);
+    expect(find.text('مارك'), findsNothing);
+  });
+
+  testWidgets('nobody booked: says so', (t) async {
+    await _pump(t, _Repo(const []));
+    expect(find.text(AppStrings.tripDayEmpty), findsOneWidget);
+  });
+}

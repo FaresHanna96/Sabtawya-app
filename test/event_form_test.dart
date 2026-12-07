@@ -1,0 +1,110 @@
+// The activity form: the kind cards, the trip fields and their checks.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/data/models/event.dart';
+import 'package:sabtawya/features/events/event_form_screen.dart';
+
+Future<void> _pump(WidgetTester t, {Event? event}) async {
+  t.view.physicalSize = const Size(400, 1600);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(
+    theme: AppTheme.light(),
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: Directionality(textDirection: TextDirection.rtl, child: app!),
+    ),
+    home: EventFormScreen(event: event),
+  ));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a new one shows the three kinds and the trip fields', (t) async {
+    await _pump(t);
+    for (final k in EventKind.values) {
+      expect(find.text(k.label), findsOneWidget);
+    }
+    expect(find.byKey(const Key('event-place')), findsOneWidget);
+    expect(find.byKey(const Key('event-map')), findsOneWidget);
+    expect(find.byKey(const Key('event-meet')), findsOneWidget);
+    expect(find.byKey(const Key('event-return')), findsOneWidget);
+    expect(find.byKey(const Key('event-capacity')), findsOneWidget);
+    expect(find.text(AppStrings.eventSaveNew), findsOneWidget);
+  });
+
+  testWidgets('a bad map link and zero seats are refused', (t) async {
+    await _pump(t);
+    await t.enterText(
+        find.widgetWithText(TextFormField, AppStrings.eventTitleLabel), 'رحلة');
+    await t.enterText(
+        find.widgetWithText(TextFormField, AppStrings.eventCost), '100');
+    await t.enterText(find.byKey(const Key('event-map')), 'maps');
+    await t.enterText(find.byKey(const Key('event-capacity')), '0');
+    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventMapInvalid), findsOneWidget);
+    expect(find.text(AppStrings.eventCapacityInvalid), findsOneWidget);
+  });
+
+  testWidgets('editing fills in what was saved', (t) async {
+    await _pump(
+      t,
+      event: Event(
+        id: 'e1',
+        title: 'رحلة الدير',
+        eventDate: DateTime(2026, 12, 18),
+        cost: 190,
+        createdBy: 'a',
+        createdAt: DateTime(2026, 12, 1),
+        kind: EventKind.conference,
+        place: 'بيت المؤتمرات',
+        meetTime: '07:30',
+        capacity: 40,
+      ),
+    );
+    expect(find.text('بيت المؤتمرات'), findsOneWidget);
+    expect(find.text('7:30 ص'), findsOneWidget);
+    expect(find.text('40'), findsOneWidget);
+    expect(find.text(AppStrings.eventSaveEdit), findsOneWidget);
+  });
+
+  testWidgets('the return day shows for a conference only', (t) async {
+    await _pump(t);
+    expect(find.text(EventKind.spiritual.label), findsOneWidget);
+    expect(find.byKey(const Key('event-return-day')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('kind-conference')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('event-return-day')), findsOneWidget);
+    expect(find.text(AppStrings.eventSameDay), findsOneWidget);
+  });
+
+  testWidgets('a saved stay-over shows its return day and length', (t) async {
+    await _pump(
+      t,
+      event: Event(
+        id: 'e1',
+        title: 'مؤتمر',
+        eventDate: DateTime(2027, 1, 7),
+        returnDate: DateTime(2027, 1, 9),
+        cost: 300,
+        createdBy: 'a',
+        createdAt: DateTime(2026, 12, 1),
+        kind: EventKind.conference,
+      ),
+    );
+    expect(find.textContaining(AppStrings.eventDaysCount(3)), findsOneWidget);
+  });
+
+  testWidgets('each day sits beside its time', (t) async {
+    await _pump(t);
+    await t.tap(find.byKey(const ValueKey('kind-conference')));
+    await t.pumpAndSettle();
+    double top(String k) => t.getTopLeft(find.byKey(Key(k))).dy;
+    expect(top('event-date'), top('event-meet'));
+    expect(top('event-return-day'), top('event-return'));
+    expect(top('event-return'), greaterThan(top('event-meet')));
+  });
+}

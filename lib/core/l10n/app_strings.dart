@@ -305,8 +305,7 @@ class AppStrings {
   static const permissionsGroupClasses = 'الفصول والمخدومين';
   static const permissionsGroupService = 'الخدمة';
   static const permissionsClear = 'شيل الكل';
-  static const permissionsNotice =
-      'بعد الحفظ بيتبعت إشعار بكل صلاحية جديدة';
+  static const permissionsNotice = 'بعد الحفظ بيتبعت إشعار بكل صلاحية جديدة';
   static String permissionsCount(int on, int all) => 'مفعّل $on من $all';
   static String permissionsButton(int on) =>
       on == 0 ? 'إضافة صلاحيات' : 'صلاحيات إضافية · $on';
@@ -356,6 +355,8 @@ class AppStrings {
   static const tierGold = 'ملتزم ذهبي';
   static String absentFor(int n) => 'غاب $n';
   static String unpaidCount(int n) => '$n لسه ما دفعوش';
+  static String startedCount(int n) => '$n بدأ الدفع';
+  static String stillOweCount(int n) => '$n لسه عليهم فلوس';
   static const everyonePaid = 'كله دفع ✓';
   static const yourClass = 'فصلك';
   static const homeRecordNow = 'سجّل الحضور';
@@ -1269,43 +1270,135 @@ class AppStrings {
   static const addEvent = 'إضافة رحلة أو نشاط';
 
   // The tabs of an activity's page, and its overview.
-  static const eventTabOverview = 'نظرة عامة';
-  static const eventTabResponsibilities = 'المسؤوليات';
+  static const eventTabOverview = 'الملخص';
+  static const eventTabResponsibilities = 'المهام';
   static const eventTabPreps = 'التحضيرات';
   static const eventTabPayments = 'الدفع';
   static const eventAbout = 'عن النشاط';
-  static const eventOverviewAttention = 'محتاج انتباهك';
-  static const eventOverviewMine = 'عليك في النشاط ده';
+  static const eventOverviewAttention = 'مستني منك';
+  static const eventOverviewMine = 'مستني منك';
   static const eventBooked = 'الحاجزين';
+
+  // ── Trips and activities redesign ──────────────────────────────────────────
+  static const eventsUpcoming = 'الجاية';
+  static const eventsPast = 'اللي فاتت';
+  static const eventsMine = 'بتاعتي';
+  static const eventsSearchHint = 'دوّر باسم الرحلة أو النشاط';
+  static const eventsNoneUpcoming = 'مفيش حاجة جاية لسه';
+  static const eventsNoneUpcomingBody =
+      'أول ما تتضاف رحلة أو نشاط هتلاقيها هنا.';
+  static const eventsNonePast = 'مفيش رحلات قديمة';
+  static const eventsNoneMine = 'مفيش حاجة ليك هنا';
+  static const eventsNoneMineBody =
+      'هنا الرحلات اللي إنت جاي فيها أو قائدها أو عليك فيها مهمة أو تحضير.';
+  static const eventsNoMatch = 'مفيش نتايج للبحث ده';
+  static const eventNext = 'أقرب رحلة';
+  static const eventToday = 'النهارده!';
+  static const eventOngoing = 'شغّال دلوقتي';
+  static const eventTomorrow = 'بكرة';
+  static String eventDaysLeft(int n) =>
+      n == 2 ? 'بعد يومين' : (n <= 10 ? 'باقي $n أيام' : 'باقي $n يوم');
+  static String eventDaysAgo(int n) =>
+      n == 1 ? 'كانت امبارح' : (n == 2 ? 'من يومين' : 'من $n يوم');
+  static const daysUnit = 'أيام';
+  static const dayUnit = 'يوم';
+  static String eventReadiness(int pct) => 'جاهزين $pct%';
+  static String eventBookedChip(int n) => n == 1 ? 'حاجز واحد' : '$n حاجزين';
+  static String eventSeatsLeft(int n) =>
+      n == 0 ? 'الأماكن كملت' : (n == 1 ? 'فاضل مكان واحد' : 'فاضل $n أماكن');
+  static String eventSeatsOf(int booked, int capacity) =>
+      'محجوز $booked من $capacity';
+  static const eventMeet = 'التجمع';
+  static const eventReturn = 'الرجوع';
+  static const eventPlace = 'المكان';
+  static const eventOpenMap = 'افتح الخريطة';
+  static const eventSeats = 'الأماكن';
+  static const eventKindLabel = 'نوعه إيه؟';
+  static const eventPlaceLabel = 'المكان (اختياري)';
+  static const eventPlaceHint = 'دير الأنبا بيشوي';
+  static const eventMapLabel = 'لينك الخريطة (اختياري)';
+  static const eventMapHint = 'https://maps.app.goo.gl/…';
+  static const eventMapInvalid = 'اللينك لازم يبدأ بـ http';
+  static const eventMeetLabel = 'ميعاد التجمع (اختياري)';
+  static const eventReturnLabel = 'ميعاد الرجوع (اختياري)';
+  static const eventPickTime = 'اختار الساعة';
+  static const eventClearTime = 'شيل الميعاد';
+  static const eventReturnDayLabel = 'يوم الرجوع';
+  static const eventReturnDayHint = 'لو المؤتمر أكتر من يوم';
+  static const eventSameDay = 'نفس اليوم';
+  static const eventReturnDayClear = 'بيرجعوا نفس اليوم';
+  static String eventDaysCount(int n) => n == 2 ? 'يومين' : '$n أيام';
+  static String eventLasts(String days) => 'المؤتمر $days';
+  static const eventCapacityLabel = 'عدد الأماكن (اختياري)';
+  static const eventCapacityHint = 'سيبها فاضية لو مفيش حد';
+  static const eventCapacityInvalid = 'عدد الأماكن لازم يكون رقم أكبر من صفر';
+  static const eventSaveNew = 'ضيف الرحلة';
+  static const eventSaveEdit = 'احفظ التعديلات';
+  static const eventStepsTitle = 'خطوات التجهيز';
+  static const eventStepLeader = 'اختيار القائد';
+  static const eventStepJobs = 'توزيع المهام';
+  static const eventStepPreps = 'التحضيرات الروحية';
+  static const eventStepMoney = 'تحصيل الفلوس';
+  static const eventStepDay = 'يوم الرحلة';
+  static const eventStepNotNeeded = 'مش مطلوب';
+  static String eventStepCount(int done, int total) => '$done من $total';
+  static const eventAllPaidCheer = 'كل الحاجزين دفعوا! 🎉';
+  static const eventAllPrepsCheer = 'كل التحضيرات اتقبلت! 🎉';
+  static const tripDayOpen = 'يوم الرحلة: سجّل الركوب';
+  static const tripDayTitle = 'تسجيل الركوب';
+  static String tripDayCount(int on, int total) => '$on من $total ركبوا';
+  static const tripDayAll = 'الكل';
+  static const tripDayOn = 'ركب';
+  static const tripDayNotYet = 'لسه';
+  static const tripDaySearch = 'دوّر باسم المخدوم';
+  static const tripDayEmpty = 'محدش حاجز في الرحلة دي';
+  static const tripDayEmptyBody = 'احجز للأطفال الأول من تبويب الدفع.';
+  static const tripDayAllOn = 'الكل ركب! على بركة الله 🚌';
+  static const tripDayAllClass = 'كلهم ركبوا';
+  static const tripDayHint = 'دوس على الطفل لما يركب';
+  static const tripDayNotAllowed =
+      'تسجيل الركوب للقائد وأمين الخدمة والخدام اللي ردوا «جاي».';
+  static const waitingOnYou = 'مستني منك';
+  static String prepDueIn(int days) => switch (days) {
+        0 => 'النهارده',
+        1 => 'بكرة',
+        2 => 'باقي يومين',
+        _ => 'باقي $days أيام',
+      };
+  static String prepLateBy(int days) => switch (days) {
+        1 => 'متأخر يوم',
+        2 => 'متأخر يومين',
+        _ => 'متأخر $days أيام',
+      };
   // The leader of an activity.
   static const eventLeader = 'قائد النشاط';
   static const eventNoLeader = 'لسه ما اتحددش قائد';
   static const eventPickLeader = 'اختار قائد النشاط';
   static const eventNoLeaderOption = 'بدون قائد';
-  static const eventLeaderHint =
-      'القائد بيراجع التحضيرات ويتابع كل المسؤوليات.';
+  static const eventLeaderHint = 'القائد بيراجع التحضيرات ويتابع كل المهام.';
   // Jobs (المسؤوليات) of an activity.
-  static const jobsMine = 'بتاعتي';
+  static const jobsMine = 'مهامي';
   static const jobsOpen = 'المفتوحة';
   static const jobUnassigned = 'بلا مسؤول';
   static const jobSelfAdded = 'أضافها الخادم';
-  static const jobStateTodo = 'مطلوبة';
+  static const jobStateTodo = 'لسه ما بدأتش';
   static const jobStateDoing = 'شغال عليها';
   static const jobStateDone = 'تمت';
   static const jobChecklist = 'قائمتك';
   static const jobNoItems = 'لسه مفيش بنود';
   static const jobAddItem = 'أضف بند';
-  static const jobItemGive = 'اديه لخادم';
+  static const jobItemGive = 'خلّي خادم تاني يعمله';
   static const jobItemGiveHint =
-      'لو الخادم مش على المسؤولية دي، هيتضاف عليها عشان يشوف البند ويعلّم عليه، ويوصله إشعار.';
+      'لو الخادم مش على المهمة دي، هيتضاف عليها عشان يشوف البند ويعلّم عليه، ويوصله إشعار.';
   static const jobItemTakeBack = 'شيل الخادم من البند';
   static const jobNotes = 'ملاحظات التقدّم';
   static const jobNotesHint = 'اكتب آخر التطورات';
   static const jobSave = 'حفظ';
-  static const jobHandOver = 'سلّمها / اطلب مساعدة';
-  static const jobRemove = 'حذف المسؤولية';
-  static const jobRemoveBody = 'المسؤولية هتتشال من النشاط وكل بنودها.';
-  static String prepUploadProgress(int done, int total) => 'بنرفع $done من $total';
+  static const jobHandOver = 'سلّمها لحد أو اطلب مساعدة';
+  static const jobRemove = 'احذف المهمة';
+  static const jobRemoveBody = 'المهمة هتتشال من النشاط بكل بنودها.';
+  static String prepUploadProgress(int done, int total) =>
+      'بنرفع $done من $total';
   static String eventDutiesTitle(String title) => 'عليك في «$title»';
   static const prepNudge = 'ذكّره الآن';
   static const prepNudged = 'اتبعت التذكير';
@@ -1316,7 +1409,7 @@ class AppStrings {
   static String prepsStartReview(int n) => 'ابدأ مراجعة $n تحضير ←';
   static const prepOverdue = 'متأخر';
   static const prepDueLabel = 'الموعد';
-  static const prepStatusAssigned = 'مطلوب';
+  static const prepStatusAssigned = 'مستني التحضير';
   static const prepTopicLabel = 'موضوع التحضير';
   static const prepBriefLabel = 'المطلوب بالظبط (اختياري)';
   static const prepTopics = [
@@ -1326,7 +1419,7 @@ class AppStrings {
     'ترانيم وصلاة',
   ];
   static const prepWho = 'مين هيحضّر؟ (واحد أو أكتر)';
-  static const prepAssignSave = 'طلب التحضير';
+  static const prepAssignSave = 'ابعت الطلب للخادم';
   static const prepFulfilSend = 'إرسال للمراجعة';
   static const prepCancelRequest = 'إلغاء الطلب';
   static const prepCancelBody = 'هيتشال الطلب من الخادم.';
@@ -1341,9 +1434,9 @@ class AppStrings {
   static const paymentOverdue = 'عدّى الميعاد';
   static const prepEventSubmitted = 'اتبعت للمراجعة';
   static const prepEventAssigned = 'اتطلب التحضير';
-  static const jobsAdd = 'مسؤولية جديدة';
-  static const jobsAddOwn = 'أضف مسؤولية لنفسي';
-  static const jobTitleLabel = 'اسم المسؤولية';
+  static const jobsAdd = 'وزّع مهمة على خادم';
+  static const jobsAddOwn = 'أضيف مهمة عليّا';
+  static const jobTitleLabel = 'اسم المهمة';
   static const jobNoteLabel = 'ملاحظة (اختياري)';
   static const jobTemplatesLabel = 'قوالب سريعة';
   static const jobTemplates = [
@@ -1356,7 +1449,7 @@ class AppStrings {
   static const jobWho = 'مين عليها؟';
   static const jobDueLabel = 'الموعد النهائي';
   static const jobNoDue = 'حدّد آخر موعد (اختياري)';
-  static const jobAssignSave = 'تكليف وإرسال إشعار';
+  static const jobAssignSave = 'كلّفه وابعتله إشعار';
   static const jobAddOwnSave = 'إضافة';
   static const jobAddOwnHint =
       'هتظهر لأمين الخدمة بعلامة «أضافها الخادم» ويوصله إشعار.';
@@ -1376,11 +1469,11 @@ class AppStrings {
       'لو غيّرتهم كلهم، التحضير يبدأ من الأول.';
   static const prepReassignDone = 'اتغيّر مين بيحضّر';
   static const prepEventReassigned = 'اتحوّل لخادم تاني';
-  static const noJobs = 'مفيش مسؤوليات لسه';
+  static const noJobs = 'مفيش مهام لسه';
   static const noJobsBody = 'أمين الخدمة هيوزّعها هنا.';
   static String jobDue(String date) => 'قبل $date';
   static String myOpenJobs(int n) =>
-      n == 1 ? 'عندك مسؤولية لسه مخلصتهاش' : 'عندك $n مسؤوليات لسه مخلصتهاش';
+      n == 1 ? 'عندك مهمة لسه مخلصتهاش' : 'عندك $n مهام لسه مخلصتهاش';
   static String myPrepsTodo(int n) =>
       n == 1 ? 'تحضير مطلوب منك' : '$n تحضيرات مطلوبة منك';
   static String myPrepsReturned(int n) =>
@@ -1388,7 +1481,7 @@ class AppStrings {
   static String prepsToReview(int n) =>
       n == 1 ? 'تحضير مستني مراجعتك' : '$n تحضيرات مستنية مراجعتك';
   static String jobsUnassigned(int n) =>
-      n == 1 ? 'مسؤولية مفيش حد عليها' : '$n مسؤوليات مفيش حد عليها';
+      n == 1 ? 'مهمة مفيش حد عليها' : '$n مهام مفيش حد عليها';
   static const editEvent = 'تعديل النشاط';
   static const deleteEvent = 'حذف النشاط';
   static const eventTitleLabel = 'اسم النشاط';
@@ -1401,14 +1494,14 @@ class AppStrings {
   static const eventCostRequired = 'التكلفة مطلوبة';
   static const eventCostInvalid = 'التكلفة لازم تكون أكبر من صفر';
   static const confirmDeleteEvent = 'تحذف النشاط ده وكل مدفوعاته؟';
-  static const addPayment = 'إضافة دفعة';
+  static const addPayment = 'سجّل الدفعة';
   static const deletePayment = 'حذف الدفعة';
   static const paymentAmount = 'المبلغ المدفوع (ج.م)';
   static const paymentNotes = 'ملاحظة (اختياري)';
   static const totalPaid = 'المدفوع';
-  static const exportEvent = 'تصدير إلى Excel';
+  static const exportEvent = 'نزّل كشف Excel';
   static const exportEventHint = 'اختر الحالات المطلوبة في الملف';
-  static const reserveWithoutPay = 'حجز بدون دفع';
+  static const reserveWithoutPay = 'احجز من غير دفع';
   static const cancelReservation = 'إلغاء الحجز';
   static const cancelReservationBody =
       'حجز المخدوم ده في الرحلة هيتلغى. المدفوعات ما بتتأثرش.';
@@ -1503,13 +1596,13 @@ class AppStrings {
   static const nobodyHereBody = 'جرّب فلتر تاني أو امسح البحث';
   static const bookedNoPay = 'حاجز بدون دفع';
   static const searchEventHint = 'دوّر باسم المخدوم';
-  static const bookAction = 'حجز';
+  static const bookAction = 'احجز له';
   static const eventPrice = 'الاشتراك';
   static String paymentsCount(int n) => 'المدفوعات ($n)';
   static const tapAgainForAllBooked = 'دوس عليها تاني عشان ترجع لكل الحاجزين';
   static const tapToFilter = 'دوس على حالة عشان تشوف أصحابها';
-  static const payAction = 'دفعة جديدة';
-  static const startPayAction = 'ابدأ الدفع';
+  static const payAction = 'سجّل دفعة';
+  static const startPayAction = 'سجّل أول دفعة';
   static String payAllLeft(String amount) => 'الباقي كله ($amount)';
   static String payHalf(String amount) => 'النص ($amount)';
   static String leftOnThem(String amount) => 'الباقي عليه $amount ج.م';
@@ -1699,7 +1792,7 @@ class AppStrings {
   static const rsvpWho = 'مين جاي؟';
   static const rsvpAsk = 'اسأل الخدام';
   static const rsvpAskClass = 'اسأل خدام فصلي';
-  static const rsvpAskAgain = 'فكّرهم';
+  static const rsvpAskAgain = 'فكّر اللي ما ردوش';
   static String rsvpAskedNote(String since, int waiting) => waiting == 0
       ? 'سألت $since، والكل رد 👏'
       : 'سألت $since • لسه $waiting ما ردوش';
@@ -1876,6 +1969,7 @@ class AppStrings {
   static const followAll = 'الفصل كله';
   static const followEmptyHere = 'مفيش حد في القايمة دي';
   static const followEmptyHereBody = 'جرّب قايمة خادم تاني.';
+
   /// One name for the follow-up screen, wherever it is reached from.
   static const followThisWeek = absenceFollowUp;
   static const followMine = 'أنا';
@@ -1934,7 +2028,8 @@ class AppStrings {
   static const dutyMembers = 'الخدام بالدور';
   static const dutyAddServant = 'إضافة خادم';
   static const dutyDeleteJob = 'حذف المهمة';
-  static const dutyDeleteJobBody = 'هتتشال من الجدول من النهارده. السبوت اللي فاتت بتفضل في السجل.';
+  static const dutyDeleteJobBody =
+      'هتتشال من الجدول من النهارده. السبوت اللي فاتت بتفضل في السجل.';
   static const prepShort = 'التحضير';
   static const dutyShort = 'المهام';
   static const dutyHistory = 'السبوت اللي فاتت';

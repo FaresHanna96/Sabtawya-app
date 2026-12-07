@@ -167,7 +167,7 @@ EventHubTab? eventHubTabForKind(String kind) => switch (kind) {
       'event_prep_reviewed' ||
       'event_prep_nudge' =>
         EventHubTab.preps,
-      'event_leader' => EventHubTab.overview,
+      'event_leader' || 'event_tomorrow' => EventHubTab.overview,
       _ => null,
     };
 
@@ -178,9 +178,8 @@ Future<NotificationTarget> notificationTarget(
   NotificationLookups lookups = const NotificationLookups(),
 }) async {
   final ref = n.refId;
-  final seesCompetitions = viewer.isAdmin ||
-      viewer.isGeneralServant ||
-      viewer.canManageCompetitions;
+  final seesCompetitions =
+      viewer.isAdmin || viewer.isGeneralServant || viewer.canManageCompetitions;
   final sent = AppDateUtils.dateOnly(n.createdAt);
 
   NotificationTarget open(Widget screen) => OpenScreen(screen);
@@ -241,8 +240,7 @@ Future<NotificationTarget> notificationTarget(
     // Sent on Friday about tomorrow's lesson of that class.
     case 'lesson_prep_reminder':
       final saturday = DateTime(sent.year, sent.month, sent.day + 1);
-      final session =
-          ref == null ? null : await lookups.session(ref, saturday);
+      final session = ref == null ? null : await lookups.session(ref, saturday);
       return open(session == null
           ? const MyActivitiesScreen(showAppBar: true)
           : LessonPrepScreen(
@@ -359,12 +357,12 @@ Future<void> openNotification(
         title: n.title,
         body: n.body,
         sentAt: n.createdAt,
-        icon: announcement ? Icons.campaign_rounded : Icons.notifications_rounded,
+        icon:
+            announcement ? Icons.campaign_rounded : Icons.notifications_rounded,
         iconColor: announcement ? AppColors.maroon : AppColors.navy,
         showLabel: announcement,
-        extra: announcement && ref != null
-            ? AnnouncementPollView.of(ref)
-            : null,
+        extra:
+            announcement && ref != null ? AnnouncementPollView.of(ref) : null,
       );
   }
 }

@@ -1,5 +1,33 @@
 import 'parsers.dart';
 
+/// What sort of activity it is; drives its icon, colour and wording.
+enum EventKind {
+  trip('trip', 'رحلة'),
+  activity('activity', 'نشاط'),
+  conference('conference', 'مؤتمر'),
+  spiritual('spiritual', 'يوم روحي');
+
+  const EventKind(this.code, this.label);
+  final String code;
+  final String label;
+
+  static EventKind of(String? code) => EventKind.values.firstWhere(
+        (k) => k.code == code,
+        orElse: () => EventKind.activity,
+      );
+}
+
+/// «07:00:00» or «7:00» → «07:00»; null for nothing or nonsense.
+String? normalizeTime(dynamic value) {
+  final text = asTextOrNull(value);
+  if (text == null) return null;
+  final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(text.trim());
+  if (m == null) return null;
+  final h = int.parse(m.group(1)!), min = int.parse(m.group(2)!);
+  if (h > 23 || min > 59) return null;
+  return '${h.toString().padLeft(2, '0')}:${m.group(2)}';
+}
+
 class Event {
   const Event({
     required this.id,
@@ -11,6 +39,13 @@ class Event {
     this.description,
     this.yearId,
     this.paymentDeadline,
+    this.kind = EventKind.activity,
+    this.place,
+    this.mapUrl,
+    this.meetTime,
+    this.returnTime,
+    this.returnDate,
+    this.capacity,
   });
 
   final String id;
@@ -25,6 +60,29 @@ class Event {
   final String createdBy;
   final DateTime createdAt;
 
+  final EventKind kind;
+
+  /// Where it is, and a maps link to it (both optional).
+  final String? place;
+  final String? mapUrl;
+
+  /// When the servants and children meet and come back, as «HH:mm».
+  final String? meetTime;
+  final String? returnTime;
+
+  /// The day it comes back when that is a later day (a conference); null
+  /// when it comes back the same day.
+  final DateTime? returnDate;
+
+  /// The last day of it: [returnDate], else [eventDate].
+  DateTime get endDate => returnDate ?? eventDate;
+
+  /// It lasts more than one day.
+  bool get isMultiDay => returnDate != null && returnDate!.isAfter(eventDate);
+
+  /// Seats; null for no limit.
+  final int? capacity;
+
   factory Event.fromMap(Map<String, dynamic> map) => Event(
         id: asText(map['id']),
         title: asText(map['title']),
@@ -35,6 +93,13 @@ class Event {
         paymentDeadline: asDateOrNull(map['payment_deadline']),
         createdBy: asText(map['created_by']),
         createdAt: asDate(map['created_at']),
+        kind: EventKind.of(asTextOrNull(map['kind'])),
+        place: asTextOrNull(map['place']),
+        mapUrl: asTextOrNull(map['map_url']),
+        meetTime: normalizeTime(map['meet_time']),
+        returnTime: normalizeTime(map['return_time']),
+        returnDate: asDateOrNull(map['return_date']),
+        capacity: map['capacity'] == null ? null : asInt(map['capacity']),
       );
 
   Event copyWith({
@@ -44,6 +109,7 @@ class Event {
     double? cost,
     String? yearId,
     DateTime? paymentDeadline,
+    EventKind? kind,
   }) =>
       Event(
         id: id,
@@ -55,6 +121,50 @@ class Event {
         paymentDeadline: paymentDeadline ?? this.paymentDeadline,
         createdBy: createdBy,
         createdAt: createdAt,
+        kind: kind ?? this.kind,
+        place: place,
+        mapUrl: mapUrl,
+        meetTime: meetTime,
+        returnTime: returnTime,
+        returnDate: returnDate,
+        capacity: capacity,
+      );
+}
+
+/// One booked child on the trip-day bus list.
+class TripRider {
+  const TripRider({
+    required this.childId,
+    required this.childName,
+    required this.classId,
+    required this.className,
+    this.classOrder = 0,
+    this.checked = false,
+  });
+
+  final String childId;
+  final String childName;
+  final String classId;
+  final String className;
+  final int classOrder;
+  final bool checked;
+
+  TripRider withChecked(bool on) => TripRider(
+        childId: childId,
+        childName: childName,
+        classId: classId,
+        className: className,
+        classOrder: classOrder,
+        checked: on,
+      );
+
+  factory TripRider.fromMap(Map<String, dynamic> map) => TripRider(
+        childId: asText(map['child_id']),
+        childName: asText(map['child_name']),
+        classId: asText(map['class_id']),
+        className: asText(map['class_name']),
+        classOrder: asInt(map['class_order']),
+        checked: map['checked'] == true,
       );
 }
 
@@ -143,6 +253,7 @@ class EventPaymentSummary {
     this.unpaid = 0,
     this.collected = 0,
     this.expected = 0,
+    this.started = 0,
   });
 
   /// Children who reserved or paid something.
@@ -150,6 +261,18 @@ class EventPaymentSummary {
 
   /// Booked children who still owe part of the cost.
   final int unpaid;
+
+  /// Of [unpaid], those who already paid part of it («بدأ الدفع»).
+  final int started;
+
+  /// Paid the whole cost («مسدّد»).
+  int get paidInFull => booked - unpaid;
+
+  /// Paid anything at all: in full or started.
+  int get paidSomething => paidInFull + started;
+
+  /// Booked and paid nothing yet («لسه ما دفعوش»).
+  int get notPaid => unpaid - started;
   final double collected;
   final double expected;
 
@@ -158,20 +281,24 @@ class EventPaymentSummary {
 
   /// The summary of one activity from its children's balance lines.
   factory EventPaymentSummary.of(Iterable<ChildEventBalance> lines) {
-    var booked = 0, unpaid = 0;
+    var booked = 0, unpaid = 0, started = 0;
     var collected = 0.0, expected = 0.0;
     for (final b in lines) {
       if (!b.isBooked) continue;
       booked++;
       collected += b.totalPaid;
       expected += b.cost;
-      if (b.remaining > 0) unpaid++;
+      if (b.remaining > 0) {
+        unpaid++;
+        if (b.totalPaid > 0) started++;
+      }
     }
     return EventPaymentSummary(
       booked: booked,
       unpaid: unpaid,
       collected: collected,
       expected: expected,
+      started: started,
     );
   }
 }

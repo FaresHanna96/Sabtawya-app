@@ -78,6 +78,20 @@ void main() {
       expect(find.text('59 / 400 ج.م'), findsOneWidget);
     });
 
+    testWidgets('those who paid part are not counted as paid nothing',
+        (t) async {
+      await _pump(
+          t,
+          const EventPaymentSummary(
+              booked: 4, unpaid: 3, started: 1, collected: 159, expected: 400));
+      expect(find.text(AppStrings.unpaidCount(2)), findsOneWidget);
+      await _pump(
+          t,
+          const EventPaymentSummary(
+              booked: 4, unpaid: 2, started: 2, collected: 300, expected: 400));
+      expect(find.text(AppStrings.startedCount(2)), findsOneWidget);
+    });
+
     testWidgets('all paid', (t) async {
       await _pump(
           t,

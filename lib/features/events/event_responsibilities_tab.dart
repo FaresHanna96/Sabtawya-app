@@ -10,6 +10,7 @@ import '../../core/widgets/motion.dart';
 import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
+import 'event_look.dart';
 import 'responsibility_sheets.dart';
 
 enum _JobFilter { all, mine, open }
@@ -44,8 +45,7 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
   @override
   bool get wantKeepAlive => true;
 
-  final _sectionKey =
-      GlobalKey<AsyncSectionState<List<EventResponsibility>>>();
+  final _sectionKey = GlobalKey<AsyncSectionState<List<EventResponsibility>>>();
   _JobFilter _filter = _JobFilter.all;
 
   Future<List<EventResponsibility>> _load() =>
@@ -69,8 +69,14 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
   List<EventResponsibility> _shown(List<EventResponsibility> all) =>
       switch (_filter) {
         _JobFilter.all => all,
-        _JobFilter.mine => [for (final j in all) if (j.isMine(widget.myId)) j],
-        _JobFilter.open => [for (final j in all) if (!j.isDone) j],
+        _JobFilter.mine => [
+            for (final j in all)
+              if (j.isMine(widget.myId)) j
+          ],
+        _JobFilter.open => [
+            for (final j in all)
+              if (!j.isDone) j
+          ],
       };
 
   Future<void> _open(EventResponsibility job) => showResponsibilitySheet(
@@ -99,26 +105,37 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
   Future<void> _tick(EventResponsibility job) async {
     final next =
         job.isDone ? ResponsibilityState.todo : ResponsibilityState.done;
-    await Ui.runGuarded(
-        context, () => widget.repo.setState(job.id, next));
+    await Ui.runGuarded(context, () => widget.repo.setState(job.id, next));
     if (mounted) await reload();
+  }
+
+  final _fabShown = ValueNotifier(true);
+
+  @override
+  void dispose() {
+    _fabShown.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return Stack(children: [
-      Positioned.fill(child: _list()),
+      Positioned.fill(
+        child: HideOnScroll.listener(visible: _fabShown, child: _list()),
+      ),
       PositionedDirectional(
         end: 16,
         bottom: 16,
-        child: FloatingActionButton.extended(
-          heroTag: 'add-job-${widget.event.id}',
-          onPressed: _add,
-          icon: const Icon(Icons.add),
-          label: Text(widget.isAdmin
-              ? AppStrings.jobsAdd
-              : AppStrings.jobsAddOwn),
+        child: HideOnScroll(
+          visible: _fabShown,
+          child: FloatingActionButton.extended(
+            heroTag: 'add-job-${widget.event.id}',
+            onPressed: _add,
+            icon: const Icon(Icons.add),
+            label: Text(
+                widget.isAdmin ? AppStrings.jobsAdd : AppStrings.jobsAddOwn),
+          ),
         ),
       ),
     ]);
@@ -141,7 +158,7 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
         }
         final shown = _shown(jobs);
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
           children: [
             _filters(),
             const SizedBox(height: 12),
@@ -164,17 +181,15 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
     );
   }
 
-  Widget _filters() => SegmentedButton<_JobFilter>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: _JobFilter.all, label: Text(AppStrings.all)),
-          ButtonSegment(
-              value: _JobFilter.mine, label: Text(AppStrings.jobsMine)),
-          ButtonSegment(
-              value: _JobFilter.open, label: Text(AppStrings.jobsOpen)),
-        ],
-        selected: {_filter},
-        onSelectionChanged: (s) => setState(() => _filter = s.first),
+  Widget _filters() => FilterChipsRow<_JobFilter>(
+        values: _JobFilter.values,
+        selected: _filter,
+        label: (f) => switch (f) {
+          _JobFilter.all => AppStrings.all,
+          _JobFilter.mine => AppStrings.jobsMine,
+          _JobFilter.open => AppStrings.jobsOpen,
+        },
+        onSelected: (f) => setState(() => _filter = f),
       );
 }
 
@@ -273,10 +288,13 @@ class _JobCard extends StatelessWidget {
                           Text('• ✔ ${p.done}/${p.total}',
                               style: const TextStyle(
                                   fontSize: 12, color: AppColors.muted)),
-                        if (job.selfAdded)
-                          const _Tag(AppStrings.jobSelfAdded),
+                        if (job.selfAdded) const _Tag(AppStrings.jobSelfAdded),
                       ],
                     ),
+                    if (job.dueDate != null && !job.isDone) ...[
+                      const SizedBox(height: 5),
+                      DueTag(due: job.dueDate!),
+                    ],
                   ],
                 ),
               ),

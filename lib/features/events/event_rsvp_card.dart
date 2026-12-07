@@ -77,6 +77,13 @@ class _EventRsvpCardState extends State<EventRsvpCard> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant EventRsvpCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Learnt late that I lead this activity: now I see everyone's answer.
+    if (oldWidget.everyone == null && widget.everyone != null) _loadEveryone();
+  }
+
   Future<void> _load() async {
     try {
       final rsvp = await widget.load();
