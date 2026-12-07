@@ -445,6 +445,9 @@ class _AssignSheetState extends State<_AssignSheet> {
   final _note = TextEditingController();
   final _picked = <String>{};
   DateTime? _due;
+
+  /// «توزيع الباصات» rather than a plain job.
+  bool _bus = false;
   late final Future<List<HubServant>> _servants =
       widget.own ? Future.value(const []) : widget.repo.servants();
 
@@ -482,13 +485,16 @@ class _AssignSheetState extends State<_AssignSheet> {
       context,
       () => widget.own
           ? widget.repo.addOwn(eventId: widget.eventId, title: title, due: _due)
-          : widget.repo.assign(
-              eventId: widget.eventId,
-              title: title,
-              note: note.isEmpty ? null : note,
-              due: _due,
-              servantIds: _picked.toList(),
-            ),
+          : () async {
+              final id = await widget.repo.assign(
+                eventId: widget.eventId,
+                title: title,
+                note: note.isEmpty ? null : note,
+                due: _due,
+                servantIds: _picked.toList(),
+              );
+              if (_bus) await widget.repo.setJobKind(id, bus: true);
+            }(),
     );
     if (!ok || !mounted) return;
     widget.onDone();
@@ -513,6 +519,38 @@ class _AssignSheetState extends State<_AssignSheet> {
               child: Text(AppStrings.jobAddOwnHint,
                   style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ),
+          if (!widget.own) ...[
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              key: const Key('job-type'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.assignment_outlined),
+                    label: Text(AppStrings.jobTypePlain)),
+                ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.directions_bus_rounded),
+                    label: Text(AppStrings.busesTitle)),
+              ],
+              selected: {_bus},
+              onSelectionChanged: (v) => setState(() {
+                _bus = v.first;
+                if (_bus && _title.text.trim().isEmpty) {
+                  _title.text = AppStrings.busesTitle;
+                } else if (!_bus && _title.text == AppStrings.busesTitle) {
+                  _title.clear();
+                }
+              }),
+            ),
+            if (_bus)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(AppStrings.jobTypeBusHint,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ),
+          ],
           const SizedBox(height: 12),
           TextField(
             key: const Key('job-title'),

@@ -83,6 +83,12 @@ class _Repo extends EventHubRepository {
     return 'own';
   }
 
+  final kinds = <(String, bool)>[];
+
+  @override
+  Future<void> setJobKind(String id, {required bool bus}) async =>
+      kinds.add((id, bus));
+
   @override
   Future<void> setAssignees(String id, List<String> servantIds) async =>
       setWho.add((id, servantIds));
@@ -184,6 +190,39 @@ void main() {
       await t.pumpAndSettle();
       expect(repo.assigned.single['title'], AppStrings.jobTemplates.last);
       expect(repo.assigned.single['servants'], ['s2', 's3']);
+    });
+
+    testWidgets('picking the bus type makes it «توزيع الباصات»', (t) async {
+      final repo = _Repo();
+      await _pump(t, repo, admin: true);
+      await t.tap(find.text(AppStrings.jobsAdd));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.busesTitle));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.jobTypeBusHint), findsOneWidget);
+      await t.tap(find.text('مينا'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(
+          find.widgetWithText(FilledButton, AppStrings.jobAssignSave));
+      await t.tap(find.widgetWithText(FilledButton, AppStrings.jobAssignSave));
+      await t.pumpAndSettle();
+      expect(repo.assigned.single['title'], AppStrings.busesTitle);
+      expect(repo.kinds, [('new', true)]);
+    });
+
+    testWidgets('a plain job stays plain', (t) async {
+      final repo = _Repo();
+      await _pump(t, repo, admin: true);
+      await t.tap(find.text(AppStrings.jobsAdd));
+      await t.pumpAndSettle();
+      await t.tap(find.text(AppStrings.jobTemplates.last));
+      await t.tap(find.text('مينا'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(
+          find.widgetWithText(FilledButton, AppStrings.jobAssignSave));
+      await t.tap(find.widgetWithText(FilledButton, AppStrings.jobAssignSave));
+      await t.pumpAndSettle();
+      expect(repo.kinds, isEmpty);
     });
 
     testWidgets('the games job is one of the templates', (t) async {

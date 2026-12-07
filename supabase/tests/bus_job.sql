@@ -1,4 +1,4 @@
--- Checks 20261222015_bus_job on a database with an admin, two active
+-- Checks 20261222015_bus_job and 20261222016_bus_job_by_choice on a database with an admin, two active
 -- servants and a current year.
 -- Run on DEV only:
 --   npx supabase db query --linked --yes --file <this file>   (from the dev copy)
@@ -32,20 +32,30 @@ begin
   insert into public.events (title, event_date, cost, year_id, created_by, kind)
   values ('t-trip', date '2031-03-08', 10, v_year, v_admin, 'trip')
   returning id into v_trip;
-  insert into public.events (title, event_date, cost, year_id, created_by, kind)
-  values ('t-act', date '2031-03-08', 10, v_year, v_admin, 'activity')
-  returning id into v_act;
 
-  select id into v_job from public.event_responsibilities
-   where event_id = v_trip and kind = 'bus';
-  assert v_job is not null, 'a new trip has no bus job';
+  -- No bus job on its own: the admin picks it as a type.
   assert not exists (select 1 from public.event_responsibilities
-                      where event_id = v_act and kind = 'bus'),
-    'an activity got a bus job';
-  -- Only one, even when the trip is saved again.
-  update public.events set kind = 'trip' where id = v_trip;
-  assert (select count(*) from public.event_responsibilities
-           where event_id = v_trip and kind = 'bus') = 1, 'a second bus job';
+                      where event_id = v_trip and kind = 'bus'),
+    'a new trip got a bus job on its own';
+  insert into public.event_responsibilities (event_id, title, created_by)
+  values (v_trip, 'توزيع الباصات', v_admin) returning id into v_job;
+
+  insert into public.event_responsibilities (event_id, title, created_by)
+  values (v_trip, 'باصات تاني', v_admin) returning id into v_act;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.set_responsibility_kind(v_job, 'bus');
+  -- A second bus job on the same trip is refused.
+  v_ok := true;
+  begin
+    perform public.set_responsibility_kind(v_act, 'bus');
+  exception when others then v_ok := false;
+  end;
+  assert not v_ok, 'a second bus job was allowed';
+  reset role;
+  assert (select kind from public.event_responsibilities where id = v_job) = 'bus',
+    'the job did not become the bus job';
 
   insert into public.event_responsibility_assignees (responsibility_id, servant_id)
   values (v_job, v_s1);
