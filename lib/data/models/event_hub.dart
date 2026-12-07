@@ -93,6 +93,8 @@ class ResponsibilityItem {
     required this.text,
     required this.done,
     this.position = 0,
+    this.servantId,
+    this.servantName,
   });
 
   final String id;
@@ -100,12 +102,18 @@ class ResponsibilityItem {
   final bool done;
   final int position;
 
+  /// The servant this line is given to, if any.
+  final String? servantId;
+  final String? servantName;
+
   factory ResponsibilityItem.fromMap(Map<String, dynamic> map) =>
       ResponsibilityItem(
         id: asText(map['id']),
         text: asText(map['text']),
         done: map['done'] == true,
         position: asInt(map['position']),
+        servantId: asTextOrNull(map['servant_id']),
+        servantName: asTextOrNull(map['servant_name']),
       );
 }
 
@@ -193,13 +201,12 @@ enum EventPrepStatus {
 }
 
 /// A spiritual prep (the trip's word, a reflection, a saint's story, hymns)
-/// asked of one servant for an activity.
+/// asked of one or more servants for an activity: any of them sends it.
 class EventPrep {
   const EventPrep({
     required this.id,
     required this.eventId,
-    required this.servantId,
-    required this.servantName,
+    required this.servants,
     required this.title,
     this.brief,
     this.dueDate,
@@ -211,8 +218,14 @@ class EventPrep {
 
   final String id;
   final String eventId;
-  final String servantId;
-  final String servantName;
+
+  /// Who it is asked of, by name.
+  final List<HubServant> servants;
+
+  /// Their names, «سارة، مينا».
+  String get servantName => servants.map((s) => s.name).join('، ');
+
+  bool hasServant(String? id) => id != null && servants.any((s) => s.id == id);
 
   /// The topic, e.g. «كلمة الرحلة».
   final String title;
@@ -231,8 +244,10 @@ class EventPrep {
   factory EventPrep.fromMap(Map<String, dynamic> map) => EventPrep(
         id: asText(map['id']),
         eventId: asText(map['event_id']),
-        servantId: asText(map['servant_id']),
-        servantName: asText(map['servant_name']),
+        servants: [
+          for (final s in map['servants'] as List? ?? const [])
+            (id: asText((s as Map)['id']), name: asText(s['name'])),
+        ],
         title: asText(map['title']),
         brief: asTextOrNull(map['brief']),
         dueDate: asDateOrNull(map['due_date']),
@@ -250,7 +265,7 @@ class EventPrep {
   /// stands where a lesson prep shows its class.
   LessonPrep toLessonPrep() => LessonPrep(
         id: id,
-        servantId: servantId,
+        servantId: servants.isEmpty ? '' : servants.first.id,
         servantName: servantName,
         sessionId: '',
         sessionDate: dueDate ?? submittedAt ?? DateTime.fromMillisecondsSinceEpoch(0),

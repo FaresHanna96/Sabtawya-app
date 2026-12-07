@@ -29,7 +29,10 @@ import 'follow_up_call.dart';
 ({List<ChildStreak> long, List<ChildStreak> lastWeek, List<ChildStreak> done})
     followSections(Iterable<ChildStreak> absent, Map<String, Child> children) {
   final sorted = absent.where((s) => s.absentStreak >= 1).toList()
-    ..sort((a, b) => b.absentStreak.compareTo(a.absentStreak));
+    ..sort((a, b) {
+      final byRun = b.absentStreak.compareTo(a.absentStreak);
+      return byRun != 0 ? byRun : a.childName.compareTo(b.childName);
+    });
   bool todo(ChildStreak s) => needsFollowUp(s, children[s.childId]);
   return (
     long: [
@@ -47,6 +50,31 @@ import 'follow_up_call.dart';
   );
 }
 
+/// Where «يلا نفتقدهم» opens: my list when a child of mine there still needs a
+/// call, else the children nobody follows when one of them does, else the
+/// whole class.
+@visibleForTesting
+String? noticeScope({
+  required String? me,
+  required Set<String> classIds,
+  required List<ChildStreak> streaks,
+  required Map<String, Child> children,
+  required List<FollowServant> servants,
+}) {
+  final open = [
+    for (final s in streaks)
+      if (s.absentStreak >= 1 &&
+          (classIds.isEmpty || classIds.contains(s.classId)) &&
+          !isFollowedUp(s, children[s.childId]))
+        children[s.childId],
+  ];
+  if (me != null && open.any((c) => inFollowScope(c, servants, me))) return me;
+  if (open.any((c) => inFollowScope(c, servants, followUnassignedScope))) {
+    return followUnassignedScope;
+  }
+  return null;
+}
+
 /// «افتقاد الاسبوع دا»: one list of a servant's children (or the whole class),
 /// absent ones on top with call, WhatsApp and "تم الافتقاد" on each card.
 class AbsenceFollowUpScreen extends StatefulWidget {
@@ -55,7 +83,12 @@ class AbsenceFollowUpScreen extends StatefulWidget {
     this.initialClassIds = const <String>{},
     this.allClasses = false,
     this.initialScope,
+    this.openOnAbsent = false,
   });
+
+  /// Opened from «يلا نفتقدهم»: start on the list that holds the children it
+  /// named (mine, then those nobody follows), not an empty list of mine.
+  final bool openOnAbsent;
 
   /// Whose list to open on (a servant's id or [followUnassignedScope]). Null:
   /// mine when children are given to me, otherwise everyone.
@@ -116,6 +149,15 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
           me != null &&
           children.any((c) => c.followServantId == me)) {
         _scope = me;
+      }
+      if (widget.openOnAbsent && widget.initialScope == null) {
+        _scope = noticeScope(
+          me: me,
+          classIds: _classIds,
+          streaks: streaks,
+          children: {for (final c in children) c.id: c},
+          servants: servants,
+        );
       }
     }
     // Names are extra: offline or refused, the card just leaves them out.

@@ -1295,6 +1295,10 @@ class AppStrings {
   static const jobChecklist = 'قائمتك';
   static const jobNoItems = 'لسه مفيش بنود';
   static const jobAddItem = 'أضف بند';
+  static const jobItemGive = 'اديه لخادم';
+  static const jobItemGiveHint =
+      'لو الخادم مش على المسؤولية دي، هيتضاف عليها عشان يشوف البند ويعلّم عليه، ويوصله إشعار.';
+  static const jobItemTakeBack = 'شيل الخادم من البند';
   static const jobNotes = 'ملاحظات التقدّم';
   static const jobNotesHint = 'اكتب آخر التطورات';
   static const jobSave = 'حفظ';
@@ -1321,7 +1325,7 @@ class AppStrings {
     'قصة قديس',
     'ترانيم وصلاة',
   ];
-  static const prepWho = 'مين هيحضّر؟';
+  static const prepWho = 'مين هيحضّر؟ (واحد أو أكتر)';
   static const prepAssignSave = 'طلب التحضير';
   static const prepFulfilSend = 'إرسال للمراجعة';
   static const prepCancelRequest = 'إلغاء الطلب';
@@ -1366,10 +1370,11 @@ class AppStrings {
   static const jobChangeWhoHint =
       'اختار مين عليها. اللي اتضاف واللي اتشال يوصلهم إشعار.';
   static const jobChangeWhoNone = 'من غير مسؤول';
-  static const prepReassign = 'حوّل لخادم تاني';
+  static const prepReassign = 'غيّر مين بيحضّر';
   static const prepReassignHint =
-      'التحضير هيتنقل للخادم ده ويبدأ من الأول، والخادمين يوصلهم إشعار.';
-  static const prepReassignDone = 'التحضير اتحوّل';
+      'اختار واحد أو أكتر. أي حد فيهم يقدر يبعته، واللي اتضاف واللي اتشال يوصلهم إشعار. '
+      'لو غيّرتهم كلهم، التحضير يبدأ من الأول.';
+  static const prepReassignDone = 'اتغيّر مين بيحضّر';
   static const prepEventReassigned = 'اتحوّل لخادم تاني';
   static const noJobs = 'مفيش مسؤوليات لسه';
   static const noJobsBody = 'أمين الخدمة هيوزّعها هنا.';
@@ -1722,7 +1727,8 @@ class AppStrings {
   static String pollChoice(int n) => 'الاختيار $n';
   static const pollAddChoice = 'اختيار كمان';
   static const pollRemoveChoice = 'شيل الاختيار';
-  static const pollMulti = 'أكتر من إجابة';
+  static const pollMulti = 'يقدروا يختاروا أكتر من رد';
+  static const pollMultiHint = 'لو مقفولة، كل واحد يختار رد واحد بس';
   static const pollCloses = 'الردود تتقفل';
   static const pollNeverCloses = 'من غير ميعاد';
   static const pollNeedsChoices = 'اكتب اختيارين على الأقل';

@@ -203,7 +203,8 @@ Future<NotificationTarget> notificationTarget(
     case 'absence_followup':
       return open(AbsenceFollowUpScreen(
           initialClassIds: ref == null ? const {} : {ref},
-          allClasses: ref == null));
+          allClasses: ref == null,
+          openOnAbsent: ref != null));
     case 'absence_child' || 'first_visit' when n.childId != null:
       return open(ChildProfileScreen(childId: n.childId!));
     case 'child_added' when ref != null:

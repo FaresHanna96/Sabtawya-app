@@ -1,4 +1,4 @@
--- Checks 20261218006 (day-before reminders and the nudge).
+-- Checks 20261222006 (day-before reminders and the nudge).
 -- Run on DEV only. It always ends with an error, so everything it did is rolled back:
 -- «ALL CHECKS PASSED» means it passed, any other message is the failed check.
 do $$
@@ -45,8 +45,8 @@ begin
   v_job2 := public.assign_responsibility(v_event, 'المواصلات', null, v_day + 1, array[v_b]);
   update public.event_responsibilities set state = 'done' where id = v_job2;
   perform public.assign_responsibility(v_past, 'قديم', null, v_day + 1, array[v_a]);
-  v_prep := public.assign_event_prep(v_event, v_a, 'كلمة الرحلة', null, v_day + 1);
-  v_prep2 := public.assign_event_prep(v_event, v_b, 'تأمل', null, v_day + 1);
+  v_prep := public.assign_event_prep(v_event, array[v_a], 'كلمة الرحلة', null, v_day + 1);
+  v_prep2 := public.assign_event_prep(v_event, array[v_b], 'تأمل', null, v_day + 1);
   update public.event_preps set status = 'pending' where id = v_prep2;
 
   -- Two children booked, one paid in full.

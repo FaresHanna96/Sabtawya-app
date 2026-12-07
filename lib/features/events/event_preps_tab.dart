@@ -130,7 +130,7 @@ class EventPrepsTabState extends State<EventPrepsTab>
   }
 
   Future<void> _open(EventPrep prep) async {
-    final mine = prep.servantId == widget.myId;
+    final mine = prep.hasServant(widget.myId);
     if (widget.canReview && prep.status == EventPrepStatus.pending) {
       return _review(prep);
     }
@@ -225,7 +225,9 @@ class EventPrepsTabState extends State<EventPrepsTab>
                     index: i,
                     child: _PrepCard(
                       prep: shown[i],
-                      showServant: widget.canReview,
+                      // A servant sees who else is on a shared prep.
+                      showServant:
+                          widget.canReview || shown[i].servants.length > 1,
                       onTap: () => _open(shown[i]),
                     ),
                   ),

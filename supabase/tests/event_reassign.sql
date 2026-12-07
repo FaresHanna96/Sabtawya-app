@@ -1,4 +1,5 @@
--- Checks 20261222008 (the admin changes who is on a job, and moves a prep).
+-- Checks 20261222008 (the admin changes who is on a job) and, since
+-- 20261222010, who a prep is asked of (set_event_prep_servants).
 -- Run on DEV only. It always ends with an error, so everything it did is rolled back:
 -- «ALL CHECKS PASSED» means it passed, any other message is the failed check.
 do $$
@@ -34,7 +35,7 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
   v_job := public.assign_responsibility(v_event, 'الأكل', null, null, array[v_a]);
-  v_prep := public.assign_event_prep(v_event, v_a, 'كلمة', null, null);
+  v_prep := public.assign_event_prep(v_event, array[v_a], 'كلمة', null, null);
 
   -- ------------------------------------------------------------- jobs
 
@@ -88,12 +89,12 @@ begin
 
   -- ------------------------------------------------------------ preps
 
-  -- A servant cannot move a prep.
+  -- A servant cannot change a prep's servants.
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
   v_denied := false;
   begin
-    perform public.reassign_event_prep(v_prep, v_b);
+    perform public.set_event_prep_servants(v_prep, array[v_b]);
   exception when insufficient_privilege then v_denied := true;
   end;
   assert v_denied, 'a servant moved a prep';
@@ -101,38 +102,48 @@ begin
   -- The admin moves it from a to b: b told, a told, a timeline line.
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
-  perform public.reassign_event_prep(v_prep, v_b);
-  assert (select servant_id from public.event_preps where id = v_prep) = v_b,
-    'prep not with b';
+  perform public.set_event_prep_servants(v_prep, array[v_b]);
+  assert (select array_agg(servant_id) from public.event_prep_servants
+           where prep_id = v_prep) = array[v_b], 'prep not with b';
   assert (select count(*) from public.notifications
            where kind = 'prep_assigned' and user_id = v_b) = 1, 'b not told';
   assert exists (select 1 from public.notifications
                   where kind = 'resp_changed' and user_id = v_a
-                    and title = 'اتحوّل منك تحضير'), 'a not told of the prep';
+                    and title = 'اتشال منك تحضير'), 'a not told of the prep';
   assert (select body from public.event_prep_events
            where prep_id = v_prep and kind = 'reassigned') = 'سارة ← مينا',
     'no timeline line';
 
-  -- Not to the servant who already has it.
+  -- The same servants again changes nothing; nobody at all is refused.
+  perform public.set_event_prep_servants(v_prep, array[v_b]);
+  assert (select count(*) from public.event_prep_events
+           where prep_id = v_prep and kind = 'reassigned') = 1, 'no-op logged';
   v_denied := false;
   begin
-    perform public.reassign_event_prep(v_prep, v_b);
+    perform public.set_event_prep_servants(v_prep, '{}');
   exception when raise_exception then v_denied := true;
   end;
-  assert v_denied, 'moved to the same servant';
+  assert v_denied, 'prep left with nobody';
 
-  -- A prep that came back with a comment can move, and starts again.
+  -- Adding a helper to a prep sent back keeps its comment.
   update public.event_preps set status = 'commented', admin_comment = 'زوّد'
    where id = v_prep;
-  perform public.reassign_event_prep(v_prep, v_c);
+  perform public.set_event_prep_servants(v_prep, array[v_b, v_c]);
+  assert (select status = 'commented' from public.event_preps where id = v_prep),
+    'a helper restarted the prep';
+  assert (select count(*) from public.event_prep_servants where prep_id = v_prep) = 2,
+    'helper not added';
+
+  -- All new hands: it starts again as asked.
+  perform public.set_event_prep_servants(v_prep, array[v_a]);
   assert (select status = 'assigned' and admin_comment is null
             from public.event_preps where id = v_prep), 'did not start again';
 
-  -- A prep waiting for review cannot move.
+  -- A prep waiting for review cannot change.
   update public.event_preps set status = 'pending' where id = v_prep;
   v_denied := false;
   begin
-    perform public.reassign_event_prep(v_prep, v_a);
+    perform public.set_event_prep_servants(v_prep, array[v_b]);
   exception when raise_exception then v_denied := true;
   end;
   assert v_denied, 'a sent prep moved';

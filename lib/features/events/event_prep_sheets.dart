@@ -25,8 +25,8 @@ Future<void> _sheet(BuildContext context, Widget child) =>
       builder: (_) => child,
     );
 
-/// أمين الخدمة asks one servant for a spiritual prep: a topic (or a chip), what
-/// is wanted, who, and by when.
+/// أمين الخدمة asks one or more servants for a spiritual prep (one shared
+/// prep): a topic (or a chip), what is wanted, who, and by when.
 Future<void> showAssignPrepSheet(
   BuildContext context, {
   required Event event,
@@ -51,7 +51,7 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
   final _title = TextEditingController();
   final _brief = TextEditingController();
   late final Future<List<HubServant>> _servants = widget.repo.servants();
-  String? _servant;
+  final _who = <String>{};
   DateTime? _due;
 
   @override
@@ -67,7 +67,7 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
     super.dispose();
   }
 
-  bool get _valid => _title.text.trim().isNotEmpty && _servant != null;
+  bool get _valid => _title.text.trim().isNotEmpty && _who.isNotEmpty;
 
   Future<void> _pickDue() async {
     final now = DateTime.now();
@@ -89,7 +89,7 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
       context,
       () => widget.repo.assignPrep(
         eventId: widget.event.id,
-        servantId: _servant!,
+        servantIds: _who.toList(),
         title: _title.text.trim(),
         brief: brief.isEmpty ? null : brief,
         due: _due,
@@ -160,10 +160,11 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
                 spacing: 6,
                 children: [
                   for (final s in snap.data!)
-                    ChoiceChip(
+                    FilterChip(
                       label: Text(s.name),
-                      selected: _servant == s.id,
-                      onSelected: (_) => setState(() => _servant = s.id),
+                      selected: _who.contains(s.id),
+                      onSelected: (on) => setState(
+                          () => on ? _who.add(s.id) : _who.remove(s.id)),
                     ),
                 ],
               );
@@ -200,7 +201,7 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
   }
 }
 
-/// A prep's sheet. The servant it is asked of adds files and sends it (or
+/// A prep's sheet. Any servant it is asked of adds files and sends it (or
 /// sends it again after a comment); [canCancel] gives the admin «إلغاء الطلب»
 /// while nothing was started; anyone else just reads it.
 Future<void> showPrepSheet(
@@ -313,8 +314,7 @@ class _PrepSheetState extends State<_PrepSheet> {
     setState(() => _prep = EventPrep(
           id: _prep.id,
           eventId: _prep.eventId,
-          servantId: _prep.servantId,
-          servantName: _prep.servantName,
+          servants: _prep.servants,
           title: _prep.title,
           brief: _prep.brief,
           dueDate: _prep.dueDate,
@@ -339,12 +339,13 @@ class _PrepSheetState extends State<_PrepSheet> {
       title: AppStrings.prepReassign,
       hint: AppStrings.prepReassignHint,
       servants: widget.repo.servants(),
-      current: {_prep.servantId},
+      current: {for (final s in _prep.servants) s.id},
+      multiple: true,
     );
     if (picked == null || picked.isEmpty || !mounted) return;
     final ok = await Ui.runGuarded(
       context,
-      () => widget.repo.reassignPrep(_prep.id, picked.first),
+      () => widget.repo.setPrepServants(_prep.id, picked),
       successMessage: AppStrings.prepReassignDone,
     );
     if (!ok || !mounted) return;

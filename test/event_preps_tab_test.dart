@@ -21,13 +21,13 @@ final _event = Event(
 EventPrep _prep(String id, String title, EventPrepStatus status,
         {String servant = 'سارة',
         String servantId = 's1',
+        List<HubServant>? servants,
         int photos = 0,
         DateTime? due}) =>
     EventPrep(
       id: id,
       eventId: 'e1',
-      servantId: servantId,
-      servantName: servant,
+      servants: servants ?? [(id: servantId, name: servant)],
       title: title,
       status: status,
       dueDate: due,
@@ -44,7 +44,7 @@ class _Repo extends EventHubRepository {
   final assigned = <Map<String, Object?>>[];
   final submitted = <String>[];
   final cancelled = <String>[];
-  final moved = <(String, String)>[];
+  final moved = <(String, List<String>)>[];
   final nudged = <String>[];
   Object? nudgeError;
 
@@ -69,13 +69,13 @@ class _Repo extends EventHubRepository {
   @override
   Future<String> assignPrep({
     required String eventId,
-    required String servantId,
+    required List<String> servantIds,
     required String title,
     String? brief,
     DateTime? due,
   }) async {
     assigned.add(
-        {'servant': servantId, 'title': title, 'brief': brief, 'due': due});
+        {'servants': servantIds, 'title': title, 'brief': brief, 'due': due});
     return 'new';
   }
 
@@ -86,8 +86,8 @@ class _Repo extends EventHubRepository {
   Future<void> cancelPrep(String id) async => cancelled.add(id);
 
   @override
-  Future<void> reassignPrep(String id, String servantId) async =>
-      moved.add((id, servantId));
+  Future<void> setPrepServants(String id, List<String> servantIds) async =>
+      moved.add((id, servantIds));
 
   @override
   Future<void> nudgePrep(String id) async {
@@ -210,12 +210,46 @@ void main() {
       await t.pump();
       expect(t.widget<FilledButton>(save).onPressed, isNull,
           reason: 'no servant yet');
-      await t.tap(find.widgetWithText(ChoiceChip, 'مينا'));
+      await t.tap(find.widgetWithText(FilterChip, 'مينا'));
       await t.pump();
       await t.tap(save);
       await t.pumpAndSettle();
-      expect(repo.assigned.single['servant'], 's2');
+      expect(repo.assigned.single['servants'], ['s2']);
       expect(repo.assigned.single['title'], AppStrings.prepTopics.first);
+    });
+
+    testWidgets('gives one prep to two servants, and a tap takes one off',
+        (t) async {
+      final repo = _Repo(items);
+      await _pump(t, repo, admin: true, me: 'admin');
+      await t.tap(find.text(AppStrings.prepsAdd));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(ActionChip, AppStrings.prepTopics.first));
+      await t.tap(find.widgetWithText(FilterChip, 'سارة'));
+      await t.tap(find.widgetWithText(FilterChip, 'مينا'));
+      await t.pump();
+      await t.tap(find.widgetWithText(FilterChip, 'سارة'));
+      await t.pump();
+      await t.tap(find.widgetWithText(FilterChip, 'سارة'));
+      await t.pump();
+      await t.tap(
+          find.widgetWithText(FilledButton, AppStrings.prepAssignSave));
+      await t.pumpAndSettle();
+      expect((repo.assigned.single['servants']! as List).toSet(), {'s1', 's2'});
+    });
+
+    testWidgets('a servant on a shared prep sees who else is on it',
+        (t) async {
+      final repo = _Repo([
+        _prep('p9', 'ترانيم', EventPrepStatus.assigned,
+            servants: const [(id: 's1', name: 'سارة'), (id: 's2', name: 'مينا')])
+      ]);
+      await _pump(t, repo, me: 's2');
+      expect(find.text('سارة، مينا'), findsOneWidget);
+      await t.tap(find.text('ترانيم'));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.prepFulfilSend), findsOneWidget,
+          reason: 'any of its servants sends it');
     });
 
     testWidgets('reminds a servant who has not started, once per tap',
@@ -247,7 +281,7 @@ void main() {
       expect(repo.nudged, isEmpty);
     });
 
-    testWidgets('moves a prep to another servant, not to the same one',
+    testWidgets('changes who a prep is asked of: adds a second servant',
         (t) async {
       final repo = _Repo(
           [_prep('p9', 'ترانيم', EventPrepStatus.assigned, servant: 'مينا', servantId: 's2')]);
@@ -256,12 +290,12 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text(AppStrings.prepReassign));
       await t.pumpAndSettle();
-      expect(find.widgetWithText(FilterChip, 'مينا'), findsNothing);
       await t.tap(find.widgetWithText(FilterChip, 'سارة'));
       await t.pump();
       await t.tap(find.byKey(const Key('servant-picker-save')));
       await t.pumpAndSettle();
-      expect(repo.moved, [('p9', 's1')]);
+      expect(repo.moved.single.$1, 'p9');
+      expect(repo.moved.single.$2.toSet(), {'s1', 's2'});
     });
 
     testWidgets('a prep waiting for review cannot be moved', (t) async {

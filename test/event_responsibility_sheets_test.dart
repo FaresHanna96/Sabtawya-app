@@ -32,11 +32,27 @@ class _Repo extends EventHubRepository {
   final own = <String>[];
   final handed = <(String, String, bool)>[];
   final setWho = <(String, List<String>)>[];
+  final itemGiven = <(String, String?)>[];
   Object? handOverError;
 
+  /// The checklist the job is shown with.
+  List<ResponsibilityItem> items = const [];
+
   @override
-  Future<List<EventResponsibility>> responsibilities(String eventId) async =>
-      [_job];
+  Future<List<EventResponsibility>> responsibilities(String eventId) async => [
+        EventResponsibility(
+          id: _job.id,
+          eventId: _job.eventId,
+          title: _job.title,
+          state: _job.state,
+          assignees: _job.assignees,
+          items: items,
+        ),
+      ];
+
+  @override
+  Future<void> setItemServant(String itemId, String? servantId) async =>
+      itemGiven.add((itemId, servantId));
 
   @override
   Future<List<HubServant>> servants() async => const [
@@ -100,6 +116,47 @@ Future<void> _pump(WidgetTester t, _Repo repo, {required bool admin}) async {
 }
 
 void main() {
+  group('a checklist line given to a servant', () {
+    testWidgets('a servant of the job gives a line to anyone', (t) async {
+      final repo = _Repo()
+        ..items = const [
+          ResponsibilityItem(id: 'i1', text: 'دفع العربون', done: false),
+        ];
+      await _pump(t, repo, admin: false);
+      await t.tap(find.text('الأكل والمياه'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('item-give-i1')));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.jobItemGiveHint), findsOneWidget);
+      await t.tap(find.widgetWithText(FilterChip, 'ماري'));
+      await t.pump();
+      await t.tap(find.byKey(const Key('servant-picker-save')));
+      await t.pumpAndSettle();
+      expect(repo.itemGiven, [('i1', 's3')]);
+    });
+
+    testWidgets('shows who has a line, and takes it back', (t) async {
+      final repo = _Repo()
+        ..items = const [
+          ResponsibilityItem(
+              id: 'i1',
+              text: 'دفع العربون',
+              done: false,
+              servantId: 's2',
+              servantName: 'مينا'),
+        ];
+      await _pump(t, repo, admin: false);
+      await t.tap(find.text('الأكل والمياه'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('item-servant-i1')), findsOneWidget);
+      await t.tap(find.byKey(const Key('item-give-i1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('item-take-back')));
+      await t.pumpAndSettle();
+      expect(repo.itemGiven, [('i1', null)]);
+    });
+  });
+
   group('the admin gives a job out', () {
     testWidgets('save waits for a title and a servant, then assigns',
         (t) async {

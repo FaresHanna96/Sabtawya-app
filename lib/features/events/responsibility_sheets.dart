@@ -267,15 +267,42 @@ class _JobSheetState extends State<_JobSheet> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  item.text,
-                  style: TextStyle(
-                    fontSize: 14,
-                    decoration: item.done ? TextDecoration.lineThrough : null,
-                    color: item.done ? AppColors.muted : null,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.text,
+                      style: TextStyle(
+                        fontSize: 14,
+                        decoration:
+                            item.done ? TextDecoration.lineThrough : null,
+                        color: item.done ? AppColors.muted : null,
+                      ),
+                    ),
+                    if ((item.servantName ?? '').isNotEmpty)
+                      Text(
+                        item.servantName!,
+                        key: Key('item-servant-${item.id}'),
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.muted),
+                      ),
+                  ],
                 ),
               ),
+              if (widget.canEdit)
+                IconButton(
+                  key: Key('item-give-${item.id}'),
+                  tooltip: AppStrings.jobItemGive,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    item.servantId == null
+                        ? Icons.person_add_alt_1_outlined
+                        : Icons.person_rounded,
+                    size: 20,
+                    color: item.servantId == null ? null : AppColors.navy,
+                  ),
+                  onPressed: () => _giveItem(item),
+                ),
               if (widget.canEdit)
                 IconButton(
                   tooltip: AppStrings.delete,
@@ -288,6 +315,49 @@ class _JobSheetState extends State<_JobSheet> {
           ),
         ),
       );
+
+  /// Gives a line to any servant, or takes it back from the one on it.
+  Future<void> _giveItem(ResponsibilityItem item) async {
+    if (item.servantId != null) {
+      final take = await showModalBottomSheet<bool>(
+        context: context,
+        useRootNavigator: true,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.swap_horiz_rounded),
+                title: const Text(AppStrings.jobItemGive),
+                onTap: () => Navigator.of(sheet).pop(false),
+              ),
+              ListTile(
+                key: const Key('item-take-back'),
+                leading: const Icon(Icons.person_remove_outlined),
+                title: const Text(AppStrings.jobItemTakeBack),
+                onTap: () => Navigator.of(sheet).pop(true),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (take == null || !mounted) return;
+      if (take) {
+        await _change(() => widget.repo.setItemServant(item.id, null));
+        return;
+      }
+    }
+    final picked = await pickServants(
+      context,
+      title: AppStrings.jobItemGive,
+      hint: AppStrings.jobItemGiveHint,
+      servants: widget.repo.servants(),
+      current: {if (item.servantId != null) item.servantId!},
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    await _change(() => widget.repo.setItemServant(item.id, picked.first));
+  }
 
   Widget _addItem(EventResponsibility job) => Row(
         children: [

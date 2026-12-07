@@ -120,6 +120,11 @@ class EventHubRepository {
         await Db.from(Db.tEventResponsibilityItems).delete().eq('id', itemId);
       });
 
+  /// Gives a line to a servant (null takes it back). One not on the job joins
+  /// it, so they see and tick the line.
+  Future<void> setItemServant(String itemId, String? servantId) =>
+      _rpc('set_job_item_servant', {'p_item': itemId, 'p_servant': servantId});
+
   // ---------------------------------------------------------------- leader
 
   /// Admin: names the servant who leads the activity (null clears it).
@@ -160,7 +165,7 @@ class EventHubRepository {
 
   Future<String> assignPrep({
     required String eventId,
-    required String servantId,
+    required List<String> servantIds,
     required String title,
     String? brief,
     DateTime? due,
@@ -168,7 +173,7 @@ class EventHubRepository {
       _guard(() async {
         final id = await Db.client.rpc('assign_event_prep', params: {
           'p_event': eventId,
-          'p_servant': servantId,
+          'p_servants': servantIds,
           'p_title': title,
           'p_brief': brief,
           'p_due': due == null ? null : AppDateUtils.toIsoDate(due),
@@ -181,9 +186,10 @@ class EventHubRepository {
 
   Future<void> cancelPrep(String id) => _rpc('cancel_event_prep', {'p_id': id});
 
-  /// Admin: moves a prep not sent yet (or sent back) to another servant.
-  Future<void> reassignPrep(String id, String servantId) =>
-      _rpc('reassign_event_prep', {'p_id': id, 'p_servant': servantId});
+  /// Admin: sets exactly who a prep not sent yet (or sent back) is asked of.
+  /// With none of the old servants left it starts again as asked.
+  Future<void> setPrepServants(String id, List<String> servantIds) =>
+      _rpc('set_event_prep_servants', {'p_id': id, 'p_servants': servantIds});
 
   /// Sends a prep (or sends it again after a comment) for review.
   Future<void> submitPrep(String id) => _rpc('submit_event_prep', {'p_id': id});

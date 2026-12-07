@@ -30,15 +30,24 @@ Map<String, dynamic> _job({
           [
             {'id': 'i1', 'text': 'المياه', 'done': true, 'position': 0},
             {'id': 'i2', 'text': 'الوجبات', 'done': true, 'position': 1},
-            {'id': 'i3', 'text': 'الأكياس', 'done': false, 'position': 2},
+            {
+              'id': 'i3',
+              'text': 'الأكياس',
+              'done': false,
+              'position': 2,
+              'servant_id': 's2',
+              'servant_name': 'مينا',
+            },
           ],
     };
 
 Map<String, dynamic> _prepMap({String status = 'assigned'}) => {
       'id': 'p1',
       'event_id': 'e1',
-      'servant_id': 's1',
-      'servant_name': 'سارة',
+      'servants': [
+        {'id': 's2', 'name': 'مينا'},
+        {'id': 's1', 'name': 'سارة'},
+      ],
       'title': 'كلمة الرحلة',
       'brief': 'عن المحبة',
       'due_date': '2026-12-17',
@@ -55,7 +64,10 @@ void main() {
     test('reads the database answer', () {
       final p = EventPrep.fromMap(_prepMap());
       expect(p.title, 'كلمة الرحلة');
-      expect(p.servantName, 'سارة');
+      expect(p.servantName, 'مينا، سارة');
+      expect(p.hasServant('s1'), isTrue);
+      expect(p.hasServant('s3'), isFalse);
+      expect(p.hasServant(null), isFalse);
       expect(p.status, EventPrepStatus.assigned);
       expect(p.photos.single.storagePath, 'p1/a.jpg');
       expect(p.dueDate, DateTime(2026, 12, 17));
@@ -70,7 +82,8 @@ void main() {
       final lp = EventPrep.fromMap(_prepMap()).toLessonPrep();
       expect(lp.status, 'pending');
       expect(lp.className, 'كلمة الرحلة');
-      expect(lp.servantName, 'سارة');
+      expect(lp.servantName, 'مينا، سارة');
+      expect(lp.servantId, 's2');
       expect(lp.adminComment, 'زوّد الآية');
       expect(lp.photos.length, 1);
       expect(lp.sessionId, '');
@@ -90,6 +103,9 @@ void main() {
       expect(j.dueDate, DateTime(2026, 12, 16));
       expect(j.assignees.map((a) => a.name), ['مريم', 'مينا']);
       expect(j.items.length, 3);
+      expect(j.items[2].servantName, 'مينا');
+      expect(j.items[2].servantId, 's2');
+      expect(j.items[0].servantId, isNull);
       expect(j.isMine('s2'), isTrue);
       expect(j.isMine('s9'), isFalse);
     });
@@ -250,7 +266,7 @@ void main() {
       const repo = EventHubRepository();
       final id = await repo.assignPrep(
         eventId: 'e1',
-        servantId: 's1',
+        servantIds: ['s1', 's2'],
         title: 'كلمة الرحلة',
         brief: 'عن المحبة',
         due: DateTime(2026, 12, 17),
@@ -261,7 +277,7 @@ void main() {
       await repo.cancelPrep('p9');
       expect(jsonDecode(calls[0].body as String), {
         'p_event': 'e1',
-        'p_servant': 's1',
+        'p_servants': ['s1', 's2'],
         'p_title': 'كلمة الرحلة',
         'p_brief': 'عن المحبة',
         'p_due': '2026-12-17',
