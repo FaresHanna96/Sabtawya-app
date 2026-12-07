@@ -519,38 +519,6 @@ class _AssignSheetState extends State<_AssignSheet> {
               child: Text(AppStrings.jobAddOwnHint,
                   style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ),
-          if (!widget.own) ...[
-            const SizedBox(height: 12),
-            SegmentedButton<bool>(
-              key: const Key('job-type'),
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
-                    value: false,
-                    icon: Icon(Icons.assignment_outlined),
-                    label: Text(AppStrings.jobTypePlain)),
-                ButtonSegment(
-                    value: true,
-                    icon: Icon(Icons.directions_bus_rounded),
-                    label: Text(AppStrings.busesTitle)),
-              ],
-              selected: {_bus},
-              onSelectionChanged: (v) => setState(() {
-                _bus = v.first;
-                if (_bus && _title.text.trim().isEmpty) {
-                  _title.text = AppStrings.busesTitle;
-                } else if (!_bus && _title.text == AppStrings.busesTitle) {
-                  _title.clear();
-                }
-              }),
-            ),
-            if (_bus)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text(AppStrings.jobTypeBusHint,
-                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              ),
-          ],
           const SizedBox(height: 12),
           TextField(
             key: const Key('job-title'),
@@ -567,13 +535,34 @@ class _AssignSheetState extends State<_AssignSheet> {
               spacing: 6,
               runSpacing: 0,
               children: [
+                // «توزيع الباصات» is a template that also makes it the bus job.
+                ChoiceChip(
+                  key: const Key('job-bus'),
+                  avatar: const Icon(Icons.directions_bus_rounded, size: 16),
+                  label: const Text(AppStrings.busesTitle,
+                      style: TextStyle(fontSize: 12)),
+                  selected: _bus,
+                  onSelected: (on) => setState(() {
+                    _bus = on;
+                    _title.text = on ? AppStrings.busesTitle : '';
+                  }),
+                ),
                 for (final t in AppStrings.jobTemplates)
                   ActionChip(
                     label: Text(t, style: const TextStyle(fontSize: 12)),
-                    onPressed: () => setState(() => _title.text = t),
+                    onPressed: () => setState(() {
+                      _bus = false;
+                      _title.text = t;
+                    }),
                   ),
               ],
             ),
+            if (_bus)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(AppStrings.jobTypeBusHint,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ),
             const SizedBox(height: 10),
             const Text(AppStrings.jobWho,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),

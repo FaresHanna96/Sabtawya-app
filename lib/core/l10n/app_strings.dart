@@ -1358,7 +1358,6 @@ class AppStrings {
   static String busesOnOther(int n) => 'على باص $n';
   static const busesNoBus = 'من غير باص';
   static const busesOpenList = 'قائمة الركوب';
-  static const jobTypePlain = 'مهمة عادية';
   static const jobTypeBusHint =
       'اللي على المهمة دي يحددوا عدد الباصات، الفصول على كل باص، ومسؤول كل باص';
   static const busesJobDetails = 'المسؤولين عن التوزيع';
