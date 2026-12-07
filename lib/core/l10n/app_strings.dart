@@ -1340,29 +1340,32 @@ class AppStrings {
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
   static const eventStepDay = 'تسجيل الركوب';
-  static const busesTitle = 'توزيع الباصات';
-  static const busesCount = 'عدد الباصات';
-  static String busName(int n) => 'باص $n';
-  static String busesSummary(int n) => n == 1 ? 'باص واحد' : '$n باصات';
-  static const busesNone = 'لسه مفيش باصات: حدّد العدد';
+  static const busesTitle = 'توزيع الأتوبيسات';
+  static const busesCount = 'عدد الأتوبيسات';
+  static String busName(int n) => 'أتوبيس $n';
+  static String busesSummary(int n) => n == 1 ? 'أتوبيس واحد' : '$n أتوبيسات';
+  static const busesNone = 'لسه مفيش أتوبيسات: حدّد العدد';
   static const busesNoLeader = 'من غير مسؤول';
-  static const busesPickLeader = 'مسؤول الباص';
-  static const busesPickLeaderHint = 'هيسجّل ركوب أطفال الباص ده يوم الرحلة';
-  static const busesNoClasses = 'لسه مفيش فصول على الباص ده';
-  static const busesPickClasses = 'الفصول اللي راكبة الباص';
+  static const busesPickLeader = 'مسؤول الأتوبيس';
+  static const busesPickLeaderHint = 'هيسجّل ركوب أطفال الأتوبيس ده يوم الرحلة';
+  static const busesNoClasses = 'لسه مفيش فصول على الأتوبيس ده';
+  static const busesPickClasses = 'الفصول اللي راكبة الأتوبيس';
   static String busesKids(int n) => '$n طفل';
   static String busesClassesLeft(int n) =>
-      n == 1 ? 'فصل حاجز من غير باص' : '$n فصول حاجزة من غير باص';
+      n == 1 ? 'فصل حاجز من غير أتوبيس' : '$n فصول حاجزة من غير أتوبيس';
   static String busesLeadersLeft(int n) =>
-      n == 1 ? 'باص من غير مسؤول' : '$n باصات من غير مسؤول';
-  static String busesOnOther(int n) => 'على باص $n';
-  static const busesNoBus = 'من غير باص';
+      n == 1 ? 'أتوبيس من غير مسؤول' : '$n أتوبيسات من غير مسؤول';
+  static String busesOnOther(int n) => 'على أتوبيس $n';
+  static const busesNoBus = 'من غير أتوبيس';
+  static const eventNeedsBuses = 'هيحتاج أتوبيسات';
+  static const eventNeedsBusesHint =
+      'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
   static const busesOpenList = 'قائمة الركوب';
   static const jobTypeBusHint =
-      'اللي على المهمة دي يحددوا عدد الباصات، الفصول على كل باص، ومسؤول كل باص';
+      'اللي على المهمة دي يحددوا عدد الأتوبيسات، الفصول على كل أتوبيس، ومسؤول كل أتوبيس';
   static const busesJobDetails = 'المسؤولين عن التوزيع';
   static const busesJobDetailsHint =
-      'مين شايل توزيع الباصات، حالة المهمة، والملاحظات';
+      'مين شايل توزيع الأتوبيسات، حالة المهمة، والملاحظات';
   static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';

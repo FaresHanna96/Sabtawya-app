@@ -75,6 +75,7 @@ Future<void> _pump(
   _FakeRepo repo, {
   bool admin = false,
   double scale = 1.0,
+  Event? event,
   bool settle = true,
 }) async {
   t.view.physicalSize = const Size(320, 760);
@@ -88,7 +89,7 @@ Future<void> _pump(
     ),
     home: Scaffold(
       body: EventResponsibilitiesTab(
-        event: _event,
+        event: event ?? _event,
         repo: repo,
         myId: 'me',
         isAdmin: admin,
@@ -224,18 +225,62 @@ void main() {
       EventResponsibility(
         id: 'bus',
         eventId: 'e1',
-        title: 'توزيع الباصات',
+        title: 'توزيع الأتوبيسات',
         state: ResponsibilityState.todo,
         assignees: const [_me],
         isBusJob: true,
       ),
     ]);
     await _pump(t, repo);
-    await t.tap(find.text('توزيع الباصات'));
+    await t.tap(find.text('توزيع الأتوبيسات'));
     await t.pumpAndSettle();
     expect(find.text(AppStrings.busesJobDetails), findsOneWidget);
     expect(find.text(AppStrings.busesNone), findsOneWidget);
     // On the job, so the count can be changed.
     expect(find.byIcon(Icons.add_circle_outline_rounded), findsOneWidget);
+  });
+
+  testWidgets('a required bus job has no «احذف المهمة»', (t) async {
+    final repo = _FakeRepo([
+      EventResponsibility(
+        id: 'book',
+        eventId: 'e1',
+        title: 'حجز الأتوبيسات',
+        state: ResponsibilityState.todo,
+        isBusBooking: true,
+      ),
+    ]);
+    await _pump(t, repo,
+        admin: true, event: _event.copyWith(kind: EventKind.trip));
+    await t.tap(find.text('حجز الأتوبيسات'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.jobRemove), findsNothing);
+  });
+
+  testWidgets('removing the bus job closes the bus page too', (t) async {
+    final repo = _FakeRepo([
+      EventResponsibility(
+        id: 'bus',
+        eventId: 'e1',
+        title: 'توزيع الأتوبيسات',
+        state: ResponsibilityState.todo,
+        isBusJob: true,
+      ),
+    ]);
+    await _pump(t, repo, admin: true);
+    await t.tap(find.text('توزيع الأتوبيسات'));
+    await t.pumpAndSettle();
+    await t.tap(find.text(AppStrings.busesJobDetails));
+    await t.pumpAndSettle();
+    // The event in this test is not a trip, so it may go.
+    repo.jobs = const [];
+    await t.tap(find.text(AppStrings.jobRemove));
+    await t.pumpAndSettle();
+    await t.tap(find.text(AppStrings.confirm));
+    // The empty list animates on, so no settling: a few frames are enough.
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text(AppStrings.busesJobDetails), findsNothing);
   });
 }

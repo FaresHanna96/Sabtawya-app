@@ -52,6 +52,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late String? _return = widget.event?.returnTime;
   late DateTime? _returnDate = widget.event?.returnDate;
 
+  /// «هيحتاج أتوبيسات»; follows the kind until changed by hand.
+  late bool _buses =
+      widget.event?.needsBuses ?? Event.defaultNeedsBuses(_kind);
+  bool _busesTouched = false;
+
   /// Only a conference can come back on a later day.
   bool get _canStayOver => _kind == EventKind.conference;
 
@@ -156,6 +161,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       returnTime: _return,
       returnDate: _canStayOver ? _returnDate : null,
       capacity: int.tryParse(_capacity.text.trim()),
+      needsBuses: _buses,
     );
 
     final saved = await Ui.runGuarded(
@@ -186,6 +192,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
             returnTime: details.returnTime,
             returnDate: details.returnDate,
             capacity: details.capacity,
+            needsBuses: details.needsBuses,
           );
         }
       },
@@ -218,6 +225,24 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   onChanged: (k) => setState(() {
                     _dirty = true;
                     _kind = k;
+                    if (!_busesTouched && !widget.isEdit) {
+                      _buses = Event.defaultNeedsBuses(k);
+                    }
+                  }),
+                ),
+                const SizedBox(height: 6),
+                SwitchListTile(
+                  key: const Key('needs-buses'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.directions_bus_rounded),
+                  title: const Text(AppStrings.eventNeedsBuses,
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text(AppStrings.eventNeedsBusesHint),
+                  value: _buses,
+                  onChanged: (v) => setState(() {
+                    _dirty = true;
+                    _busesTouched = true;
+                    _buses = v;
                   }),
                 ),
                 const SizedBox(height: 18),

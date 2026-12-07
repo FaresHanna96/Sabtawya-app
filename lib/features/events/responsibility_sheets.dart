@@ -20,6 +20,7 @@ Future<void> showResponsibilitySheet(
   required Future<EventResponsibility?> Function() refresh,
   required VoidCallback onChanged,
   Future<void> Function(EventResponsibility job)? onHandOver,
+  bool canRemove = true,
 }) =>
     showModalBottomSheet<void>(
       context: context,
@@ -35,6 +36,7 @@ Future<void> showResponsibilitySheet(
         refresh: refresh,
         onChanged: onChanged,
         onHandOver: onHandOver,
+        canRemove: canRemove,
       ),
     );
 
@@ -47,8 +49,11 @@ class _JobSheet extends StatefulWidget {
     required this.refresh,
     required this.onChanged,
     this.onHandOver,
+    this.canRemove = true,
   });
 
+  /// False for a job the activity must keep (the bus job of a trip).
+  final bool canRemove;
   final EventResponsibility job;
   final EventHubRepository repo;
   final bool canEdit;
@@ -210,7 +215,7 @@ class _JobSheetState extends State<_JobSheet> {
               ],
             ),
           ],
-          if (widget.isAdmin) ...[
+          if (widget.isAdmin && widget.canRemove) ...[
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: _remove,
@@ -405,10 +410,12 @@ Future<void> showAssignResponsibilitySheet(
   required String eventId,
   required EventHubRepository repo,
   required VoidCallback onDone,
+  bool offerBus = true,
 }) =>
     _showFormSheet(
       context,
-      _AssignSheet(eventId: eventId, repo: repo, onDone: onDone),
+      _AssignSheet(
+          eventId: eventId, repo: repo, onDone: onDone, offerBus: offerBus),
     );
 
 /// A servant adds a job for themself.
@@ -429,8 +436,11 @@ class _AssignSheet extends StatefulWidget {
     required this.repo,
     required this.onDone,
     this.own = false,
+    this.offerBus = true,
   });
 
+  /// The «توزيع الأتوبيسات» chip; off when the activity already has the job.
+  final bool offerBus;
   final String eventId;
   final EventHubRepository repo;
   final VoidCallback onDone;
@@ -446,7 +456,7 @@ class _AssignSheetState extends State<_AssignSheet> {
   final _picked = <String>{};
   DateTime? _due;
 
-  /// «توزيع الباصات» rather than a plain job.
+  /// «توزيع الأتوبيسات» rather than a plain job.
   bool _bus = false;
   late final Future<List<HubServant>> _servants =
       widget.own ? Future.value(const []) : widget.repo.servants();
@@ -535,7 +545,8 @@ class _AssignSheetState extends State<_AssignSheet> {
               spacing: 6,
               runSpacing: 0,
               children: [
-                // «توزيع الباصات» is a template that also makes it the bus job.
+                // «توزيع الأتوبيسات» is a template that also makes it the bus job.
+                if (widget.offerBus)
                 ChoiceChip(
                   key: const Key('job-bus'),
                   avatar: const Icon(Icons.directions_bus_rounded, size: 16),

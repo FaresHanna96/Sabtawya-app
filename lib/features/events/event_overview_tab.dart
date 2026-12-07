@@ -14,6 +14,7 @@ import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import '../../state/session_controller.dart';
 import 'event_leader_sheet.dart';
+import 'event_buses_card.dart';
 import 'event_look.dart';
 import 'event_rsvp_card.dart';
 import 'trip_day_screen.dart';
@@ -115,7 +116,9 @@ List<PrepStep> prepSteps(
     ),
     (
       AppStrings.eventStepDay,
-      hub.busesReady || days < 0,
+      !event.needsBuses && hub.busesTotal == 0
+          ? null
+          : hub.busesReady || days < 0,
       hub.busesTotal == 0
           // The countdown is in the readiness header; here, the day itself.
           ? eventDateText(event)
@@ -193,7 +196,7 @@ class EventOverviewTab extends StatelessWidget {
   /// Opens the bus list; shown around the day for those who may tick it.
   final VoidCallback? onTripDay;
 
-  /// «توزيع الباصات»: opens the bus list; null opens the «المهام» tab.
+  /// «توزيع الأتوبيسات»: opens the bus list; null opens the «المهام» tab.
   final VoidCallback? onBuses;
   final DateTime? today;
 
@@ -1272,9 +1275,23 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
     if (changed) widget.onChanged?.call();
   }
 
-  Future<void> _tripDay() async {
+  /// Only sets the buses up (on «توزيع الأتوبيسات», not ticking): the setup.
+  Future<void> _busSetup() async {
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => TripDayScreen(event: widget.event),
+      builder: (_) =>
+          BusSetupScreen(eventId: widget.event.id, canEdit: true),
+    ));
+    widget.onChanged?.call();
+  }
+
+  Future<void> _tripDay() async {
+    final session = context.read<SessionController>();
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => TripDayScreen(
+        event: widget.event,
+        canManageBuses:
+            (widget.summary?.canEditBuses ?? false) || session.isAdmin,
+      ),
     ));
     widget.onChanged?.call();
   }
@@ -1295,7 +1312,11 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
       isAdmin: session.isAdmin,
       onPickLeader: _pickLeader,
       onTripDay: showTripDay ? _tripDay : null,
-      onBuses: canTick ? _tripDay : null,
+      onBuses: canTick
+          ? _tripDay
+          : (s?.canEditBuses ?? false)
+              ? _busSetup
+              : null,
       today: widget.today,
       rsvp: EventRsvpCard.of(
         widget.event.id,

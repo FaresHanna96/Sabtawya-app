@@ -28,6 +28,7 @@ class EventHubSummary {
     this.busesNoLeader = 0,
     this.classesNoBus = 0,
     this.myBus,
+    this.canEditBuses = false,
   });
 
   final int jobsDone;
@@ -66,12 +67,15 @@ class EventHubSummary {
   /// Children booked in every class (the seat count); null from an old server.
   final int? booked;
 
-  /// «توزيع الباصات»: buses, buses with nobody leading, classes with booked
+  /// «توزيع الأتوبيسات»: buses, buses with nobody leading, classes with booked
   /// children on no bus, and the bus I lead (its number).
   final int busesTotal;
   final int busesNoLeader;
   final int classesNoBus;
   final int? myBus;
+
+  /// I may set the buses up: admin, the leader, or on «توزيع الأتوبيسات».
+  final bool canEditBuses;
 
   /// Every bus has a leader and every booked class is on a bus.
   bool get busesReady =>
@@ -111,6 +115,7 @@ class EventHubSummary {
         busesNoLeader: asInt(map['buses_no_leader']),
         classesNoBus: asInt(map['classes_no_bus']),
         myBus: map['my_bus'] == null ? null : asInt(map['my_bus']),
+        canEditBuses: map['can_edit_buses'] == true,
       );
 }
 
@@ -174,6 +179,7 @@ class EventResponsibility {
     this.dueDate,
     this.selfAdded = false,
     this.isBusJob = false,
+    this.isBusBooking = false,
     this.assignees = const [],
     this.items = const [],
   });
@@ -188,8 +194,14 @@ class EventResponsibility {
   /// The servant added it for themself (the admin did not assign it).
   final bool selfAdded;
 
-  /// «توزيع الباصات» of a trip: opens the bus setup.
+  /// «توزيع الأتوبيسات»: opens the bus setup.
   final bool isBusJob;
+
+  /// «حجز الأتوبيسات»: a plain job a رحلة or a مؤتمر must keep.
+  final bool isBusBooking;
+
+  /// One of the two jobs a رحلة or a مؤتمر always has.
+  bool get isBusKind => isBusJob || isBusBooking;
   final List<({String id, String name})> assignees;
   final List<ResponsibilityItem> items;
 
@@ -214,6 +226,7 @@ class EventResponsibility {
         state: ResponsibilityState.fromWire(asTextOrNull(map['state'])),
         selfAdded: map['self_added'] == true,
         isBusJob: map['kind'] == 'bus',
+        isBusBooking: map['kind'] == 'bus_booking',
         assignees: [
           for (final a in map['assignees'] as List? ?? const [])
             (

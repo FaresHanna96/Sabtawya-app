@@ -107,4 +107,43 @@ void main() {
     expect(top('event-return-day'), top('event-return'));
     expect(top('event-return'), greaterThan(top('event-meet')));
   });
+
+  testWidgets('«هيحتاج أتوبيسات» starts on for a trip, follows the kind',
+      (t) async {
+    await _pump(t);
+    bool on() =>
+        t.widget<SwitchListTile>(find.byKey(const Key('needs-buses'))).value;
+    expect(find.text(AppStrings.eventNeedsBuses), findsOneWidget);
+    expect(on(), isTrue, reason: 'a new activity starts as a trip');
+    await t.tap(find.byKey(const ValueKey('kind-activity')));
+    await t.pumpAndSettle();
+    expect(on(), isFalse);
+    await t.tap(find.byKey(const ValueKey('kind-conference')));
+    await t.pumpAndSettle();
+    expect(on(), isTrue);
+    // Changed by hand, the kind no longer moves it.
+    await t.tap(find.byKey(const Key('needs-buses')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('kind-trip')));
+    await t.pumpAndSettle();
+    expect(on(), isFalse);
+  });
+
+  test('needsBuses: as saved, else on for a trip or a conference', () {
+    Event e(EventKind k, {bool? saved}) => Event(
+          id: 'e',
+          title: 't',
+          eventDate: DateTime(2026, 12, 18),
+          cost: 0,
+          createdBy: 'a',
+          createdAt: DateTime(2026, 12, 1),
+          kind: k,
+          busesNeeded: saved,
+        );
+    expect(e(EventKind.trip).needsBuses, isTrue);
+    expect(e(EventKind.conference).needsBuses, isTrue);
+    expect(e(EventKind.activity).needsBuses, isFalse);
+    expect(e(EventKind.activity, saved: true).needsBuses, isTrue);
+    expect(e(EventKind.trip, saved: false).needsBuses, isFalse);
+  });
 }

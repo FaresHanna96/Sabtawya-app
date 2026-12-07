@@ -12,6 +12,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/pill_tabs.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
+import 'event_buses_card.dart';
 import 'event_look.dart';
 
 enum _Show { all, on, notYet }
@@ -24,9 +25,14 @@ class TripDayScreen extends StatefulWidget {
     super.key,
     required this.event,
     this.repo = const EventRepository(),
+    this.canManageBuses = false,
   });
 
   final Event event;
+
+  /// Shows «توزيع الأتوبيسات» in the bar: the admin, the leader, and the
+  /// servants on the bus job.
+  final bool canManageBuses;
   final EventRepository repo;
 
   @override
@@ -97,11 +103,29 @@ class _TripDayScreenState extends State<TripDayScreen>
     }
   }
 
+  /// Opens the bus setup; the list follows it when back.
+  Future<void> _manageBuses() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) =>
+          BusSetupScreen(eventId: widget.event.id, canEdit: true),
+    ));
+    if (mounted) await _sectionKey.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.tripDayTitle),
+        actions: [
+          if (widget.canManageBuses)
+            IconButton(
+              key: const Key('manage-buses'),
+              tooltip: AppStrings.busesTitle,
+              icon: const Icon(Icons.directions_bus_rounded),
+              onPressed: _manageBuses,
+            ),
+        ],
         bottom: PreferredSize(
           preferredSize:
               Size.fromHeight(MediaQuery.textScalerOf(context).scale(30) + 52),

@@ -49,8 +49,14 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
   final _sectionKey = GlobalKey<AsyncSectionState<List<EventResponsibility>>>();
   _JobFilter _filter = _JobFilter.all;
 
-  Future<List<EventResponsibility>> _load() =>
-      widget.repo.responsibilities(widget.event.id);
+  /// The activity already has its «توزيع الأتوبيسات» job.
+  bool _hasBusJob = false;
+
+  Future<List<EventResponsibility>> _load() async {
+    final jobs = await widget.repo.responsibilities(widget.event.id);
+    _hasBusJob = jobs.any((j) => j.isBusJob);
+    return jobs;
+  }
 
   Future<void> reload() async {
     await _sectionKey.currentState?.reload();
@@ -86,9 +92,11 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
       builder: (_) => BusJobScreen(
         event: widget.event,
-        canEdit: widget.isAdmin || job.isMine(widget.myId),
+        job: job,
+        canEditFor: (j) => widget.isAdmin || j.isMine(widget.myId),
+        openDetails: _sheet,
+        reloadJob: () => _fresh(job.id),
         repo: widget.repo,
-        onDetails: () => _sheet(job),
         onChanged: widget.onChanged,
       ),
     ));
@@ -103,6 +111,7 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
         isAdmin: widget.isAdmin,
         refresh: () => _fresh(job.id),
         onChanged: reload,
+        canRemove: !(job.isBusKind && widget.event.needsBuses),
         onHandOver: (j) => showHandOverSheet(
           context,
           job: j,
@@ -114,7 +123,10 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
 
   Future<void> _add() => widget.isAdmin
       ? showAssignResponsibilitySheet(context,
-          eventId: widget.event.id, repo: widget.repo, onDone: reload)
+          eventId: widget.event.id,
+          repo: widget.repo,
+          onDone: reload,
+          offerBus: !widget.event.needsBuses && !_hasBusJob)
       : showSelfResponsibilitySheet(context,
           eventId: widget.event.id, repo: widget.repo, onDone: reload);
 

@@ -100,6 +100,7 @@ class EventRepository {
     String? returnTime,
     DateTime? returnDate,
     int? capacity,
+    bool? needsBuses,
   }) async {
     try {
       final userId = Db.userId;
@@ -124,6 +125,7 @@ class EventRepository {
             if (returnDate != null)
               'return_date': returnDate.toIso8601String().split('T').first,
             if (capacity != null) 'capacity': capacity,
+            if (needsBuses != null) 'needs_buses': needsBuses,
           })
           .select()
           .single();
@@ -163,6 +165,7 @@ class EventRepository {
           'return_time': details.returnTime,
           'return_date': details.returnDate?.toIso8601String().split('T').first,
           'capacity': details.capacity,
+          if (details.needsBuses != null) 'needs_buses': details.needsBuses,
         },
       };
       await Db.from(Db.tEvents).update(patch).eq('id', id);
@@ -378,8 +381,11 @@ class EventDetails {
     this.returnTime,
     this.returnDate,
     this.capacity,
+    this.needsBuses,
   });
 
+  /// «هيحتاج أتوبيسات»; null leaves it as the server decides.
+  final bool? needsBuses;
   final EventKind kind;
   final String? place;
   final String? mapUrl;

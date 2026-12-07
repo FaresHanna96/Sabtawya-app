@@ -294,7 +294,8 @@ void main() {
       PrepStepState.done,
       PrepStepState.skipped,
       PrepStepState.started,
-      PrepStepState.todo,
+      // An activity with no buses needs no boarding step.
+      PrepStepState.skipped,
     ]);
     // Nothing paid yet and no leader: not started, whatever comes first.
     final fresh = prepSteps(
@@ -308,7 +309,7 @@ void main() {
       PrepStepState.started,
       PrepStepState.skipped,
       PrepStepState.todo,
-      PrepStepState.todo,
+      PrepStepState.skipped,
     ]);
   });
 

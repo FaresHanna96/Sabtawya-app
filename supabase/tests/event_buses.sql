@@ -93,7 +93,7 @@ begin
   assert jsonb_array_length(v_list->'buses') = 2, 'event_bus_list lost a bus';
   reset role;
   assert exists (select 1 from public.notifications n
-                  where n.user_id = v_s1 and n.body like '%باص 1%'),
+                  where n.user_id = v_s1 and n.body like '%أتوبيس 1%'),
     'the bus leader was not told';
 
   -- ── The bus 1 leader: sees and ticks bus 1 only ─────────────────────────
@@ -107,6 +107,12 @@ begin
                       where (x->>'bus_number')::int is distinct from 1),
     'the bus leader sees another bus';
   perform public.set_event_checkin(v_event, v_ka, true);
+  v_list := public.event_bus_list(v_event);
+  assert jsonb_array_length(v_list->'buses') = 1
+     and (v_list->'buses'->0->>'number')::int = 1,
+    'the bus leader sees another bus in the setup';
+  assert jsonb_array_length(v_list->'classes') = 1,
+    'the bus leader sees classes off their bus';
   v_ok := true;
   begin
     perform public.set_event_checkin(v_event, v_kb, true);
@@ -122,6 +128,8 @@ begin
   assert not public.can_check_in(v_event), 'an outsider may open the list';
   assert jsonb_array_length(public.event_checkin_list(v_event)) = 0,
     'an outsider sees the list';
+  assert jsonb_array_length(public.event_bus_list(v_event)->'buses') = 0,
+    'an outsider sees the buses';
   reset role;
 
   -- ── Fewer buses: bus 2 goes, its class is on no bus ─────────────────────

@@ -65,7 +65,7 @@ class EventHubRepository {
         return id as String;
       });
 
-  /// Makes the job the activity's «توزيع الباصات» (or a plain job again).
+  /// Makes the job the activity's «توزيع الأتوبيسات» (or a plain job again).
   Future<void> setJobKind(String id, {required bool bus}) => _rpc(
       'set_responsibility_kind', {'p_id': id, 'p_kind': bus ? 'bus' : null});
 
@@ -165,7 +165,7 @@ class EventHubRepository {
 
   // ------------------------------------------------------------------ buses
 
-  /// «توزيع الباصات»: the buses and the classes to put on them.
+  /// «توزيع الأتوبيسات»: the buses and the classes to put on them.
   Future<EventBusPlan> buses(String eventId) => _guard(() async {
         final data =
             await Db.client.rpc('event_bus_list', params: {'p_event': eventId});

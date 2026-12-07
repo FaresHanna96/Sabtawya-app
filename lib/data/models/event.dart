@@ -46,6 +46,7 @@ class Event {
     this.returnTime,
     this.returnDate,
     this.capacity,
+    this.busesNeeded,
   });
 
   final String id;
@@ -61,6 +62,15 @@ class Event {
   final DateTime createdAt;
 
   final EventKind kind;
+
+  /// «هيحتاج أتوبيسات»: the activity always has «حجز الأتوبيسات» and
+  /// «توزيع الأتوبيسات». Null from an older server: on for a رحلة or a مؤتمر.
+  final bool? busesNeeded;
+  bool get needsBuses => busesNeeded ?? defaultNeedsBuses(kind);
+
+  /// A رحلة or a مؤتمر starts with buses needed.
+  static bool defaultNeedsBuses(EventKind kind) =>
+      kind == EventKind.trip || kind == EventKind.conference;
 
   /// Where it is, and a maps link to it (both optional).
   final String? place;
@@ -100,6 +110,7 @@ class Event {
         returnTime: normalizeTime(map['return_time']),
         returnDate: asDateOrNull(map['return_date']),
         capacity: map['capacity'] == null ? null : asInt(map['capacity']),
+        busesNeeded: map['needs_buses'] is bool ? map['needs_buses'] as bool : null,
       );
 
   Event copyWith({
@@ -128,6 +139,7 @@ class Event {
         returnTime: returnTime,
         returnDate: returnDate,
         capacity: capacity,
+        busesNeeded: busesNeeded,
       );
 }
 

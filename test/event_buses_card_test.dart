@@ -1,4 +1,4 @@
-// «توزيع الباصات» on the «المهام» tab: the count, the leaders, the classes
+// «توزيع الأتوبيسات» on the «المهام» tab: the count, the leaders, the classes
 // left with no bus, and who may change them.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

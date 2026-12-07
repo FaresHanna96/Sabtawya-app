@@ -8,51 +8,115 @@ import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import 'responsibility_sheets.dart' show pickServants;
 
-/// «توزيع الباصات», the trip's bus job opened from «المهام»: the bus setup,
-/// and the job's own details (its servants, state, checklist) one tap away.
-class BusJobScreen extends StatelessWidget {
+/// «توزيع الأتوبيسات», the bus job opened from «المهام»: the bus setup, and a
+/// card to the job itself (its servants, state, checklist). After that sheet
+/// the job is read again: gone, the page closes; changed, it follows (who is
+/// on it, and so who may edit the buses).
+class BusJobScreen extends StatefulWidget {
   const BusJobScreen({
     super.key,
     required this.event,
-    required this.canEdit,
-    required this.onDetails,
+    required this.job,
+    required this.canEditFor,
+    required this.openDetails,
+    required this.reloadJob,
     this.repo = const EventHubRepository(),
     this.onChanged,
   });
 
   final Event event;
-  final bool canEdit;
-  final VoidCallback onDetails;
+  final EventResponsibility job;
+
+  /// Whether the person looking may edit the buses, for the job as it is.
+  final bool Function(EventResponsibility job) canEditFor;
+  final Future<void> Function(EventResponsibility job) openDetails;
+
+  /// The job as it is now; null once it was removed.
+  final Future<EventResponsibility?> Function() reloadJob;
   final EventHubRepository repo;
   final VoidCallback? onChanged;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text(AppStrings.busesTitle),
+  State<BusJobScreen> createState() => _BusJobScreenState();
+}
+
+class _BusJobScreenState extends State<BusJobScreen> {
+  late EventResponsibility _job = widget.job;
+  var _cardKey = UniqueKey();
+
+  Future<void> _details() async {
+    await widget.openDetails(_job);
+    final fresh = await widget.reloadJob();
+    if (!mounted) return;
+    if (fresh == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _job = fresh;
+      _cardKey = UniqueKey();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final who = _job.assignees.map((a) => a.name).join('، ');
+    return Scaffold(
+      appBar: AppBar(title: Text(_job.title)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            EventBusesCard(
+              key: _cardKey,
+              eventId: widget.event.id,
+              canEdit: widget.canEditFor(_job),
+              repo: widget.repo,
+              onChanged: widget.onChanged,
+            ),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                onTap: _details,
+                leading: const Icon(Icons.manage_accounts_rounded,
+                    color: AppColors.navy),
+                title: const Text(AppStrings.busesJobDetails,
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(who.isEmpty
+                    ? AppStrings.busesJobDetailsHint
+                    : '$who\n${AppStrings.busesJobDetailsHint}'),
+                isThreeLine: who.isNotEmpty,
+                trailing: const Icon(Icons.chevron_left_rounded),
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// The bus setup on its own page, opened from the boarding list.
+class BusSetupScreen extends StatelessWidget {
+  const BusSetupScreen({
+    super.key,
+    required this.eventId,
+    required this.canEdit,
+    this.repo = const EventHubRepository(),
+  });
+
+  final String eventId;
+  final bool canEdit;
+  final EventHubRepository repo;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.busesTitle)),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
-              EventBusesCard(
-                eventId: event.id,
-                canEdit: canEdit,
-                repo: repo,
-                onChanged: onChanged,
-              ),
-              Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  onTap: onDetails,
-                  leading: const Icon(Icons.manage_accounts_rounded,
-                      color: AppColors.navy),
-                  title: const Text(AppStrings.busesJobDetails,
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: const Text(AppStrings.busesJobDetailsHint),
-                  trailing: const Icon(Icons.chevron_left_rounded),
-                ),
-              ),
+              EventBusesCard(eventId: eventId, canEdit: canEdit, repo: repo),
             ],
           ),
         ),

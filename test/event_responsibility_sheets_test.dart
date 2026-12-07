@@ -192,7 +192,7 @@ void main() {
       expect(repo.assigned.single['servants'], ['s2', 's3']);
     });
 
-    testWidgets('picking the bus type makes it «توزيع الباصات»', (t) async {
+    testWidgets('picking the bus type makes it «توزيع الأتوبيسات»', (t) async {
       final repo = _Repo();
       await _pump(t, repo, admin: true);
       await t.tap(find.text(AppStrings.jobsAdd));
