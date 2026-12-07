@@ -106,6 +106,18 @@ class _JobSheetState extends State<_JobSheet> {
     await _change(() => widget.repo.setAssignees(_job.id, picked));
   }
 
+  /// Saves the notes, closes the sheet and says so.
+  Future<void> _save() async {
+    final ok = await Ui.runGuarded(
+      context,
+      () => widget.repo.saveNote(_job.id, _note.text),
+      successMessage: AppStrings.saved,
+    );
+    if (!ok || !mounted) return;
+    widget.onChanged();
+    Navigator.of(context).pop();
+  }
+
   Future<void> _remove() async {
     final yes = await Ui.confirm(
       context,
@@ -205,10 +217,8 @@ class _JobSheetState extends State<_JobSheet> {
                   const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () => _change(
-                      () => widget.repo.saveNote(job.id, _note.text),
-                      successMessage: null,
-                    ),
+                    key: const Key('job-save'),
+                    onPressed: _save,
                     child: const Text(AppStrings.jobSave),
                   ),
                 ),

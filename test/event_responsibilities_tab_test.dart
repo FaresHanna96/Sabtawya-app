@@ -178,6 +178,9 @@ void main() {
     await t.tap(find.text(AppStrings.jobSave));
     await t.pumpAndSettle();
     expect(repo.noteCalls, [('1', 'اشتريت المياه')]);
+    // The sheet closes and the green toast says it was saved.
+    expect(find.byKey(const Key('job-note')), findsNothing);
+    expect(find.text(AppStrings.saved), findsOneWidget);
   });
 
   testWidgets('someone not on the job can look but not change it', (t) async {
