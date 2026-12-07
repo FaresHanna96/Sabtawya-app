@@ -109,4 +109,27 @@ void main() {
     await _pump(t, _Repo(const []));
     expect(find.text(AppStrings.tripDayEmpty), findsOneWidget);
   });
+
+  testWidgets('with buses the list is split by bus, then by class', (t) async {
+    final repo = _Repo([
+      TripRider(
+          childId: 'c1',
+          childName: 'مينا',
+          classId: 'a',
+          className: 'فصل a',
+          busNumber: 1),
+      TripRider(
+          childId: 'c2',
+          childName: 'كيرلس',
+          classId: 'b',
+          className: 'فصل b',
+          busNumber: 2,
+          checked: true),
+    ]);
+    await _pump(t, repo);
+    expect(find.text(AppStrings.busName(1)), findsOneWidget);
+    expect(find.text(AppStrings.busName(2)), findsOneWidget);
+    expect(find.text('0/1'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
+  });
 }

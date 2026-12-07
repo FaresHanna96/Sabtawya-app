@@ -140,6 +140,7 @@ class TripRider {
     required this.className,
     this.classOrder = 0,
     this.checked = false,
+    this.busNumber,
   });
 
   final String childId;
@@ -149,6 +150,9 @@ class TripRider {
   final int classOrder;
   final bool checked;
 
+  /// The bus the child's class rides; null when none is set.
+  final int? busNumber;
+
   TripRider withChecked(bool on) => TripRider(
         childId: childId,
         childName: childName,
@@ -156,6 +160,7 @@ class TripRider {
         className: className,
         classOrder: classOrder,
         checked: on,
+        busNumber: busNumber,
       );
 
   factory TripRider.fromMap(Map<String, dynamic> map) => TripRider(
@@ -165,6 +170,7 @@ class TripRider {
         className: asText(map['class_name']),
         classOrder: asInt(map['class_order']),
         checked: map['checked'] == true,
+        busNumber: map['bus_number'] == null ? null : asInt(map['bus_number']),
       );
 }
 

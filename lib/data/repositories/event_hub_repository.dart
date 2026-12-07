@@ -147,10 +147,37 @@ class EventHubRepository {
   Future<EventHubSummary> summary(String eventId) => _guard(() async {
         final data = await Db.client
             .rpc('event_hub_summary', params: {'p_event': eventId});
-        return data is Map
-            ? EventHubSummary.fromMap(Map<String, dynamic>.from(data))
-            : const EventHubSummary();
+        if (data is! Map) return const EventHubSummary();
+        final map = Map<String, dynamic>.from(data);
+        try {
+          final buses = await Db.client
+              .rpc('event_bus_state', params: {'p_event': eventId});
+          if (buses is Map) map.addAll(Map<String, dynamic>.from(buses));
+        } catch (_) {
+          // An older server has no buses: the step then shows none.
+        }
+        return EventHubSummary.fromMap(map);
       });
+
+  // ------------------------------------------------------------------ buses
+
+  /// «توزيع الباصات»: the buses and the classes to put on them.
+  Future<EventBusPlan> buses(String eventId) => _guard(() async {
+        final data =
+            await Db.client.rpc('event_bus_list', params: {'p_event': eventId});
+        return data is Map
+            ? EventBusPlan.fromMap(Map<String, dynamic>.from(data))
+            : const EventBusPlan();
+      });
+
+  Future<void> setBusCount(String eventId, int count) =>
+      _rpc('set_event_bus_count', {'p_event': eventId, 'p_count': count});
+
+  Future<void> setBusLeader(String busId, String? servantId) =>
+      _rpc('set_event_bus_leader', {'p_bus': busId, 'p_servant': servantId});
+
+  Future<void> setBusClasses(String busId, List<String> classIds) =>
+      _rpc('set_event_bus_classes', {'p_bus': busId, 'p_classes': classIds});
 
   // ------------------------------------------------------------------ preps
 

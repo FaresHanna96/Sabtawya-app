@@ -115,13 +115,21 @@ List<PrepStep> prepSteps(
     ),
     (
       AppStrings.eventStepDay,
-      days < 0,
-      // The countdown is in the readiness header; here, the day itself.
-      eventDateText(event),
+      hub.busesReady || days < 0,
+      hub.busesTotal == 0
+          // The countdown is in the readiness header; here, the day itself.
+          ? eventDateText(event)
+          : '${AppStrings.busesSummary(hub.busesTotal)} • ${eventDateText(event)}',
+      EventHubTab.responsibilities,
       null,
-      null,
-      0,
-      null,
+      hub.busesTotal > 0 ? 1 : 0,
+      hub.busesTotal == 0
+          ? AppStrings.busesNone
+          : hub.classesNoBus > 0
+              ? AppStrings.busesClassesLeft(hub.classesNoBus)
+              : hub.busesNoLeader > 0
+                  ? AppStrings.busesLeadersLeft(hub.busesNoLeader)
+                  : null,
     ),
   ];
   final steps = <PrepStep>[];
@@ -162,6 +170,7 @@ class EventOverviewTab extends StatelessWidget {
     this.isAdmin = false,
     this.onPickLeader,
     this.onTripDay,
+    this.onBuses,
     this.today,
   });
 
@@ -183,6 +192,9 @@ class EventOverviewTab extends StatelessWidget {
 
   /// Opens the bus list; shown around the day for those who may tick it.
   final VoidCallback? onTripDay;
+
+  /// «توزيع الباصات»: opens the bus list; null opens the «المهام» tab.
+  final VoidCallback? onBuses;
   final DateTime? today;
 
   @override
@@ -560,7 +572,10 @@ class EventOverviewTab extends StatelessWidget {
                     last: i == steps.length - 1,
                     onTap: steps[i].tab == null
                         ? null
-                        : steps[i].tab == EventHubTab.overview
+                        : i == steps.length - 1
+                            ? (onBuses ??
+                                () => onOpen(EventHubTab.responsibilities))
+                            : steps[i].tab == EventHubTab.overview
                             ? (isAdmin ? onPickLeader : null)
                             : () => onOpen(steps[i].tab!),
                   ),
@@ -731,7 +746,6 @@ class _ReadinessHeader extends StatelessWidget {
     final done = counted.where((s) => s.state == PrepStepState.done).length;
     final ready = value ?? (counted.isEmpty ? 0.0 : done / counted.length);
     final pct = (ready * 100).round();
-    // The trip day is not a job to finish, so it is not counted as left.
     final left = steps
         .where((s) =>
             s.tab != null &&
@@ -1281,6 +1295,7 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
       isAdmin: session.isAdmin,
       onPickLeader: _pickLeader,
       onTripDay: showTripDay ? _tripDay : null,
+      onBuses: canTick ? _tripDay : null,
       today: widget.today,
       rsvp: EventRsvpCard.of(
         widget.event.id,

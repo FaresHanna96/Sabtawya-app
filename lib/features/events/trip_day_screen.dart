@@ -161,10 +161,13 @@ class _TripDayScreenState extends State<TripDayScreen>
             })
           r
     ];
-    final byClass = <String, List<TripRider>>{};
+    // By bus (when the trip has buses), then by class, in the server's order.
+    final hasBuses = _riders.any((r) => r.busNumber != null);
+    final byClass = <(int?, String), List<TripRider>>{};
     for (final r in shown) {
-      byClass.putIfAbsent(r.className, () => []).add(r);
+      byClass.putIfAbsent((r.busNumber, r.className), () => []).add(r);
     }
+    int? lastBus = -1;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -183,8 +186,12 @@ class _TripDayScreenState extends State<TripDayScreen>
         const Text(AppStrings.tripDayHint,
             style: TextStyle(fontSize: 12, color: AppColors.muted)),
         for (final entry in byClass.entries) ...[
+          if (hasBuses && entry.key.$1 != lastBus) ...[
+            const SizedBox(height: 18),
+            _busHeader(lastBus = entry.key.$1),
+          ],
           const SizedBox(height: 14),
-          _classHeader(entry.key, entry.value),
+          _classHeader(entry.key.$2, entry.value),
           const SizedBox(height: 6),
           for (var i = 0; i < entry.value.length; i++)
             FadeSlideIn(
@@ -241,6 +248,39 @@ class _TripDayScreenState extends State<TripDayScreen>
           ),
           const Icon(Icons.directions_bus_rounded,
               size: 30, color: AppColors.navy),
+        ],
+      ),
+    );
+  }
+
+  Widget _busHeader(int? bus) {
+    final riders = [
+      for (final r in _riders)
+        if (r.busNumber == bus) r
+    ];
+    final on = riders.where((r) => r.checked).length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.navy,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.directions_bus_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              bus == null ? AppStrings.busesNoBus : AppStrings.busName(bus),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800),
+            ),
+          ),
+          Text('$on/${riders.length}',
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w700)),
         ],
       ),
     );

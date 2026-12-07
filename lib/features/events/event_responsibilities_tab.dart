@@ -10,6 +10,7 @@ import '../../core/widgets/motion.dart';
 import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
+import 'event_buses_card.dart';
 import 'event_look.dart';
 import 'responsibility_sheets.dart';
 
@@ -147,9 +148,12 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
       load: _load,
       builder: (context, jobs, _) {
         if (jobs.isEmpty) {
-          return ListView(children: const [
-            SizedBox(height: 60),
-            EmptyState(
+          return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
+              children: [
+            _buses(),
+            const SizedBox(height: 40),
+            const EmptyState(
               icon: Icons.assignment_outlined,
               title: AppStrings.noJobs,
               body: AppStrings.noJobsBody,
@@ -160,6 +164,7 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
           children: [
+            _buses(),
             _filters(),
             const SizedBox(height: 12),
             for (var i = 0; i < shown.length; i++)
@@ -180,6 +185,14 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
       },
     );
   }
+
+  /// «توزيع الباصات» of a trip, above its jobs.
+  Widget _buses() => EventBusesCard(
+        eventId: widget.event.id,
+        canEdit: widget.isAdmin,
+        repo: widget.repo,
+        onChanged: widget.onChanged,
+      );
 
   Widget _filters() => FilterChipsRow<_JobFilter>(
         values: _JobFilter.values,

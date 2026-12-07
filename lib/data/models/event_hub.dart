@@ -24,6 +24,10 @@ class EventHubSummary {
     this.canCheckIn = false,
     this.checkedIn = 0,
     this.booked,
+    this.busesTotal = 0,
+    this.busesNoLeader = 0,
+    this.classesNoBus = 0,
+    this.myBus,
   });
 
   final int jobsDone;
@@ -62,6 +66,17 @@ class EventHubSummary {
   /// Children booked in every class (the seat count); null from an old server.
   final int? booked;
 
+  /// «توزيع الباصات»: buses, buses with nobody leading, classes with booked
+  /// children on no bus, and the bus I lead (its number).
+  final int busesTotal;
+  final int busesNoLeader;
+  final int classesNoBus;
+  final int? myBus;
+
+  /// Every bus has a leader and every booked class is on a bus.
+  bool get busesReady =>
+      busesTotal > 0 && busesNoLeader == 0 && classesNoBus == 0;
+
   /// I take part in it: I lead it, answered «جاي», or have something in it.
   bool get involvesMe =>
       iLead || myRsvp == 0 || myOpenJobs + myPrepsTodo + myPrepsReturned > 0;
@@ -92,6 +107,10 @@ class EventHubSummary {
         canCheckIn: map['can_check_in'] == true,
         checkedIn: asInt(map['checked_in']),
         booked: map['booked'] == null ? null : asInt(map['booked']),
+        busesTotal: asInt(map['buses_total']),
+        busesNoLeader: asInt(map['buses_no_leader']),
+        classesNoBus: asInt(map['classes_no_bus']),
+        myBus: map['my_bus'] == null ? null : asInt(map['my_bus']),
       );
 }
 
@@ -370,5 +389,79 @@ class EventPrepAid {
         url: asTextOrNull(map['url']),
         storagePath: asTextOrNull(map['storage_path']),
         mime: asTextOrNull(map['mime']),
+      );
+}
+
+/// One bus of a trip: its number, its leader and the classes riding it.
+class EventBus {
+  const EventBus({
+    required this.id,
+    required this.number,
+    this.leaderId,
+    this.leaderName,
+    this.classIds = const [],
+  });
+
+  final String id;
+  final int number;
+  final String? leaderId;
+  final String? leaderName;
+  final List<String> classIds;
+
+  factory EventBus.fromMap(Map<String, dynamic> map) => EventBus(
+        id: asText(map['id']),
+        number: asInt(map['number']),
+        leaderId: asTextOrNull(map['leader_id']),
+        leaderName: asTextOrNull(map['leader_name']),
+        classIds: [
+          for (final c in (map['class_ids'] as List? ?? const [])) asText(c)
+        ],
+      );
+}
+
+/// A class that may ride a bus, with its booked children.
+class BusClass {
+  const BusClass({required this.id, required this.name, this.booked = 0});
+
+  final String id;
+  final String name;
+  final int booked;
+
+  factory BusClass.fromMap(Map<String, dynamic> map) => BusClass(
+        id: asText(map['id']),
+        name: asText(map['name']),
+        booked: asInt(map['booked']),
+      );
+}
+
+/// The buses of a trip and the classes to put on them.
+class EventBusPlan {
+  const EventBusPlan({this.buses = const [], this.classes = const []});
+
+  final List<EventBus> buses;
+  final List<BusClass> classes;
+
+  /// The bus a class rides, or null.
+  EventBus? busOf(String classId) {
+    for (final b in buses) {
+      if (b.classIds.contains(classId)) return b;
+    }
+    return null;
+  }
+
+  /// Booked children on [bus].
+  int kidsOn(EventBus bus) => classes
+      .where((c) => bus.classIds.contains(c.id))
+      .fold(0, (n, c) => n + c.booked);
+
+  factory EventBusPlan.fromMap(Map<String, dynamic> map) => EventBusPlan(
+        buses: [
+          for (final m in (map['buses'] as List? ?? const []))
+            EventBus.fromMap(Map<String, dynamic>.from(m as Map)),
+        ],
+        classes: [
+          for (final m in (map['classes'] as List? ?? const []))
+            BusClass.fromMap(Map<String, dynamic>.from(m as Map)),
+        ],
       );
 }

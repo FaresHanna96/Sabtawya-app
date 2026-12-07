@@ -1339,7 +1339,26 @@ class AppStrings {
   static const eventStepJobs = 'توزيع المهام';
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
-  static const eventStepDay = 'يوم الرحلة';
+  static const eventStepDay = 'توزيع الباصات';
+  static const busesTitle = 'توزيع الباصات';
+  static const busesCount = 'عدد الباصات';
+  static String busName(int n) => 'باص $n';
+  static String busesSummary(int n) => n == 1 ? 'باص واحد' : '$n باصات';
+  static const busesNone = 'لسه مفيش باصات: حدّد العدد';
+  static const busesNoLeader = 'من غير مسؤول';
+  static const busesPickLeader = 'مسؤول الباص';
+  static const busesPickLeaderHint = 'هيسجّل ركوب أطفال الباص ده يوم الرحلة';
+  static const busesNoClasses = 'لسه مفيش فصول على الباص ده';
+  static const busesPickClasses = 'الفصول اللي راكبة الباص';
+  static String busesKids(int n) => '$n طفل';
+  static String busesClassesLeft(int n) =>
+      n == 1 ? 'فصل حاجز من غير باص' : '$n فصول حاجزة من غير باص';
+  static String busesLeadersLeft(int n) =>
+      n == 1 ? 'باص من غير مسؤول' : '$n باصات من غير مسؤول';
+  static String busesOnOther(int n) => 'على باص $n';
+  static const busesNoBus = 'من غير باص';
+  static const busesOpenList = 'قائمة الركوب';
+  static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
   static const eventReadyTitle = 'جاهزية النشاط';
