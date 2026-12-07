@@ -1339,7 +1339,7 @@ class AppStrings {
   static const eventStepJobs = 'توزيع المهام';
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
-  static const eventStepDay = 'توزيع الباصات';
+  static const eventStepDay = 'تسجيل الركوب';
   static const busesTitle = 'توزيع الباصات';
   static const busesCount = 'عدد الباصات';
   static String busName(int n) => 'باص $n';

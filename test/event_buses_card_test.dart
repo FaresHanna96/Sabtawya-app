@@ -97,6 +97,6 @@ void main() {
     expect(half.hint, AppStrings.busesClassesLeft(1));
     expect(last(const EventHubSummary(busesTotal: 2)).state,
         PrepStepState.done);
-    expect(last(const EventHubSummary()).label, 'توزيع الباصات');
+    expect(last(const EventHubSummary()).label, 'تسجيل الركوب');
   });
 }
