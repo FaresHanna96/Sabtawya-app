@@ -30,14 +30,6 @@ class BusJobScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: const Text(AppStrings.busesTitle),
-          actions: [
-            TextButton.icon(
-              onPressed: onDetails,
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              icon: const Icon(Icons.assignment_outlined),
-              label: const Text(AppStrings.busesJobDetails),
-            ),
-          ],
         ),
         body: SafeArea(
           child: ListView(
@@ -48,6 +40,18 @@ class BusJobScreen extends StatelessWidget {
                 canEdit: canEdit,
                 repo: repo,
                 onChanged: onChanged,
+              ),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  onTap: onDetails,
+                  leading: const Icon(Icons.manage_accounts_rounded,
+                      color: AppColors.navy),
+                  title: const Text(AppStrings.busesJobDetails,
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: const Text(AppStrings.busesJobDetailsHint),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                ),
               ),
             ],
           ),
