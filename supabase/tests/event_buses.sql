@@ -43,6 +43,9 @@ begin
      and v_year is not null and v_kb is not null,
      'needs an admin, two servants, a year and two classes with children';
 
+  -- The outsider serves no class here (rolled back at the end).
+  delete from public.class_servants where servant_id = v_s2;
+
   -- The trip is today, so boarding is open.
   insert into public.events (title, event_date, cost, year_id, created_by)
   values ('t-buses', v_today, 10, v_year, v_admin) returning id into v_event;
@@ -130,6 +133,22 @@ begin
     'an outsider sees the list';
   assert jsonb_array_length(public.event_bus_list(v_event)->'buses') = 0,
     'an outsider sees the buses';
+  reset role;
+
+  -- ── A servant of class b sees bus 2 only, and cannot change it ──────────
+  insert into public.class_servants (class_id, servant_id) values (v_cb, v_s2)
+  on conflict do nothing;
+  set local role authenticated;
+  v_list := public.event_bus_list(v_event);
+  assert jsonb_array_length(v_list->'buses') = 1
+     and (v_list->'buses'->0->>'number')::int = 2,
+    'the class servant does not see just their class''s bus';
+  v_ok := true;
+  begin
+    perform public.set_event_bus_leader(v_b2, v_s2);
+  exception when others then v_ok := false;
+  end;
+  assert not v_ok, 'the class servant changed the bus';
   reset role;
 
   -- ── Fewer buses: bus 2 goes, its class is on no bus ─────────────────────

@@ -98,5 +98,21 @@ void main() {
     expect(last(const EventHubSummary(busesTotal: 2)).state,
         PrepStepState.done);
     expect(last(const EventHubSummary()).label, 'تسجيل الركوب');
+
+    // «هيحتاج أتوبيسات» off: no boarding step at all.
+    final noBuses = Event(
+      id: 'e2',
+      title: 'يوم',
+      eventDate: DateTime(2026, 12, 18),
+      cost: 0,
+      createdBy: 'a',
+      createdAt: DateTime(2026, 12, 1),
+      kind: EventKind.trip,
+      busesNeeded: false,
+    );
+    expect(
+        prepSteps(noBuses, const EventHubSummary(), null)
+            .map((s) => s.label),
+        isNot(contains(AppStrings.eventStepDay)));
   });
 }

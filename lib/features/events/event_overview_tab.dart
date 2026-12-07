@@ -114,11 +114,11 @@ List<PrepStep> prepSteps(
                   : '${AppStrings.unpaidCount(money.notPaid)} • '
                       '${AppStrings.startedCount(money.started)}',
     ),
+    // Only when the activity needs buses («هيحتاج أتوبيسات»).
+    if (event.needsBuses)
     (
       AppStrings.eventStepDay,
-      !event.needsBuses && hub.busesTotal == 0
-          ? null
-          : hub.busesReady || days < 0,
+      hub.busesReady || days < 0,
       hub.busesTotal == 0
           // The countdown is in the readiness header; here, the day itself.
           ? eventDateText(event)
@@ -575,7 +575,7 @@ class EventOverviewTab extends StatelessWidget {
                     last: i == steps.length - 1,
                     onTap: steps[i].tab == null
                         ? null
-                        : i == steps.length - 1
+                        : steps[i].label == AppStrings.eventStepDay
                             ? (onBuses ??
                                 () => onOpen(EventHubTab.responsibilities))
                             : steps[i].tab == EventHubTab.overview
@@ -1302,6 +1302,7 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
     final s = widget.summary;
     final canTick = (s?.canCheckIn ?? false) || session.isAdmin;
     final showTripDay = canTick &&
+        widget.event.needsBuses &&
         isTripDayWindow(widget.event.eventDate,
             until: widget.event.endDate, today: widget.today);
     return EventOverviewTab(
