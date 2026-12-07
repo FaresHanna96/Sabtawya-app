@@ -48,8 +48,7 @@ class ReportRepository {
     bool onlyActive = true,
   }) async {
     try {
-      var query =
-          Db.from(Db.vChildYearReport).select().eq('year_id', yearId);
+      var query = Db.from(Db.vChildYearReport).select().eq('year_id', yearId);
       if (classId != null) query = query.eq('class_id', classId);
       if (onlyActive) query = query.eq('child_is_active', true);
       final data = await allRows((from, to) => query

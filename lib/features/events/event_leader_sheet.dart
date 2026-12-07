@@ -43,16 +43,16 @@ class _LeaderSheet extends StatelessWidget {
 
   Future<void> _set(BuildContext context, String? servantId) async {
     final nav = Navigator.of(context);
-    final ok = await Ui.runGuarded(
-        context, () => repo.setLeader(eventId, servantId));
+    final ok =
+        await Ui.runGuarded(context, () => repo.setLeader(eventId, servantId));
     if (ok && nav.mounted) nav.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.75),
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,7 +89,8 @@ class _LeaderSheet extends StatelessWidget {
                         color: s.id == currentId ? AppColors.gold : null,
                       ),
                       title: Text(s.name),
-                      onTap: s.id == currentId ? null : () => _set(context, s.id),
+                      onTap:
+                          s.id == currentId ? null : () => _set(context, s.id),
                     ),
                 ],
               ),

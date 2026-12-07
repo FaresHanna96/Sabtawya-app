@@ -271,9 +271,8 @@ class AttendanceRepository {
 
   Future<List<AttendanceRecord>> recordsForSession(String sessionId) async {
     try {
-      final data = await Db.from(Db.vSessionScores)
-          .select()
-          .eq('session_id', sessionId);
+      final data =
+          await Db.from(Db.vSessionScores).select().eq('session_id', sessionId);
       return rows(data).map(AttendanceRecord.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);
@@ -294,10 +293,10 @@ class AttendanceRepository {
       }
       if (plan.insertIfMissing.isNotEmpty) {
         await Db.from(Db.tAttendanceRecords).upsert(
-              plan.insertIfMissing,
-              onConflict: 'session_id,child_id',
-              ignoreDuplicates: true,
-            );
+          plan.insertIfMissing,
+          onConflict: 'session_id,child_id',
+          ignoreDuplicates: true,
+        );
       }
     } catch (e) {
       throw AppFailure.from(e);
@@ -342,8 +341,7 @@ class AttendanceRepository {
     String? yearId,
   }) async {
     try {
-      var query =
-          Db.from(Db.vSessionScores).select().eq('child_id', childId);
+      var query = Db.from(Db.vSessionScores).select().eq('child_id', childId);
       if (yearId != null) query = query.eq('year_id', yearId);
       // Oldest Saturday first (postgrest sorts descending by default).
       final data = await query.order('session_date', ascending: true);

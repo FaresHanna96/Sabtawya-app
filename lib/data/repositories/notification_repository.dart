@@ -24,8 +24,7 @@ class NotificationRepository {
   /// One entry by its id, or null when it is gone or someone else's.
   Future<AppNotification?> byId(String id) async {
     try {
-      final data =
-          await Db.from(_table).select().eq('id', id).maybeSingle();
+      final data = await Db.from(_table).select().eq('id', id).maybeSingle();
       return data == null ? null : AppNotification.fromMap(data);
     } catch (e) {
       throw AppFailure.from(e);
@@ -34,8 +33,7 @@ class NotificationRepository {
 
   Future<int> unreadCount() async {
     try {
-      final data =
-          await Db.from(_table).select('id').isFilter('read_at', null);
+      final data = await Db.from(_table).select('id').isFilter('read_at', null);
       return rows(data).length;
     } catch (e) {
       throw AppFailure.from(e);

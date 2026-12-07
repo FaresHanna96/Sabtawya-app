@@ -238,11 +238,20 @@ class EventPrep {
     this.status = EventPrepStatus.assigned,
     this.adminComment,
     this.photos = const [],
+    this.aids = const [],
     this.submittedAt,
   });
 
   final String id;
   final String eventId;
+
+  /// «وسائل الإيضاح»: what the managers attached and the servant's own.
+  final List<EventPrepAid> aids;
+
+  List<EventPrepAid> get managerAids =>
+      aids.where((a) => a.fromManager).toList();
+  List<EventPrepAid> get servantAids =>
+      aids.where((a) => !a.fromManager).toList();
 
   /// Who it is asked of, by name.
   final List<HubServant> servants;
@@ -266,6 +275,24 @@ class EventPrep {
   bool get isOpenForServant =>
       status == EventPrepStatus.assigned || status == EventPrepStatus.commented;
 
+  EventPrep copyWith({
+    List<LessonPrepPhoto>? photos,
+    List<EventPrepAid>? aids,
+  }) =>
+      EventPrep(
+        id: id,
+        eventId: eventId,
+        servants: servants,
+        title: title,
+        brief: brief,
+        dueDate: dueDate,
+        status: status,
+        adminComment: adminComment,
+        photos: photos ?? this.photos,
+        aids: aids ?? this.aids,
+        submittedAt: submittedAt,
+      );
+
   factory EventPrep.fromMap(Map<String, dynamic> map) => EventPrep(
         id: asText(map['id']),
         eventId: asText(map['event_id']),
@@ -281,6 +308,10 @@ class EventPrep {
         photos: [
           for (final f in (map['photos'] as List? ?? const []))
             LessonPrepPhoto.fromMap(Map<String, dynamic>.from(f as Map)),
+        ],
+        aids: [
+          for (final a in (map['aids'] as List? ?? const []))
+            EventPrepAid.fromMap(Map<String, dynamic>.from(a as Map)),
         ],
         submittedAt: asDateOrNull(map['submitted_at']),
       );
@@ -299,5 +330,45 @@ class EventPrep {
         photos: photos,
         adminComment: adminComment,
         className: title,
+      );
+}
+
+/// One «وسيلة إيضاح» of an event prep: a link, or a PDF / picture stored with
+/// the prep's files. [fromManager] tells what أمين الخدمة or the leader
+/// attached from what the servant added.
+class EventPrepAid {
+  const EventPrepAid({
+    required this.id,
+    required this.prepId,
+    required this.fromManager,
+    required this.title,
+    required this.isLink,
+    this.url,
+    this.storagePath,
+    this.mime,
+  });
+
+  final String id;
+  final String prepId;
+  final bool fromManager;
+  final String title;
+  final bool isLink;
+  final String? url;
+  final String? storagePath;
+  final String? mime;
+
+  bool get isPdf =>
+      mime == 'application/pdf' ||
+      (storagePath ?? '').toLowerCase().endsWith('.pdf');
+
+  factory EventPrepAid.fromMap(Map<String, dynamic> map) => EventPrepAid(
+        id: asText(map['id']),
+        prepId: asText(map['prep_id']),
+        fromManager: map['from_manager'] == true,
+        title: asText(map['title']),
+        isLink: asTextOrNull(map['kind']) == 'link',
+        url: asTextOrNull(map['url']),
+        storagePath: asTextOrNull(map['storage_path']),
+        mime: asTextOrNull(map['mime']),
       );
 }

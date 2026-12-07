@@ -290,6 +290,28 @@ class DueTag extends StatelessWidget {
   }
 }
 
+/// Where a spiritual prep stands, in words.
+String eventPrepStatusLabel(EventPrepStatus s) => switch (s) {
+      EventPrepStatus.assigned => AppStrings.prepStatusAssigned,
+      EventPrepStatus.pending => AppStrings.prepPending,
+      EventPrepStatus.commented => AppStrings.prepCommented,
+      EventPrepStatus.accepted => AppStrings.prepAccepted,
+    };
+
+Color eventPrepStatusColor(EventPrepStatus s) => switch (s) {
+      EventPrepStatus.assigned => AppColors.muted,
+      EventPrepStatus.pending => AppColors.gold,
+      EventPrepStatus.commented => AppColors.sky,
+      EventPrepStatus.accepted => AppColors.success,
+    };
+
+IconData eventPrepStatusIcon(EventPrepStatus s) => switch (s) {
+      EventPrepStatus.assigned => Icons.hourglass_empty_rounded,
+      EventPrepStatus.pending => Icons.pending_actions_rounded,
+      EventPrepStatus.commented => Icons.chat_bubble_outline_rounded,
+      EventPrepStatus.accepted => Icons.verified_rounded,
+    };
+
 /// A round avatar with the first letter of [name].
 class InitialAvatar extends StatelessWidget {
   const InitialAvatar({

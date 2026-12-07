@@ -22,7 +22,8 @@ class ImportPlan {
       .toList();
 
   /// Rows to be added that look like a child already registered.
-  int get lookAlikeCount => inserts.where((row) => row.similar.isNotEmpty).length;
+  int get lookAlikeCount =>
+      inserts.where((row) => row.similar.isNotEmpty).length;
 
   List<ImportRow> get updates =>
       _usable.where((row) => row.action == ImportAction.update).toList();

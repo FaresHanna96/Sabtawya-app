@@ -73,15 +73,17 @@ void main() {
       t,
       EventDetailScreen(
         event: _event,
-        overviewBuilder: (_) => ListView(
+        // The rings show on every tab but «الملخص».
+        initialTab: EventHubTab.responsibilities,
+        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
+        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
+        responsibilitiesBuilder: (_) => ListView(
           key: const Key('long-list'),
           children: [
             for (var i = 0; i < 40; i++)
               SizedBox(height: 60, child: Text('row $i')),
           ],
         ),
-        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
-        responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
         prepsBuilder: (_, __) => const Text('PREPS-BODY'),
         summaryLoader: (_) async =>
             const EventHubSummary(jobsDone: 3, jobsTotal: 6),
@@ -102,7 +104,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('mini-ring-payments')));
     await t.pumpAndSettle();
     expect(find.text('PAYMENTS-BODY'), findsOneWidget);
-    await t.tap(find.text(AppStrings.eventTabOverview));
+    await t.tap(find.byIcon(Icons.checklist_rounded));
     await t.pumpAndSettle();
 
     await t.drag(find.byKey(const Key('long-list')), const Offset(0, 200));
@@ -117,6 +119,7 @@ void main() {
       t,
       EventDetailScreen(
         event: _event,
+        initialTab: EventHubTab.payments,
         overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
         paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
         responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
@@ -204,6 +207,7 @@ void main() {
       t,
       EventDetailScreen(
         event: _event,
+        initialTab: EventHubTab.preps,
         overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
         paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
         responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
@@ -220,6 +224,31 @@ void main() {
     await t.tap(find.byKey(const ValueKey('ring-payments')));
     await t.pumpAndSettle();
     expect(find.text('PAYMENTS-BODY'), findsOneWidget);
+  });
+
+  testWidgets('«الملخص» has no header rings: its checklist has the numbers',
+      (t) async {
+    await _pump(
+      t,
+      EventDetailScreen(
+        event: _event,
+        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
+        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
+        responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
+        prepsBuilder: (_, __) => const Text('PREPS-BODY'),
+        summaryLoader: (_) async =>
+            const EventHubSummary(jobsDone: 3, jobsTotal: 6),
+        paymentLoader: (_) async => null,
+      ),
+    );
+    final summaryHeight = t.getSize(find.byType(AppBar)).height;
+    expect(find.byKey(const ValueKey('ring-responsibilities')), findsNothing);
+    expect(find.text('3/6'), findsNothing);
+
+    await t.tap(find.byIcon(Icons.checklist_rounded));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ring-responsibilities')), findsOneWidget);
+    expect(t.getSize(find.byType(AppBar)).height, greaterThan(summaryHeight));
   });
 
   testWidgets('the overview shows the steps, the done ones ticked', (t) async {
@@ -247,10 +276,12 @@ void main() {
     expect(find.text(AppStrings.eventStepCount(3, 6)), findsOneWidget);
     expect(find.text(AppStrings.eventStepCount(2, 5)), findsOneWidget);
     expect(find.text(AppStrings.eventStepCount(6, 15)), findsOneWidget);
+    // The description sits at the bottom, under the facts.
+    await t.scrollUntilVisible(find.text('يوم في الدير'), 200);
     expect(find.text('يوم في الدير'), findsOneWidget);
   });
 
-  test('prepSteps: the first step not done is the current one', () {
+  test('prepSteps: each item stands on its own, as a checklist', () {
     final steps = prepSteps(
       _event,
       const EventHubSummary(
@@ -262,8 +293,22 @@ void main() {
       PrepStepState.done,
       PrepStepState.done,
       PrepStepState.skipped,
-      PrepStepState.now,
-      PrepStepState.later,
+      PrepStepState.started,
+      PrepStepState.todo,
+    ]);
+    // Nothing paid yet and no leader: not started, whatever comes first.
+    final fresh = prepSteps(
+      _event,
+      const EventHubSummary(jobsDone: 1, jobsTotal: 4),
+      const EventPaymentSummary(booked: 4, unpaid: 4),
+      today: DateTime(2026, 12, 10),
+    );
+    expect(fresh.map((s) => s.state).toList(), [
+      PrepStepState.todo,
+      PrepStepState.started,
+      PrepStepState.skipped,
+      PrepStepState.todo,
+      PrepStepState.todo,
     ]);
   });
 
@@ -306,8 +351,11 @@ void main() {
     expect(picked, 0, reason: 'a servant cannot change the leader');
 
     await _pump(t, overview(admin: true));
-    await t.scrollUntilVisible(find.text(AppStrings.eventNoLeader), 100);
-    await t.tap(find.text(AppStrings.eventNoLeader));
+    // The current step's hint says it too; the leader is in the head card,
+    // above the steps.
+    final row = find.text(AppStrings.eventNoLeader).first;
+    await t.scrollUntilVisible(row, 100);
+    await t.tap(row);
     expect(picked, 1);
   });
 

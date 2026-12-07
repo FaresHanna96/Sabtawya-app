@@ -138,9 +138,7 @@ class AnnouncementRepository {
   /// Takes it back: also removed from every recipient's bell.
   Future<void> delete(String announcementId) async {
     try {
-      await Db.from(Db.tAnnouncements)
-          .delete()
-          .eq('id', announcementId);
+      await Db.from(Db.tAnnouncements).delete().eq('id', announcementId);
     } catch (e) {
       throw AppFailure.from(e);
     }

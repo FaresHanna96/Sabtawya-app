@@ -260,6 +260,8 @@ class AnnouncementAnswer {
       AnnouncementAnswer(
         userId: asText(map['user_id']),
         fullName: asText(map['full_name']),
-        choices: {for (final c in map['choices'] as List? ?? const []) asInt(c)},
+        choices: {
+          for (final c in map['choices'] as List? ?? const []) asInt(c)
+        },
       );
 }

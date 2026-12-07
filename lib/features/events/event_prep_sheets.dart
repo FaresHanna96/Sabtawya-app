@@ -11,8 +11,11 @@ import '../../data/models/servant_activity.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import '../../data/services/photo_service.dart';
 import '../../data/supabase/db.dart';
+import '../lessons/lesson_materials_sheet.dart' show MaterialDraft;
 import '../servant_activities/prep_files.dart';
 import '../servant_activities/prep_timeline.dart';
+import 'event_look.dart';
+import 'event_prep_aids.dart';
 import 'responsibility_sheets.dart' show pickServants;
 
 Future<void> _sheet(BuildContext context, Widget child) =>
@@ -54,6 +57,14 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
   final _who = <String>{};
   DateTime? _due;
 
+  /// «وسائل الإيضاح» to attach, saved once the prep exists.
+  final _aids = <MaterialDraft>[];
+
+  Future<void> _addAid() async {
+    final draft = await pickPrepAid(context);
+    if (draft != null && mounted) setState(() => _aids.add(draft));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -85,18 +96,35 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
 
   Future<void> _save() async {
     final brief = _brief.text.trim();
+    var failed = 0;
     final ok = await Ui.runGuarded(
       context,
-      () => widget.repo.assignPrep(
-        eventId: widget.event.id,
-        servantIds: _who.toList(),
-        title: _title.text.trim(),
-        brief: brief.isEmpty ? null : brief,
-        due: _due,
-      ),
+      () async {
+        final id = await widget.repo.assignPrep(
+          eventId: widget.event.id,
+          servantIds: _who.toList(),
+          title: _title.text.trim(),
+          brief: brief.isEmpty ? null : brief,
+          due: _due,
+        );
+        // The prep is asked already: an aid that fails is added again from
+        // the prep, it does not undo the request.
+        for (final a in _aids) {
+          try {
+            a.file != null
+                ? await widget.repo.addPrepAidFile(id,
+                    title: a.title, file: a.file!, fromManager: true)
+                : await widget.repo.addPrepAidLink(id,
+                    title: a.title, url: a.url!, fromManager: true);
+          } catch (_) {
+            failed++;
+          }
+        }
+      },
     );
     if (!ok || !mounted) return;
     widget.onDone();
+    if (failed > 0) Ui.error(context, AppStrings.prepAidsUploadFailed(failed));
     Navigator.of(context).pop();
   }
 
@@ -190,6 +218,28 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
                 ),
             ],
           ),
+          const SizedBox(height: 10),
+          const Text(AppStrings.materialsTitle,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          const Text(AppStrings.prepAidsDraftHint,
+              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          for (final a in _aids)
+            DraftAidTile(
+              key: ObjectKey(a),
+              title: a.title,
+              isLink: a.file == null,
+              isPdf: (a.file?.name ?? '').toLowerCase().endsWith('.pdf'),
+              onRemove: () => setState(() => _aids.remove(a)),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('prep-add-aid'),
+              onPressed: _addAid,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text(AppStrings.prepAidAdd),
+            ),
+          ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _valid ? _save : null,
@@ -202,8 +252,9 @@ class _AssignPrepSheetState extends State<_AssignPrepSheet> {
 }
 
 /// A prep's sheet. Any servant it is asked of adds files and sends it (or
-/// sends it again after a comment); [canCancel] gives the admin «إلغاء الطلب»
-/// while nothing was started; anyone else just reads it.
+/// sends it again after a comment) and their own «وسائل الإيضاح»;
+/// [canCancel] gives the admin «إلغاء الطلب» while nothing was started;
+/// [canManage] attaches aids to the request; anyone else just reads it.
 Future<void> showPrepSheet(
   BuildContext context, {
   required EventPrep prep,
@@ -211,6 +262,7 @@ Future<void> showPrepSheet(
   required bool canSend,
   required bool canCancel,
   required VoidCallback onDone,
+  bool canManage = false,
 }) =>
     _sheet(
       context,
@@ -219,6 +271,7 @@ Future<void> showPrepSheet(
         repo: repo,
         canSend: canSend,
         canCancel: canCancel,
+        canManage: canManage,
         onDone: onDone,
       ),
     );
@@ -230,12 +283,17 @@ class _PrepSheet extends StatefulWidget {
     required this.canSend,
     required this.canCancel,
     required this.onDone,
+    this.canManage = false,
   });
 
   final EventPrep prep;
   final EventHubRepository repo;
   final bool canSend;
   final bool canCancel;
+
+  /// أمين الخدمة or the activity's leader: adds and removes the aids they
+  /// attach to the request.
+  final bool canManage;
   final VoidCallback onDone;
 
   @override
@@ -311,21 +369,10 @@ class _PrepSheetState extends State<_PrepSheet> {
     final ok =
         await Ui.runGuarded(context, () => widget.repo.removePrepPhoto(photo));
     if (!ok || !mounted) return;
-    setState(() => _prep = EventPrep(
-          id: _prep.id,
-          eventId: _prep.eventId,
-          servants: _prep.servants,
-          title: _prep.title,
-          brief: _prep.brief,
-          dueDate: _prep.dueDate,
-          status: _prep.status,
-          adminComment: _prep.adminComment,
-          submittedAt: _prep.submittedAt,
-          photos: [
-            for (final p in _prep.photos)
-              if (p.id != photo.id) p,
-          ],
-        ));
+    setState(() => _prep = _prep.copyWith(photos: [
+          for (final p in _prep.photos)
+            if (p.id != photo.id) p,
+        ]));
   }
 
   Future<void> _nudge() async {
@@ -362,11 +409,13 @@ class _PrepSheetState extends State<_PrepSheet> {
       destructive: true,
     );
     if (!yes || !mounted) return;
-    final ok = await Ui.runGuarded(context, () => widget.repo.cancelPrep(_prep.id));
+    final ok =
+        await Ui.runGuarded(context, () => widget.repo.cancelPrep(_prep.id));
     if (!ok || !mounted) return;
     widget.onDone();
     Navigator.of(context).pop();
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -374,146 +423,405 @@ class _PrepSheetState extends State<_PrepSheet> {
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(prep.title,
-              style:
-                  const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(
-            [
-              if (prep.servantName.isNotEmpty) prep.servantName,
-              if (prep.dueDate != null)
-                '${AppStrings.prepDueLabel}: ${AppDateUtils.formatDate(prep.dueDate!)}',
-            ].join(' • '),
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                _header(prep),
+                if ((prep.brief ?? '').isNotEmpty) _brief(prep.brief!),
+                if (prep.status != EventPrepStatus.assigned)
+                  PrepTimeline(
+                    prep: prep.toLessonPrep(),
+                    load: widget.repo.prepEvents,
+                  ),
+                PrepAidsSection(
+                  prep: prep,
+                  repo: widget.repo,
+                  canManage: widget.canManage,
+                  canAddOwn: widget.canSend && prep.isOpenForServant,
+                  onChanged: (aids) {
+                    _prep = _prep.copyWith(aids: aids);
+                    widget.onDone();
+                  },
+                ),
+                if (widget.canSend)
+                  ..._files(prep)
+                else if (prep.photos.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('${AppStrings.prepFilesTitle}: ${prep.photos.length}',
+                      style: const TextStyle(
+                          fontSize: 13, color: AppColors.muted)),
+                ],
+                ..._adminActions(prep),
+              ],
+            ),
           ),
-          if ((prep.brief ?? '').isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(prep.brief!, style: const TextStyle(fontSize: 14, height: 1.5)),
-          ],
-          if (prep.status != EventPrepStatus.assigned)
-            PrepTimeline(
-              prep: prep.toLessonPrep(),
-              load: widget.repo.prepEvents,
-            ),
-          if (widget.canSend) ..._files(prep),
-          if (widget.canSend) ...[
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _hasFiles && !_busy ? _send : null,
-              child: Text(_busy
-                  ? AppStrings.prepUploadProgress(_progress!.$1, _progress!.$2)
-                  : (_resend
-                      ? AppStrings.prepResend
-                      : AppStrings.prepFulfilSend)),
-            ),
-          ] else if (prep.photos.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text('${AppStrings.prepFilesTitle}: ${prep.photos.length}',
-                style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-          ],
-          if (widget.canCancel &&
-              (prep.status == EventPrepStatus.assigned ||
-                  prep.status == EventPrepStatus.commented)) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const Key('prep-reassign'),
-              onPressed: _reassign,
-              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-              label: const Text(AppStrings.prepReassign),
-            ),
-          ],
-          if (widget.canCancel && prep.status == EventPrepStatus.assigned) ...[
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _nudge,
-              icon: const Icon(Icons.notifications_active_outlined, size: 18),
-              label: const Text(AppStrings.prepNudge),
-            ),
-            const SizedBox(height: 4),
-            TextButton.icon(
-              onPressed: _cancel,
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text(AppStrings.prepCancelRequest),
-            ),
-          ],
+          if (widget.canSend) _sendBar(),
         ],
       ),
     );
   }
 
+  /// The topic, its state, who it is asked of and by when.
+  Widget _header(EventPrep prep) {
+    final color = eventPrepStatusColor(prep.status);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: AppColors.navyTint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.auto_stories_rounded,
+                  color: AppColors.navy, size: 24),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(prep.title,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          height: 1.3)),
+                  const SizedBox(height: 4),
+                  EventChip(
+                    label: eventPrepStatusLabel(prep.status),
+                    icon: eventPrepStatusIcon(prep.status),
+                    color: AppColors.readable(color),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (prep.servantName.isNotEmpty)
+              EventChip(
+                label: prep.servantName,
+                icon: Icons.person_outline_rounded,
+                color: AppColors.navy,
+              ),
+            if (prep.dueDate != null) ...[
+              EventChip(
+                label:
+                    '${AppStrings.prepDueLabel}: ${AppDateUtils.formatDate(prep.dueDate!)}',
+                icon: Icons.event_outlined,
+                color: AppColors.muted,
+              ),
+              DueTag(due: prep.dueDate!, open: prep.isOpenForServant),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// What أمين الخدمة asked for.
+  Widget _brief(String brief) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          decoration: BoxDecoration(
+            color: AppColors.goldTint,
+            borderRadius: BorderRadius.circular(14),
+            border: const BorderDirectional(
+              start: BorderSide(color: AppColors.gold, width: 4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.sticky_note_2_outlined,
+                      size: 16, color: AppColors.goldText),
+                  SizedBox(width: 6),
+                  Text(AppStrings.prepBriefTitle,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.goldText)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(brief, style: const TextStyle(fontSize: 14, height: 1.55)),
+            ],
+          ),
+        ),
+      );
+
+  /// The send button, kept in reach under the scrolling content.
+  Widget _sendBar() {
+    final ready = _hasFiles && !_busy;
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        border: Border(
+          top: BorderSide(color: AppColors.navy.withValues(alpha: 0.08)),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_hasFiles)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 15, color: AppColors.muted),
+                    SizedBox(width: 5),
+                    Flexible(
+                      child: Text(AppStrings.prepSendNeedsFile,
+                          style:
+                              TextStyle(fontSize: 12, color: AppColors.muted)),
+                    ),
+                  ],
+                ),
+              ),
+            FilledButton(
+              onPressed: ready ? _send : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_busy)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  else
+                    const Icon(Icons.send_rounded, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      _busy
+                          ? AppStrings.prepUploadProgress(
+                              _progress!.$1, _progress!.$2)
+                          : (_resend
+                              ? AppStrings.prepResend
+                              : AppStrings.prepFulfilSend),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _adminActions(EventPrep prep) => [
+        if (widget.canCancel &&
+            (prep.status == EventPrepStatus.assigned ||
+                prep.status == EventPrepStatus.commented)) ...[
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            key: const Key('prep-reassign'),
+            onPressed: _reassign,
+            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+            label: const Text(AppStrings.prepReassign),
+          ),
+        ],
+        if (widget.canCancel && prep.status == EventPrepStatus.assigned) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _nudge,
+            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+            label: const Text(AppStrings.prepNudge),
+          ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: _cancel,
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text(AppStrings.prepCancelRequest),
+          ),
+        ],
+      ];
+
+  Future<List<dynamic>> _pickPdf() async {
+    final f = await PhotoService.pickPdf();
+    return f == null ? [] : [f];
+  }
+
   List<Widget> _files(EventPrep prep) => [
-        const SizedBox(height: 14),
-        const Text(AppStrings.prepFilesTitle,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 18),
+        PrepSectionTitle(
+          icon: Icons.upload_file_rounded,
+          title: AppStrings.prepFilesTitle,
+          count: prep.photos.length + _picked.length,
+        ),
+        const SizedBox(height: 8),
         if (!_hasFiles)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text(AppStrings.prepNoFilesYet,
-                style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+            decoration: BoxDecoration(
+              color: AppColors.navyTint.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(14),
+              border:
+                  Border.all(color: AppColors.navy.withValues(alpha: 0.12)),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.cloud_upload_outlined,
+                    size: 30, color: AppColors.navyLight),
+                SizedBox(height: 6),
+                Text(AppStrings.prepNoFilesYet,
+                    style: TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w700)),
+                SizedBox(height: 2),
+                Text(AppStrings.prepFilesHint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ],
+            ),
           ),
         for (final f in prep.photos)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.attach_file_rounded),
-            title: Text(f.storagePath.split('/').last,
-                overflow: TextOverflow.ellipsis),
-            trailing: IconButton(
-              tooltip: AppStrings.delete,
-              icon: const Icon(Icons.close, size: 18),
-              onPressed: _busy ? null : () => _removeStored(f),
-            ),
+          _fileRow(
+            icon: f.storagePath.toLowerCase().endsWith('.pdf')
+                ? Icons.picture_as_pdf_rounded
+                : Icons.image_rounded,
+            color: f.storagePath.toLowerCase().endsWith('.pdf')
+                ? AppColors.danger
+                : AppColors.success,
+            title: f.storagePath.split('/').last,
+            onRemove: _busy ? null : () => _removeStored(f),
           ),
         for (final f in _picked)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-                f.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded),
-            title: Text('${f.file.name} · ${sizeLabel(f.size)}',
-                overflow: TextOverflow.ellipsis),
-            subtitle: const Text(AppStrings.prepNewFiles),
-            trailing: IconButton(
-              tooltip: AppStrings.delete,
-              icon: const Icon(Icons.close, size: 18),
-              onPressed:
-                  _busy ? null : () => setState(() => _picked.remove(f)),
-            ),
+          _fileRow(
+            icon: f.isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
+            color: f.isPdf ? AppColors.danger : AppColors.success,
+            title: f.file.name,
+            subtitle: '${AppStrings.prepNewFiles} · ${sizeLabel(f.size)}',
+            onRemove: _busy ? null : () => setState(() => _picked.remove(f)),
           ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
+        const SizedBox(height: 10),
+        Row(
           children: [
-            OutlinedButton.icon(
-              onPressed:
-                  _busy ? null : () => _add(() => PhotoService.pickMultiple()),
-              icon: const Icon(Icons.photo_library_outlined, size: 18),
-              label: const Text(AppStrings.prepPhotos),
+            _pickTile(
+              icon: Icons.photo_camera_outlined,
+              label: AppStrings.prepCamera,
+              onTap: () => _add(() => PhotoService.pickMultiple(camera: true)),
             ),
-            OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _add(
-                      () => PhotoService.pickMultiple(camera: true)),
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-              label: const Text(AppStrings.prepCamera),
+            const SizedBox(width: 8),
+            _pickTile(
+              icon: Icons.photo_library_outlined,
+              label: AppStrings.prepPhotos,
+              onTap: () => _add(() => PhotoService.pickMultiple()),
             ),
-            OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _add(() async {
-                        final f = await PhotoService.pickPdf();
-                        return f == null ? [] : [f];
-                      }),
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: const Text(AppStrings.prepPdf),
+            const SizedBox(width: 8),
+            _pickTile(
+              icon: Icons.picture_as_pdf_outlined,
+              label: AppStrings.prepPdf,
+              onTap: () => _add(_pickPdf),
             ),
           ],
         ),
       ];
+
+  Widget _fileRow({
+    required IconData icon,
+    required Color color,
+    required String title,
+    String? subtitle,
+    VoidCallback? onRemove,
+  }) =>
+      Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 2, 6),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.navy.withValues(alpha: 0.10)),
+        ),
+        child: Row(
+          children: [
+            FileKindBadge(icon: icon, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                  if (subtitle != null)
+                    Text(subtitle,
+                        style: const TextStyle(
+                            fontSize: 11.5, color: AppColors.muted)),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: AppStrings.delete,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 18),
+              onPressed: onRemove,
+            ),
+          ],
+        ),
+      );
+
+  /// One way to add files: camera, gallery or PDF.
+  Widget _pickTile({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) =>
+      Expanded(
+        child: Material(
+          color: AppColors.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: AppColors.navy.withValues(alpha: 0.18)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _busy ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 24, color: AppColors.navy),
+                  const SizedBox(height: 4),
+                  Text(label,
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }

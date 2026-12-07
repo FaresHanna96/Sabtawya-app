@@ -536,7 +536,9 @@ class _StateChips extends StatelessWidget {
             const SizedBox(width: 4),
             Expanded(
               child: Text(
-                chosen ? AppStrings.tapAgainForAllBooked : AppStrings.tapToFilter,
+                chosen
+                    ? AppStrings.tapAgainForAllBooked
+                    : AppStrings.tapToFilter,
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ),
@@ -864,8 +866,7 @@ class _CollectionSummary extends StatelessWidget {
                         text: done
                             ? AppStrings.allCollected
                             : AppStrings.leftShort(_money(left)),
-                        color:
-                            done ? AppColors.success : AppColors.warningText,
+                        color: done ? AppColors.success : AppColors.warningText,
                         background: done ? AppColors.card : AppColors.goldTint,
                         strong: true,
                       ),

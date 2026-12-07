@@ -119,7 +119,8 @@ class _JobSheetState extends State<_JobSheet> {
   Widget build(BuildContext context) {
     final job = _job;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -388,7 +389,6 @@ class _JobSheetState extends State<_JobSheet> {
   }
 }
 
-
 Future<void> _showFormSheet(BuildContext context, Widget child) =>
     showModalBottomSheet<void>(
       context: context,
@@ -559,8 +559,8 @@ class _AssignSheetState extends State<_AssignSheet> {
                       FilterChip(
                         label: Text(s.name),
                         selected: _picked.contains(s.id),
-                        onSelected: (on) => setState(
-                            () => on ? _picked.add(s.id) : _picked.remove(s.id)),
+                        onSelected: (on) => setState(() =>
+                            on ? _picked.add(s.id) : _picked.remove(s.id)),
                       ),
                   ],
                 );
@@ -603,8 +603,9 @@ class _AssignSheetState extends State<_AssignSheet> {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _valid ? _save : null,
-            child: Text(
-                widget.own ? AppStrings.jobAddOwnSave : AppStrings.jobAssignSave),
+            child: Text(widget.own
+                ? AppStrings.jobAddOwnSave
+                : AppStrings.jobAssignSave),
           ),
         ],
       ),
@@ -679,7 +680,8 @@ class _HandOverSheetState extends State<_HandOverSheet> {
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: false, label: Text(AppStrings.jobHandOverFull)),
+              ButtonSegment(
+                  value: false, label: Text(AppStrings.jobHandOverFull)),
               ButtonSegment(
                   value: true, label: Text(AppStrings.jobHandOverHelper)),
             ],
@@ -833,8 +835,9 @@ class _ServantPickerState extends State<_ServantPicker> {
         const SizedBox(height: 12),
         FilledButton(
           key: const Key('servant-picker-save'),
-          onPressed:
-              _changed ? () => Navigator.of(context).pop(_picked.toList()) : null,
+          onPressed: _changed
+              ? () => Navigator.of(context).pop(_picked.toList())
+              : null,
           child: const Text(AppStrings.jobHandOverConfirm),
         ),
       ],

@@ -208,10 +208,8 @@ class AuthRepository {
     if (userId == null) return null;
 
     try {
-      final data = await Db.from(Db.tProfiles)
-          .select()
-          .eq('id', userId)
-          .maybeSingle();
+      final data =
+          await Db.from(Db.tProfiles).select().eq('id', userId).maybeSingle();
       return data == null ? null : Profile.fromMap(data);
     } catch (e) {
       throw AppFailure.from(e);

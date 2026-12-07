@@ -335,8 +335,7 @@ class Child {
   bool matches(String query) {
     final q = ArabicSort.key(query);
     if (q.isEmpty) return true;
-    bool has(String? text) =>
-        text != null && ArabicSort.key(text).contains(q);
+    bool has(String? text) => text != null && ArabicSort.key(text).contains(q);
     final isNumber = RegExp(r'^[\d\s()+-]+$').hasMatch(query);
     final digits = isNumber ? query.replaceAll(RegExp(r'\D'), '') : '';
     bool phone(String? number) =>

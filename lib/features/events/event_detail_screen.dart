@@ -266,7 +266,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       ),
     );
     return AnimatedBuilder(
-      animation: _shrink,
+      // The tab swipe too: the rings fold away on «الملخص».
+      animation: Listenable.merge([_shrink, _controller.animation]),
       child: body,
       builder: (context, body) => _scaffold(body!),
     );
@@ -278,7 +279,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final t = Curves.easeOut.transform(_shrink.value);
     // Grows with large text so nothing under the title is ever clipped.
     final subtitleH = scale.scale(26) * (1 - t);
-    final ringsH = lerpDouble(scale.scale(66), scale.scale(30), t)!;
+    // «الملخص» has the same numbers in its checklist, so there the rings
+    // fold away; they open again as the other tabs swipe in.
+    final o = _onOverview;
+    final ringsH = lerpDouble(scale.scale(66), scale.scale(30), t)! * (1 - o);
     final gapH = lerpDouble(10, 6, t)!;
     final headerHeight = subtitleH + 8 * (1 - t) + ringsH + gapH + 56;
     return Scaffold(
@@ -331,41 +335,52 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               SizedBox(height: 8 * (1 - t)),
               SizedBox(
                 height: ringsH,
-                child: Stack(
-                  children: [
-                    if (t < 1)
-                      Positioned.fill(
+                child: o >= 1
+                    ? null
+                    : Opacity(
+                        opacity: 1 - o,
                         child: IgnorePointer(
-                          ignoring: t > 0.5,
-                          child: Opacity(
-                            opacity: (1 - t * 2).clamp(0.0, 1.0),
-                            child: ClipRect(
-                              child: OverflowBox(
-                                minHeight: 0,
-                                maxHeight: scale.scale(66),
-                                alignment: Alignment.topCenter,
-                                child: Transform.scale(
-                                  scale: lerpDouble(1, 0.45, t)!,
-                                  alignment: Alignment.topCenter,
-                                  child: _rings(),
-                                ),
-                              ),
+                          ignoring: o > 0.5,
+                          child: ClipRect(
+                            child: Stack(
+                              children: [
+                                if (t < 1)
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      ignoring: t > 0.5,
+                                      child: Opacity(
+                                        opacity: (1 - t * 2).clamp(0.0, 1.0),
+                                        child: ClipRect(
+                                          child: OverflowBox(
+                                            minHeight: 0,
+                                            maxHeight: scale.scale(66),
+                                            alignment: Alignment.topCenter,
+                                            child: Transform.scale(
+                                              scale: lerpDouble(1, 0.45, t)!,
+                                              alignment: Alignment.topCenter,
+                                              child: _rings(),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (t > 0)
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      ignoring: t <= 0.5,
+                                      child: Opacity(
+                                        opacity:
+                                            ((t - 0.5) * 2).clamp(0.0, 1.0),
+                                        child: _miniRings(),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                    if (t > 0)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          ignoring: t <= 0.5,
-                          child: Opacity(
-                            opacity: ((t - 0.5) * 2).clamp(0.0, 1.0),
-                            child: _miniRings(),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
               ),
               SizedBox(height: gapH),
               SizedBox(
@@ -393,6 +408,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       ),
       body: body,
     );
+  }
+
+  /// How much «الملخص» is showing, 0..1, following the tab swipe.
+  double get _onOverview {
+    final i = _tabs.indexOf(EventHubTab.overview);
+    if (i < 0) return 0;
+    final v = _controller.animation?.value ?? _controller.index.toDouble();
+    return (1 - (v - i).abs()).clamp(0.0, 1.0);
   }
 
   Widget _subtitle(Event e) => SizedBox(

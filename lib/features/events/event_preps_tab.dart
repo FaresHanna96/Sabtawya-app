@@ -12,6 +12,7 @@ import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import '../servant_activities/prep_review_sheet.dart';
 import 'event_look.dart';
+import 'event_prep_aids.dart';
 import 'event_prep_sheets.dart';
 
 enum _PrepFilter { all, pending, commented, accepted }
@@ -86,6 +87,16 @@ class EventPrepsTabState extends State<EventPrepsTab>
           ],
       };
 
+  /// The prep's «وسائل الإيضاح» on the review sheet: the servant's to look
+  /// at, the managers' to change.
+  Widget _aidsOf(EventPrep prep) => PrepAidsSection(
+        prep: prep,
+        repo: widget.repo,
+        canManage: widget.canReview,
+        canAddOwn: false,
+        onChanged: (_) => reload(),
+      );
+
   Future<void> _review(EventPrep prep,
       {String? position, bool canSkip = false}) async {
     await showPrepReviewSheet(
@@ -95,6 +106,7 @@ class EventPrepsTabState extends State<EventPrepsTab>
       canSkip: canSkip,
       allowShare: false,
       loadEvents: widget.repo.prepEvents,
+      extra: _aidsOf(prep),
       onReview: (status, comment) async {
         if (!mounted) return;
         await Ui.runGuarded(
@@ -118,6 +130,7 @@ class EventPrepsTabState extends State<EventPrepsTab>
         canSkip: true,
         allowShare: false,
         loadEvents: widget.repo.prepEvents,
+        extra: _aidsOf(pending[i]),
         onReview: (status, comment) async {
           if (!mounted) return;
           await Ui.runGuarded(
@@ -143,6 +156,7 @@ class EventPrepsTabState extends State<EventPrepsTab>
       repo: widget.repo,
       canSend: mine && prep.isOpenForServant,
       canCancel: widget.isAdmin,
+      canManage: widget.canReview,
       onDone: reload,
     );
   }
@@ -258,19 +272,9 @@ class _PrepCard extends StatelessWidget {
   final bool showServant;
   final VoidCallback onTap;
 
-  static String _label(EventPrepStatus s) => switch (s) {
-        EventPrepStatus.assigned => AppStrings.prepStatusAssigned,
-        EventPrepStatus.pending => AppStrings.prepPending,
-        EventPrepStatus.commented => AppStrings.prepCommented,
-        EventPrepStatus.accepted => AppStrings.prepAccepted,
-      };
+  static String _label(EventPrepStatus s) => eventPrepStatusLabel(s);
 
-  static Color _color(EventPrepStatus s) => switch (s) {
-        EventPrepStatus.assigned => AppColors.muted,
-        EventPrepStatus.pending => AppColors.gold,
-        EventPrepStatus.commented => AppColors.sky,
-        EventPrepStatus.accepted => AppColors.success,
-      };
+  static Color _color(EventPrepStatus s) => eventPrepStatusColor(s);
 
   @override
   Widget build(BuildContext context) {
@@ -309,9 +313,18 @@ class _PrepCard extends StatelessWidget {
                       style:
                           const TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
-                    if (due != null && open) ...[
+                    if ((due != null && open) || prep.aids.isNotEmpty) ...[
                       const SizedBox(height: 5),
-                      DueTag(due: due),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (due != null && open) DueTag(due: due),
+                          if (prep.aids.isNotEmpty)
+                            _AidsChip(count: prep.aids.length),
+                        ],
+                      ),
                     ],
                   ],
                 ),
@@ -335,4 +348,38 @@ class _PrepCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How many «وسائل الإيضاح» a prep has.
+class _AidsChip extends StatelessWidget {
+  const _AidsChip({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const Key('prep-aids-chip'),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: AppColors.skyTint,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.collections_bookmark_outlined,
+                size: 13, color: AppColors.navy),
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text(AppStrings.prepAidsCount(count),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy)),
+            ),
+          ],
+        ),
+      );
 }

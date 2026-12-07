@@ -928,8 +928,7 @@ class ExcelService {
   static List<int> childScoresWorkbook(List<ChildScoreRow> rows,
       {String? scope}) {
     final (book, sheet) = _book(AppStrings.overallReport);
-    double pctOf(ChildScoreRow r) =>
-        percentOf(r.attended, r.total);
+    double pctOf(ChildScoreRow r) => percentOf(r.attended, r.total);
     // [rows] come best first: rank restarts at 1 in each class.
     final places = _placesByClass<ChildScoreRow>(
       rows,
@@ -1412,8 +1411,7 @@ class ExcelService {
   }) {
     final (book, sheet) = _book(AppStrings.exportServantYearly);
 
-    double rate(int count) =>
-        percentOf(count, totalSessions);
+    double rate(int count) => percentOf(count, totalSessions);
     double overall(ServantActivitySummary s) =>
         (rate(s.sundaySchoolCount) +
             rate(s.servantMeetingCount) +

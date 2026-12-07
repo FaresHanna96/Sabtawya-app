@@ -57,6 +57,25 @@ Map<String, dynamic> _prepMap({String status = 'assigned'}) => {
       'photos': [
         {'id': 'f1', 'prep_id': 'p1', 'storage_path': 'p1/a.jpg'}
       ],
+      'aids': [
+        {
+          'id': 'a1',
+          'prep_id': 'p1',
+          'from_manager': true,
+          'kind': 'link',
+          'title': 'فيديو',
+          'url': 'https://example.com/v',
+        },
+        {
+          'id': 'a2',
+          'prep_id': 'p1',
+          'from_manager': false,
+          'kind': 'file',
+          'title': 'المرجع',
+          'storage_path': 'p1/ref.pdf',
+          'mime': 'application/pdf',
+        },
+      ],
     };
 
 void main() {
@@ -71,6 +90,39 @@ void main() {
       expect(p.status, EventPrepStatus.assigned);
       expect(p.photos.single.storagePath, 'p1/a.jpg');
       expect(p.dueDate, DateTime(2026, 12, 17));
+    });
+
+    test('reads its «وسائل الإيضاح», the managers\' apart from the servant\'s',
+        () {
+      final p = EventPrep.fromMap(_prepMap());
+      expect(p.aids, hasLength(2));
+      final link = p.managerAids.single;
+      expect(link.isLink, isTrue);
+      expect(link.url, 'https://example.com/v');
+      expect(link.isPdf, isFalse);
+      final file = p.servantAids.single;
+      expect(file.isLink, isFalse);
+      expect(file.storagePath, 'p1/ref.pdf');
+      expect(file.isPdf, isTrue);
+      expect(
+          EventPrepAid.fromMap(
+              const {'kind': 'file', 'storage_path': 'x/a.PDF'}).isPdf,
+          isTrue,
+          reason: 'a PDF by its name when the type is missing');
+    });
+
+    test('an older answer without aids reads as none', () {
+      final map = _prepMap()..remove('aids');
+      expect(EventPrep.fromMap(map).aids, isEmpty);
+    });
+
+    test('copyWith keeps the rest', () {
+      final p = EventPrep.fromMap(_prepMap());
+      final q = p.copyWith(aids: const []);
+      expect(q.aids, isEmpty);
+      expect(q.photos, p.photos);
+      expect(q.title, p.title);
+      expect(q.servants, p.servants);
     });
 
     test('an unknown status never throws', () {
@@ -88,9 +140,13 @@ void main() {
       expect(lp.photos.length, 1);
       expect(lp.sessionId, '');
       expect(lp.sessionDate, DateTime(2026, 12, 17));
-      expect(EventPrep.fromMap(_prepMap(status: 'accepted')).toLessonPrep().status,
+      expect(
+          EventPrep.fromMap(_prepMap(status: 'accepted')).toLessonPrep().status,
           'accepted');
-      expect(EventPrep.fromMap(_prepMap(status: 'commented')).toLessonPrep().status,
+      expect(
+          EventPrep.fromMap(_prepMap(status: 'commented'))
+              .toLessonPrep()
+              .status,
           'commented');
     });
   });
@@ -170,15 +226,28 @@ void main() {
                           ? 'j9'
                           : request.url.path.endsWith('/rpc/event_prep_list')
                               ? [_prepMap()]
-                              : request.url.path.endsWith('/rpc/event_hub_summaries')
-                                  ? {'e1': {'jobs_total': 6, 'jobs_done': 3, 'my_open_jobs': 2}}
-                              : request.url.path.endsWith('/rpc/assign_event_prep')
-                                  ? 'p9'
-                                  : request.url.path.endsWith('/event_prep_events')
-                                      ? [
-                                          {'id': 'v1', 'kind': 'assigned', 'author_name': 'أمين'}
-                                        ]
-                                      : <String, Object?>{};
+                              : request.url.path
+                                      .endsWith('/rpc/event_hub_summaries')
+                                  ? {
+                                      'e1': {
+                                        'jobs_total': 6,
+                                        'jobs_done': 3,
+                                        'my_open_jobs': 2
+                                      }
+                                    }
+                                  : request.url.path
+                                          .endsWith('/rpc/assign_event_prep')
+                                      ? 'p9'
+                                      : request.url.path
+                                              .endsWith('/event_prep_events')
+                                          ? [
+                                              {
+                                                'id': 'v1',
+                                                'kind': 'assigned',
+                                                'author_name': 'أمين'
+                                              }
+                                            ]
+                                          : <String, Object?>{};
           return http.Response.bytes(
             utf8.encode(jsonEncode(body)),
             200,
@@ -210,8 +279,7 @@ void main() {
     });
 
     test('changes the state through its function', () async {
-      await const EventHubRepository()
-          .setState('j1', ResponsibilityState.done);
+      await const EventHubRepository().setState('j1', ResponsibilityState.done);
       expect(calls.single.path, endsWith('/rpc/set_responsibility_state'));
       expect(jsonDecode(calls.single.body as String),
           {'p_id': 'j1', 'p_state': 'done'});

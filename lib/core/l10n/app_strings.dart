@@ -1342,6 +1342,20 @@ class AppStrings {
   static const eventStepDay = 'يوم الرحلة';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
+  static const eventReadyTitle = 'جاهزية النشاط';
+  static String eventItemsLeft(int n) => n == 1
+      ? 'فاضل حاجة واحدة'
+      : n == 2
+          ? 'فاضل حاجتين'
+          : 'فاضل $n حاجات';
+  static const eventAllReady = 'كل الخطوات خلصت، ربنا معاكم!';
+  static const eventHintNoJobs = 'لسه مفيش مهام متضافة';
+  static String eventHintJobsLeft(int n) =>
+      n == 1 ? 'فاضل مهمة واحدة تخلص' : 'فاضل $n مهام تخلص';
+  static String eventHintPrepsLeft(int n) =>
+      n == 1 ? 'فاضل تحضير واحد يتقبل' : 'فاضل $n تحضيرات تتقبل';
+  static const eventHintNoBookings = 'لسه محدش اتحجز';
+  static const eventPickLeaderShort = 'اختار';
   static const eventAllPaidCheer = 'كل الحاجزين دفعوا! 🎉';
   static const eventAllPrepsCheer = 'كل التحضيرات اتقبلت! 🎉';
   static const tripDayOpen = 'يوم الرحلة: سجّل الركوب';
@@ -1429,6 +1443,9 @@ class AppStrings {
   static const prepPhotos = 'صور';
   static const prepPdf = 'PDF';
   static const prepNoFilesYet = 'لسه ما اتضافتش ملفات';
+  static const prepFilesHint = 'صوّر التحضير أو ارفع صور أو ملف PDF';
+  static const prepSendNeedsFile = 'أضف ملف واحد على الأقل علشان تقدر تبعت';
+  static const prepBriefTitle = 'المطلوب';
   static const paymentDeadline = 'آخر ميعاد للدفع';
   static const paymentDeadlineHint = 'اختياري: بنفكّر أمين الخدمة قبلها بيوم';
   static const paymentOverdue = 'عدّى الميعاد';
@@ -1896,6 +1913,17 @@ class AppStrings {
   static const materialBadUrl = 'اكتب رابط يبدأ بـ https://';
   static const picture = 'صورة';
   static const pickFileFirst = 'اختر الملف الأول';
+  // «وسائل الإيضاح» of an activity's prep.
+  static const prepAidsFromManager = 'من أمين الخدمة';
+  static const prepAidsFromServant = 'من الخادم';
+  static const prepAidAdd = 'إضافة وسيلة إيضاح';
+  static const prepAidRemove = 'حذف وسيلة الإيضاح';
+  static const prepAidsDraftHint =
+      'مرجع أو صورة أو فيديو يساعد الخادم (اختياري)';
+  static String prepAidsUploadFailed(int n) => n == 1
+      ? 'الطلب اتبعت، بس وسيلة إيضاح ما اترفعتش: ضيفها من الطلب'
+      : 'الطلب اتبعت، بس $n وسائل إيضاح ما اترفعوش: ضيفهم من الطلب';
+  static String prepAidsCount(int n) => n == 1 ? 'وسيلة' : '$n وسائل';
   static const materialUnavailable = 'الملف مش متاح دلوقتي';
   static const sharedPrepsTitle = 'تحضيرات مميزة';
   static const prepFile = 'ملف';

@@ -69,9 +69,8 @@ class LessonBreak {
 
   /// The reason in words: the feast, the typed text, or the reason's name.
   String? get why {
-    final words = reason == null || reason!.needsDetail
-        ? reasonDetail
-        : reason!.label;
+    final words =
+        reason == null || reason!.needsDetail ? reasonDetail : reason!.label;
     return words == null || words.isEmpty ? null : words;
   }
 

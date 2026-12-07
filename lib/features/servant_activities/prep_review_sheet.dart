@@ -35,6 +35,7 @@ Future<PrepReviewResult> showPrepReviewSheet(
   bool canSkip = false,
   PrepEventsLoader? loadEvents,
   bool allowShare = true,
+  Widget? extra,
 }) async {
   final result = await showModalBottomSheet<PrepReviewResult>(
     context: context,
@@ -49,6 +50,7 @@ Future<PrepReviewResult> showPrepReviewSheet(
       canSkip: canSkip,
       loadEvents: loadEvents,
       allowShare: allowShare,
+      extra: extra,
     ),
   );
   return result ?? PrepReviewResult.closed;
@@ -63,7 +65,11 @@ class PrepReviewSheet extends StatefulWidget {
     this.canSkip = false,
     this.loadEvents,
     this.allowShare = true,
+    this.extra,
   });
+
+  /// Shown under the files, e.g. an activity prep's «وسائل الإيضاح».
+  final Widget? extra;
 
   /// False for an activity's prep: «مشاركة كمثال» is for lesson preps only.
   final bool allowShare;
@@ -290,9 +296,11 @@ class _PrepReviewSheetState extends State<PrepReviewSheet> {
                         ],
                       ),
                   ],
+                  if (widget.extra != null) widget.extra!,
                   // No session (a test) counts as not an admin.
                   if (widget.allowShare &&
-                      (context.read<SessionController?>()?.isAdmin ?? false)) ...[
+                      (context.read<SessionController?>()?.isAdmin ??
+                          false)) ...[
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,

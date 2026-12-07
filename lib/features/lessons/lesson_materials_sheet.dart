@@ -84,9 +84,9 @@ class _LessonMaterialsSheetState extends State<LessonMaterialsSheet> {
   }
 
   Future<void> _add() async {
-    final draft = await showDialog<_MaterialDraft>(
+    final draft = await showDialog<MaterialDraft>(
       context: context,
-      builder: (_) => _AddMaterialDialog(grade: _lesson.grade),
+      builder: (_) => AddMaterialDialog(grade: _lesson.grade),
     );
     if (draft == null || !mounted) return;
     final ok = await Ui.runGuarded(
@@ -250,8 +250,9 @@ class _LessonMaterialsSheetState extends State<LessonMaterialsSheet> {
   }
 }
 
-class _MaterialDraft {
-  const _MaterialDraft({
+/// What [AddMaterialDialog] gives back: a link ([url]) or a [file].
+class MaterialDraft {
+  const MaterialDraft({
     required this.title,
     required this.allGrades,
     this.url,
@@ -264,18 +265,19 @@ class _MaterialDraft {
   final XFile? file;
 }
 
-/// A link or a file (PDF / picture), its title, and whether it is for every
-/// grade.
-class _AddMaterialDialog extends StatefulWidget {
-  const _AddMaterialDialog({required this.grade});
+/// A link or a file (PDF / picture) and its title; for a lesson ([grade]
+/// given) also whether it is for every grade. Event preps use it without a
+/// grade for their «وسائل الإيضاح».
+class AddMaterialDialog extends StatefulWidget {
+  const AddMaterialDialog({super.key, this.grade});
 
-  final int grade;
+  final int? grade;
 
   @override
-  State<_AddMaterialDialog> createState() => _AddMaterialDialogState();
+  State<AddMaterialDialog> createState() => _AddMaterialDialogState();
 }
 
-class _AddMaterialDialogState extends State<_AddMaterialDialog> {
+class _AddMaterialDialogState extends State<AddMaterialDialog> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _url = TextEditingController();
@@ -314,7 +316,7 @@ class _AddMaterialDialogState extends State<_AddMaterialDialog> {
       Ui.info(context, AppStrings.pickFileFirst);
       return;
     }
-    Navigator.of(context).pop(_MaterialDraft(
+    Navigator.of(context).pop(MaterialDraft(
       title: _title.text,
       allGrades: _allGrades,
       url: _isLink ? _url.text.trim() : null,
@@ -406,14 +408,15 @@ class _AddMaterialDialogState extends State<_AddMaterialDialog> {
                     ),
                   ),
               ],
-              CheckboxListTile(
-                value: _allGrades,
-                onChanged: (v) => setState(() => _allGrades = v ?? false),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text(AppStrings.forAllGrades,
-                    style: TextStyle(fontSize: 13)),
-              ),
+              if (widget.grade != null)
+                CheckboxListTile(
+                  value: _allGrades,
+                  onChanged: (v) => setState(() => _allGrades = v ?? false),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(AppStrings.forAllGrades,
+                      style: TextStyle(fontSize: 13)),
+                ),
             ],
           ),
         ),

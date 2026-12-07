@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/app_failure.dart';
 import '../models/event_hub.dart';
@@ -28,8 +30,8 @@ class EventHubRepository {
 
   Future<List<EventResponsibility>> responsibilities(String eventId) =>
       _guard(() async {
-        final data = await Db.client
-            .rpc('event_job_list', params: {'p_event': eventId});
+        final data =
+            await Db.client.rpc('event_job_list', params: {'p_event': eventId});
         return [
           for (final m in (data as List? ?? const []))
             EventResponsibility.fromMap(Map<String, dynamic>.from(m as Map)),
@@ -93,12 +95,10 @@ class EventHubRepository {
       });
 
   /// Admin: sets exactly who is on a job (empty leaves it with no one).
-  Future<void> setAssignees(String id, List<String> servantIds) =>
-      _rpc('set_responsibility_assignees',
-          {'p_id': id, 'p_servants': servantIds});
+  Future<void> setAssignees(String id, List<String> servantIds) => _rpc(
+      'set_responsibility_assignees', {'p_id': id, 'p_servants': servantIds});
 
-  Future<void> remove(String id) =>
-      _rpc('remove_responsibility', {'p_id': id});
+  Future<void> remove(String id) => _rpc('remove_responsibility', {'p_id': id});
 
   // ------------------------------------------------------------- checklist
 
@@ -139,7 +139,8 @@ class EventHubRepository {
         final map = Map<String, dynamic>.from(data as Map? ?? const {});
         return {
           for (final e in map.entries)
-            e.key: EventHubSummary.fromMap(Map<String, dynamic>.from(e.value as Map)),
+            e.key: EventHubSummary.fromMap(
+                Map<String, dynamic>.from(e.value as Map)),
         };
       });
 
@@ -155,8 +156,8 @@ class EventHubRepository {
 
   /// The activity's preps: a reviewer sees all, a servant only their own.
   Future<List<EventPrep>> preps(String eventId) => _guard(() async {
-        final data =
-            await Db.client.rpc('event_prep_list', params: {'p_event': eventId});
+        final data = await Db.client
+            .rpc('event_prep_list', params: {'p_event': eventId});
         return [
           for (final m in (data as List? ?? const []))
             EventPrep.fromMap(Map<String, dynamic>.from(m as Map)),
@@ -222,6 +223,78 @@ class EventHubRepository {
         bucket: Db.bucketServantSubmissions,
         path: photo.storagePath,
       );
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------- «وسائل الإيضاح» of a prep
+
+  /// A link on the prep: [fromManager] for أمين الخدمة / the leader, else
+  /// the servant's own.
+  Future<EventPrepAid> addPrepAidLink(
+    String prepId, {
+    required String title,
+    required String url,
+    required bool fromManager,
+  }) =>
+      _guard(() async {
+        final row = await Db.from(Db.tEventPrepAids)
+            .insert(<String, dynamic>{
+              'prep_id': prepId,
+              'from_manager': fromManager,
+              'kind': 'link',
+              'title': title.trim(),
+              'url': url.trim(),
+            })
+            .select()
+            .single();
+        return EventPrepAid.fromMap(row);
+      });
+
+  /// A PDF or a picture, stored with the prep's files (`<prepId>/<name>`).
+  Future<EventPrepAid> addPrepAidFile(
+    String prepId, {
+    required String title,
+    required XFile file,
+    required bool fromManager,
+  }) async {
+    final path = await _guard(() => PhotoService.upload(
+          bucket: Db.bucketServantSubmissions,
+          ownerId: prepId,
+          file: file,
+        ));
+    try {
+      final row = await Db.from(Db.tEventPrepAids)
+          .insert(<String, dynamic>{
+            'prep_id': prepId,
+            'from_manager': fromManager,
+            'kind': 'file',
+            'title': title.trim(),
+            'storage_path': path,
+            'mime': path.toLowerCase().endsWith('.pdf')
+                ? 'application/pdf'
+                : 'image/${path.split('.').last.toLowerCase()}',
+          })
+          .select()
+          .single();
+      return EventPrepAid.fromMap(row);
+    } catch (e) {
+      // Do not leave a file nobody can see.
+      try {
+        await PhotoService.remove(
+            bucket: Db.bucketServantSubmissions, path: path);
+      } catch (_) {}
+      throw AppFailure.from(e);
+    }
+  }
+
+  Future<void> removePrepAid(EventPrepAid aid) async {
+    await _guard(() async {
+      await Db.from(Db.tEventPrepAids).delete().eq('id', aid.id);
+    });
+    if (aid.storagePath == null) return;
+    try {
+      await PhotoService.remove(
+          bucket: Db.bucketServantSubmissions, path: aid.storagePath);
     } catch (_) {}
   }
 

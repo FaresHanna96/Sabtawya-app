@@ -158,8 +158,7 @@ class LessonRepository {
         'shift': shift,
         if (kind != null) 'kind': kind.wire,
         // Only a نشاط ترفيهي can take attendance.
-        'attendance_taken':
-            attendanceTaken && kind == LessonBreakKind.activity,
+        'attendance_taken': attendanceTaken && kind == LessonBreakKind.activity,
         if (reason != null) ...{
           'reason': reason.wire,
           'reason_detail': reasonDetail,
@@ -246,8 +245,7 @@ class LessonRepository {
     } catch (e) {
       // Do not leave a file nobody can see.
       try {
-        await PhotoService.remove(
-            bucket: Db.bucketLessonMaterials, path: path);
+        await PhotoService.remove(bucket: Db.bucketLessonMaterials, path: path);
       } catch (_) {}
       throw AppFailure.from(e);
     }

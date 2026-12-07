@@ -523,179 +523,306 @@ class _ServantCard extends StatelessWidget {
       if ((details?.confessor ?? '').trim().isNotEmpty) details!.confessor!,
     ];
 
+    final canCall = mobile.isNotEmpty;
+    final whatsapp = WhatsApp.normalise(mobile);
+    final hasFooter =
+        onPermissions != null || canCall || whatsapp != null || !isMe;
+
     return Opacity(
       opacity: servant.isActive ? 1 : 0.65,
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: tint.withValues(alpha: 0.14),
-                  child: Text(
-                    avatarInitial(servant.fullName),
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: tint,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Who: initial, the whole name, role and classes.
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 4, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: tint.withValues(alpha: 0.12),
+                        border: Border.all(
+                          color: tint.withValues(alpha: 0.35),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Text(
+                        avatarInitial(servant.fullName),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: tint,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
                               servant.fullName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w800,
+                                height: 1.25,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          _Pill(text: servant.roleLabel, color: _roleColor),
-                          if (!servant.isActive) ...[
-                            const SizedBox(width: 4),
-                            const StatusBadge(isActive: false),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                _Pill(
+                                  text: servant.roleLabel,
+                                  color: _roleColor,
+                                  icon: Icons.badge_outlined,
+                                ),
+                                for (final c in classNames)
+                                  _Pill(
+                                    text: c,
+                                    color: AppColors.navy,
+                                    icon: Icons.groups_2_outlined,
+                                  ),
+                                if (!servant.isActive)
+                                  const StatusBadge(isActive: false),
+                              ],
+                            ),
                           ],
-                        ],
+                        ),
                       ),
-                      if (classNames.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            for (final c in classNames)
-                              _Pill(text: c, color: AppColors.navy),
-                          ],
-                        ),
-                      ],
-                      if (servant.email != null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          servant.email!,
-                          textDirection: TextDirection.ltr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                      if (mobile.isNotEmpty || extra.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          [if (mobile.isNotEmpty) mobile, ...extra].join(' • '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                      if (onPermissions != null) ...[
-                        const SizedBox(height: 8),
-                        _PermissionsButton(
-                          key: ValueKey('permissions-${servant.id}'),
-                          count: servant.permissions.length,
-                          onPressed: onPermissions!,
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                 ),
-                if (mobile.isNotEmpty)
-                  IconButton(
-                    tooltip: AppStrings.call,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.call_rounded, size: 20),
-                    color: AppColors.success,
-                    onPressed: () =>
-                        callNumber(mobile),
-                  ),
-                // The same ready check-in message as the servants contact list.
-                if (WhatsApp.normalise(mobile) != null)
-                  IconButton(
-                    tooltip: AppStrings.whatsapp,
-                    visualDensity: VisualDensity.compact,
-                    icon: const WhatsAppIcon(size: 22),
-                    onPressed: () => launchUrl(
-                      WhatsApp.link(
-                        WhatsApp.normalise(mobile)!,
-                        WhatsApp.servantCheckInMessage(
-                          name: servant.fullName,
-                          senderName:
-                              context.read<SessionController>().displayName,
-                        ),
-                      ),
-                      mode: LaunchMode.externalApplication,
+              ),
+              // How to reach them, one fact a line.
+              if (mobile.isNotEmpty || extra.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 0),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.muted.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (mobile.isNotEmpty)
+                          _InfoLine(
+                            icon: Icons.phone_iphone_rounded,
+                            text: mobile,
+                            ltr: true,
+                          ),
+                        if ((details?.occupation ?? '').trim().isNotEmpty)
+                          _InfoLine(
+                            icon: Icons.work_outline_rounded,
+                            text: details!.occupation!.trim(),
+                          ),
+                        if ((details?.confessor ?? '').trim().isNotEmpty)
+                          _InfoLine(
+                            icon: Icons.church_outlined,
+                            text: details!.confessor!.trim(),
+                          ),
+                      ],
                     ),
                   ),
-                // Locking yourself out of the app is not a useful option.
-                if (!isMe)
-                  PopupMenuButton<String>(
-                    tooltip: AppStrings.moreActions,
-                    icon: const Icon(Icons.more_vert, color: AppColors.muted),
-                    onSelected: (v) =>
-                        v == 'active' ? onToggleActive() : onDelete(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'active',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            servant.isActive
-                                ? Icons.block
-                                : Icons.check_circle_outline,
-                            color: servant.isActive
-                                ? AppColors.warning
-                                : AppColors.success,
-                          ),
-                          title: Text(
-                            servant.isActive
-                                ? AppStrings.deactivateServant
-                                : AppStrings.activateServant,
+                ),
+              if (hasFooter)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 12),
+                  child: Row(
+                    children: [
+                      if (onPermissions != null)
+                        Flexible(
+                          child: _PermissionsButton(
+                            key: ValueKey('permissions-${servant.id}'),
+                            count: servant.permissions.length,
+                            onPressed: onPermissions!,
                           ),
                         ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.delete_outline,
-                            color: AppColors.danger,
-                          ),
-                          title: Text(
-                            AppStrings.deleteServant,
-                            style: TextStyle(color: AppColors.danger),
-                          ),
+                      const Spacer(),
+                      if (canCall)
+                        _RoundAction(
+                          tooltip: AppStrings.call,
+                          color: AppColors.success,
+                          onPressed: () => callNumber(mobile),
+                          child: const Icon(Icons.call_rounded, size: 20),
                         ),
-                      ),
+                      // The same ready check-in message as the servants
+                      // contact list.
+                      if (whatsapp != null) ...[
+                        const SizedBox(width: 8),
+                        _RoundAction(
+                          tooltip: AppStrings.whatsapp,
+                          color: const Color(0xFF25D366),
+                          onPressed: () => launchUrl(
+                            WhatsApp.link(
+                              whatsapp,
+                              WhatsApp.servantCheckInMessage(
+                                name: servant.fullName,
+                                senderName: context
+                                    .read<SessionController>()
+                                    .displayName,
+                              ),
+                            ),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: const WhatsAppIcon(size: 20),
+                        ),
+                      ],
+                      // Locking yourself out of the app is not a useful
+                      // option.
+                      if (!isMe) ...[
+                        const SizedBox(width: 2),
+                        _CardMenu(
+                          isActive: servant.isActive,
+                          onToggleActive: onToggleActive,
+                          onDelete: onDelete,
+                        ),
+                      ],
                     ],
                   ),
-              ],
-            ),
+                )
+              else
+                const SizedBox(height: 14),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Deactivate and delete, out of the way.
+class _CardMenu extends StatelessWidget {
+  const _CardMenu({
+    required this.isActive,
+    required this.onToggleActive,
+    required this.onDelete,
+  });
+
+  final bool isActive;
+  final VoidCallback onToggleActive;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: AppStrings.moreActions,
+      icon: const Icon(Icons.more_vert, color: AppColors.muted),
+      onSelected: (v) => v == 'active' ? onToggleActive() : onDelete(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'active',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              isActive ? Icons.block : Icons.check_circle_outline,
+              color: isActive ? AppColors.warning : AppColors.success,
+            ),
+            title: Text(
+              isActive
+                  ? AppStrings.deactivateServant
+                  : AppStrings.activateServant,
+            ),
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'delete',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.delete_outline, color: AppColors.danger),
+            title: Text(
+              AppStrings.deleteServant,
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One contact fact with a small icon before it.
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.icon, required this.text, this.ltr = false});
+
+  final IconData icon;
+  final String text;
+  final bool ltr;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: AppColors.muted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: ltr ? TextDirection.ltr : null,
+              textAlign: TextAlign.start,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.muted,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A round, tinted action in the card's footer.
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({
+    required this.tooltip,
+    required this.color,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String tooltip;
+  final Color color;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      color: color,
+      style: IconButton.styleFrom(
+        backgroundColor: color.withValues(alpha: 0.12),
+        fixedSize: const Size(40, 40),
+        minimumSize: const Size(40, 40),
+      ),
+      icon: child,
     );
   }
 }
@@ -720,38 +847,55 @@ class _PermissionsButton extends StatelessWidget {
         foregroundColor: AppColors.navy,
         backgroundColor: on ? AppColors.sky.withValues(alpha: 0.12) : null,
         side: BorderSide(color: AppColors.sky.withValues(alpha: 0.5)),
-        minimumSize: const Size(0, 40),
+        minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        visualDensity: VisualDensity.compact,
         textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
       ),
       icon: Icon(on ? Icons.verified_user_rounded : Icons.add_moderator_rounded,
           size: 18),
-      label: Text(AppStrings.permissionsButton(count)),
+      label: Text(
+        AppStrings.permissionsButton(count),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.color});
+  const _Pill({required this.text, required this.color, this.icon});
 
   final String text;
   final Color color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
+    final fg = AppColors.readable(color);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: AppColors.readable(color),
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        ],
       ),
     );
   }

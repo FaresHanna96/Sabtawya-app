@@ -131,9 +131,8 @@ class PhotoService {
       // The content decides, not the name: a PDF picked as a "photo" came in
       // as ".jpg" and was then drawn as a broken picture everywhere.
       final kind = FileKind.of(bytes);
-      final extension = kind == FileKind.unknown
-          ? _extensionOf(file.name)
-          : kind.extension;
+      final extension =
+          kind == FileKind.unknown ? _extensionOf(file.name) : kind.extension;
       final mime =
           kind == FileKind.unknown ? _mimeOf(extension) : kind.mimeType;
       final data = Uint8List.fromList(bytes);
@@ -145,8 +144,7 @@ class PhotoService {
       // timestamp name below is used instead.
       if (baseName != null && baseName.isNotEmpty) {
         for (var n = 1; n <= 30; n++) {
-          final path =
-              '$ownerId/$baseName${n == 1 ? '' : '-$n'}.$extension';
+          final path = '$ownerId/$baseName${n == 1 ? '' : '-$n'}.$extension';
           try {
             await files.uploadBinary(path, data, fileOptions: options);
             return path;

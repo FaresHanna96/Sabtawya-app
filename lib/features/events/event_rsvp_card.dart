@@ -791,25 +791,37 @@ class _AskLine extends StatelessWidget {
             key: const ValueKey('ask'),
             children: [Flexible(child: button)],
           )
-        : Row(
+        // A wrap, not a row: when the note and the button do not fit side
+        // by side the button moves under the note instead of being cut.
+        : Wrap(
             key: ValueKey('asked$waiting'),
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 2,
             children: [
-              Icon(
-                waiting == 0
-                    ? Icons.done_all_rounded
-                    : Icons.mark_email_read_rounded,
-                size: 16,
-                color: waiting == 0 ? AppColors.success : AppColors.muted,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    waiting == 0
+                        ? Icons.done_all_rounded
+                        : Icons.mark_email_read_rounded,
+                    size: 16,
+                    color: waiting == 0 ? AppColors.success : AppColors.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      AppStrings.rsvpAskedNote(
+                          AppDateUtils.sinceLabel(asked), waiting),
+                      style:
+                          const TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  AppStrings.rsvpAskedNote(
-                      AppDateUtils.sinceLabel(asked), waiting),
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-              ),
-              if (waiting > 0) Flexible(child: button),
+              if (waiting > 0) button,
             ],
           );
     return AnimatedSwitcher(
