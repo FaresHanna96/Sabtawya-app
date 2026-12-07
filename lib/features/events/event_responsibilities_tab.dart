@@ -80,7 +80,22 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
           ],
       };
 
-  Future<void> _open(EventResponsibility job) => showResponsibilitySheet(
+  /// The bus job opens the bus setup; its details are one tap away there.
+  Future<void> _open(EventResponsibility job) async {
+    if (!job.isBusJob) return _sheet(job);
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => BusJobScreen(
+        event: widget.event,
+        canEdit: widget.isAdmin || job.isMine(widget.myId),
+        repo: widget.repo,
+        onDetails: () => _sheet(job),
+        onChanged: widget.onChanged,
+      ),
+    ));
+    if (mounted) await reload();
+  }
+
+  Future<void> _sheet(EventResponsibility job) => showResponsibilitySheet(
         context,
         job: job,
         repo: widget.repo,
@@ -148,12 +163,9 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
       load: _load,
       builder: (context, jobs, _) {
         if (jobs.isEmpty) {
-          return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
-              children: [
-            _buses(),
-            const SizedBox(height: 40),
-            const EmptyState(
+          return ListView(children: const [
+            SizedBox(height: 60),
+            EmptyState(
               icon: Icons.assignment_outlined,
               title: AppStrings.noJobs,
               body: AppStrings.noJobsBody,
@@ -164,7 +176,6 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
           children: [
-            _buses(),
             _filters(),
             const SizedBox(height: 12),
             for (var i = 0; i < shown.length; i++)
@@ -185,14 +196,6 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
       },
     );
   }
-
-  /// «توزيع الباصات» of a trip, above its jobs.
-  Widget _buses() => EventBusesCard(
-        eventId: widget.event.id,
-        canEdit: widget.isAdmin,
-        repo: widget.repo,
-        onChanged: widget.onChanged,
-      );
 
   Widget _filters() => FilterChipsRow<_JobFilter>(
         values: _JobFilter.values,

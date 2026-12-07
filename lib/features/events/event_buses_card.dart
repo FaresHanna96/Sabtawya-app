@@ -3,13 +3,61 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui.dart';
+import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import 'responsibility_sheets.dart' show pickServants;
 
-/// «توزيع الباصات», at the top of the «المهام» tab: how many buses, which
-/// classes ride each (a whole class on one bus) and who leads each bus. The
-/// admin and the trip's leader change it; everyone else sees it.
+/// «توزيع الباصات», the trip's bus job opened from «المهام»: the bus setup,
+/// and the job's own details (its servants, state, checklist) one tap away.
+class BusJobScreen extends StatelessWidget {
+  const BusJobScreen({
+    super.key,
+    required this.event,
+    required this.canEdit,
+    required this.onDetails,
+    this.repo = const EventHubRepository(),
+    this.onChanged,
+  });
+
+  final Event event;
+  final bool canEdit;
+  final VoidCallback onDetails;
+  final EventHubRepository repo;
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text(AppStrings.busesTitle),
+          actions: [
+            TextButton.icon(
+              onPressed: onDetails,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              icon: const Icon(Icons.assignment_outlined),
+              label: const Text(AppStrings.busesJobDetails),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              EventBusesCard(
+                eventId: event.id,
+                canEdit: canEdit,
+                repo: repo,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// How many buses, which classes ride each (a whole class on one bus) and
+/// who leads each bus. The admin, the trip's leader and the servants on the
+/// bus job change it; everyone else sees it.
 class EventBusesCard extends StatefulWidget {
   const EventBusesCard({
     super.key,

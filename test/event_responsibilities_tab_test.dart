@@ -65,6 +65,9 @@ class _FakeRepo extends EventHubRepository {
 
   @override
   Future<void> remove(String id) async => removed.add(id);
+
+  @override
+  Future<EventBusPlan> buses(String eventId) async => const EventBusPlan();
 }
 
 Future<void> _pump(
@@ -214,4 +217,25 @@ void main() {
       expect(find.text(AppStrings.jobNotes), findsOneWidget);
     });
   }
+
+  testWidgets('the bus job opens the bus setup, as a servant on it may edit',
+      (t) async {
+    final repo = _FakeRepo([
+      EventResponsibility(
+        id: 'bus',
+        eventId: 'e1',
+        title: 'توزيع الباصات',
+        state: ResponsibilityState.todo,
+        assignees: const [_me],
+        isBusJob: true,
+      ),
+    ]);
+    await _pump(t, repo);
+    await t.tap(find.text('توزيع الباصات'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.busesJobDetails), findsOneWidget);
+    expect(find.text(AppStrings.busesNone), findsOneWidget);
+    // On the job, so the count can be changed.
+    expect(find.byIcon(Icons.add_circle_outline_rounded), findsOneWidget);
+  });
 }

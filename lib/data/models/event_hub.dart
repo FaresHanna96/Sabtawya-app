@@ -173,6 +173,7 @@ class EventResponsibility {
     this.note,
     this.dueDate,
     this.selfAdded = false,
+    this.isBusJob = false,
     this.assignees = const [],
     this.items = const [],
   });
@@ -186,6 +187,9 @@ class EventResponsibility {
 
   /// The servant added it for themself (the admin did not assign it).
   final bool selfAdded;
+
+  /// «توزيع الباصات» of a trip: opens the bus setup.
+  final bool isBusJob;
   final List<({String id, String name})> assignees;
   final List<ResponsibilityItem> items;
 
@@ -209,6 +213,7 @@ class EventResponsibility {
         dueDate: asDateOrNull(map['due_date']),
         state: ResponsibilityState.fromWire(asTextOrNull(map['state'])),
         selfAdded: map['self_added'] == true,
+        isBusJob: map['kind'] == 'bus',
         assignees: [
           for (final a in map['assignees'] as List? ?? const [])
             (

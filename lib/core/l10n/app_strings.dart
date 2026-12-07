@@ -1358,6 +1358,7 @@ class AppStrings {
   static String busesOnOther(int n) => 'على باص $n';
   static const busesNoBus = 'من غير باص';
   static const busesOpenList = 'قائمة الركوب';
+  static const busesJobDetails = 'تفاصيل المهمة';
   static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
