@@ -1391,6 +1391,8 @@ class AppStrings {
   static const tripDayAll = 'الكل';
   static const tripDayOn = 'ركب';
   static const tripDayNotYet = 'لسه';
+  static String tripDayTab(String label, int n) => '$label · $n';
+  static const tripDayAllBuses = 'كل الأتوبيسات';
   static const tripDaySearch = 'دوّر باسم المخدوم';
   static const tripDayEmpty = 'محدش حاجز في الرحلة دي';
   static const tripDayEmptyBody = 'احجز للأطفال الأول من تبويب الدفع.';
@@ -1944,6 +1946,7 @@ class AppStrings {
   static const prepAidsFromManager = 'من أمين الخدمة';
   static const prepAidsFromServant = 'من الخادم';
   static const prepAidAdd = 'إضافة وسيلة إيضاح';
+  static const prepAidAddHint = 'لينك أو ملف PDF أو صورة';
   static const prepAidRemove = 'حذف وسيلة الإيضاح';
   static const prepAidsDraftHint =
       'مرجع أو صورة أو فيديو يساعد الخادم (اختياري)';

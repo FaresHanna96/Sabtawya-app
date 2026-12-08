@@ -53,6 +53,26 @@ class _TripDayScreenState extends State<TripDayScreen>
   List<TripRider> _riders = const [];
   bool _cheered = false;
 
+  /// The bus picked in the chip row; null shows every bus. A rider with no
+  /// bus is the key [_noBus].
+  int? _bus;
+  static const _noBus = -1;
+
+  /// The riders of the picked bus (all of them when none is picked).
+  List<TripRider> get _inBus => _bus == null
+      ? _riders
+      : [
+          for (final r in _riders)
+            if ((r.busNumber ?? _noBus) == _bus) r
+        ];
+
+  /// The trip's buses in order, «من غير أتوبيس» last.
+  List<int> get _buses {
+    final set = {for (final r in _riders) r.busNumber ?? _noBus};
+    return set.toList()
+      ..sort((a, b) => a == _noBus ? 1 : (b == _noBus ? -1 : a.compareTo(b)));
+  }
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -64,10 +84,11 @@ class _TripDayScreenState extends State<TripDayScreen>
     final list = await widget.repo.checkins(widget.event.id);
     _riders = list;
     _cheered = list.isNotEmpty && list.every((r) => r.checked);
+    if (_bus != null && !_buses.contains(_bus)) _bus = null;
+    // The tab counts live in the app bar, outside the loaded section.
+    if (mounted) setState(() {});
     return list;
   }
-
-  int get _on => _riders.where((r) => r.checked).length;
 
   Future<void> _set(Iterable<TripRider> who, bool on) async {
     final ids = {
@@ -114,6 +135,11 @@ class _TripDayScreenState extends State<TripDayScreen>
 
   @override
   Widget build(BuildContext context) {
+    final inBus = _inBus;
+    final on = inBus.where((r) => r.checked).length;
+    Tab tab(String key, String label, int n) => Tab(
+        child: Text(AppStrings.tripDayTab(label, n),
+            key: Key('trip-tab-$key'), maxLines: 1));
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.tripDayTitle),
@@ -141,10 +167,11 @@ class _TripDayScreenState extends State<TripDayScreen>
                 child: pillTabs(
                   controller: _tabs,
                   onDark: true,
-                  tabs: const [
-                    Tab(text: AppStrings.tripDayAll),
-                    Tab(text: AppStrings.tripDayOn),
-                    Tab(text: AppStrings.tripDayNotYet),
+                  tabs: [
+                    tab('all', AppStrings.tripDayAll, inBus.length),
+                    tab('on', AppStrings.tripDayOn, on),
+                    tab('not-yet', AppStrings.tripDayNotYet,
+                        inBus.length - on),
                   ],
                 ),
               ),
@@ -175,8 +202,9 @@ class _TripDayScreenState extends State<TripDayScreen>
     }
     final show = _Show.values[_tabs.index];
     final q = _query.trim();
+    final buses = _buses;
     final shown = [
-      for (final r in _riders)
+      for (final r in _inBus)
         if ((q.isEmpty || r.childName.contains(q)) &&
             switch (show) {
               _Show.all => true,
@@ -196,6 +224,10 @@ class _TripDayScreenState extends State<TripDayScreen>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
+        if (buses.length > 1) ...[
+          _busChips(buses),
+          const SizedBox(height: 12),
+        ],
         _counter(),
         const SizedBox(height: 12),
         TextField(
@@ -231,9 +263,36 @@ class _TripDayScreenState extends State<TripDayScreen>
     );
   }
 
+  /// One chip per bus, so a servant can keep to their own bus.
+  Widget _busChips(List<int> buses) {
+    Widget chip(int? bus, String label) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: ChoiceChip(
+            key: Key('bus-chip-${bus ?? 'all'}'),
+            label: Text(label),
+            selected: _bus == bus,
+            onSelected: (_) {
+              Haptics.select();
+              setState(() => _bus = bus);
+            },
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip(null, AppStrings.tripDayAllBuses),
+          for (final b in buses)
+            chip(b, b == _noBus ? AppStrings.busesNoBus : AppStrings.busName(b)),
+        ],
+      ),
+    );
+  }
+
   Widget _counter() {
-    final total = _riders.length;
-    final on = _on;
+    final riders = _inBus;
+    final total = riders.length;
+    final on = riders.where((r) => r.checked).length;
     final done = on == total;
     return Container(
       padding: const EdgeInsets.all(14),

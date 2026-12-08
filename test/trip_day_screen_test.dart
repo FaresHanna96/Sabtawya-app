@@ -99,10 +99,82 @@ void main() {
   testWidgets('the «لسه» tab shows only who is not on yet', (t) async {
     await _pump(
         t, _Repo([_r('c1', 'مينا', 'a'), _r('c2', 'مارك', 'a', on: true)]));
-    await t.tap(find.text(AppStrings.tripDayNotYet).first);
+    await t.tap(find.byKey(const Key('trip-tab-not-yet')));
     await t.pumpAndSettle();
     expect(find.text('مينا'), findsOneWidget);
     expect(find.text('مارك'), findsNothing);
+  });
+
+  testWidgets('the tabs show how many are in each, and follow a tick',
+      (t) async {
+    await _pump(
+        t, _Repo([_r('c1', 'مينا', 'a'), _r('c2', 'مارك', 'a', on: true)]));
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayAll, 2)),
+        findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayOn, 1)),
+        findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayNotYet, 1)),
+        findsOneWidget);
+    await t.tap(find.text('مينا'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayOn, 2)),
+        findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayNotYet, 0)),
+        findsOneWidget);
+  });
+
+  testWidgets('one bus picked: only its children, counts and tabs', (t) async {
+    TripRider r(String id, String name, int? bus, {bool on = false}) =>
+        TripRider(
+            childId: id,
+            childName: name,
+            classId: 'a',
+            className: 'فصل a',
+            busNumber: bus,
+            checked: on);
+    await _pump(
+        t,
+        _Repo([
+          r('c1', 'مينا', 1),
+          r('c2', 'كيرلس', 2, on: true),
+          r('c3', 'مارك', 2),
+          r('c4', 'بولا', null),
+        ]));
+    expect(find.text(AppStrings.tripDayAllBuses), findsOneWidget);
+    expect(find.byKey(const Key('bus-chip--1')), findsOneWidget);
+
+    await t.ensureVisible(find.byKey(const Key('bus-chip-2')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('bus-chip-2')));
+    await t.pumpAndSettle();
+    expect(find.text('مينا'), findsNothing);
+    expect(find.text('بولا'), findsNothing);
+    expect(find.text('كيرلس'), findsOneWidget);
+    expect(find.text('مارك'), findsOneWidget);
+    expect(find.text(AppStrings.tripDayCount(1, 2)), findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayAll, 2)),
+        findsOneWidget);
+
+    await t.ensureVisible(find.byKey(const Key('bus-chip-all')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('bus-chip-all')));
+    await t.pumpAndSettle();
+    expect(find.text('مينا'), findsOneWidget);
+    expect(find.text(AppStrings.tripDayCount(1, 4)), findsOneWidget);
+  });
+
+  testWidgets('one bus only: no bus chips', (t) async {
+    await _pump(
+        t,
+        _Repo([
+          TripRider(
+              childId: 'c1',
+              childName: 'مينا',
+              classId: 'a',
+              className: 'فصل a',
+              busNumber: 1),
+        ]));
+    expect(find.text(AppStrings.tripDayAllBuses), findsNothing);
   });
 
   testWidgets('nobody booked: says so', (t) async {
@@ -127,8 +199,9 @@ void main() {
           checked: true),
     ]);
     await _pump(t, repo);
-    expect(find.text(AppStrings.busName(1)), findsOneWidget);
-    expect(find.text(AppStrings.busName(2)), findsOneWidget);
+    // The bus header, and its chip in the bus row.
+    expect(find.text(AppStrings.busName(1)), findsNWidgets(2));
+    expect(find.text(AppStrings.busName(2)), findsNWidgets(2));
     expect(find.text('0/1'), findsOneWidget);
     expect(find.text('1/1'), findsOneWidget);
   });
