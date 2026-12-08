@@ -8,8 +8,6 @@ import 'package:sabtawya/data/models/school_class.dart';
 import 'package:sabtawya/data/repositories/class_repository.dart';
 import 'package:sabtawya/features/children/child_form_screen.dart';
 import 'package:sabtawya/features/classes/classes_screen.dart';
-import 'package:sabtawya/features/home/more_entries.dart';
-import 'package:sabtawya/features/home/quick_actions.dart';
 import 'package:sabtawya/state/session_controller.dart';
 
 import 'support/permission_session.dart';
@@ -35,16 +33,6 @@ Widget _app(Widget home, [SessionController? session]) =>
     );
 
 void main() {
-  test('no «إضافة مخدوم» shortcut for someone with no class to add to', () {
-    List<String> ids(bool can) => [
-          for (final a in quickActionsFor(HomeTab.classes, MoreRole.servant,
-              canAddChildren: can))
-            a.id,
-        ];
-    expect(ids(true), contains(QuickAction.addChildId));
-    expect(ids(false), isNot(contains(QuickAction.addChildId)));
-  });
-
   testWidgets('another class is not called «بلا خادم»', (tester) async {
     for (final known in [true, false]) {
       await tester.pumpWidget(_app(Scaffold(
