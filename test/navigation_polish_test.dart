@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/widgets/pill_tabs.dart';
 import 'package:sabtawya/core/widgets/soft_transitions.dart';
 import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/child.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
-import 'package:sabtawya/features/home/app_nav_bar.dart';
-import 'package:sabtawya/features/home/more_entries.dart';
-import 'package:sabtawya/features/home/quick_actions.dart';
 
 Widget _app(Widget home, {bool still = false}) => MaterialApp(
       theme: AppTheme.light(),
@@ -108,113 +104,6 @@ void main() {
         still: true,
       ));
       expect(value, isTrue);
-    });
-  });
-
-  group('quick actions', () {
-    List<String> ids(HomeTab tab, MoreRole role) =>
-        [for (final a in quickActionsFor(tab, role)) a.id];
-
-    test('each tab offers its own, by role', () {
-      expect(ids(HomeTab.home, MoreRole.servant), ['search', 'notifications']);
-      expect(ids(HomeTab.classes, MoreRole.admin),
-          ['search', 'addChild', 'committed', 'birthdays', 'missingInfo']);
-      expect(ids(HomeTab.classes, MoreRole.servant),
-          ['search', 'addChild', 'committed', 'birthdays', 'missingInfo']);
-      expect(ids(HomeTab.attendance, MoreRole.admin),
-          ['attendanceHistory', 'absence']);
-      expect(ids(HomeTab.activities, MoreRole.admin), ['preps']);
-      expect(ids(HomeTab.more, MoreRole.generalServant), ['settings']);
-    });
-
-    test('nobody is offered what their role does not have', () {
-      expect(ids(HomeTab.classes, MoreRole.generalServant),
-          isNot(contains('addChild')));
-      expect(ids(HomeTab.activities, MoreRole.servant), isEmpty);
-      for (final role in MoreRole.values) {
-        final mine = {for (final e in MoreCatalog.entriesFor(role)) e.id};
-        for (final tab in HomeTab.values) {
-          for (final a in quickActionsFor(tab, role)) {
-            if (a.open != null) expect(mine, contains(a.id));
-          }
-        }
-      }
-    });
-
-    testWidgets('the sheet returns the chosen action', (tester) async {
-      QuickAction? chosen;
-      await tester.pumpWidget(_app(Scaffold(
-        body: Builder(
-          builder: (context) => TextButton(
-            onPressed: () async => chosen = await showQuickActions(
-              context,
-              title: 'الفصول',
-              actions: quickActionsFor(HomeTab.classes, MoreRole.admin),
-            ),
-            child: const Text('open'),
-          ),
-        ),
-      )));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AppStrings.addChild));
-      await tester.pumpAndSettle();
-      expect(chosen?.id, QuickAction.addChildId);
-    });
-
-    testWidgets('a second sheet takes the place of the open one',
-        (tester) async {
-      late BuildContext page;
-      await tester.pumpWidget(_app(Scaffold(
-        body: Builder(builder: (context) {
-          page = context;
-          return const Text('page');
-        }),
-      )));
-      var firstClosed = false;
-      showQuickActions(
-        page,
-        title: 'الفصول',
-        actions: quickActionsFor(HomeTab.classes, MoreRole.admin),
-      ).then((chosen) => firstClosed = chosen == null);
-      await tester.pumpAndSettle();
-      showQuickActions(
-        page,
-        title: 'الحضور',
-        actions: quickActionsFor(HomeTab.attendance, MoreRole.admin),
-      );
-      await tester.pumpAndSettle();
-      expect(firstClosed, isTrue);
-      expect(find.text('الفصول'), findsNothing);
-      expect(find.text('الحضور'), findsOneWidget);
-
-      // One close is enough to be back on the page.
-      Navigator.of(page).pop();
-      await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('page'), findsOneWidget);
-    });
-
-    testWidgets('a long press on a tab asks for its shortcuts', (tester) async {
-      int? pressed;
-      await tester.pumpWidget(_app(Scaffold(
-        bottomNavigationBar: AppNavBar(
-          selectedIndex: 0,
-          onSelected: (_) {},
-          onLongPress: (i) => pressed = i,
-          items: [
-            for (final label in ['أ', 'ب'])
-              AppNavItem(
-                label: label,
-                color: AppColors.olive,
-                icon: const Icon(Icons.circle_outlined),
-                selectedIcon: const Icon(Icons.circle),
-              ),
-          ],
-        ),
-      )));
-      await tester.longPress(find.text('ب'));
-      expect(pressed, 1);
     });
   });
 

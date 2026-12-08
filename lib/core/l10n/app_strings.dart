@@ -27,8 +27,6 @@ class AppStrings {
   static const installSteps =
       'من سفاري دوس على زر المشاركة ⬆️ تحت، واختار «إضافة إلى الشاشة الرئيسية» '
       'وبعدين «إضافة». افتح الأيقونة الجديدة وسجّل الدخول، عشان توصلك الإشعارات.';
-  static const quickActionsHint =
-      'جرّب: دوس مطوّل على أي تبويب تحت تلاقي اختصاراته';
   static const noResults = 'مفيش نتايج';
   static const yearEndTitle = 'قفل السنة';
   static const retry = 'إعادة المحاولة';
@@ -243,7 +241,6 @@ class AppStrings {
   static const missingEditChild = 'كمّل البيانات';
   static const noClassesAssigned = 'لسه ما اتعيّنش ليك أي فصل';
   static const noClassesAssignedBody = 'كلّم أمين الخدمة يعيّنك على فصل.';
-  static const quickActions = 'إجراءات سريعة';
 
   // ----------------------------------------------------------------- classes
   static const classesTitle = 'الفصول';

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'more_entries.dart';
-import 'quick_actions.dart';
+
+/// The bottom bar's tabs.
+enum HomeTab { home, classes, attendance, activities, more }
 
 /// What an icon shortcut (manifest.json, `?go=`) leads to.
 sealed class LaunchTarget {
