@@ -120,11 +120,11 @@ void main() {
         () {
       final p = EventPrep.fromMap(_prepMap());
       expect(p.aids, hasLength(2));
-      final link = p.managerAids.single;
+      final link = p.aids.where((a) => a.fromManager).single;
       expect(link.isLink, isTrue);
       expect(link.url, 'https://example.com/v');
       expect(link.isPdf, isFalse);
-      final file = p.servantAids.single;
+      final file = p.aids.where((a) => !a.fromManager).single;
       expect(file.isLink, isFalse);
       expect(file.storagePath, 'p1/ref.pdf');
       expect(file.isPdf, isTrue);

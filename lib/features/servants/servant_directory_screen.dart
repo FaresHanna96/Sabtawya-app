@@ -16,6 +16,7 @@ import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
+import '../../core/widgets/search_field.dart';
 
 /// Every servant's name, classes and two ways to reach them: call and
 /// WhatsApp. Open to every servant; nothing else about the servant is shown.
@@ -62,21 +63,10 @@ class _ServantDirectoryScreenState extends State<ServantDirectoryScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                TextField(
+                SearchField(
                   controller: _search,
+                  hint: AppStrings.searchServantHint,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: AppStrings.searchServantHint,
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: AppStrings.clearSearch,
-                            icon: const Icon(Icons.clear),
-                            onPressed: () => setState(_search.clear),
-                          ),
-                  ),
                 ),
                 const SizedBox(height: 12),
                 if (visible.isEmpty)

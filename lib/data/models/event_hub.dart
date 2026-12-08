@@ -95,9 +95,6 @@ class EventHubSummary {
 
   bool get needsMe => myOpenJobs + myPrepsTodo + myPrepsReturned > 0;
 
-  /// Something for the admin to do: preps to review, jobs with nobody on them.
-  bool get needsAdmin => prepsPending + jobsUnassigned > 0;
-
   factory EventHubSummary.fromMap(Map<String, dynamic> map) => EventHubSummary(
         jobsDone: asInt(map['jobs_done']),
         jobsTotal: asInt(map['jobs_total']),
@@ -283,11 +280,6 @@ class EventPrep {
 
   /// «وسائل الإيضاح»: what the managers attached and the servant's own.
   final List<EventPrepAid> aids;
-
-  List<EventPrepAid> get managerAids =>
-      aids.where((a) => a.fromManager).toList();
-  List<EventPrepAid> get servantAids =>
-      aids.where((a) => !a.fromManager).toList();
 
   /// Who it is asked of, by name.
   final List<HubServant> servants;

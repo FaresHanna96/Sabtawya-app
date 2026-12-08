@@ -288,7 +288,6 @@ class AppStrings {
   static const roleServant = 'خادم';
   static const roleServantFemale = 'خادمة';
   static const roleGeneralServant = 'خادم عام';
-  static const extraPermissions = 'صلاحيات إضافية';
   static const permissionViewAll = 'كل الفصول';
   static const permissionViewAllHint =
       'يشوف كل الفصول والمخدومين والحضور والتقارير';
@@ -429,7 +428,6 @@ class AppStrings {
   static const age = 'السن';
   static const years = 'سنة';
   static const pickDateTitle = 'اختر التاريخ';
-  static const pickDateToday = 'النهارده';
   static const pickDateChooseToday = 'اختار النهارده';
   static const pickDateTodayOutside = 'النهارده برّه الفترة المتاحة';
   static const pickBirthDate = 'اختر تاريخ الميلاد';
@@ -1408,8 +1406,6 @@ class AppStrings {
   static const tripDayAllOn = 'الكل ركب! على بركة الله 🚌';
   static const tripDayAllClass = 'كلهم ركبوا';
   static const tripDayHint = 'دوس على الطفل لما يركب';
-  static const tripDayNotAllowed =
-      'تسجيل الركوب للقائد وأمين الخدمة والخدام اللي ردوا «جاي».';
   static const waitingOnYou = 'مستني منك';
   static String prepDueIn(int days) => switch (days) {
         0 => 'النهارده',
@@ -1458,7 +1454,6 @@ class AppStrings {
   static const prepsEmptyBody =
       'أمين الخدمة يطلب من الخدام تحضيرات روحية: كلمة، تأمل، قصة قديس، ترانيم.';
   static String prepsStartReview(int n) => 'ابدأ مراجعة $n تحضير ←';
-  static const prepOverdue = 'متأخر';
   static const prepDueLabel = 'الموعد';
   static const prepStatusAssigned = 'مستني التحضير';
   static const prepTopicLabel = 'موضوع التحضير';
@@ -1475,7 +1470,6 @@ class AppStrings {
   static const prepCancelRequest = 'إلغاء الطلب';
   static const prepCancelBody = 'هيتشال الطلب من الخادم.';
   static const prepFilesTitle = 'الملفات';
-  static const prepAddFiles = 'أضف صور أو ملف PDF';
   static const prepCamera = 'تصوير';
   static const prepPhotos = 'صور';
   static const prepPdf = 'PDF';
@@ -1918,9 +1912,6 @@ class AppStrings {
   static String messageFamilies(int n) => '$n ${n == 1 ? 'أسرة' : 'أسر'}';
 
   // ── Class health ───────────────────────────────────────────────────────────
-  static const classHealthTitle = 'متابعة الفصول';
-  static const allClassesHealthy =
-      'كل الفصول ماشية كويس السنة دي. ربنا يبارك تعبكم!';
   static const healthServants = 'الخدام';
   static const healthChildren = 'الأطفال النشطين';
   static const healthTaken = 'سبوت اتسجّل حضورها';
@@ -1931,8 +1922,6 @@ class AppStrings {
   static const healthGood = 'ماشيين كويس';
   static const healthToFollow = 'محتاجين متابعة';
   static const healthNeedsSupport = 'محتاجين دعم';
-  static const healthScoreHint =
-      'الدرجة من حضور الأطفال وتسجيل الحضور والتحضير والافتقاد. اضغط على الفصل للتفاصيل.';
   static const healthNoAbsent = 'مفيش غياب متكرر';
   static const openClass = 'فتح الفصل';
 

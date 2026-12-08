@@ -176,7 +176,7 @@ void main() {
       ]),
     );
     // Far past: «متأخر … أيام»; far ahead: no tag.
-    expect(find.textContaining(AppStrings.prepOverdue), findsOneWidget);
+    expect(find.textContaining('متأخر'), findsOneWidget);
     expect(find.textContaining(AppStrings.prepDueLabel), findsNWidgets(2));
   });
 

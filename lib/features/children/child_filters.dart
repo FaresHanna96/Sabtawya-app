@@ -8,6 +8,7 @@ import '../../data/models/child.dart';
 import '../../data/models/reports.dart';
 import '../badges/badge_look.dart';
 import 'missing_info.dart';
+import '../../core/widgets/search_field.dart';
 
 enum ChildSort {
   name(AppStrings.sortByName),
@@ -191,23 +192,11 @@ class ChildFilterBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          SearchField(
             controller: searchController,
+            hint: AppStrings.searchChildHint,
+            dense: false,
             onChanged: (value) => onChanged(filter.copyWith(query: value)),
-            decoration: InputDecoration(
-              hintText: AppStrings.searchChildHint,
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: filter.query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: AppStrings.clearSearch,
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        searchController.clear();
-                        onChanged(filter.copyWith(query: ''));
-                      },
-                    ),
-            ),
           ),
           const SizedBox(height: 10),
           Row(

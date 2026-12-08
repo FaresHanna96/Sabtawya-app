@@ -813,27 +813,16 @@ class ExcelService {
             ? byStanding
             : a.childName.compareTo(b.childName);
       });
-    final places = _placesByClass<ChildYearReport>(
-      ranked,
-      classOf: (r) => r.className,
-      tied: (a, b) => a.total == b.total && pctOf(a) == pctOf(b),
-    );
-    _writeByClass<ChildYearReport>(
+    _overallByClass<ChildYearReport>(
       book,
       sheet,
-      banner: (target, rs, cls) => _banner(
-        target,
-        AppStrings.overallReport,
-        scope: <String>[
-          if (cls != null) '${AppStrings.classLabel}: $cls',
-          if (scope != null && scope.isNotEmpty) scope,
-        ].join('   •   '),
-        info: _childSummary(rs.map((r) => (name: r.childName, pct: pctOf(r)))),
-      ),
+      ranked,
+      scope: scope,
+      className: (r) => r.className,
+      childName: (r) => r.childName,
+      pctOf: pctOf,
+      tied: (a, b) => a.total == b.total && pctOf(a) == pctOf(b),
       header: <CellValue?>[
-        _text(AppStrings.rank),
-        _text(AppStrings.classLabel),
-        _text(AppStrings.childName),
         _text(AppStrings.gender),
         _text(AppStrings.birthDate),
         _text(AppStrings.school),
@@ -842,18 +831,10 @@ class ExcelService {
         _text(AppStrings.xlsHeld),
         _text(AppStrings.xlsMissed),
         _text(AppStrings.xlsPoints),
-        _text(AppStrings.xlsAttendancePct),
-        _text(AppStrings.xlsLevel),
       ],
-      rows: ranked,
-      classOf: (r) => r.className,
-      cells: (row, _) {
+      cells: (row) {
         final held = heldOf(row);
-        final pct = pctOf(row);
         return <CellValue?>[
-          IntCellValue(places[row]!),
-          _text(row.className),
-          _text(row.childName),
           _text(row.gender.label),
           _text(row.birthDate == null
               ? ''
@@ -864,8 +845,6 @@ class ExcelService {
           IntCellValue(held),
           IntCellValue(held - row.sessionsAttended),
           IntCellValue(row.total),
-          _pct(pct),
-          _text(levelOf(pct)),
         ];
       },
     );
@@ -930,44 +909,24 @@ class ExcelService {
     final (book, sheet) = _book(AppStrings.overallReport);
     double pctOf(ChildScoreRow r) => percentOf(r.attended, r.total);
     // [rows] come best first: rank restarts at 1 in each class.
-    final places = _placesByClass<ChildScoreRow>(
-      rows,
-      classOf: (r) => r.className,
-      tied: (a, b) => a.points == b.points && pctOf(a) == pctOf(b),
-    );
-    _writeByClass<ChildScoreRow>(
+    _overallByClass<ChildScoreRow>(
       book,
       sheet,
-      banner: (target, rs, cls) => _banner(
-        target,
-        AppStrings.overallReport,
-        scope: <String>[
-          if (cls != null) '${AppStrings.classLabel}: $cls',
-          if (scope != null && scope.isNotEmpty) scope,
-        ].join('   •   '),
-        info: _childSummary(rs.map((r) => (name: r.childName, pct: pctOf(r)))),
-      ),
+      rows,
+      scope: scope,
+      className: (r) => r.className,
+      childName: (r) => r.childName,
+      pctOf: pctOf,
+      tied: (a, b) => a.points == b.points && pctOf(a) == pctOf(b),
       header: <CellValue?>[
-        _text(AppStrings.rank),
-        _text(AppStrings.classLabel),
-        _text(AppStrings.childName),
         _text(AppStrings.xlsAttended),
         _text(AppStrings.xlsHeld),
         _text(AppStrings.xlsPoints),
-        _text(AppStrings.xlsAttendancePct),
-        _text(AppStrings.xlsLevel),
       ],
-      rows: rows,
-      classOf: (r) => r.className,
-      cells: (row, _) => <CellValue?>[
-        IntCellValue(places[row]!),
-        _text(row.className),
-        _text(row.childName),
+      cells: (row) => <CellValue?>[
         IntCellValue(row.attended),
         IntCellValue(row.total),
         IntCellValue(row.points),
-        _pct(pctOf(row)),
-        _text(levelOf(pctOf(row))),
       ],
     );
     _addLegend(book, _childLegend);
@@ -1667,6 +1626,55 @@ class ExcelService {
       }
     }
     return result;
+  }
+
+  /// «التقرير الشامل», one sheet per class: rank (restarting in each class,
+  /// [rows] best first), class and child, then [header]/[cells], then the
+  /// attendance % and its level. The banner names the class and [scope].
+  static void _overallByClass<T>(
+    Excel book,
+    Sheet sheet,
+    List<T> rows, {
+    required String? scope,
+    required String Function(T) className,
+    required String Function(T) childName,
+    required double Function(T) pctOf,
+    required bool Function(T, T) tied,
+    required List<CellValue?> header,
+    required List<CellValue?> Function(T) cells,
+  }) {
+    final places = _placesByClass<T>(rows, classOf: className, tied: tied);
+    _writeByClass<T>(
+      book,
+      sheet,
+      banner: (target, rs, cls) => _banner(
+        target,
+        AppStrings.overallReport,
+        scope: <String>[
+          if (cls != null) '${AppStrings.classLabel}: $cls',
+          if (scope != null && scope.isNotEmpty) scope,
+        ].join('   •   '),
+        info: _childSummary(rs.map((r) => (name: childName(r), pct: pctOf(r)))),
+      ),
+      header: <CellValue?>[
+        _text(AppStrings.rank),
+        _text(AppStrings.classLabel),
+        _text(AppStrings.childName),
+        ...header,
+        _text(AppStrings.xlsAttendancePct),
+        _text(AppStrings.xlsLevel),
+      ],
+      rows: rows,
+      classOf: className,
+      cells: (row, _) => <CellValue?>[
+        IntCellValue(places[row]!),
+        _text(className(row)),
+        _text(childName(row)),
+        ...cells(row),
+        _pct(pctOf(row)),
+        _text(levelOf(pctOf(row))),
+      ],
+    );
   }
 
   static void _writeByClass<T>(

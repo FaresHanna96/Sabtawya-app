@@ -131,8 +131,6 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           // One column on a phone; beside each other on a wide window (the
           // chart next to the rest), as on the admin home.
-          // The chart sits above the shortcuts on a phone, and beside everything
-          // on a wide window.
           child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 840;
             return TwoColumns(

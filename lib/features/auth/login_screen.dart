@@ -13,6 +13,7 @@ import '../../state/session_controller.dart';
 import 'biometric_widgets.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
+import '../../core/widgets/password_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.passkeys});
@@ -29,7 +30,6 @@ class _LoginScreenState extends State<LoginScreen>
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscure = true;
   bool _busy = false;
 
   late final PasskeyService _passkeys =
@@ -263,31 +263,14 @@ class _LoginScreenState extends State<LoginScreen>
                                         validator: _validateEmail,
                                       ),
                                       const SizedBox(height: 14),
-                                      TextFormField(
+                                      PasswordField(
                                         controller: _passwordController,
-                                        obscureText: _obscure,
+                                        label: AppStrings.password,
                                         textInputAction: TextInputAction.done,
                                         autofillHints: const [
                                           AutofillHints.password
                                         ],
                                         onFieldSubmitted: (_) => _submit(),
-                                        decoration: InputDecoration(
-                                          labelText: AppStrings.password,
-                                          prefixIcon:
-                                              const Icon(Icons.lock_outline),
-                                          suffixIcon: IconButton(
-                                            tooltip: _obscure
-                                                ? AppStrings.showPassword
-                                                : AppStrings.hidePassword,
-                                            icon: Icon(
-                                              _obscure
-                                                  ? Icons.visibility_off
-                                                  : Icons.visibility,
-                                            ),
-                                            onPressed: () => setState(
-                                                () => _obscure = !_obscure),
-                                          ),
-                                        ),
                                         validator: (value) =>
                                             (value == null || value.isEmpty)
                                                 ? AppStrings.passwordRequired
