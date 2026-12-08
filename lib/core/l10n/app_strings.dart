@@ -9,7 +9,7 @@ class AppStrings {
 
   // ---------------------------------------------------------------- general
   static const appTitle = 'خدمة 3:6 ابتدائي السبت';
-  static const appSubtitle = 'نظام إدارة الحضور والطايو';
+  static const appSubtitle = 'خدمتك كلها في مكان واحد';
   static const churchName =
       'كنيسة السيدة العذراء مريم و القديس اثناسيوس الرسولي بمدينة نصر';
   static const save = 'حفظ';
@@ -1286,7 +1286,7 @@ class AppStrings {
   // ── Trips and activities redesign ──────────────────────────────────────────
   static const eventsUpcoming = 'الجاية';
   static const eventsPast = 'اللي فاتت';
-  static const eventsMine = 'بتاعتي';
+  static const eventsMine = 'ليّا دور فيها';
   static const eventsSearchHint = 'دوّر باسم الرحلة أو النشاط';
   static const eventsNoneUpcoming = 'مفيش حاجة جاية لسه';
   static const eventsNoneUpcomingBody =

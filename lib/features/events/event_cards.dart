@@ -84,10 +84,14 @@ class EventHeroCard extends StatelessWidget {
                           Icon(event.kind.icon,
                               size: 15, color: Colors.white70),
                           const SizedBox(width: 5),
-                          Text(
-                            '${event.kind.label} • ${AppStrings.eventNext}',
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.white70),
+                          Flexible(
+                            child: Text(
+                              '${event.kind.label} • ${AppStrings.eventNext}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.white70),
+                            ),
                           ),
                         ],
                       ),

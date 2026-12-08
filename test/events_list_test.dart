@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
@@ -42,8 +43,10 @@ Future<void> _pump(WidgetTester t,
     {Map<String, EventHubSummary> hub = const {},
     Map<String, EventPaymentSummary> money = const {},
     AppRole role = AppRole.admin,
-    Future<Map<String, EventHubSummary>> Function()? hubLoader}) async {
-  t.view.physicalSize = const Size(400, 900);
+    Future<Map<String, EventHubSummary>> Function()? hubLoader,
+    Size size = const Size(400, 900),
+    double scale = 1}) async {
+  t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(ChangeNotifierProvider<SessionController>(
@@ -52,7 +55,8 @@ Future<void> _pump(WidgetTester t,
     child: MaterialApp(
       theme: AppTheme.light(),
       builder: (context, app) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        data: MediaQuery.of(context).copyWith(
+            disableAnimations: true, textScaler: TextScaler.linear(scale)),
         child: Directionality(textDirection: TextDirection.rtl, child: app!),
       ),
       home: EventsScreen(
@@ -66,6 +70,17 @@ Future<void> _pump(WidgetTester t,
 }
 
 void main() {
+  testWidgets('«ليّا دور فيها» fits its tab on a small phone with big text',
+      (t) async {
+    await _pump(t, size: const Size(320, 700), scale: 1.3);
+    final label = find.text(AppStrings.eventsMine);
+    final tab = find.ancestor(of: label, matching: find.byType(Tab));
+    expect(t.getSize(label).width, lessThanOrEqualTo(t.getSize(tab).width));
+    final text = t.renderObject<RenderParagraph>(label);
+    expect(text.didExceedMaxLines, isFalse);
+    expect(text.size.height, lessThan(30), reason: 'one line');
+  });
+
   group('eventsFor', () {
     test('coming ones nearest first, past ones latest first', () {
       expect(
