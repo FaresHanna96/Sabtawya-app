@@ -1286,7 +1286,7 @@ class AppStrings {
   // ── Trips and activities redesign ──────────────────────────────────────────
   static const eventsUpcoming = 'الجاية';
   static const eventsPast = 'اللي فاتت';
-  static const eventsMine = 'بتاعتي';
+  static const eventsMine = 'ليّا دور فيها';
   static const eventsSearchHint = 'دوّر باسم الرحلة أو النشاط';
   static const eventsNoneUpcoming = 'مفيش حاجة جاية لسه';
   static const eventsNoneUpcomingBody =
