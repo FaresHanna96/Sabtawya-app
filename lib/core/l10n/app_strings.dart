@@ -1279,9 +1279,6 @@ class AppStrings {
   /// The money tab of a free activity: bookings only.
   static const eventTabBooking = 'الحجز';
   static const eventAbout = 'عن النشاط';
-  static const eventOverviewAttention = 'مستني منك';
-  static const eventOverviewMine = 'مستني منك';
-  static const eventBooked = 'الحاجزين';
 
   // ── Trips and activities redesign ──────────────────────────────────────────
   static const eventsUpcoming = 'الجاية';
@@ -1344,7 +1341,6 @@ class AppStrings {
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
   static const eventStepDay = 'الأتوبيسات';
-  static const busesTitle = 'توزيع الأتوبيسات';
   static const busesCount = 'عدد الأتوبيسات';
   static String busName(int n) => 'أتوبيس $n';
   static String busesSummary(int n) => n == 1 ? 'أتوبيس واحد' : '$n أتوبيسات';
@@ -1352,7 +1348,6 @@ class AppStrings {
   static const busesNoLeader = 'من غير مسؤول';
   static const busesPickLeader = 'مسؤول الأتوبيس';
   static const busesPickLeaderHint = 'هيسجّل ركوب أطفال الأتوبيس ده يوم الرحلة';
-  static const busesNoClasses = 'لسه مفيش فصول على الأتوبيس ده';
   static const busesPickClasses = 'الفصول اللي راكبة الأتوبيس';
   static String busesKids(int n) => '$n طفل';
   static String busesClassesLeft(int n) =>
@@ -1384,18 +1379,14 @@ class AppStrings {
   static const eventNeedsBuses = 'هيحتاج أتوبيسات';
   static const eventNeedsBusesHint =
       'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
-  static const busesOpenList = 'قائمة الركوب';
-  static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
-  static const eventReadyTitle = 'جاهزية النشاط';
   static String eventItemsLeft(int n) => n == 1
       ? 'فاضل حاجة واحدة'
       : n == 2
           ? 'فاضل حاجتين'
           : 'فاضل $n حاجات';
   static const eventAllReady = 'كل الخطوات خلصت، ربنا معاكم!';
-  static const eventHintNoJobs = 'لسه مفيش مهام متضافة';
   static String eventHintJobsLeft(int n) =>
       n == 1 ? 'فاضل مهمة واحدة تخلص' : 'فاضل $n مهام تخلص';
   static String eventHintPrepsLeft(int n) =>
@@ -1405,7 +1396,6 @@ class AppStrings {
   static const eventAllPaidCheer = 'كل الحاجزين دفعوا! 🎉';
   static const eventAllPrepsCheer = 'كل التحضيرات اتقبلت! 🎉';
   static const tripDayOpen = 'يوم الرحلة: سجّل الركوب';
-  static const tripDayTitle = 'تسجيل الركوب';
   static String tripDayCount(int on, int total) => '$on من $total ركبوا';
   static const tripDayAll = 'الكل';
   static const tripDayOn = 'ركب';
@@ -1456,7 +1446,6 @@ class AppStrings {
   static const jobNotes = 'ملاحظات التقدّم';
   static const jobNotesHint = 'اكتب آخر التطورات';
   static const jobNotesAutoSave = 'بتتحفظ لوحدها';
-  static const jobSave = 'حفظ';
   static const jobRemove = 'احذف المهمة';
   static const jobRemoveBody = 'المهمة هتتشال من النشاط بكل بنودها.';
   static String prepUploadProgress(int done, int total) =>
@@ -1503,7 +1492,6 @@ class AppStrings {
   static const jobsAddOwn = 'أضيف مهمة عليّا';
   static const jobTitleLabel = 'اسم المهمة';
   static const jobNoteLabel = 'ملاحظة (اختياري)';
-  static const jobTemplatesLabel = 'قوالب سريعة';
   static const jobTemplates = [
     'حجز الأتوبيسات',
     'أكل ومياه',
@@ -1524,7 +1512,6 @@ class AppStrings {
   static const jobWhoLeaveToSomeone = 'لو هتسيبها، ضيف حد يستلمها';
   static const jobWhoOnlyAdminRemoves = 'أمين الخدمة بس يقدر يشيل حد تاني';
   static const jobDoneSwitch = 'خلصت ✓';
-  static const jobChangeWho = 'غيّر المسؤول';
   static const jobChangeWhoHint =
       'اختار مين عليها. اللي اتضاف واللي اتشال يوصلهم إشعار.';
   static const jobChangeWhoNone = 'من غير مسؤول';
@@ -1555,8 +1542,6 @@ class AppStrings {
   static const eventDescription = 'وصف (اختياري)';
   static const eventMoreDetails = 'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
   static const eventLessDetails = 'تفاصيل أقل';
-  static const noEvents = 'مفيش رحلات ولا أنشطة';
-  static const noEventsBody = 'ضيف رحلة أو نشاط علشان تبدأ.';
   static const eventTitleRequired = 'اسم النشاط مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
   static const eventCostFreeHint = 'اكتب 0 لو النشاط مجاني';

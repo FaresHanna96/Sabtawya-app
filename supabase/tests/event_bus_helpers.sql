@@ -125,7 +125,18 @@ begin
   exception when insufficient_privilege then v_ok := true;
   end;
   assert v_ok, 'a bus leader ticked a child of no bus of theirs';
+  -- The group call keeps the same rule: one child off their bus refuses all.
+  v_ok := false;
+  begin
+    perform public.set_event_checkins(v_event, array[v_kid_a, v_kid_b], false);
+  exception when insufficient_privilege then v_ok := true;
+  end;
+  assert v_ok, 'a bus leader ticked a group with a child of another bus';
+  perform public.set_event_checkins(v_event, array[v_kid_a], false);
   reset role;
+  select count(*) into v_count from public.event_checkins
+   where event_id = v_event and child_id = v_kid_b;
+  assert v_count = 1, 'the refused group call changed another bus';
 
   -- ------------------------------------------------ class servants
   perform set_config('request.jwt.claims',

@@ -141,17 +141,6 @@ void main() {
     });
   });
 
-  test('myBusNumber: the bus whose leader I am, else none', () {
-    const plan = EventBusPlan(buses: [
-      EventBus(id: 'b1', number: 1, leaderId: 's1'),
-      EventBus(id: 'b2', number: 2, leaderId: 'me'),
-    ]);
-    expect(myBusNumber(plan, 'me'), 2);
-    expect(myBusNumber(plan, 'someone'), isNull);
-    expect(myBusNumber(plan, null), isNull);
-    expect(myBusNumber(const EventBusPlan(), 'me'), isNull);
-  });
-
   group('the helpers row', () {
     Future<_Hub> pumpCard(WidgetTester t, {required bool canPick}) async {
       final hub = _Hub(_plan);
