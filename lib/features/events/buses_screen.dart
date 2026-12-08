@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/widgets/pill_tabs.dart';
 import '../../data/models/event.dart';
+import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import '../../data/repositories/event_repository.dart';
 import 'event_buses_card.dart';
@@ -20,10 +21,18 @@ List<BusTab> busTabs({required bool canTick}) =>
 /// «التوزيع» otherwise.
 BusTab openingBusTab(List<BusTab> tabs, Event event, {DateTime? today}) =>
     tabs.contains(BusTab.boarding) &&
-            isTripDayWindow(event.eventDate,
-                until: event.endDate, today: today)
+            isTripDayWindow(event.eventDate, until: event.endDate, today: today)
         ? BusTab.boarding
         : BusTab.plan;
+
+/// The number of the bus [myId] leads, if any.
+int? myBusNumber(EventBusPlan plan, String? myId) {
+  if (myId == null) return null;
+  for (final b in plan.buses) {
+    if (b.leaderId == myId) return b.number;
+  }
+  return null;
+}
 
 /// «الأتوبيسات»: one place for an activity's buses. «التوزيع» sets them up
 /// (count, classes, bus leaders, helpers); «الركوب» is the boarding list.
@@ -35,6 +44,7 @@ class BusesScreen extends StatefulWidget {
     required this.canTick,
     required this.canPickHelpers,
     this.initialTab,
+    this.myId,
     this.hubRepo = const EventHubRepository(),
     this.repo = const EventRepository(),
     this.today,
@@ -53,6 +63,9 @@ class BusesScreen extends StatefulWidget {
 
   /// Where it opens; null picks by the date.
   final BusTab? initialTab;
+
+  /// The servant looking: «الركوب» opens on the bus they lead.
+  final String? myId;
   final EventHubRepository hubRepo;
   final EventRepository repo;
   final DateTime? today;
@@ -75,6 +88,15 @@ class _BusesScreenState extends State<BusesScreen>
     ),
   );
 
+  /// Read only when «الركوب» is built, and only once.
+  late final Future<int?> _myBus = widget.myId == null
+      ? Future.value(null)
+      : widget.hubRepo
+          .buses(widget.event.id)
+          .then<int?>((plan) => myBusNumber(plan, widget.myId))
+          // Not knowing my bus just opens on every bus.
+          .catchError((Object _) => null);
+
   @override
   void dispose() {
     _controller.dispose();
@@ -93,8 +115,8 @@ class _BusesScreenState extends State<BusesScreen>
               ),
             ],
           ),
-        BusTab.boarding =>
-          BusBoardingView(event: widget.event, repo: widget.repo),
+        BusTab.boarding => BusBoardingView(
+            event: widget.event, repo: widget.repo, myBus: _myBus),
       };
 
   @override

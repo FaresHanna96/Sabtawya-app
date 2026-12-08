@@ -1173,6 +1173,7 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
         canTick: (s?.canCheckIn ?? false) || session.isAdmin,
         canPickHelpers: session.isAdmin || (s?.iLead ?? false),
         initialTab: tab,
+        myId: session.profile?.id,
       ),
     ));
     widget.onChanged?.call();

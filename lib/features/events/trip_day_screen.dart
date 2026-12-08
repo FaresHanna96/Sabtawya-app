@@ -25,10 +25,15 @@ class BusBoardingView extends StatefulWidget {
     super.key,
     required this.event,
     this.repo = const EventRepository(),
+    this.myBus,
   });
 
   final Event event;
   final EventRepository repo;
+
+  /// The number of the bus I lead, if any: the list opens on it. Null,
+  /// failing or not among the riders' buses opens on every bus.
+  final Future<int?>? myBus;
 
   @override
   State<BusBoardingView> createState() => _BusBoardingViewState();
@@ -52,6 +57,10 @@ class _BusBoardingViewState extends State<BusBoardingView>
   /// bus is the key [_noBus].
   int? _bus;
   static const _noBus = -1;
+
+  /// The opening bus is picked once, on the first load; after that the
+  /// chips are the servant's.
+  bool _openedOnMine = false;
 
   /// The riders of the picked bus (all of them when none is picked).
   List<TripRider> get _inBus => _bus == null
@@ -79,6 +88,15 @@ class _BusBoardingViewState extends State<BusBoardingView>
     final list = await widget.repo.checkins(widget.event.id);
     _riders = list;
     _cheered = list.isNotEmpty && list.every((r) => r.checked);
+    if (!_openedOnMine) {
+      _openedOnMine = true;
+      try {
+        final mine = await widget.myBus;
+        if (mine != null && _buses.contains(mine)) _bus = mine;
+      } catch (_) {
+        // Every bus, as before.
+      }
+    }
     if (_bus != null && !_buses.contains(_bus)) _bus = null;
     // The tab counts live in the app bar, outside the loaded section.
     if (mounted) setState(() {});

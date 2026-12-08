@@ -47,7 +47,7 @@ class _Repo extends EventRepository {
   }
 }
 
-Future<void> _pump(WidgetTester t, _Repo repo) async {
+Future<void> _pump(WidgetTester t, _Repo repo, {Future<int?>? myBus}) async {
   t.view.physicalSize = const Size(400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -57,7 +57,8 @@ Future<void> _pump(WidgetTester t, _Repo repo) async {
       data: MediaQuery.of(context).copyWith(disableAnimations: true),
       child: Directionality(textDirection: TextDirection.rtl, child: app!),
     ),
-    home: Scaffold(body: BusBoardingView(event: _event, repo: repo)),
+    home: Scaffold(
+        body: BusBoardingView(event: _event, repo: repo, myBus: myBus)),
   ));
   await t.pumpAndSettle();
 }
@@ -178,6 +179,43 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('مينا'), findsOneWidget);
     expect(find.text(AppStrings.tripDayCount(1, 4)), findsOneWidget);
+  });
+
+  group('opens on the bus I lead', () {
+    TripRider r(String id, String name, int? bus) => TripRider(
+        childId: id,
+        childName: name,
+        classId: 'a',
+        className: 'فصل a',
+        busNumber: bus,
+        checked: false);
+    _Repo two() => _Repo([r('c1', 'مينا', 1), r('c2', 'كيرلس', 2)]);
+
+    testWidgets('my bus first, and the others one tap away', (t) async {
+      await _pump(t, two(), myBus: Future.value(2));
+      expect(find.text('مينا'), findsNothing);
+      expect(find.text('كيرلس'), findsOneWidget);
+      await t.ensureVisible(find.byKey(const Key('bus-chip-all')));
+      await t.tap(find.byKey(const Key('bus-chip-all')));
+      await t.pumpAndSettle();
+      expect(find.text('مينا'), findsOneWidget);
+    });
+
+    testWidgets('no bus of mine: every bus, as before', (t) async {
+      for (final mine in [Future<int?>.value(null), Future<int?>.value(7)]) {
+        await _pump(t, two(), myBus: mine);
+        expect(find.text('مينا'), findsOneWidget);
+        expect(find.text('كيرلس'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('my bus failing to load still opens the list', (t) async {
+      await _pump(t, two(),
+          myBus: Future<int?>.error(Exception('offline'))..ignore());
+      expect(find.text('مينا'), findsOneWidget);
+      expect(find.text('كيرلس'), findsOneWidget);
+    });
   });
 
   testWidgets('one bus only: no bus chips', (t) async {

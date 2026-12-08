@@ -87,11 +87,12 @@ void main() {
           BusTab.boarding);
       expect(openingBusTab(both, conf, today: DateTime(2027, 1, 12)),
           BusTab.boarding);
-      expect(openingBusTab(both, conf, today: DateTime(2027, 1, 14)),
-          BusTab.plan);
-      expect(openingBusTab(both, conf, today: DateTime(2027, 1, 1)),
-          BusTab.plan);
-      expect(openingBusTab(const [BusTab.plan], conf,
+      expect(
+          openingBusTab(both, conf, today: DateTime(2027, 1, 14)), BusTab.plan);
+      expect(
+          openingBusTab(both, conf, today: DateTime(2027, 1, 1)), BusTab.plan);
+      expect(
+          openingBusTab(const [BusTab.plan], conf,
               today: DateTime(2027, 1, 11)),
           BusTab.plan);
     });
@@ -138,6 +139,17 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(EventBusesCard), findsOneWidget);
     });
+  });
+
+  test('myBusNumber: the bus whose leader I am, else none', () {
+    const plan = EventBusPlan(buses: [
+      EventBus(id: 'b1', number: 1, leaderId: 's1'),
+      EventBus(id: 'b2', number: 2, leaderId: 'me'),
+    ]);
+    expect(myBusNumber(plan, 'me'), 2);
+    expect(myBusNumber(plan, 'someone'), isNull);
+    expect(myBusNumber(plan, null), isNull);
+    expect(myBusNumber(const EventBusPlan(), 'me'), isNull);
   });
 
   group('the helpers row', () {
