@@ -82,8 +82,7 @@ class FileService {
       await SharePlus.instance.share(
         ShareParams(
           files: <XFile>[
-            XFile.fromData(bytes,
-                name: fileName, mimeType: 'application/pdf'),
+            XFile.fromData(bytes, name: fileName, mimeType: 'application/pdf'),
           ],
           fileNameOverrides: <String>[fileName],
         ),

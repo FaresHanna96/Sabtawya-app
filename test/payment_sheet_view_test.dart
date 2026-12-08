@@ -7,15 +7,16 @@ import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/features/events/payment_sheet_view.dart';
 
-ChildEventBalance _balance({double paid = 0, bool reserved = false}) =>
+ChildEventBalance _balance(
+        {double paid = 0, bool reserved = false, double cost = 100}) =>
     ChildEventBalance(
       eventId: 'e',
       childId: 'c',
       childName: 'إيرينى رأفت عادل تجريبي',
       classId: 'g',
-      cost: 100,
+      cost: cost,
       totalPaid: paid,
-      remaining: 100 - paid,
+      remaining: cost - paid,
       reserved: reserved,
     );
 
@@ -69,6 +70,28 @@ Future<List<String>> _pump(
 }
 
 void main() {
+  group('a free activity: booking only', () {
+    testWidgets('not booked: one button, «احجز», and no money', (t) async {
+      final calls = await _pump(t, balance: _balance(cost: 0));
+      expect(find.text(AppStrings.tripNotBooked), findsOneWidget);
+      expect(find.text(AppStrings.addPayment), findsNothing);
+      expect(find.text(AppStrings.reserveWithoutPay), findsNothing);
+      expect(find.text(AppStrings.eventPrice), findsNothing);
+      expect(find.text(AppStrings.noPayments), findsNothing);
+      await t.tap(find.text(AppStrings.bookAction));
+      expect(calls, ['reserve']);
+    });
+
+    testWidgets('booked: «حاجز», and they can cancel it', (t) async {
+      final calls = await _pump(t, balance: _balance(cost: 0, reserved: true));
+      expect(find.text(AppStrings.freeBookedPill), findsOneWidget);
+      expect(find.text(AppStrings.paidInFull), findsNothing);
+      expect(find.text(AppStrings.allPaidCheer), findsNothing);
+      await t.tap(find.text(AppStrings.cancelReservation));
+      expect(calls, ['reserve']);
+    });
+  });
+
   testWidgets('someone not booked can pay or book without paying',
       (tester) async {
     final calls = await _pump(tester, balance: _balance());

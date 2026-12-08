@@ -123,13 +123,24 @@ begin
 
   select body into v_got from public.notifications
    where user_id = v_s[1] and ref_id = v_class and kind = 'absence_followup';
-  assert v_got like '%من ولادك%' and v_got like '%ولد 1%' and v_got like '%ولد 2%'
-         and v_got like '%1 من غير خادم%' and v_got not like '%ولد 6%',
+  assert v_got like 'غاب %2 من مخدوميك في فصل «%' and v_got like '%ولد 1%' and v_got like '%ولد 2%'
+         and v_got like '%وكمان واحد ملهمش خادم متابع%' and v_got not like '%ولد 6%',
          'servant 1: ' || coalesce(v_got, 'nothing');
   select body into v_got from public.notifications
    where user_id = v_s[2] and ref_id = v_class and kind = 'absence_followup';
-  assert v_got like '%من غير خادم%' and v_got like '%ولد 6%' and v_got not like '%ولد 1%',
+  assert v_got like '%ملهمش خادم متابع%' and v_got like '%ولد 6%' and v_got not like '%ولد 1%',
          'servant 2: ' || coalesce(v_got, 'nothing');
+
+  -- Called since Saturday: left out, as the page shows them under «تم».
+  insert into public.child_visit_logs (child_id, visit_type, visit_date)
+  values (v_kids[2], 'phone', current_date);
+  delete from public.notifications where kind = 'absence_followup';
+  perform public.notify_absence_followup(true);
+  select body into v_got from public.notifications
+   where user_id = v_s[1] and ref_id = v_class and kind = 'absence_followup';
+  assert v_got like '%واحد من مخدوميك%' and v_got like '%ولد 1%' and v_got not like '%ولد 2%',
+         'called child named: ' || coalesce(v_got, 'nothing');
+  delete from public.child_visit_logs where child_id = v_kids[2];
 
   -- Nothing of theirs and nothing unassigned: no message.
   perform public.assign_follow_servant(array[v_kids[6]], v_s[1]);

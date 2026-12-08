@@ -8,6 +8,7 @@ import '../../data/models/app_notification.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/models/event.dart';
+import '../../data/models/event_hub.dart';
 import '../../data/models/lesson.dart';
 import '../../data/models/servant_activity.dart';
 import '../../data/repositories/competition_repository.dart';
@@ -152,6 +153,24 @@ DateTime? dayOfSlot(
   return null;
 }
 
+/// The tab of an activity's page a hub notification is about (null for any
+/// other kind).
+EventHubTab? eventHubTabForKind(String kind) => switch (kind) {
+      'resp_assigned' ||
+      'resp_changed' ||
+      'resp_handover' ||
+      'resp_self_added' ||
+      'event_due' =>
+        EventHubTab.responsibilities,
+      'prep_assigned' ||
+      'event_prep_submitted' ||
+      'event_prep_reviewed' ||
+      'event_prep_nudge' =>
+        EventHubTab.preps,
+      'event_leader' || 'event_tomorrow' => EventHubTab.overview,
+      _ => null,
+    };
+
 /// Where [n] leads for [viewer].
 Future<NotificationTarget> notificationTarget(
   AppNotification n, {
@@ -159,9 +178,8 @@ Future<NotificationTarget> notificationTarget(
   NotificationLookups lookups = const NotificationLookups(),
 }) async {
   final ref = n.refId;
-  final seesCompetitions = viewer.isAdmin ||
-      viewer.isGeneralServant ||
-      viewer.canManageCompetitions;
+  final seesCompetitions =
+      viewer.isAdmin || viewer.isGeneralServant || viewer.canManageCompetitions;
   final sent = AppDateUtils.dateOnly(n.createdAt);
 
   NotificationTarget open(Widget screen) => OpenScreen(screen);
@@ -184,7 +202,8 @@ Future<NotificationTarget> notificationTarget(
     case 'absence_followup':
       return open(AbsenceFollowUpScreen(
           initialClassIds: ref == null ? const {} : {ref},
-          allClasses: ref == null));
+          allClasses: ref == null,
+          openOnAbsent: ref != null));
     case 'absence_child' || 'first_visit' when n.childId != null:
       return open(ChildProfileScreen(childId: n.childId!));
     case 'child_added' when ref != null:
@@ -221,8 +240,7 @@ Future<NotificationTarget> notificationTarget(
     // Sent on Friday about tomorrow's lesson of that class.
     case 'lesson_prep_reminder':
       final saturday = DateTime(sent.year, sent.month, sent.day + 1);
-      final session =
-          ref == null ? null : await lookups.session(ref, saturday);
+      final session = ref == null ? null : await lookups.session(ref, saturday);
       return open(session == null
           ? const MyActivitiesScreen(showAppBar: true)
           : LessonPrepScreen(
@@ -265,6 +283,12 @@ Future<NotificationTarget> notificationTarget(
       return open(event == null
           ? const EventsScreen()
           : EventDetailScreen(event: event));
+    case _ when eventHubTabForKind(n.kind) != null:
+      final event = ref == null ? null : await lookups.event(ref);
+      return open(event == null
+          ? const EventsScreen()
+          : EventDetailScreen(
+              event: event, initialTab: eventHubTabForKind(n.kind)!));
     // Old entries a plain servant may still hold have nothing to open.
     case 'competition_added' when seesCompetitions:
       final competition = ref == null ? null : await lookups.competition(ref);
@@ -333,12 +357,12 @@ Future<void> openNotification(
         title: n.title,
         body: n.body,
         sentAt: n.createdAt,
-        icon: announcement ? Icons.campaign_rounded : Icons.notifications_rounded,
+        icon:
+            announcement ? Icons.campaign_rounded : Icons.notifications_rounded,
         iconColor: announcement ? AppColors.maroon : AppColors.navy,
         showLabel: announcement,
-        extra: announcement && ref != null
-            ? AnnouncementPollView.of(ref)
-            : null,
+        extra:
+            announcement && ref != null ? AnnouncementPollView.of(ref) : null,
       );
   }
 }

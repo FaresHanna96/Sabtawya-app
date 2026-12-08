@@ -374,7 +374,23 @@ class _HomeShellState extends State<HomeShell>
   /// The attendance tab's place in the bottom bar (the same for every role).
   static const _attendanceTab = 2;
 
+  /// When the home tab was last tapped: a second tap soon after refreshes it.
+  DateTime? _lastHomeTap;
+
   void _selectTab(int index) {
+    if (index == 0) {
+      final now = DateTime.now();
+      final again = _lastHomeTap != null &&
+          now.difference(_lastHomeTap!) < const Duration(milliseconds: 600);
+      _lastHomeTap = again ? null : now;
+      // Double tap on the home: back to it (pages already closed) and reload.
+      if (again && _index == 0) {
+        Haptics.select();
+        final session = context.read<SessionController>();
+        unawaited(session.refreshAll().then((_) => session.markChanged()));
+        return;
+      }
+    }
     if (index == _index) return;
     Haptics.select();
     // A snack bar belongs to the tab that showed it, not the next one.

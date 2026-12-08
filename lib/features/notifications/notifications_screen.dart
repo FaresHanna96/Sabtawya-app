@@ -105,61 +105,61 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 final n = items[i];
                 final (icon, color) = notificationLook(n.kind);
                 final card = Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      color: n.isRead ? null : color.withValues(alpha: 0.07),
-                      child: ListTile(
-                        onTap: () => _open(n),
-                        leading: CircleAvatar(
-                          radius: 22,
-                          backgroundColor: color.withValues(alpha: 0.16),
-                          child: Icon(
-                            icon,
-                            color: AppColors.readable(color),
-                            size: 24,
-                          ),
-                        ),
-                        title: Text(
-                          n.title,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight:
-                                n.isRead ? FontWeight.w600 : FontWeight.w800,
-                          ),
-                        ),
-                        subtitle: n.kind == 'announcement'
-                            // A long announcement: its start here, the
-                            // whole text when tapped.
-                            ? Text.rich(
-                                TextSpan(children: [
-                                  TextSpan(
-                                    text: n.body.length > 160
-                                        ? '${n.body.substring(0, 160)}…'
-                                        : n.body,
-                                  ),
-                                  TextSpan(
-                                    text: '\n${_when(n)}',
-                                  ),
-                                ]),
-                                style: const TextStyle(fontSize: 12),
-                              )
-                            : Text(
-                                '${n.body}\n${_when(n)}',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                        isThreeLine: true,
-                        trailing: (n.kind == 'absence_child' ||
-                                    n.kind == 'first_visit') &&
-                                n.childId != null
-                            ? TextButton.icon(
-                                onPressed: () => _logCall(n),
-                                icon: const Icon(Icons.call_rounded, size: 18),
-                                label: const Text(AppStrings.logCall),
-                              )
-                            : n.isRead
-                                ? null
-                                : Icon(Icons.circle, size: 10, color: color),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  color: n.isRead ? null : color.withValues(alpha: 0.07),
+                  child: ListTile(
+                    onTap: () => _open(n),
+                    leading: CircleAvatar(
+                      radius: 22,
+                      backgroundColor: color.withValues(alpha: 0.16),
+                      child: Icon(
+                        icon,
+                        color: AppColors.readable(color),
+                        size: 24,
                       ),
-                    );
+                    ),
+                    title: Text(
+                      n.title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight:
+                            n.isRead ? FontWeight.w600 : FontWeight.w800,
+                      ),
+                    ),
+                    subtitle: n.kind == 'announcement'
+                        // A long announcement: its start here, the
+                        // whole text when tapped.
+                        ? Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                text: n.body.length > 160
+                                    ? '${n.body.substring(0, 160)}…'
+                                    : n.body,
+                              ),
+                              TextSpan(
+                                text: '\n${_when(n)}',
+                              ),
+                            ]),
+                            style: const TextStyle(fontSize: 12),
+                          )
+                        : Text(
+                            '${n.body}\n${_when(n)}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                    isThreeLine: true,
+                    trailing: (n.kind == 'absence_child' ||
+                                n.kind == 'first_visit') &&
+                            n.childId != null
+                        ? TextButton.icon(
+                            onPressed: () => _logCall(n),
+                            icon: const Icon(Icons.call_rounded, size: 18),
+                            label: const Text(AppStrings.logCall),
+                          )
+                        : n.isRead
+                            ? null
+                            : Icon(Icons.circle, size: 10, color: color),
+                  ),
+                );
                 // Swipe an unread one to mark it read; the row stays.
                 return staggered(
                   i,
@@ -230,6 +230,20 @@ class _ReadSwipe extends StatelessWidget {
       'attendance_taken' => (Icons.fact_check_rounded, AppColors.navy),
       'event_added' => (Icons.celebration_rounded, AppColors.olive),
       'event_rsvp' => (Icons.event_available_rounded, AppColors.sky),
+      'resp_assigned' => (Icons.assignment_turned_in_rounded, AppColors.navy),
+      'resp_changed' => (Icons.published_with_changes_rounded, AppColors.sky),
+      'resp_handover' => (Icons.swap_horiz_rounded, AppColors.coral),
+      'resp_self_added' => (Icons.playlist_add_rounded, AppColors.olive),
+      'event_leader' => (Icons.flag_rounded, AppColors.maroon),
+      'prep_assigned' => (Icons.edit_calendar_rounded, AppColors.navy),
+      'event_prep_submitted' => (Icons.upload_file_rounded, AppColors.olive),
+      'event_prep_reviewed' => (Icons.fact_check_outlined, AppColors.gold),
+      'event_due' => (Icons.hourglass_bottom_rounded, AppColors.coral),
+      'event_tomorrow' => (Icons.directions_bus_rounded, AppColors.gold),
+      'event_prep_nudge' => (
+          Icons.notifications_active_rounded,
+          AppColors.gold
+        ),
       'competition_added' => (Icons.emoji_events_rounded, AppColors.gold),
       'class_assigned' => (Icons.group_add_rounded, AppColors.sky),
       'class_activity' => (Icons.edit_note_rounded, AppColors.sky),
@@ -238,7 +252,10 @@ class _ReadSwipe extends StatelessWidget {
       'absence_child' => (Icons.person_off_rounded, AppColors.coral),
       'first_visit' => (Icons.waving_hand_rounded, AppColors.olive),
       'class_removed' => (Icons.person_remove_rounded, AppColors.coral),
-      'permission_view_all_classes' => (Icons.visibility_rounded, AppColors.sky),
+      'permission_view_all_classes' => (
+          Icons.visibility_rounded,
+          AppColors.sky
+        ),
       'permission_attendance_all' => (
           Icons.playlist_add_check_rounded,
           AppColors.success
@@ -247,10 +264,7 @@ class _ReadSwipe extends StatelessWidget {
           Icons.military_tech_rounded,
           AppColors.gold
         ),
-      'permission_events_create' => (
-          Icons.add_circle_rounded,
-          AppColors.coral
-        ),
+      'permission_events_create' => (Icons.add_circle_rounded, AppColors.coral),
       'permission_events_all' => (
           Icons.confirmation_number_rounded,
           AppColors.olive

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: Event hub (throwaway)</title>
+<style>
+:root{--navy:#1B3A6B;--navyD:#12284A;--navyT:#E8EEF8;--olive:#8A9A2B;--oliveT:#F1F4DC;--gold:#E8A93B;--goldT:#FDF3DE;--coralT:#FCE9E3;--sky:#4FA3D1;--skyT:#E3F1F9;--ok:#2E7D4F;--okT:#E3F3EA;--warn:#B7791F;--bad:#B3261E;--badT:#FBE7E5;--muted:#566070;--bg:#F7F7FB}
+*{box-sizing:border-box;margin:0;font-family:Tahoma,"Segoe UI",system-ui,sans-serif}
+body{background:#d9dce5;display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:24px;flex-wrap:wrap}
+.side{max-width:300px;font-size:13px;line-height:1.7;color:#222;background:#fff;border-radius:14px;padding:16px}
+.side h3{font-size:15px;margin-bottom:6px;color:var(--navy)}
+.side button{display:block;width:100%;margin:6px 0;padding:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:8px;cursor:pointer;font-size:13px}
+.side button.on{background:var(--navy);color:#fff}
+.phone{width:390px;height:780px;background:var(--bg);border-radius:34px;border:10px solid #111;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.bar{background:var(--navy);color:#fff;padding:16px 16px 10px}
+.bar .t{font-size:18px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.bar .d{font-size:12px;opacity:.75;margin-top:2px}
+.tabs{display:flex;background:var(--navy);padding:0 6px}
+.tab{flex:1;text-align:center;color:#ffffffaa;font-size:13px;font-weight:700;padding:10px 2px 9px;border-bottom:3px solid transparent;cursor:pointer;position:relative}
+.tab.on{color:#fff;border-color:var(--gold)}
+.tab i{font-style:normal;background:var(--gold);color:#4a3000;border-radius:9px;font-size:10px;padding:1px 6px;margin-inline-start:4px}
+.body{flex:1;overflow:auto;padding:14px 14px 90px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.card h4{font-size:14px;margin-bottom:8px;color:var(--navy)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{border-radius:14px;padding:12px;cursor:pointer}
+.stat b{font-size:20px;display:block}
+.stat small{font-size:12px;color:var(--muted)}
+.prog{height:7px;background:#0001;border-radius:4px;margin-top:8px;overflow:hidden}
+.prog span{display:block;height:100%;background:var(--navy);border-radius:4px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px}
+.c-ok{background:var(--okT);color:var(--ok)}.c-wait{background:var(--goldT);color:#8B5C18}.c-cm{background:var(--skyT);color:#276E95}.c-todo{background:var(--navyT);color:var(--navy)}.c-bad{background:var(--badT);color:var(--bad)}
+.row{display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;background:var(--navyT);color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.grow{flex:1;min-width:0}
+.name{font-size:14px;font-weight:700}.sub{font-size:12px;color:var(--muted)}
+.item{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
+.chk{width:24px;height:24px;border-radius:8px;border:2px solid #b8c0cc;display:grid;place-items:center;cursor:pointer;flex:none;color:#fff;font-size:14px}
+.chk.on{background:var(--ok);border-color:var(--ok)}
+.fab{position:absolute;bottom:18px;left:16px;right:16px;background:var(--navy);color:#fff;border:0;border-radius:26px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px #0004}
+.seg{display:flex;background:#e9ecf3;border-radius:12px;padding:3px;margin-bottom:12px}
+.seg div{flex:1;text-align:center;font-size:12px;font-weight:700;padding:7px;border-radius:10px;cursor:pointer;color:var(--muted)}
+.seg div.on{background:#fff;color:var(--navy);box-shadow:0 1px 2px #0002}
+.attn{background:var(--goldT);border:1px solid #f0d9a6;border-radius:14px;padding:12px;margin-bottom:12px;font-size:13px}
+.attn b{color:#8B5C18}
+.sheet{position:absolute;inset:0;background:#0006;display:none;align-items:flex-end}
+.sheet.show{display:flex}
+.sheet .in{background:#fff;border-radius:22px 22px 0 0;padding:14px 16px 16px;width:100%;max-height:88%;overflow:auto}
+.grab{width:36px;height:4px;background:#0003;border-radius:2px;margin:0 auto 10px}
+.photo{height:130px;border-radius:12px;background:repeating-linear-gradient(45deg,#e9ecf3,#e9ecf3 10px,#f4f6fa 10px,#f4f6fa 20px);display:grid;place-items:center;color:var(--muted);font-size:12px;margin:8px 0}
+textarea{width:100%;border:1px solid #c5ccd8;border-radius:10px;padding:8px;font-size:13px;min-height:70px;resize:none}
+.btns{display:flex;gap:10px;margin-top:10px}
+.btns button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--navy);background:#fff;color:var(--navy);font-weight:700;cursor:pointer;font-size:13px}
+.btns button.p{background:var(--navy);color:#fff}
+.tl{border-inline-start:2px solid var(--navyT);padding-inline-start:12px;margin:8px 4px}
+.tl div{font-size:12px;margin-bottom:8px;color:var(--muted)}.tl b{color:#222}
+.pay{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid #eee}
+.toast{position:absolute;top:10px;left:10px;right:10px;background:#111e;color:#fff;border-radius:14px;padding:10px 12px;font-size:12px;z-index:9;display:none;line-height:1.6}.toast.show{display:block}
+.log{margin-top:10px;font-size:12px;border-top:1px solid #eee;padding-top:8px}.log div{padding:4px 0;border-bottom:1px dashed #eee}
+.tag{font-size:10px;color:var(--muted);background:#eef0f5;border-radius:8px;padding:1px 7px;margin-inline-start:6px}
+</style>
+</head>
+<body>
+
+<div class="side">
+  <h3>نموذج تجريبي — صفحة النشاط الجديدة</h3>
+  <p>الصفحة بقت «مركز النشاط» بأربع تبويبات. الدفع واحد منهم بس.</p>
+  <p style="margin-top:8px"><b>شوف الشاشة بعين:</b></p>
+  <button id="roleAdmin" class="on" onclick="setRole('admin')">أمين الخدمة (أدمن)</button>
+  <button id="roleServant" onclick="setRole('servant')">خادم (مريم)</button>
+  <p style="margin-top:8px;font-size:12px;color:#566070">جرّب: اضغط على أي كارت في «نظرة عامة»، علّم مسؤولية أنها تمت، افتح تحضير وراجعه، أو أضف تحضيرك كخادم.</p>
+<div class="log"><b>🔔 الإشعارات المُرسلة</b><div id="logList" style="color:#566070">لسه مفيش</div></div></div>
+
+<div class="phone" id="phone">
+  <div class="bar">
+    <div class="t"><span>رحلة دير الأنبا بيشوي</span><span style="font-size:18px">⇪</span></div>
+    <div class="d">الجمعة ١٨ ديسمبر ٢٠٢٦ · ١٩٠ ج للفرد</div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="body" id="body"></div>
+  <button class="fab" id="fab" style="display:none"></button>
+  <div class="toast" id="toast"></div>
+  <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+</div>
+
+<script>
+let role='admin', tab='overview', respFilter='all', prepFilter='all';
+const resp=[
+ {id:1,t:'الأتوبيسات والحجز',who:'مينا سمير',due:'١٤ ديسمبر',done:true,note:'حجزنا ٣ أتوبيسات'},
+ {id:2,t:'الأكل والمياه',who:'مريم ناجي',due:'١٦ ديسمبر',done:false,doing:true,note:'٦٠ وجبة + مياه',items:[['شراء المياه',true],['طلب الوجبات',false],['تجهيز الأكياس',false]]},
+ {id:3,t:'الألعاب والمسابقات',who:'مريم ناجي',due:'١٧ ديسمبر',done:false,note:'',items:[['لعبة الكراسي',false],['مسابقة الأسئلة',false]]},
+ {id:4,t:'الإسعافات الأولية',who:'بيشوي كمال',due:'١٧ ديسمبر',done:true,note:'الشنطة جاهزة'},
+ {id:5,t:'كلمة الرحلة والصلاة',who:'أبونا (تحضير)',due:'١٨ ديسمبر',done:false,note:''},
+ {id:6,t:'كشف الأسماء وأولياء الأمور',who:'—',due:'١٥ ديسمبر',done:false,note:'لسه مفيش حد'}
+];
+const preps=[
+ {id:1,who:'مينا سمير',r:'كلمة الرحلة: الراعي الصالح',st:'accepted',c:'تأمل جميل، ركّز على الآية',at:'منذ يومين'},
+ {id:2,who:'بيشوي كمال',r:'قصة القديس الأنبا بيشوي',st:'accepted',c:'',at:'أمس'},
+ {id:3,who:'مريم ناجي',r:'تأمل روحي للصغار',st:'commented',c:'بسّط الأسئلة للسن الصغير',at:'منذ ٣ ساعات'},
+ {id:4,who:'ماري جرجس',r:'ترانيم وصلاة الرحلة',st:'pending',c:'',at:'منذ ساعة'},
+ {id:5,who:'أبانوب فادي',r:'كلمة لفصل الإعدادي',st:'pending',c:'',at:'اليوم'},
+ {id:6,who:'مريم ناجي',r:'كلمة عن بركة الدير',st:'assigned',c:'',at:'مطلوب قبل ١٦ ديسمبر'}
+];
+const stL={assigned:['مطلوب','c-todo'],pending:['قيد المراجعة','c-wait'],commented:['يوجد تعليق','c-cm'],accepted:['مقبول','c-ok']};
+const pays=[['ماريا مينا','دفع كامل','190','ok'],['يوسف عماد','باقي ٩٠ ج','100','wait'],['كيرلس هاني','حجز بدون دفع','0','wait'],['سارة وائل','دفع كامل','190','ok']];
+const init=n=>n.trim()[0];
+const $=id=>document.getElementById(id);
+
+function notify(to,text){const t=$('toast');t.innerHTML='🔔 <b>إشعار إلى '+to+':</b><br>'+text;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3200);const l=$('logList');if(l.textContent==='لسه مفيش')l.innerHTML='';l.insertAdjacentHTML('afterbegin','<div><b>'+to+'</b> — '+text+'</div>')}
+function setRole(r){role=r;$('roleAdmin').classList.toggle('on',r==='admin');$('roleServant').classList.toggle('on',r==='servant');tab='overview';render()}
+function go(t){tab=t;render()}
+function counts(){return{r:resp.filter(x=>x.done).length,rn:resp.length,p:preps.filter(x=>x.st==='accepted').length,pn:preps.length,pend:preps.filter(x=>x.st==='pending').length}}
+
+function renderTabs(){
+ const c=counts();
+ const t=[['overview','نظرة عامة',''],['resp','المسؤوليات',role==='servant'?'٢':''],['preps','التحضيرات',role==='admin'&&c.pend?c.pend:''],['pay','الدفع','']];
+ $('tabs').innerHTML=t.map(([k,l,b])=>`<div class="tab ${tab===k?'on':''}" onclick="go('${k}')">${l}${b?`<i>${b}</i>`:''}</div>`).join('');
+}
+
+function overview(){
+ const c=counts();
+ const mine=role==='servant';
+ let h='';
+ if(mine) h+=`<div class="attn"><b>عليكِ في الرحلة دي:</b><br>• مسؤولية «الأكل والمياه» — ١٦ ديسمبر<br>• تحضير روحي «كلمة عن بركة الدير» مطلوب منك — قبل ١٦ ديسمبر<br>• تحضير «تأمل روحي للصغار» رجعلك بتعليق — شوفيه<br><a href="#" onclick="go('preps');return false" style="color:var(--navy);font-weight:700">افتحي التحضيرات ←</a></div>`;
+ else if(c.pend) h+=`<div class="attn"><b>${c.pend} تحضير</b> مستني مراجعتك، و<b>مسؤولية واحدة</b> (لوجستية) مفيش حد متعيّن عليها.<br><a href="#" onclick="go('preps');return false" style="color:var(--navy);font-weight:700">ابدأ المراجعة ←</a></div>`;
+ h+=`<div class="grid">
+  <div class="stat" style="background:var(--oliveT)" onclick="go('resp')"><small>المسؤوليات</small><b>${c.r} / ${c.rn}</b><div class="prog"><span style="width:${c.r/c.rn*100}%;background:var(--olive)"></span></div></div>
+  <div class="stat" style="background:var(--skyT)" onclick="go('preps')"><small>التحضيرات المقبولة</small><b>${c.p} / ${c.pn}</b><div class="prog"><span style="width:${c.p/c.pn*100}%;background:var(--sky)"></span></div></div>
+  <div class="stat" style="background:var(--goldT)" onclick="go('pay')"><small>المحصّل</small><b>٩٨٠ / ٢٨٥٠</b><div class="prog"><span style="width:34%;background:var(--gold)"></span></div></div>
+  <div class="stat" style="background:var(--navyT)"><small>الحاجزين</small><b>١٥ من ٤٢</b><div class="prog"><span style="width:36%"></span></div></div>
+ </div>
+ <div class="card" style="margin-top:12px"><h4>جاي معانا؟ (الخدام)</h4>
+  <div class="row" style="gap:6px"><span class="chip c-ok">جاي ٩</span><span class="chip c-wait">مش متأكد ٢</span><span class="chip c-bad">مش جاي ١</span><span class="chip c-todo">لسه ٣</span></div>
+  <div class="btns"><button class="p">جاي</button><button>مش متأكد</button><button>مش جاي</button></div></div>
+ <div class="card"><h4>وصف الرحلة</h4><div class="sub" style="line-height:1.8">يوم في الدير: قداس، كلمة، ألعاب، غدا. الأتوبيسات تتحرك ٧ الصبح من الكنيسة.</div></div>`;
+ return h;
+}
+
+function respTab(){
+ const list=resp.filter(x=>respFilter==='all'||(respFilter==='mine'?x.who==='مريم ناجي':!x.done));
+ let h=`<div class="seg"><div class="${respFilter==='all'?'on':''}" onclick="respFilter='all';render()">الكل</div><div class="${respFilter==='mine'?'on':''}" onclick="respFilter='mine';render()">بتاعتي</div><div class="${respFilter==='open'?'on':''}" onclick="respFilter='open';render()">المفتوحة</div></div>`;
+ h+=list.map(x=>{
+  const can=role==='admin'||x.who==='مريم ناجي';
+  const linked=preps.find(p=>p.r===x.t);
+  const own=x.who==='مريم ناجي';const its=x.items||[];const dn=its.filter(i=>i[1]).length;
+  return `<div class="item" style="cursor:pointer" onclick="openResp(${x.id})"><div class="row">
+   <div class="chk ${x.done?'on':''}" style="${can?'':'opacity:.4;cursor:default'}" onclick="event.stopPropagation();${can?`toggleResp(${x.id})`:''}">${x.done?'✓':''}</div>
+   <div class="grow"><div class="name" style="${x.done?'text-decoration:line-through;color:#8a93a0':''}">${x.t}</div>
+   <div class="sub">${x.who==='—'?'<span style="color:var(--bad);font-weight:700">بلا مسؤول</span>':x.who} · قبل ${x.due}${its.length?` · ✔ ${dn}/${its.length}`:''}${x.self?'<span class="tag">أضافها الخادم</span>':''}</div></div>
+   ${x.doing&&!x.done?'<span class="chip c-cm">شغال عليها</span>':''}
+   
+  </div>${x.note?`<div class="sub" style="margin-top:6px;margin-inline-start:34px">${x.note}</div>`:''}</div>`}).join('');
+ return h;
+}
+function openResp(id){
+ const x=resp.find(r=>r.id===id);const can=role==='admin'||x.who==='مريم ناجي';
+ const its=x.items||[];
+ let h=`<div class="grab"></div><div class="name" style="font-size:17px">${x.t}</div><div class="sub">${x.who} · قبل ${x.due}${x.self?' · أضافها الخادم':''}</div>`;
+ h+=`<div class="seg" style="margin-top:10px">${[['todo','مطلوبة'],['doing','شغال عليها'],['done','تمت']].map(([k,l])=>{const cur=x.done?'done':x.doing?'doing':'todo';return `<div class="${cur===k?'on':''}" ${can?`onclick="setState(${id},'${k}')"`:''}>${l}</div>`}).join('')}</div>`;
+ h+=`<div class="sub" style="margin-bottom:4px">قائمة الخادم</div>`+its.map((i,n)=>`<div class="row" style="padding:6px 0"><div class="chk ${i[1]?'on':''}" ${can?`onclick="tickItem(${id},${n})"`:''}>${i[1]?'✓':''}</div><div class="name" style="font-size:13px;font-weight:600">${i[0]}</div></div>`).join('')||'<div class="sub">لسه مفيش بنود</div>';
+ if(can) h+=`<div class="row" style="margin:6px 0"><input id="ni" placeholder="+ أضف بند" style="flex:1;padding:8px;border-radius:10px;border:1px solid #c5ccd8"><button onclick="addItem(${id})" style="padding:8px 12px;border-radius:10px;border:0;background:var(--navy);color:#fff">+</button></div>`;
+ h+=`<div class="sub" style="margin-top:8px">ملاحظات التقدّم</div><textarea id="rn" ${can?'':'disabled'} placeholder="اكتب آخر تطورات">${x.note||''}</textarea>`;
+ if(can) h+=`<div class="btns"><button onclick="handOver(${id})">سلّمها / اطلب مساعدة</button><button class="p" onclick="saveNote(${id})">حفظ</button></div>`;
+ $('sheetIn').innerHTML=h;$('sheet').classList.add('show');
+}
+function setState(id,k){const x=resp.find(r=>r.id===id);x.done=k==='done';x.doing=k==='doing';if(role==='servant')notify('أمين الخدمة','«'+x.who+'» غيّر حالة «'+x.t+'»: '+({todo:'مطلوبة',doing:'شغال عليها',done:'تمت'}[k]));openResp(id);render()}
+function tickItem(id,n){const i=resp.find(r=>r.id===id).items[n];i[1]=!i[1];openResp(id);render()}
+function addItem(id){const v=$('ni').value.trim();if(!v)return;(resp.find(r=>r.id===id).items=resp.find(r=>r.id===id).items||[]).push([v,false]);openResp(id);render()}
+function saveNote(id){const x=resp.find(r=>r.id===id);x.note=$('rn').value;if(role==='servant')notify('أمين الخدمة','«'+x.who+'» حدّث ملاحظات «'+x.t+'»');closeSheet();render()}
+function handOver(id){
+ const x=resp.find(r=>r.id===id);
+ $('sheetIn').innerHTML=`<div class="grab"></div><div class="name" style="font-size:16px">سلّمها / اطلب مساعدة</div><div class="sub">«${x.t}»</div>
+ <select id="ho" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8;margin:10px 0"><option>مينا سمير</option><option>بيشوي كمال</option><option>ماري جرجس</option></select>
+ <div class="seg"><div class="on" id="m1" onclick="this.classList.add('on');document.getElementById('m2').classList.remove('on')">أسلّمها بالكامل</div><div id="m2" onclick="this.classList.add('on');document.getElementById('m1').classList.remove('on')">أضيفه معايا</div></div>
+ <div class="sub">أمين الخدمة والخادم الجديد يوصلهم إشعار، وأمين الخدمة يقدر يرجّعها.</div>
+ <div class="btns"><button class="p" onclick="doHand(${id})">تأكيد</button></div>`;
+}
+function doHand(id){const x=resp.find(r=>r.id===id);const w=$('ho').value;const help=$('m2').classList.contains('on');notify(w,(help?'اتضفت مساعد في':'اتسلّمت')+' «'+x.t+'» من '+x.who);notify('أمين الخدمة','«'+x.who+'» '+(help?'ضاف '+w+' مساعد في':'سلّم لـ '+w)+' «'+x.t+'»');if(!help)x.who=w;else x.who+=' + '+w;closeSheet();render()}
+function toggleResp(id){const x=resp.find(r=>r.id===id);x.done=!x.done;if(x.done&&role==='servant')notify('أمين الخدمة','«'+x.who+'» خلّص مسؤولية «'+x.t+'»');render()}
+
+function prepsTab(){
+ let list=preps.filter(p=>prepFilter==='all'||p.st===prepFilter);
+ if(role==='servant') list=list.filter(p=>p.who==='مريم ناجي');
+ let h=`<div class="seg"><div class="${prepFilter==='all'?'on':''}" onclick="prepFilter='all';render()">الكل</div><div class="${prepFilter==='pending'?'on':''}" onclick="prepFilter='pending';render()">قيد المراجعة</div><div class="${prepFilter==='commented'?'on':''}" onclick="prepFilter='commented';render()">تعليق</div><div class="${prepFilter==='accepted'?'on':''}" onclick="prepFilter='accepted';render()">مقبول</div></div>`;
+ if(role==='admin'&&counts().pend) h+=`<button class="btns" style="all:unset;display:block;width:100%;text-align:center;background:var(--navy);color:#fff;border-radius:12px;padding:11px;font-weight:700;font-size:13px;margin-bottom:12px;cursor:pointer" onclick="openPrep(preps.find(p=>p.st==='pending').id)">ابدأ مراجعة ${counts().pend} تحضير ←</button>`;
+ h+=list.map(p=>`<div class="item" onclick="openPrep(${p.id})" style="cursor:pointer"><div class="row"><div class="av">${init(p.who)}</div><div class="grow"><div class="name">${p.who}</div><div class="sub">${p.r} · ${p.at}</div></div><span class="chip ${stL[p.st][1]}">${stL[p.st][0]}</span></div></div>`).join('')||'<div class="sub" style="text-align:center;padding:30px">مفيش تحضيرات هنا</div>';
+ return h;
+}
+
+function openPrep(id){
+ const p=preps.find(x=>x.id===id);const admin=role==='admin';
+ const mineP=p.who==='مريم ناجي';
+ let h=`<div class="grab"></div><div class="row"><div class="grow"><div class="name" style="font-size:17px">${p.who}</div><div class="sub">تحضير روحي: ${p.r}</div></div><span class="chip ${stL[p.st][1]}">${stL[p.st][0]}</span></div>
+ <div class="tl"><div><b>${p.who}</b> أرسل التحضير — ${p.at}</div>${p.c?`<div><b>أمين الخدمة:</b> ${p.c}</div>`:''}</div>
+ ${p.st==='assigned'?'<div class="photo">+ ارفع صور أو PDF للتحضير</div><textarea placeholder="ملاحظات (اختياري)"></textarea>':'<div class="photo">📄 ورقة التحضير (صورة / PDF)</div><div class="sub">الفكرة، الآيات، الأسئلة، وطريقة العرض.</div>'}`;
+ if(admin&&p.st==='assigned') h+=`<div class="sub" style="margin:10px 0">بانتظار ${p.who}. وصله إشعار عند التكليف.</div><div class="btns"><button onclick="notify('${p.who}','تذكير: تحضير «${p.r}» لسه مطلوب منك');closeSheet()">ذكّره الآن</button><button onclick="preps.splice(preps.findIndex(x=>x.id===${id}),1);closeSheet();render()">إلغاء الطلب</button></div>`;
+ else if(admin) h+=`<div style="margin-top:12px"><textarea id="cm" placeholder="اكتب تعليقك..."></textarea></div><div class="btns"><button onclick="review(${id},'commented')">رجّعه بتعليق</button><button class="p" onclick="review(${id},'accepted')">قبول</button></div>`;
+ else if(mineP&&p.st==='assigned') h+=`<div class="btns"><button class="p" onclick="resend(${id})">إرسال للمراجعة</button></div>`;
+ else if(mineP&&p.st==='commented') h+=`<div class="btns"><button class="p" onclick="resend(${id})">إعادة إرسال بعد التعديل</button></div>`;
+ $('sheetIn').innerHTML=h;$('sheet').classList.add('show');
+}
+function review(id,st){const p=preps.find(x=>x.id===id);const t=$('cm').value.trim();if(st==='commented'&&!t){$('cm').style.borderColor='#B3261E';return}p.st=st;if(t)p.c=t;notify(p.who,st==='accepted'?'تحضير «'+p.r+'» اتقبل ✓':'تحضير «'+p.r+'» رجع بتعليق: '+t);closeSheet();render()}
+function resend(id){const p=preps.find(x=>x.id===id);p.st='pending';p.at='الآن';notify('أمين الخدمة','«'+p.who+'» أرسل تحضير «'+p.r+'» للمراجعة');closeSheet();render()}
+function closeSheet(){$('sheet').classList.remove('show')}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+
+function assignPrep(){
+ $('sheetIn').innerHTML=`<div class="grab"></div><div class="name" style="font-size:16px;margin-bottom:8px">اطلب تحضير</div>
+ <div class="sub">موضوع التحضير الروحي</div><input id="apJob" placeholder="مثال: كلمة الرحلة" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8;margin:6px 0 6px"><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${['كلمة الرحلة','تأمل روحي','قصة قديس','ترانيم وصلاة'].map(t=>`<span class="chip c-todo" style="cursor:pointer" onclick="document.getElementById('apJob').value='${t}'">${t}</span>`).join('')}</div><textarea placeholder="توجيه من أمين الخدمة (اختياري)" style="margin-bottom:8px"></textarea>
+ <div class="sub">الخادم</div><select id="apWho" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8;margin:6px 0 8px"><option>مريم ناجي</option><option>مينا سمير</option><option>بيشوي كمال</option></select>
+ <input placeholder="الموعد النهائي" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8">
+ <div class="btns"><button class="p" onclick="doAssignPrep()">تكليف وإرسال إشعار</button></div>`;
+ $('sheet').classList.add('show');
+}
+function doAssignPrep(){const j=$('apJob').value.trim()||'تحضير روحي',w=$('apWho').value;preps.unshift({id:Date.now(),who:w,r:j,st:'assigned',c:'',at:'مطلوب قبل ١٧ ديسمبر'});notify(w,'كلّفك أمين الخدمة بتحضير «'+j+'» — قبل ١٧ ديسمبر');closeSheet();render()}
+function newSelfResp(){
+ $('sheetIn').innerHTML=`<div class="grab"></div><div class="name" style="font-size:16px;margin-bottom:8px">مسؤولية جديدة لنفسي</div>
+ <input id="sr" placeholder="مثال: تجهيز الشنطة الصغيرة" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8;margin-bottom:8px">
+ <input placeholder="الموعد النهائي" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8">
+ <div class="sub" style="margin-top:8px">هتظهر لأمين الخدمة بعلامة «أضافها الخادم» وهيوصله إشعار.</div>
+ <div class="btns"><button class="p" onclick="doSelf()">إضافة</button></div>`;$('sheet').classList.add('show');
+}
+function doSelf(){const t=$('sr').value.trim()||'مسؤولية جديدة';resp.push({id:Date.now(),t,who:'مريم ناجي',due:'١٧ ديسمبر',done:false,note:'',items:[],self:true});notify('أمين الخدمة','مريم ناجي أضافت مسؤولية لنفسها: «'+t+'»');closeSheet();render()}
+function newResp(){
+ $('sheetIn').innerHTML=`<div class="grab"></div><div class="name" style="font-size:16px;margin-bottom:8px">مسؤولية جديدة</div>
+ <div class="sub">قوالب سريعة:</div><div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0 10px"><span class="chip c-todo">مواصلات</span><span class="chip c-todo">أكل</span><span class="chip c-todo">ألعاب</span><span class="chip c-todo">إسعاف</span><span class="chip c-todo">صلاة</span></div>
+ <input placeholder="اسم المسؤولية" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8;margin-bottom:8px">
+ <select style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8;margin-bottom:8px"><option>اختر الخادم/الخدام…</option><option>مريم ناجي</option><option>مينا سمير</option></select>
+ <input placeholder="الموعد النهائي" style="width:100%;padding:10px;border-radius:10px;border:1px solid #c5ccd8">
+ <div class="btns"><button class="p" onclick="notify('مريم ناجي','كلّفك أمين الخدمة بمسؤولية جديدة');closeSheet()">حفظ وإرسال إشعار</button></div>`;
+ $('sheet').classList.add('show');
+}
+
+function payTab(){
+ return `<div class="card"><h4>الملخص المالي</h4><div class="row"><div class="grow"><div class="name">٩٨٠ ج من ٢٨٥٠ ج</div><div class="sub">١٥ حاجز · ٩ لسه عليهم فلوس</div></div></div><div class="prog"><span style="width:34%;background:var(--gold)"></span></div></div>
+ <div class="sub" style="margin-bottom:8px">نفس شاشة الدفع الحالية بالظبط (الفلاتر، واتساب، Excel) — اتنقلت جوه تبويب.</div>
+ <div class="card">${pays.map(([n,s,a,k])=>`<div class="pay"><span>${n}</span><span><span class="chip ${k==='ok'?'c-ok':'c-wait'}">${s}</span><span class="tag">${a} ج</span></span></div>`).join('')}</div>`;
+}
+
+function render(){
+ renderTabs();
+ const b=$('body');
+ b.innerHTML={overview,resp:respTab,preps:prepsTab,pay:payTab}[tab]();
+ const fab=$('fab');fab.style.display='none';fab.onclick=null;
+ if(tab==='resp'&&role==='servant'){fab.style.display='block';fab.textContent='+ أضف مسؤولية لنفسي';fab.onclick=newSelfResp}
+ if(tab==='resp'&&role==='admin'){fab.style.display='block';fab.textContent='+ مسؤولية جديدة';fab.onclick=newResp}
+ if(tab==='preps'&&role==='admin'){fab.style.display='block';fab.textContent='+ اطلب تحضير من خادم';fab.onclick=assignPrep}
+ if(tab==='pay'&&role==='admin'){fab.style.display='block';fab.textContent='+ دفعة جديدة';fab.onclick=()=>{}}
+}
+render();
+</script>
+</body>
+</html>

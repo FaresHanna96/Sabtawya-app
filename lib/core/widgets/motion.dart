@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 
 import '../utils/haptics.dart';
@@ -315,4 +317,50 @@ class AnimatedCount extends StatelessWidget {
       builder: (_, v, __) => Text('${v.round()}', style: style),
     );
   }
+}
+
+/// Hides a floating button while the list scrolls down and brings it back on
+/// the way up (or at the top), so it never covers the last card for long.
+/// Wrap the scrolling body in [HideOnScroll.listener] and the button in
+/// [HideOnScroll].
+class HideOnScroll extends StatelessWidget {
+  const HideOnScroll({super.key, required this.visible, required this.child});
+
+  final ValueListenable<bool> visible;
+  final Widget child;
+
+  /// Updates [visible] from the scrolls under it.
+  static Widget listener({
+    required ValueNotifier<bool> visible,
+    required Widget child,
+  }) =>
+      NotificationListener<UserScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.axis != Axis.vertical) return false;
+          if (n.direction == ScrollDirection.reverse && n.metrics.pixels > 24) {
+            visible.value = false;
+          } else if (n.direction == ScrollDirection.forward ||
+              n.metrics.pixels <= 0) {
+            visible.value = true;
+          }
+          return false;
+        },
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: visible,
+        builder: (context, shown, child) => AnimatedSlide(
+          offset: shown ? Offset.zero : const Offset(0, 1.6),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: shown ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: IgnorePointer(ignoring: !shown, child: child),
+          ),
+        ),
+        child: child,
+      );
 }

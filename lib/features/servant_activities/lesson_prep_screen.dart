@@ -126,6 +126,7 @@ class _LessonPrepScreenState extends State<LessonPrepScreen> {
           bucket: Db.bucketServantSubmissions,
           ownerId: id,
           file: f.file,
+          baseName: prepFileBaseName(widget.sessionDate, session.displayName),
         ),
         onProgress: (done, total) {
           if (mounted) setState(() => _progress = (done, total));
@@ -469,7 +470,7 @@ class _StoredFileState extends State<_StoredFile> {
     } else if (isPdf) {
       body = _FileCard(
         icon: Icons.picture_as_pdf_rounded,
-        label: AppStrings.pdfFile,
+        label: prepFileLabel(widget.photo.storagePath, AppStrings.pdfFile),
         onTap: () => launchUrl(
           Uri.parse(_url!),
           mode: LaunchMode.externalApplication,

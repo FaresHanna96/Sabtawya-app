@@ -20,8 +20,12 @@ class MessageTemplateRepository {
   }
 
   /// Adds a template, or changes it when [id] is given.
-  Future<void> save({String? id, required String title, required String body}) async {
-    final values = <String, dynamic>{'title': title.trim(), 'body': body.trim()};
+  Future<void> save(
+      {String? id, required String title, required String body}) async {
+    final values = <String, dynamic>{
+      'title': title.trim(),
+      'body': body.trim()
+    };
     try {
       if (id == null) {
         await Db.from(Db.tMessageTemplates).insert(values);

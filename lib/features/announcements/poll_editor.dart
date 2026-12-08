@@ -116,6 +116,7 @@ class _PollEditorState extends State<PollEditor> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: const Text(AppStrings.pollMulti),
+              subtitle: const Text(AppStrings.pollMultiHint),
               value: _multi,
               onChanged: (v) => _change(() => _multi = v),
             ),

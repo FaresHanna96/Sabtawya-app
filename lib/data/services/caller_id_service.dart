@@ -67,7 +67,8 @@ class CallerIdService {
     }
   }
 
-  static Future<void> markScreenPrompted() => _setFlag('overlay_prompted', true);
+  static Future<void> markScreenPrompted() =>
+      _setFlag('overlay_prompted', true);
 
   static bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -160,9 +161,10 @@ class CallerIdService {
   }
 
   static Future<void> _push() async {
-    final (children, classes) =
-        await (const ChildRepository().all(), const ClassRepository().list())
-            .wait;
+    final (children, classes) = await (
+      const ChildRepository().all(),
+      const ClassRepository().list()
+    ).wait;
     final scope = classScope;
     final entries = contactEntriesFor(
       [

@@ -438,19 +438,19 @@ void main() {
         () async {
       final servant = await _login('servant');
       final admin = await _login('admin');
-      Future<_Reply> grant(List<String> keys) => _call(
-          'PATCH', '/rest/v1/profiles?id=eq.${servant.id}',
-          token: admin.token, body: {'permissions': keys});
+      Future<_Reply> grant(List<String> keys) =>
+          _call('PATCH', '/rest/v1/profiles?id=eq.${servant.id}',
+              token: admin.token, body: {'permissions': keys});
 
-      final before = await _call(
-          'GET', '/rest/v1/children?select=class_id', token: servant.token);
+      final before = await _call('GET', '/rest/v1/children?select=class_id',
+          token: servant.token);
       final mine = {for (final c in before.rows) c['class_id']};
       // A session of a class the servant does not serve, with a child.
       final sessions = await _call('GET',
           '/rest/v1/attendance_sessions?select=id,class_id&is_locked=eq.false&limit=200',
           token: admin.token);
-      final other = sessions.rows
-          .firstWhere((s) => !mine.contains(s['class_id']));
+      final other =
+          sessions.rows.firstWhere((s) => !mine.contains(s['class_id']));
       final sid = other['id'];
       final kid = await _call('GET',
           '/rest/v1/children?select=id,notes&class_id=eq.${other['class_id']}&limit=1',
@@ -469,7 +469,8 @@ void main() {
 
       try {
         expect((await grant(['view_all_classes'])).ok, isTrue);
-        final seen = await _call('GET', '/rest/v1/children?select=id&id=eq.$child',
+        final seen = await _call(
+            'GET', '/rest/v1/children?select=id&id=eq.$child',
             token: servant.token);
         expect(seen.rows, hasLength(1));
         final edit = await _call('PATCH', '/rest/v1/children?id=eq.$child',
@@ -479,14 +480,16 @@ void main() {
         expect(edit.rows, isEmpty);
         expect((await mark()).ok, isFalse);
 
-        expect((await grant(['view_all_classes', 'attendance_all'])).ok,
-            isTrue);
+        expect(
+            (await grant(['view_all_classes', 'attendance_all'])).ok, isTrue);
         expect((await mark()).ok, isTrue);
 
         final self = await _call(
             'PATCH', '/rest/v1/profiles?id=eq.${servant.id}',
             token: servant.token,
-            body: {'permissions': <String>['view_all_classes']});
+            body: {
+              'permissions': <String>['view_all_classes']
+            });
         expect(self.code, '42501');
       } finally {
         await grant([]);
@@ -1056,7 +1059,8 @@ void main() {
   });
 
   group('private health notes', () {
-    dev('only that class\'s servants and admins read or write them; '
+    dev(
+        'only that class\'s servants and admins read or write them; '
         'the general servant never does', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
@@ -1163,7 +1167,8 @@ void main() {
         () async {
       final servant = await _login('servant');
       final general = await _login('general');
-      final kid = await _call('GET', '/rest/v1/children?select=id,notes&limit=1',
+      final kid = await _call(
+          'GET', '/rest/v1/children?select=id,notes&limit=1',
           token: servant.token);
       final id = kid.rows.single['id'];
       final original = kid.rows.single['notes'];
@@ -1184,7 +1189,8 @@ void main() {
       }
 
       try {
-        await _call('PATCH', url, token: servant.token, body: {'notes': 'اختبار ١'});
+        await _call('PATCH', url,
+            token: servant.token, body: {'notes': 'اختبار ١'});
         final first = await lastLogId();
         expect(first, isNotNull);
 
@@ -1196,20 +1202,25 @@ void main() {
         final ok = await _call('POST', '/rest/v1/rpc/revert_child_change',
             token: servant.token, body: {'p_log_id': first});
         expect(ok.ok, isTrue, reason: '${ok.body}');
-        final back = await _call('GET', '$url&select=notes', token: servant.token);
+        final back =
+            await _call('GET', '$url&select=notes', token: servant.token);
         expect(back.rows.single['notes'], original);
 
         // A later edit of the same field blocks reverting the earlier one.
-        await _call('PATCH', url, token: servant.token, body: {'notes': 'اختبار ٢'});
+        await _call('PATCH', url,
+            token: servant.token, body: {'notes': 'اختبار ٢'});
         final second = await lastLogId();
-        await _call('PATCH', url, token: servant.token, body: {'notes': 'اختبار ٣'});
+        await _call('PATCH', url,
+            token: servant.token, body: {'notes': 'اختبار ٣'});
         final blocked = await _call('POST', '/rest/v1/rpc/revert_child_change',
             token: servant.token, body: {'p_log_id': second});
         expect(blocked.ok, isFalse);
-        final still = await _call('GET', '$url&select=notes', token: servant.token);
+        final still =
+            await _call('GET', '$url&select=notes', token: servant.token);
         expect(still.rows.single['notes'], 'اختبار ٣');
       } finally {
-        await _call('PATCH', url, token: servant.token, body: {'notes': original});
+        await _call('PATCH', url,
+            token: servant.token, body: {'notes': original});
       }
     });
 
@@ -1242,8 +1253,8 @@ void main() {
             token: admin.token, body: {'p_batch': batch});
         expect(undone.ok, isTrue, reason: '${undone.body}');
         expect((undone.body as Map)['deleted'], 1);
-        final gone = await _call(
-            'GET', '/rest/v1/children?select=id&full_name=eq.${Uri.encodeComponent(name)}',
+        final gone = await _call('GET',
+            '/rest/v1/children?select=id&full_name=eq.${Uri.encodeComponent(name)}',
             token: admin.token);
         expect(gone.rows, isEmpty);
 
@@ -1407,7 +1418,8 @@ void main() {
   // ── 1.0.48: look-alikes, announcements, templates, class health, materials ──
 
   group('look-alike children', () {
-    dev('a servant learns of a look-alike in another class, and only its '
+    dev(
+        'a servant learns of a look-alike in another class, and only its '
         'name, class and why', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
@@ -1471,12 +1483,12 @@ void main() {
           'reason',
         });
 
-        final anon = await _call('POST', '/rest/v1/rpc/similar_children',
-            body: {
-              'p_candidates': [
-                {'key': 'x', 'name': 'زززشبيه عادل'},
-              ],
-            });
+        final anon =
+            await _call('POST', '/rest/v1/rpc/similar_children', body: {
+          'p_candidates': [
+            {'key': 'x', 'name': 'زززشبيه عادل'},
+          ],
+        });
         expect(anon.ok && anon.rows.isNotEmpty, isFalse);
       } finally {
         await _call('DELETE', '/rest/v1/children?id=eq.$id',
@@ -1486,7 +1498,8 @@ void main() {
   });
 
   group('announcements', () {
-    dev('only the admin sends; the audience alone gets it; reads are counted; '
+    dev(
+        'only the admin sends; the audience alone gets it; reads are counted; '
         'deleting it clears the bells', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
@@ -1569,8 +1582,7 @@ void main() {
       }
     });
 
-    dev('chosen classes: their servants get it; no class is refused',
-        () async {
+    dev('chosen classes: their servants get it; no class is refused', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
       final mine = await _call('GET',
@@ -1662,8 +1674,7 @@ void main() {
             'GET', '/rest/v1/message_templates?select=body&id=eq.$id',
             token: admin.token);
         expect(still.rows.single['body'], 'سلام {الطفل}');
-        final anon =
-            await _call('GET', '/rest/v1/message_templates?select=id');
+        final anon = await _call('GET', '/rest/v1/message_templates?select=id');
         expect(anon.rows, isEmpty);
       } finally {
         await _call('DELETE', '/rest/v1/message_templates?id=eq.$id',
@@ -1673,9 +1684,9 @@ void main() {
   });
 
   group('class health', () {
-    dev('the admin and the general servant read every active class; a '
-        'servant only their own',
-        () async {
+    dev(
+        'the admin and the general servant read every active class; a '
+        'servant only their own', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
       final general = await _login('general');
@@ -1722,7 +1733,8 @@ void main() {
   });
 
   group('lesson materials', () {
-    dev('every servant reads and adds them, named as the author; a servant '
+    dev(
+        'every servant reads and adds them, named as the author; a servant '
         'removes only their own; files the same', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
@@ -1776,8 +1788,8 @@ void main() {
             hasLength(1));
         await _call('PATCH', '/rest/v1/lesson_materials?id=eq.$mineId',
             token: servant.token, body: {'title': 'تغيير'});
-        final still = await _call('GET',
-            '/rest/v1/lesson_materials?select=title&id=eq.$mineId',
+        final still = await _call(
+            'GET', '/rest/v1/lesson_materials?select=title&id=eq.$mineId',
             token: admin.token);
         expect(still.rows.single['title'], 'فيديو من خادم');
 
@@ -1831,7 +1843,8 @@ void main() {
   });
 
   group('shared preps', () {
-    dev('a servant cannot send a prep already accepted or shared; only an '
+    dev(
+        'a servant cannot send a prep already accepted or shared; only an '
         'accepted prep is shared, by the admin; then others read it and its '
         'files, and not after it is unshared', () async {
       final admin = await _login('admin');
@@ -1879,12 +1892,12 @@ void main() {
       final prepId = made.rows.single['id'] as String;
       final path = '$prepId/dev-test.pdf';
       final args = <String, dynamic>{'p_month': 1, 'p_week': 1, 'p_grade': 5};
-      Future<List<dynamic>> examples(_Who who) async => (await _call(
-              'POST', '/rest/v1/rpc/shared_preps',
-              token: who.token, body: args))
-          .rows
-          .where((p) => (p as Map)['prep_id'] == prepId)
-          .toList();
+      Future<List<dynamic>> examples(_Who who) async =>
+          (await _call('POST', '/rest/v1/rpc/shared_preps',
+                  token: who.token, body: args))
+              .rows
+              .where((p) => (p as Map)['prep_id'] == prepId)
+              .toList();
       try {
         final up = await _upload('servant-submissions', path, servant.token);
         expect(up.ok, isTrue, reason: '${up.body}');
@@ -1896,8 +1909,7 @@ void main() {
         final early = await _call('POST', '/rest/v1/rpc/share_prep',
             token: admin.token, body: {'p_prep': prepId, ...args});
         expect(early.ok, isFalse);
-        expect(
-            (await _download('servant-submissions', path, general.token)).ok,
+        expect((await _download('servant-submissions', path, general.token)).ok,
             isFalse);
 
         await _call('PATCH', '/rest/v1/servant_lesson_preps?id=eq.$prepId',
@@ -1912,15 +1924,13 @@ void main() {
         final seen = await examples(general);
         expect(seen, hasLength(1));
         expect((seen.single as Map)['storage_paths'], [path]);
-        expect(
-            (await _download('servant-submissions', path, general.token)).ok,
+        expect((await _download('servant-submissions', path, general.token)).ok,
             isTrue);
 
         await _call('POST', '/rest/v1/rpc/unshare_prep',
             token: admin.token, body: {'p_prep': prepId});
         expect(await examples(general), isEmpty);
-        expect(
-            (await _download('servant-submissions', path, general.token)).ok,
+        expect((await _download('servant-submissions', path, general.token)).ok,
             isFalse);
       } finally {
         await _call('DELETE', '/storage/v1/object/servant-submissions',
@@ -2078,8 +2088,7 @@ void main() {
         () async {
       final admin = await _login('admin');
       final year = (await _call(
-              'GET',
-              '/rest/v1/attendance_years?select=id&is_current=eq.true',
+              'GET', '/rest/v1/attendance_years?select=id&is_current=eq.true',
               token: admin.token))
           .rows
           .single['id'];
@@ -2131,8 +2140,10 @@ void main() {
         expect(flagged.rows.every((r) => r['is_break'] == true), isTrue);
 
         // Nothing new can be saved on it.
-        final child = (await _call('GET', '/rest/v1/children?select=id,class_id'
-                '&is_active=eq.true&limit=1',
+        final child = (await _call(
+                'GET',
+                '/rest/v1/children?select=id,class_id'
+                    '&is_active=eq.true&limit=1',
                 token: admin.token))
             .rows
             .single;
@@ -2167,8 +2178,7 @@ void main() {
                 '&created_at=gte.$started',
             token: admin.token);
       }
-      final cleared = await _call(
-          'GET',
+      final cleared = await _call('GET',
           '/rest/v1/attendance_sessions?select=is_break&session_date=eq.$day',
           token: admin.token);
       expect(cleared.rows.every((r) => r['is_break'] == false), isTrue);
@@ -2178,8 +2188,7 @@ void main() {
     dev('the runs skip a Saturday marked as no lesson', () async {
       final admin = await _login('admin');
       final year = (await _call(
-              'GET',
-              '/rest/v1/attendance_years?select=id&is_current=eq.true',
+              'GET', '/rest/v1/attendance_years?select=id&is_current=eq.true',
               token: admin.token))
           .rows
           .single['id'];
@@ -2309,9 +2318,9 @@ void main() {
       expect(made.ok, isTrue, reason: '${made.body}');
       final prepId = made.rows.single['id'] as String;
 
-      Future<_Reply> resend(_Who who) => _call(
-          'POST', '/rest/v1/rpc/resubmit_prep',
-          token: who.token, body: {'p_prep_id': prepId});
+      Future<_Reply> resend(_Who who) =>
+          _call('POST', '/rest/v1/rpc/resubmit_prep',
+              token: who.token, body: {'p_prep_id': prepId});
 
       try {
         // Still waiting: nothing to send back.
@@ -2388,8 +2397,8 @@ void main() {
       final r = await _call('POST', '/rest/v1/rpc/servant_activity_summary',
           token: admin.token, body: {'p_from': from, 'p_to': to});
       expect(r.ok, isTrue, reason: '${r.body}');
-      final row = (r.rows.firstWhere((x) => x['servant_id'] == servant.id)
-          as Map);
+      final row =
+          (r.rows.firstWhere((x) => x['servant_id'] == servant.id) as Map);
 
       final marks = await _call(
           'GET',
@@ -2453,8 +2462,7 @@ void main() {
           body: {'p_year': zero, 'p_from': '2026-01-01'});
       expect(totals.code, '42501', reason: '${totals.body}');
       // PGRST202: no such function any more.
-      final email = await _call(
-          'POST', '/rest/v1/rpc/check_email_registered',
+      final email = await _call('POST', '/rest/v1/rpc/check_email_registered',
           body: {'p_email': 'nobody@sabtawya.test'});
       expect(email.code, 'PGRST202', reason: '${email.body}');
     });
@@ -2468,7 +2476,8 @@ void main() {
       expect(email.ok, isTrue, reason: '${email.body}');
     });
 
-    dev('signed in, the admin still creates sessions and a servant still reads '
+    dev(
+        'signed in, the admin still creates sessions and a servant still reads '
         'the totals', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
@@ -2487,8 +2496,7 @@ void main() {
       expect(direct.code, '42501', reason: '${direct.body}');
       final totals = await _call(
           'POST', '/rest/v1/rpc/service_weekly_attendance',
-          token: servant.token,
-          body: {'p_year': year, 'p_from': '2026-01-01'});
+          token: servant.token, body: {'p_year': year, 'p_from': '2026-01-01'});
       expect(totals.ok, isTrue, reason: '${totals.body}');
     });
   });
@@ -2497,8 +2505,7 @@ void main() {
     dev('reads and adds payments only while active', () async {
       final admin = await _login('admin');
       final servant = await _login('servant');
-      final kids = await _call(
-          'GET',
+      final kids = await _call('GET',
           '/rest/v1/children?select=id&is_active=eq.true&order=full_name&limit=2',
           token: servant.token);
       final paid = kids.rows[0]['id'] as String;
@@ -2516,14 +2523,12 @@ void main() {
       final event = made.rows.single['id'] as String;
 
       Future<_Reply> pay(String child) =>
-          _call('POST', '/rest/v1/event_payments',
-              token: servant.token,
-              body: {
-                'event_id': event,
-                'child_id': child,
-                'amount': 10,
-                'paid_by': servant.id,
-              });
+          _call('POST', '/rest/v1/event_payments', token: servant.token, body: {
+            'event_id': event,
+            'child_id': child,
+            'amount': 10,
+            'paid_by': servant.id,
+          });
       Future<_Reply> reserve(String child) =>
           _call('POST', '/rest/v1/event_reservations',
               token: servant.token,
@@ -2633,6 +2638,168 @@ void main() {
     });
   });
 
+  group('event prep aids', () {
+    dev(
+        'the admin attaches aids and the servant reads them and adds their '
+        'own; each removes only theirs; the servant stops once it is sent; '
+        'another servant sees none', () async {
+      final admin = await _login('admin');
+      final servant = await _login('servant');
+      final general = await _login('general');
+      final made = await _call('POST', '/rest/v1/events',
+          token: admin.token,
+          body: {
+            'title': 'dev aids test',
+            'event_date': '2099-01-02',
+            'cost': 10,
+            'created_by': admin.id,
+          },
+          prefer: 'return=representation');
+      expect(made.ok, isTrue, reason: '${made.body}');
+      final event = made.rows.single['id'] as String;
+      final asked = await _call('POST', '/rest/v1/rpc/assign_event_prep',
+          token: admin.token,
+          body: {
+            'p_event': event,
+            'p_servants': [servant.id],
+            'p_title': 'كلمة',
+            'p_brief': null,
+            'p_due': null,
+          });
+      expect(asked.ok, isTrue, reason: '${asked.body}');
+      final prep = asked.body as String;
+      final adminPath = '$prep/dev-ref.pdf';
+      final servantPath = '$prep/dev-own.pdf';
+      Future<_Reply> add(_Who who, bool manager, Map<String, Object?> what) =>
+          _call('POST', '/rest/v1/event_prep_aids',
+              token: who.token,
+              body: {'prep_id': prep, 'from_manager': manager, ...what},
+              prefer: 'return=representation');
+      Future<List<dynamic>> aidsOf(_Who who) async => (await _call(
+              'GET',
+              '/rest/v1/event_prep_aids?select=id,from_manager'
+                  '&prep_id=eq.$prep',
+              token: who.token))
+          .rows;
+      try {
+        // The admin: a link and a file, stored with the prep's files.
+        expect(
+            (await _upload('servant-submissions', adminPath, admin.token)).ok,
+            isTrue);
+        final link = await add(admin, true, {
+          'kind': 'link',
+          'title': 'فيديو',
+          'url': 'https://example.com/v',
+        });
+        expect(link.ok, isTrue, reason: '${link.body}');
+        final file = await add(admin, true, {
+          'kind': 'file',
+          'title': 'مرجع',
+          'storage_path': adminPath,
+          'mime': 'application/pdf',
+        });
+        expect(file.ok, isTrue, reason: '${file.body}');
+        expect(
+            (await add(admin, false, {
+              'kind': 'link',
+              'title': 'x',
+              'url': 'https://example.com/x',
+            }))
+                .ok,
+            isFalse,
+            reason: 'the servant\'s side is not the admin\'s');
+
+        // The servant reads both and the file itself, and adds their own.
+        expect(await aidsOf(servant), hasLength(2));
+        expect(
+            (await _download('servant-submissions', adminPath, servant.token))
+                .ok,
+            isTrue);
+        expect(
+            (await _upload('servant-submissions', servantPath, servant.token))
+                .ok,
+            isTrue);
+        final own = await add(servant, false, {
+          'kind': 'file',
+          'title': 'صورة',
+          'storage_path': servantPath,
+          'mime': 'application/pdf',
+        });
+        expect(own.ok, isTrue, reason: '${own.body}');
+        expect(
+            (await add(servant, true, {
+              'kind': 'link',
+              'title': 'x',
+              'url': 'https://example.com/x',
+            }))
+                .ok,
+            isFalse,
+            reason: 'a servant cannot add the managers\' aids');
+        // Not the admin's aid.
+        final linkId = link.rows.single['id'];
+        await _call('DELETE', '/rest/v1/event_prep_aids?id=eq.$linkId',
+            token: servant.token);
+        expect(await aidsOf(admin), hasLength(3));
+
+        // Another servant sees nothing.
+        expect(await aidsOf(general), isEmpty);
+
+        // The admin sees the servant's aid, in the list the app reads.
+        final list = await _call('POST', '/rest/v1/rpc/event_prep_list',
+            token: admin.token, body: {'p_event': event});
+        expect(list.ok, isTrue, reason: '${list.body}');
+        final aids = (list.body as List).single['aids'] as List;
+        expect(aids.where((a) => a['from_manager'] == false), hasLength(1));
+
+        // Sent for review: the servant's aids are fixed.
+        expect(
+            (await _upload('servant-submissions', '$prep/p.pdf', servant.token))
+                .ok,
+            isTrue);
+        await _call('POST', '/rest/v1/event_prep_photos',
+            token: servant.token,
+            body: {'prep_id': prep, 'storage_path': '$prep/p.pdf'});
+        final sent = await _call('POST', '/rest/v1/rpc/submit_event_prep',
+            token: servant.token, body: {'p_id': prep});
+        expect(sent.ok, isTrue, reason: '${sent.body}');
+        final ownId = own.rows.single['id'];
+        final gone = await _call(
+            'DELETE', '/rest/v1/event_prep_aids?id=eq.$ownId',
+            token: servant.token, prefer: 'return=representation');
+        expect(gone.rows, isEmpty);
+        expect(
+            (await add(servant, false, {
+              'kind': 'link',
+              'title': 'x',
+              'url': 'https://example.com/x',
+            }))
+                .ok,
+            isFalse);
+        // The admin still removes their own.
+        final adminGone = await _call(
+            'DELETE', '/rest/v1/event_prep_aids?id=eq.$linkId',
+            token: admin.token, prefer: 'return=representation');
+        expect(adminGone.rows, hasLength(1));
+      } finally {
+        await _call('DELETE', '/rest/v1/events?id=eq.$event',
+            token: admin.token);
+        await _call('DELETE', '/storage/v1/object/servant-submissions',
+            token: admin.token,
+            body: {
+              'prefixes': [adminPath, servantPath, '$prep/p.pdf'],
+            });
+        for (final who in [admin, servant, general]) {
+          await _call(
+              'DELETE',
+              '/rest/v1/notifications?created_at=gte.$started'
+                  '&kind=in.(event_added,event_prep_assigned,'
+                  'event_prep_submitted)',
+              token: who.token);
+        }
+      }
+    });
+  });
+
   group('views nothing reads', () {
     dev('are gone', () async {
       final admin = await _login('admin');
@@ -2641,8 +2808,8 @@ void main() {
         'v_child_sunday_school',
         'v_child_birthdays',
       ]) {
-        final r = await _call('GET', '/rest/v1/$view?limit=1',
-            token: admin.token);
+        final r =
+            await _call('GET', '/rest/v1/$view?limit=1', token: admin.token);
         expect(r.status, 404, reason: '$view: ${r.body}');
       }
     });
@@ -2680,5 +2847,4 @@ Future<_Reply> _download(String bucket, String path, String token) async {
     headers: {'apikey': _key!, 'Authorization': 'Bearer $token'},
   );
   return _Reply(r.statusCode, null);
-
 }

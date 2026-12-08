@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/data/models/event_hub.dart';
 import 'package:sabtawya/core/services/push_tap.dart';
 import 'package:sabtawya/data/models/app_notification.dart';
 import 'package:sabtawya/data/models/attendance.dart';
@@ -246,6 +247,28 @@ void main() {
         general: true);
     await _screen<CompetitionsScreen>(_n('competition_added'), general: true);
     expect(await _route(_n('competition_added', ref: 'k')), isA<ShowText>());
+  });
+
+  test('event hub notifications open the tab they are about', () async {
+    const tabs = {
+      'resp_assigned': EventHubTab.responsibilities,
+      'resp_changed': EventHubTab.responsibilities,
+      'resp_handover': EventHubTab.responsibilities,
+      'resp_self_added': EventHubTab.responsibilities,
+      'event_due': EventHubTab.responsibilities,
+      'prep_assigned': EventHubTab.preps,
+      'event_prep_submitted': EventHubTab.preps,
+      'event_prep_reviewed': EventHubTab.preps,
+      'event_prep_nudge': EventHubTab.preps,
+      'event_leader': EventHubTab.overview,
+    };
+    for (final e in tabs.entries) {
+      final screen = await _screen<EventDetailScreen>(_n(e.key, ref: 'e'));
+      expect(screen.initialTab, e.value, reason: e.key);
+      expect(eventHubTabForKind(e.key), e.value);
+      await _screen<EventsScreen>(_n(e.key, ref: 'gone'));
+    }
+    expect(eventHubTabForKind('birthdays'), isNull);
   });
 
   test('birthdays open the birthdays page', () async {

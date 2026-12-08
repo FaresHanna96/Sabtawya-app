@@ -13,6 +13,9 @@ void main() {
     'event_today', 'attendance_missing', 'lesson_prep_reminder', 'app_update',
     'app_update_reminder', 'profile_incomplete', 'first_visit',
     'poll_answer', 'rsvp_answer',
+    'resp_assigned', 'resp_changed', 'resp_handover', 'resp_self_added',
+    'event_leader', 'prep_assigned', 'event_prep_submitted',
+    'event_prep_reviewed', 'event_due', 'event_prep_nudge',
   ];
 
   test('every kind has its own icon (none shared)', () {

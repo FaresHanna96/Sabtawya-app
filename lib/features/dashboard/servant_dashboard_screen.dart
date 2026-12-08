@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../events/event_hub_badges.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
@@ -155,6 +156,7 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                 ),
                 const SizedBox(height: 14),
                 DutyCardSection(reloadToken: _loads),
+                LiveEventDuties(reloadToken: _loads),
                 FadeSlideIn(
                   index: 1,
                   child: NeedsAttentionSection(reloadToken: _loads),

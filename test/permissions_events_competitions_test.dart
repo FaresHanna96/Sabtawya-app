@@ -10,6 +10,7 @@ import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/data/models/app_notification.dart';
 import 'package:sabtawya/data/models/event.dart';
+import 'package:sabtawya/data/models/event_hub.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
@@ -170,6 +171,7 @@ void main() {
           builder: (context, app) =>
               Directionality(textDirection: TextDirection.rtl, child: app!),
           home: EventDetailScreen(
+            initialTab: EventHubTab.payments,
             event: Event(
               id: 'e',
               title: 'رحلة',
@@ -203,19 +205,19 @@ void main() {
         (tester) async {
       await openList(tester,
           PermissionSession(permissions: {ServantPermission.eventsCreate}));
-      expect(find.text(AppStrings.addEvent), findsOneWidget);
+      expect(find.text(AppStrings.eventNew), findsOneWidget);
       expect(find.byType(PopupMenuButton), findsNothing);
     });
 
     testWidgets('a خادم عام is offered it too', (tester) async {
       await openList(
           tester, PermissionSession(role: AppRole.generalServant));
-      expect(find.text(AppStrings.addEvent), findsOneWidget);
+      expect(find.text(AppStrings.eventNew), findsOneWidget);
     });
 
     testWidgets('a plain خادم is not', (tester) async {
       await openList(tester, PermissionSession(permissions: const {}));
-      expect(find.text(AppStrings.addEvent), findsNothing);
+      expect(find.text(AppStrings.eventNew), findsNothing);
     });
 
     testWidgets('«كل الفصول» alone does not list other classes as unpaid',

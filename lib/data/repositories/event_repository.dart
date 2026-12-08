@@ -61,6 +61,16 @@ class EventRepository {
     }
   }
 
+  /// One activity as it is now (after an edit, say).
+  Future<Event> getEvent(String id) async {
+    try {
+      final data = await Db.from(Db.tEvents).select().eq('id', id).single();
+      return Event.fromMap(data);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   /// Events from today on, the nearest first: what a child can still be
   /// booked for.
   Future<List<Event>> upcomingEvents({DateTime? today}) async {
@@ -82,6 +92,15 @@ class EventRepository {
     required double cost,
     String? description,
     String? yearId,
+    DateTime? paymentDeadline,
+    EventKind kind = EventKind.activity,
+    String? place,
+    String? mapUrl,
+    String? meetTime,
+    String? returnTime,
+    DateTime? returnDate,
+    int? capacity,
+    bool? needsBuses,
   }) async {
     try {
       final userId = Db.userId;
@@ -94,7 +113,19 @@ class EventRepository {
             if (description != null && description.trim().isNotEmpty)
               'description': description.trim(),
             if (yearId != null) 'year_id': yearId,
+            if (paymentDeadline != null)
+              'payment_deadline':
+                  paymentDeadline.toIso8601String().split('T').first,
             'created_by': userId,
+            'kind': kind.code,
+            if (_clean(place) != null) 'place': _clean(place),
+            if (_clean(mapUrl) != null) 'map_url': _clean(mapUrl),
+            if (meetTime != null) 'meet_time': meetTime,
+            if (returnTime != null) 'return_time': returnTime,
+            if (returnDate != null)
+              'return_date': returnDate.toIso8601String().split('T').first,
+            if (capacity != null) 'capacity': capacity,
+            if (needsBuses != null) 'needs_buses': needsBuses,
           })
           .select()
           .single();
@@ -110,6 +141,9 @@ class EventRepository {
     DateTime? eventDate,
     double? cost,
     String? description,
+    DateTime? paymentDeadline,
+    bool clearPaymentDeadline = false,
+    EventDetails? details,
   }) async {
     try {
       final patch = <String, dynamic>{
@@ -117,10 +151,57 @@ class EventRepository {
         if (eventDate != null)
           'event_date': eventDate.toIso8601String().split('T').first,
         if (cost != null) 'cost': cost,
+        if (paymentDeadline != null)
+          'payment_deadline':
+              paymentDeadline.toIso8601String().split('T').first,
+        if (clearPaymentDeadline) 'payment_deadline': null,
         if (description != null)
           'description': description.trim().isEmpty ? null : description.trim(),
+        if (details != null) ...{
+          'kind': details.kind.code,
+          'place': _clean(details.place),
+          'map_url': _clean(details.mapUrl),
+          'meet_time': details.meetTime,
+          'return_time': details.returnTime,
+          'return_date': details.returnDate?.toIso8601String().split('T').first,
+          'capacity': details.capacity,
+          if (details.needsBuses != null) 'needs_buses': details.needsBuses,
+        },
       };
       await Db.from(Db.tEvents).update(patch).eq('id', id);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  static String? _clean(String? v) =>
+      v == null || v.trim().isEmpty ? null : v.trim();
+
+  /// The bus list of the trip day: booked children and who got on. Empty for
+  /// someone who may not tick it.
+  Future<List<TripRider>> checkins(String eventId) async {
+    try {
+      final data = await Db.client
+          .rpc('event_checkin_list', params: {'p_event': eventId});
+      return [
+        for (final m in (data as List? ?? const []))
+          TripRider.fromMap(Map<String, dynamic>.from(m as Map)),
+      ];
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Ticks (or unticks) [childIds] as on the bus, in one call: all of them
+  /// or, if the server refuses one, none.
+  Future<void> setCheckins(
+      String eventId, List<String> childIds, bool on) async {
+    try {
+      await Db.client.rpc('set_event_checkins', params: {
+        'p_event': eventId,
+        'p_children': childIds,
+        'p_on': on,
+      });
     } catch (e) {
       throw AppFailure.from(e);
     }
@@ -290,4 +371,31 @@ class EventRepository {
       throw AppFailure.from(e);
     }
   }
+}
+
+/// The trip facts of an activity as the form saves them; every field is
+/// written (a blank one clears it).
+class EventDetails {
+  const EventDetails({
+    this.kind = EventKind.activity,
+    this.place,
+    this.mapUrl,
+    this.meetTime,
+    this.returnTime,
+    this.returnDate,
+    this.capacity,
+    this.needsBuses,
+  });
+
+  /// «هيحتاج أتوبيسات»; null leaves it as the server decides.
+  final bool? needsBuses;
+  final EventKind kind;
+  final String? place;
+  final String? mapUrl;
+  final String? meetTime;
+  final String? returnTime;
+
+  /// Null when it comes back the same day.
+  final DateTime? returnDate;
+  final int? capacity;
 }

@@ -174,9 +174,7 @@ class ClassRepository {
   }) async {
     try {
       // Remove any existing assignment so the servant stays in only one class.
-      await Db.from(Db.tClassServants)
-          .delete()
-          .eq('servant_id', servantId);
+      await Db.from(Db.tClassServants).delete().eq('servant_id', servantId);
       await Db.from(Db.tClassServants).insert(<String, dynamic>{
         'class_id': classId,
         'servant_id': servantId,

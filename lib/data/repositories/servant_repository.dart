@@ -241,9 +241,8 @@ class ServantRepository {
   /// every signed-in user: the view is not limited to the caller's classes.
   Future<List<Profile>> birthdays() async {
     try {
-      final data = await Db.from(Db.vServantBirthdays)
-          .select()
-          .order('full_name');
+      final data =
+          await Db.from(Db.vServantBirthdays).select().order('full_name');
       return rows(data).map(Profile.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);

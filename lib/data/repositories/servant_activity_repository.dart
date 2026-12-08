@@ -73,9 +73,7 @@ class ServantActivityRepository {
   /// Removes one file from the servant's own prep (the row, then the file).
   Future<void> removePrepPhoto(LessonPrepPhoto photo) async {
     try {
-      await Db.from(Db.tServantLessonPrepPhotos)
-          .delete()
-          .eq('id', photo.id);
+      await Db.from(Db.tServantLessonPrepPhotos).delete().eq('id', photo.id);
     } catch (e) {
       throw AppFailure.from(e);
     }
@@ -347,8 +345,7 @@ class ServantActivityRepository {
   }
 
   static bool _isDue(String? type, String? date, String today) =>
-      type != 'mass' &&
-      (type != 'visit' || (date ?? '').compareTo(today) <= 0);
+      type != 'mass' && (type != 'visit' || (date ?? '').compareTo(today) <= 0);
 
   /// Every mark of [servantId] between [from] and [to] (inclusive), oldest
   /// first: for "حضوري" (which Saturdays) and the counts, in one query.
@@ -418,17 +415,15 @@ class ServantActivityRepository {
   }) async {
     if (servantIds.isEmpty) return const [];
     try {
-      final data = await Db.from(Db.tServantAttendances)
-          .insert([
-            for (final id in servantIds)
-              <String, dynamic>{
-                'servant_id': id,
-                'activity_type': activityType,
-                'date': isoDate(date),
-                'recorded_by': Db.userId,
-              },
-          ])
-          .select();
+      final data = await Db.from(Db.tServantAttendances).insert([
+        for (final id in servantIds)
+          <String, dynamic>{
+            'servant_id': id,
+            'activity_type': activityType,
+            'date': isoDate(date),
+            'recorded_by': Db.userId,
+          },
+      ]).select();
       return rows(data).map(ServantAttendance.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);
@@ -437,9 +432,7 @@ class ServantActivityRepository {
 
   Future<void> deleteAttendance(String attendanceId) async {
     try {
-      await Db.from(Db.tServantAttendances)
-          .delete()
-          .eq('id', attendanceId);
+      await Db.from(Db.tServantAttendances).delete().eq('id', attendanceId);
     } catch (e) {
       throw AppFailure.from(e);
     }
@@ -630,10 +623,9 @@ class ServantActivityRepository {
   }
 
   /// The number of different `session_date` values in [rows].
-  static int distinctDates(Iterable<Map<String, dynamic>> rows) =>
-      {for (final r in rows) r['session_date']?.toString()}
-          .whereType<String>()
-          .length;
+  static int distinctDates(Iterable<Map<String, dynamic>> rows) => {
+        for (final r in rows) r['session_date']?.toString()
+      }.whereType<String>().length;
 
   /// Per-servant attendance + prep counts for a specific calendar month.
   Future<List<ServantMonthlyReport>> servantMonthlyReport({
@@ -649,8 +641,8 @@ class ServantActivityRepository {
           '${toDate.year.toString().padLeft(4, '0')}-${toDate.month.toString().padLeft(2, '0')}-${toDate.day.toString().padLeft(2, '0')}';
 
       // Attendances for this month
-      final attData = await allRows((first, last) =>
-          Db.from(Db.tServantAttendances)
+      final attData =
+          await allRows((first, last) => Db.from(Db.tServantAttendances)
               .select(
                 'servant_id, activity_type, date, '
                 'profiles!servant_attendances_servant_id_fkey(full_name)',
@@ -800,11 +792,13 @@ class ServantActivityRepository {
   }) async {
     try {
       // The three reads do not depend on each other.
-      var prepQuery = Db.from(Db.tServantLessonPreps).select(
+      var prepQuery = Db.from(Db.tServantLessonPreps)
+          .select(
             'servant_id, status, '
             'attendance_sessions!inner(session_date), '
             'profiles!servant_lesson_preps_servant_id_fkey(full_name)',
-          ).eq('attendance_sessions.is_break', false);
+          )
+          .eq('attendance_sessions.is_break', false);
       if (from != null) {
         prepQuery =
             prepQuery.gte('attendance_sessions.session_date', isoDate(from));
@@ -818,11 +812,12 @@ class ServantActivityRepository {
       if (from != null) {
         attendanceQuery = attendanceQuery.gte('date', isoDate(from));
       }
-      if (to != null) attendanceQuery = attendanceQuery.lte('date', isoDate(to));
+      if (to != null) {
+        attendanceQuery = attendanceQuery.lte('date', isoDate(to));
+      }
 
       // A holiday counts for nothing, as in the database function.
-      final holidayQuery =
-          Db.from(Db.tLessonBreaks).select('break_date, kind');
+      final holidayQuery = Db.from(Db.tLessonBreaks).select('break_date, kind');
 
       final (profileData, prepData, attendanceData, breakData) = await (
         // ALL servant profiles, so servants with zero activity still appear.

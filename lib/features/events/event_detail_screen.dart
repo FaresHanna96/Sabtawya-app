@@ -1,534 +1,346 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/app_date_utils.dart';
-import '../../core/utils/ui.dart';
-import '../../core/widgets/app_widgets.dart';
-import '../../core/widgets/async_section.dart';
-import '../../core/utils/phone.dart';
-import '../../core/utils/whatsapp.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../../data/models/event.dart';
-import '../../data/repositories/child_repository.dart';
+import '../../data/models/event_hub.dart';
+import '../../data/repositories/event_hub_repository.dart';
 import '../../data/repositories/event_repository.dart';
-import '../../data/services/excel_service.dart';
-import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
-import 'add_payment_sheet.dart';
-import 'event_payments_view.dart';
-import 'event_rsvp_card.dart';
-import 'payment_sheet_view.dart';
+import 'event_form_screen.dart';
+import 'event_look.dart';
+import 'event_overview_tab.dart';
+import 'event_payments_tab.dart';
+import 'event_payments_view.dart' show EventFilter;
+import 'event_preps_tab.dart';
+import 'event_responsibilities_tab.dart';
 
 export 'add_payment_sheet.dart' show NewPayment, showAddPaymentSheet;
+export 'event_payments_tab.dart' show showChildPaymentSheet;
 
+/// An activity's page: a header with the date and countdown,
+/// and a tab for each part of running it. [initialTab] is where it opens,
+/// e.g. from a notification.
 class EventDetailScreen extends StatefulWidget {
-  const EventDetailScreen({super.key, required this.event});
+  const EventDetailScreen({
+    super.key,
+    required this.event,
+    this.initialTab = EventHubTab.overview,
+    @visibleForTesting this.overviewBuilder,
+    @visibleForTesting this.paymentsBuilder,
+    @visibleForTesting this.responsibilitiesBuilder,
+    @visibleForTesting this.prepsBuilder,
+    @visibleForTesting this.summaryLoader,
+    @visibleForTesting this.paymentLoader,
+    @visibleForTesting this.eventLoader,
+    @visibleForTesting this.today,
+  });
 
   final Event event;
+  final EventHubTab initialTab;
+
+  /// Replace a tab's body (tests only).
+  final Widget Function(void Function(EventHubTab) open,
+      void Function(EventFilter) openPayments)? overviewBuilder;
+  final Widget Function(Event, GlobalKey<EventPaymentsTabState>,
+      ValueNotifier<EventFilter> filter)? paymentsBuilder;
+  final Widget Function(Event)? responsibilitiesBuilder;
+  final Widget Function(Event, bool canReview)? prepsBuilder;
+
+  /// The activity's numbers (tests replace the database reads).
+  final Future<EventHubSummary> Function(Event)? summaryLoader;
+  final Future<EventPaymentSummary?> Function(Event)? paymentLoader;
+  final Future<Event> Function(Event)? eventLoader;
+  final DateTime? today;
 
   @override
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
-class _EventDetailScreenState extends State<EventDetailScreen> {
-  static const _repository = EventRepository();
+class _EventDetailScreenState extends State<EventDetailScreen>
+    with SingleTickerProviderStateMixin {
+  /// The tabs shown, in order.
+  static const _tabs = [
+    EventHubTab.overview,
+    EventHubTab.responsibilities,
+    EventHubTab.preps,
+    EventHubTab.payments,
+  ];
 
-  final _sectionKey = GlobalKey<AsyncSectionState<List<ChildEventBalance>>>();
+  late final TabController _controller = TabController(
+    length: _tabs.length,
+    vsync: this,
+    initialIndex: _indexOf(widget.initialTab),
+  );
 
-  /// What the list is showing.
-  final _filter = ValueNotifier<EventFilter>(EventFilter.all);
+  final _paymentsKey = GlobalKey<EventPaymentsTabState>();
+
+  /// What the payments tab shows; the overview's money step sets it.
+  final _payFilter = ValueNotifier<EventFilter>(EventFilter.all);
+
+  void _openPayments(EventFilter filter) {
+    _payFilter.value = filter;
+    _open(EventHubTab.payments);
+  }
+
+  /// The activity as last read: an edit from the pencil replaces it.
+  late Event _event = widget.event;
+  EventHubSummary? _summary;
+  EventPaymentSummary? _payment;
+
+  /// Bumped when jobs or preps change, so the overview reads again.
+  int _rev = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final s = await (widget.summaryLoader ??
+          (e) => const EventHubRepository().summary(e.id))(_event);
+      if (mounted) setState(() => _summary = s);
+    } catch (_) {
+      // Without it the steps simply wait.
+    }
+    try {
+      final p = await (widget.paymentLoader ??
+          (e) async =>
+              (await const EventRepository().paymentSummaries())[e.id])(
+        _event,
+      );
+      if (mounted) setState(() => _payment = p);
+    } catch (_) {
+      // The money step is an extra.
+    }
+  }
+
+  void _changed() {
+    setState(() => _rev++);
+    unawaited(_load());
+  }
+
+  int _indexOf(EventHubTab tab) {
+    final i = _tabs.indexOf(tab);
+    return i < 0 ? 0 : i;
+  }
+
+  void _open(EventHubTab tab) => _controller.animateTo(_indexOf(tab));
 
   @override
   void dispose() {
-    _filter.dispose();
+    _controller.dispose();
+    _payFilter.dispose();
     super.dispose();
   }
 
-  /// Collected so far, by payment method (`cash` / `tayo`).
-  Map<String, Map<String, double>> _byChild = const {};
-
-  /// Who to ring for each child: his own number, else his mother's, else his
-  /// father's. Children with no number at all are left out.
-  Map<String, String> _phones = const {};
-
-  /// The same for WhatsApp, in its international form.
-  Map<String, String> _whatsapps = const {};
-
-  Future<List<ChildEventBalance>> _load() async {
-    final session = context.read<SessionController>();
-    // Only the children whose payments this person sees: another class's
-    // would all look unpaid.
-    final balances = [
-      for (final b in await _repository.balances(widget.event.id))
-        if (session.canHandleEvents(b.classId)) b,
-    ];
-    try {
-      final children = await const ChildRepository().all();
-      final phones = <String, String>{};
-      for (final c in children) {
-        final n = callNumberFor(c);
-        if (n != null) phones[c.id] = n;
-      }
-      _phones = phones;
-      _whatsapps = {
-        for (final c in children)
-          if (WhatsApp.numberFor(c) case final n?) c.id: n,
+  static String _label(EventHubTab tab, {required bool free}) => switch (tab) {
+        EventHubTab.overview => AppStrings.eventTabOverview,
+        EventHubTab.responsibilities => AppStrings.eventTabResponsibilities,
+        EventHubTab.preps => AppStrings.eventTabPreps,
+        EventHubTab.payments =>
+          free ? AppStrings.eventTabBooking : AppStrings.eventTabPayments,
       };
-    } catch (_) {
-      // The call and WhatsApp buttons are extras; never block the list.
-      _phones = const {};
-      _whatsapps = const {};
-    }
-    try {
-      _byChild = await _repository.methodTotalsByChild(widget.event.id);
-    } catch (_) {
-      _byChild = const {}; // the split is an extra; never block the list
-    }
-    return balances;
-  }
 
-  Future<void> _reload() =>
-      _sectionKey.currentState?.reload() ?? Future.value();
-
-  bool _exporting = false;
-
-  /// Asks which statuses to include (the filter being viewed is pre-ticked),
-  /// then shares an Excel file with one sheet per chosen status.
-  Future<void> _export() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    try {
-      final balances = await _load();
-      if (!mounted) return;
-      final picked = await showModalBottomSheet<List<String>>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => _ExportStatusSheet(
-          counts: ExcelService.eventTabCounts(balances),
-          initial: _filter.value.exportTab,
-        ),
-      );
-      if (picked == null || picked.isEmpty || !mounted) return;
-      final names = {
-        for (final c in context.read<SessionController>().visibleClasses)
-          c.classId: c.className,
+  static IconData _icon(EventHubTab tab, {required bool free}) => switch (tab) {
+        EventHubTab.overview => Icons.dashboard_rounded,
+        EventHubTab.responsibilities => Icons.checklist_rounded,
+        EventHubTab.preps => Icons.menu_book_rounded,
+        EventHubTab.payments =>
+          free ? Icons.event_seat_rounded : Icons.payments_rounded,
       };
-      final bytes = ExcelService.eventWorkbook(
-        balances: balances,
-        methodByChild: _byChild,
-        phones: _phones,
-        classNameOf: (id) => names[id] ?? AppStrings.unknown,
-        tabs: picked,
-        eventName: widget.event.title,
-      );
-      // "اسم الرحلة - تاريخ الرحلة - الحالة.xlsx"
-      final name = [
-        widget.event.title,
-        AppDateUtils.toIsoDate(widget.event.eventDate),
-        picked.join(' + '),
-      ].join(' - ').replaceAll(RegExp(r'[\/:*?"<>|]'), '-').trim();
-      await FileService.saveAndShare(
-        fileName: '$name.xlsx',
-        bytes: bytes,
-      );
-      if (mounted) Ui.success(context, AppStrings.exportDone);
-    } catch (e) {
-      if (mounted) Ui.error(context, e);
-    } finally {
-      if (mounted) setState(() => _exporting = false);
+
+  bool get _isAdmin => context.read<SessionController?>()?.isAdmin ?? false;
+  bool get _iLead => _summary?.iLead ?? false;
+
+  /// The admin, or the leader of this activity: runs everything in it.
+  bool get _canManage => _isAdmin || _iLead;
+
+  /// The pencil: the admin and the leader edit the activity's facts.
+  Future<void> _edit() async {
+    final edited = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => EventFormScreen(event: _event)),
+    );
+    if (edited != true || !mounted) return;
+    try {
+      final fresh = await (widget.eventLoader ??
+          (e) => const EventRepository().getEvent(e.id))(_event);
+      if (mounted) setState(() => _event = fresh);
+    } catch (_) {
+      // The old facts stay until the page opens again.
     }
+    _changed();
   }
 
-  void _openPayments(ChildEventBalance balance) {
-    showChildPaymentSheet(
-      context,
-      event: widget.event,
-      balance: balance,
-      onChanged: _reload,
-    );
-  }
+  Widget _body(EventHubTab tab) => switch (tab) {
+        EventHubTab.responsibilities =>
+          widget.responsibilitiesBuilder?.call(_event) ??
+              EventResponsibilitiesTab(
+                event: _event,
+                myId: context.read<SessionController>().profile?.id ?? '',
+                isAdmin: _canManage,
+                onChanged: _changed,
+              ),
+        EventHubTab.preps => widget.prepsBuilder?.call(_event, _iLead) ??
+            EventPrepsTab(
+              event: _event,
+              myId: context.read<SessionController>().profile?.id ?? '',
+              isAdmin: _canManage,
+              canReview: _canManage,
+              onChanged: _changed,
+            ),
+        EventHubTab.payments =>
+          widget.paymentsBuilder?.call(_event, _paymentsKey, _payFilter) ??
+              EventPaymentsTab(
+                key: _paymentsKey,
+                event: _event,
+                canManage: _canManage,
+                filter: _payFilter,
+              ),
+        _ => widget.overviewBuilder?.call(_open, _openPayments) ??
+            LiveEventOverview(
+              key: ValueKey(_rev),
+              event: _event,
+              summary: _summary,
+              payment: _payment,
+              onOpen: _open,
+              onOpenPayments: _openPayments,
+              onChanged: _changed,
+              today: widget.today,
+            ),
+      };
 
-  /// «دفعة جديدة»: the payment dialog, limited to what is still owed
-  /// (read again, in case someone else took money meanwhile).
-  Future<void> _pay(ChildEventBalance balance) async {
-    var owed = 0.0;
-    final read = await Ui.runGuarded(context, () async {
-      final paid = await _repository.payments(widget.event.id, balance.childId);
-      owed = balance.cost - paid.fold<double>(0, (s, p) => s + p.amount);
-    });
-    if (!read || !mounted) return;
-    if (owed <= 0) return _reload();
-    final result = await showAddPaymentSheet(
-      context,
-      maxAmount: owed,
-      childName: balance.childName,
-    );
-    if (result == null || !mounted) return;
-    await Ui.runGuarded(
-      context,
-      () => _repository.addPayment(
-        widget.event.id,
-        balance.childId,
-        result.amount,
-        paymentMethod: result.method,
-        notes: result.notes,
-      ),
-      successMessage: AppStrings.paymentSaved,
-    );
-    if (mounted) await _reload();
-  }
+  /// The Excel export, offered on the payments tab only.
+  Widget _exportAction() => ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) {
+          if (_tabs[_controller.index] != EventHubTab.payments) {
+            return const SizedBox.shrink();
+          }
+          final state = _paymentsKey.currentState;
+          if (state == null) return const SizedBox.shrink();
+          return ValueListenableBuilder<bool>(
+            valueListenable: state.exporting,
+            builder: (context, busy, _) => IconButton(
+              tooltip: AppStrings.exportEvent,
+              onPressed: busy ? null : state.export,
+              icon: busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.ios_share),
+            ),
+          );
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
+    return _scaffold(SafeArea(
+      child: TabBarView(
+        controller: _controller,
+        children: [for (final t in _tabs) _body(t)],
+      ),
+    ));
+  }
+
+  Widget _scaffold(Widget body) {
+    final scale = MediaQuery.textScalerOf(context);
+    final e = _event;
+    // Grows with large text so nothing under the title is ever clipped.
+    final subtitleH = scale.scale(26);
+    final headerHeight = subtitleH + 10 + 56;
     return Scaffold(
       appBar: AppBar(
         title: Hero(
-          tag: 'event-title-${widget.event.id}',
+          tag: 'event-title-${e.id}',
           child: Material(
             type: MaterialType.transparency,
             child: Text(
-              widget.event.title,
+              e.title,
               style: const TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: Colors.white,
               ),
             ),
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: AppStrings.exportEvent,
-            onPressed: _exporting ? null : _export,
-            icon: _exporting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.ios_share),
-          ),
+          _exportAction(),
+          if (_canManage)
+            IconButton(
+              key: const Key('event-edit'),
+              tooltip: AppStrings.editEvent,
+              onPressed: _edit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(20),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              AppDateUtils.formatDate(widget.event.eventDate),
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 13,
+          preferredSize: Size.fromHeight(headerHeight),
+          child: Column(
+            children: [
+              SizedBox(height: subtitleH, child: _subtitle(e)),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 56,
+                child: pillTabs(
+                  controller: _controller,
+                  onDark: true,
+                  tabs: [
+                    for (final t in _tabs)
+                      Tab(
+                        height: 52,
+                        iconMargin: const EdgeInsets.only(bottom: 1),
+                        icon: Icon(_icon(t, free: e.cost <= 0), size: 18),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(_label(t, free: e.cost <= 0)),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
-      body: SafeArea(child: _children()),
+      body: body,
     );
   }
 
-  /// Keeps its answer while the list around it is rebuilt.
-  final _rsvpKey = GlobalKey();
-
-  Widget _rsvp({required bool embedded}) => EventRsvpCard.of(
-        widget.event.id,
-        key: _rsvpKey,
-        embedded: embedded,
-        seesEveryone: context.read<SessionController>().canAskEvents,
-        asksClass: !context.read<SessionController>().asksAllServants,
-      );
-
-  Widget _children() => AsyncSection<List<ChildEventBalance>>(
-        key: _sectionKey,
-        load: _load,
-        builder: (context, balances, reload) {
-          if (balances.isEmpty) {
-            // Scrolls, so the «جاي معانا؟» card fits a small phone too.
-            return CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: _rsvp(embedded: false)),
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: EmptyState(
-                      icon: Icons.groups_outlined,
-                      title: AppStrings.noChildren,
-                      body: AppStrings.noChildrenBody,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
-
-          final session = context.read<SessionController>();
-          return EventPaymentsView(
-            balances: balances,
-            filter: _filter,
-            classes: [
-              for (final c in session.visibleClasses)
-                if (session.canHandleEvents(c.classId))
-                  (id: c.classId, name: c.className),
-            ],
-            methodByChild: _byChild,
-            phones: _phones,
-            whatsapps: _whatsapps,
-            onOpen: _openPayments,
-            onPay: _pay,
-            summaryFooter: _rsvp(embedded: true),
-          );
-        },
-      );
-}
-
-// ---------------------------------------------------------------------------
-// Payment history bottom sheet
-// ---------------------------------------------------------------------------
-
-/// The same sheet the event tab opens for a child: pay, see the payments, or
-/// reserve without paying. [onChanged] runs after any change.
-Future<void> showChildPaymentSheet(
-  BuildContext context, {
-  required Event event,
-  required ChildEventBalance balance,
-  required VoidCallback onChanged,
-}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      // Over the bottom bar, so its buttons and payments are never hidden.
-      useRootNavigator: true,
-      useSafeArea: true,
-      builder: (_) => _PaymentHistorySheet(
-        event: event,
-        balance: balance,
-        onChanged: onChanged,
-      ),
-    );
-
-class _PaymentHistorySheet extends StatefulWidget {
-  const _PaymentHistorySheet({
-    required this.event,
-    required this.balance,
-    required this.onChanged,
-  });
-
-  final Event event;
-  final ChildEventBalance balance;
-  final VoidCallback onChanged;
-
-  @override
-  State<_PaymentHistorySheet> createState() => _PaymentHistorySheetState();
-}
-
-class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
-  static const _repository = EventRepository();
-
-  List<EventPayment>? _payments;
-  bool _loading = true;
-  String? _error;
-
-  /// Booked without paying; flips locally after reserve / cancel.
-  late bool _reserved = widget.balance.reserved;
-
-  Future<void> _toggleReservation() async {
-    if (_reserved) {
-      final yes = await Ui.confirm(
-        context,
-        title: AppStrings.cancelReservation,
-        message: AppStrings.cancelReservationBody,
-        destructive: true,
-      );
-      if (!yes || !mounted) return;
-    }
-    final cancel = _reserved;
-    final ok = await Ui.runGuarded(
-      context,
-      () => cancel
-          ? _repository.unreserve(widget.event.id, widget.balance.childId)
-          : _repository.reserve(widget.event.id, widget.balance.childId),
-      successMessage:
-          cancel ? AppStrings.reservationCancelled : AppStrings.reservedSaved,
-    );
-    if (!ok || !mounted) return;
-    setState(() => _reserved = !cancel);
-    widget.onChanged();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final p =
-          await _repository.payments(widget.event.id, widget.balance.childId);
-      if (mounted) setState(() => _payments = p);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _delete(EventPayment payment) async {
-    final confirmed = await Ui.confirm(
-      context,
-      title: AppStrings.deletePayment,
-      message: AppStrings.confirmDeletePayment,
-      destructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    await Ui.runGuarded(
-      context,
-      () => _repository.deletePayment(payment.id),
-      successMessage: AppStrings.paymentDeleted,
-    );
-    await _load();
-    widget.onChanged();
-  }
-
-  Future<void> _addPayment() async {
-    final liveRemaining = _payments != null
-        ? widget.balance.cost -
-            _payments!.fold<double>(0, (s, p) => s + p.amount)
-        : widget.balance.remaining;
-
-    final result = await showAddPaymentSheet(
-      context,
-      maxAmount: liveRemaining > 0 ? liveRemaining : 0,
-      childName: widget.balance.childName,
-    );
-
-    if (result == null || !mounted) return;
-
-    await Ui.runGuarded(
-      context,
-      () => _repository.addPayment(
-        widget.event.id,
-        widget.balance.childId,
-        result.amount,
-        paymentMethod: result.method,
-        notes: result.notes,
-      ),
-      successMessage: AppStrings.paymentSaved,
-    );
-    await _load();
-    widget.onChanged();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final myId = context.read<SessionController>().profile?.id;
-    final isAdmin = context.read<SessionController>().isAdmin;
-
-    return PaymentSheetView(
-      balance: widget.balance,
-      payments: _payments,
-      reserved: _reserved,
-      loading: _loading,
-      error: _error,
-      canDelete: (p) => isAdmin || p.paidBy == myId,
-      onAdd: _addPayment,
-      onToggleReservation: _toggleReservation,
-      onDelete: _delete,
-    );
-  }
-}
-
-/// "Which statuses do you want in the file?" One tick per tab of the event
-/// screen, each with its number of children.
-class _ExportStatusSheet extends StatefulWidget {
-  const _ExportStatusSheet({required this.counts, required this.initial});
-
-  final Map<String, int> counts;
-  final String initial;
-
-  @override
-  State<_ExportStatusSheet> createState() => _ExportStatusSheetState();
-}
-
-class _ExportStatusSheetState extends State<_ExportStatusSheet> {
-  late final _selected = <String>{widget.initial};
-
-  @override
-  Widget build(BuildContext context) {
-    const all = ExcelService.eventTabs;
-    final allSelected = _selected.length == all.length;
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    AppStrings.exportEventHint,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    allSelected ? _selected.clear() : _selected.addAll(all);
-                  }),
-                  child: Text(allSelected
-                      ? AppStrings.clearSelection
-                      : AppStrings.selectAll),
-                ),
-              ],
+  Widget _subtitle(Event e) => SizedBox(
+        height: MediaQuery.textScalerOf(context).scale(26),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            EventChip(
+              label: e.kind.label,
+              icon: e.kind.icon,
+              color: Colors.white,
+              background: Colors.white.withValues(alpha: 0.16),
             ),
-          ),
-          for (final tab in all)
-            CheckboxListTile(
-              dense: true,
-              value: _selected.contains(tab),
-              onChanged: (v) => setState(() {
-                v == true ? _selected.add(tab) : _selected.remove(tab);
-              }),
-              title: Text(
-                tab,
-                style:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              secondary: Text(
-                '${widget.counts[tab] ?? 0}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '${eventDateText(e)} • '
+                '${eventCountdown(e, today: widget.today)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _selected.isEmpty
-                    ? null
-                    : () => Navigator.of(context).pop(
-                          all.where(_selected.contains).toList(),
-                        ),
-                icon: const Icon(Icons.ios_share_rounded),
-                label:
-                    Text('${AppStrings.exportSelected} (${_selected.length})'),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+      );
 }
