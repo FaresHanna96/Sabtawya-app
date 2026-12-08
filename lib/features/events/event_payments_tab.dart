@@ -30,9 +30,14 @@ class EventPaymentsTab extends StatefulWidget {
     super.key,
     required this.event,
     this.canManage = false,
+    this.filter,
   });
 
   final Event event;
+
+  /// What the list shows, when the page decides it (the overview's money
+  /// step opens it on who still owes); else the tab keeps its own.
+  final ValueNotifier<EventFilter>? filter;
 
   /// The admin or the activity's leader: every class, and any payment.
   final bool canManage;
@@ -51,7 +56,8 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
   final _sectionKey = GlobalKey<AsyncSectionState<List<ChildEventBalance>>>();
 
   /// What the list is showing.
-  final _filter = ValueNotifier<EventFilter>(EventFilter.all);
+  final _ownFilter = ValueNotifier<EventFilter>(EventFilter.all);
+  ValueNotifier<EventFilter> get _filter => widget.filter ?? _ownFilter;
 
   @override
   void didUpdateWidget(covariant EventPaymentsTab oldWidget) {
@@ -66,7 +72,7 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
   @override
   void dispose() {
     exporting.dispose();
-    _filter.dispose();
+    _ownFilter.dispose();
     super.dispose();
   }
 

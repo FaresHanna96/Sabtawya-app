@@ -14,6 +14,7 @@ import '../../state/session_controller.dart';
 import 'event_leader_sheet.dart';
 import 'buses_screen.dart';
 import 'event_look.dart';
+import 'event_payments_view.dart' show EventFilter, owingFilter;
 import 'event_rsvp_card.dart';
 
 /// Where one item of getting an activity ready stands. The items are a
@@ -199,6 +200,7 @@ class EventOverviewTab extends StatelessWidget {
     required this.summary,
     required this.payment,
     required this.onOpen,
+    this.onOpenPayments,
     this.rsvp,
     this.isAdmin = false,
     this.onPickLeader,
@@ -215,6 +217,17 @@ class EventOverviewTab extends StatelessWidget {
   /// Null when the money could not be read.
   final EventPaymentSummary? payment;
   final void Function(EventHubTab tab) onOpen;
+
+  /// Opens the payments tab on a filter (who still owes); without it the
+  /// money step and the deadline open the tab as it is.
+  final void Function(EventFilter filter)? onOpenPayments;
+
+  void _openOwing() {
+    final open = onOpenPayments;
+    if (open == null) return onOpen(EventHubTab.payments);
+    open(owingFilter(
+        payment ?? const EventPaymentSummary(booked: 0, unpaid: 0)));
+  }
 
   /// «جاي معانا؟».
   final Widget? rsvp;
@@ -562,7 +575,7 @@ class EventOverviewTab extends StatelessWidget {
           AppStrings.paymentDeadline,
           AppDateUtils.formatDate(deadline),
           color: overdue ? AppColors.danger : AppColors.gold,
-          onTap: () => onOpen(EventHubTab.payments),
+          onTap: _openOwing,
           trailing: overdue
               ? const EventChip(
                   label: AppStrings.paymentOverdue, color: AppColors.danger)
@@ -594,6 +607,7 @@ class EventOverviewTab extends StatelessWidget {
                     onTap: switch (steps[i].kind) {
                       PrepStepKind.leader => isAdmin ? onPickLeader : null,
                       PrepStepKind.buses => onBuses,
+                      PrepStepKind.money => _openOwing,
                       _ => steps[i].tab == null
                           ? null
                           : () => onOpen(steps[i].tab!),
@@ -1081,6 +1095,7 @@ class LiveEventOverview extends StatefulWidget {
     required this.onOpen,
     required this.summary,
     required this.payment,
+    this.onOpenPayments,
     this.onChanged,
     this.today,
   });
@@ -1089,6 +1104,9 @@ class LiveEventOverview extends StatefulWidget {
   final EventHubSummary? summary;
   final EventPaymentSummary? payment;
   final void Function(EventHubTab tab) onOpen;
+
+  /// Opens the payments tab on a filter.
+  final void Function(EventFilter filter)? onOpenPayments;
 
   /// The leader or the bus list changed: the page reads its numbers again.
   final VoidCallback? onChanged;
@@ -1174,6 +1192,7 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
       summary: s,
       payment: widget.payment,
       onOpen: widget.onOpen,
+      onOpenPayments: widget.onOpenPayments,
       isAdmin: session.isAdmin,
       onPickLeader: _pickLeader,
       onTripDay: showTripDay ? () => _openBuses(tab: BusTab.boarding) : null,

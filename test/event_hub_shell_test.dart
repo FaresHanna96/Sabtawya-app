@@ -7,6 +7,8 @@ import 'package:sabtawya/data/models/event_hub.dart';
 import 'package:sabtawya/features/events/event_detail_screen.dart';
 import 'package:sabtawya/features/events/event_look.dart';
 import 'package:sabtawya/features/events/event_overview_tab.dart';
+import 'package:sabtawya/features/events/event_payments_view.dart'
+    show EventFilter, owingFilter;
 import 'package:sabtawya/features/events/events_screen.dart';
 
 final _event = Event(
@@ -42,8 +44,8 @@ void main() {
       EventDetailScreen(
         event: _event,
         initialTab: EventHubTab.payments,
-        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
-        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
+        overviewBuilder: (_, __) => const Text('OVERVIEW-BODY'),
+        paymentsBuilder: (_, __, ___) => const Text('PAYMENTS-BODY'),
         responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
         prepsBuilder: (_, __) => const Text('PREPS-BODY'),
         summaryLoader: (_) async => const EventHubSummary(),
@@ -71,8 +73,8 @@ void main() {
     Widget hub(EventHubSummary s) => EventDetailScreen(
           key: UniqueKey(),
           event: _event,
-          overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
-          paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
+          overviewBuilder: (_, __) => const Text('OVERVIEW-BODY'),
+          paymentsBuilder: (_, __, ___) => const Text('PAYMENTS-BODY'),
           responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
           prepsBuilder: (_, __) => const Text('PREPS-BODY'),
           summaryLoader: (_) async => s,
@@ -140,8 +142,8 @@ void main() {
       t,
       EventDetailScreen(
         event: _event,
-        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
-        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
+        overviewBuilder: (_, __) => const Text('OVERVIEW-BODY'),
+        paymentsBuilder: (_, __, ___) => const Text('PAYMENTS-BODY'),
         responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
         prepsBuilder: (_, __) => const Text('PREPS-BODY'),
         summaryLoader: (_) async =>
@@ -236,6 +238,74 @@ void main() {
     );
     await t.tap(find.text(AppStrings.eventStepMoney));
     expect(opened, EventHubTab.payments);
+  });
+
+  group('«تحصيل الفلوس» opens who still owes', () {
+    test('those who paid nothing first, then those who paid part', () {
+      expect(
+          owingFilter(
+              const EventPaymentSummary(booked: 9, unpaid: 5, started: 2)),
+          EventFilter.noPay);
+      expect(
+          owingFilter(
+              const EventPaymentSummary(booked: 9, unpaid: 3, started: 3)),
+          EventFilter.partial);
+      expect(
+          owingFilter(const EventPaymentSummary(booked: 9)), EventFilter.all);
+      expect(owingFilter(const EventPaymentSummary()), EventFilter.all);
+    });
+
+    testWidgets('tapping the money step asks for the owing list', (t) async {
+      EventFilter? asked;
+      EventHubTab? opened;
+      await _pump(
+        t,
+        Scaffold(
+          body: EventOverviewTab(
+            event: _event,
+            summary: null,
+            payment: const EventPaymentSummary(
+                booked: 15, unpaid: 9, started: 4, expected: 2850),
+            isAdmin: true,
+            onOpen: (tab) => opened = tab,
+            onOpenPayments: (f) => asked = f,
+          ),
+        ),
+      );
+      await t.tap(find.text(AppStrings.eventStepMoney));
+      expect(asked, EventFilter.noPay);
+      expect(opened, isNull);
+    });
+
+    testWidgets('the hub opens the payments tab on that filter', (t) async {
+      ValueNotifier<EventFilter>? shown;
+      late void Function(EventFilter) openPayments;
+      await _pump(
+        t,
+        EventDetailScreen(
+          event: _event,
+          summaryLoader: (_) async => const EventHubSummary(),
+          paymentLoader: (_) async => null,
+          responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
+          prepsBuilder: (_, __) => const Text('PREPS-BODY'),
+          overviewBuilder: (open, payments) {
+            openPayments = payments;
+            return const Text('OVERVIEW');
+          },
+          paymentsBuilder: (_, __, filter) {
+            shown = filter;
+            return ValueListenableBuilder(
+              valueListenable: filter,
+              builder: (_, f, __) => Text('PAYMENTS-${f.name}'),
+            );
+          },
+        ),
+      );
+      openPayments(EventFilter.partial);
+      await t.pumpAndSettle();
+      expect(find.text('PAYMENTS-partial'), findsOneWidget);
+      expect(shown?.value, EventFilter.partial);
+    });
   });
 
   testWidgets('the overview names the leader, and only the admin can change it',

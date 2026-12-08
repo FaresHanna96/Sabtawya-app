@@ -1549,6 +1549,8 @@ class AppStrings {
   static const eventDateLabel = 'تاريخ النشاط';
   static const eventCost = 'التكلفة (ج.م)';
   static const eventDescription = 'وصف (اختياري)';
+  static const eventMoreDetails = 'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
+  static const eventLessDetails = 'تفاصيل أقل';
   static const noEvents = 'مفيش رحلات ولا أنشطة';
   static const noEventsBody = 'ضيف رحلة أو نشاط علشان تبدأ.';
   static const eventTitleRequired = 'اسم النشاط مطلوب';

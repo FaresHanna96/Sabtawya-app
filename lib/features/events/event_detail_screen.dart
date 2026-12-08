@@ -15,6 +15,7 @@ import 'event_form_screen.dart';
 import 'event_look.dart';
 import 'event_overview_tab.dart';
 import 'event_payments_tab.dart';
+import 'event_payments_view.dart' show EventFilter;
 import 'event_preps_tab.dart';
 import 'event_responsibilities_tab.dart';
 
@@ -43,9 +44,10 @@ class EventDetailScreen extends StatefulWidget {
   final EventHubTab initialTab;
 
   /// Replace a tab's body (tests only).
-  final Widget Function(void Function(EventHubTab) open)? overviewBuilder;
-  final Widget Function(Event, GlobalKey<EventPaymentsTabState>)?
-      paymentsBuilder;
+  final Widget Function(void Function(EventHubTab) open,
+      void Function(EventFilter) openPayments)? overviewBuilder;
+  final Widget Function(Event, GlobalKey<EventPaymentsTabState>,
+      ValueNotifier<EventFilter> filter)? paymentsBuilder;
   final Widget Function(Event)? responsibilitiesBuilder;
   final Widget Function(Event, bool canReview)? prepsBuilder;
 
@@ -76,6 +78,14 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   );
 
   final _paymentsKey = GlobalKey<EventPaymentsTabState>();
+
+  /// What the payments tab shows; the overview's money step sets it.
+  final _payFilter = ValueNotifier<EventFilter>(EventFilter.all);
+
+  void _openPayments(EventFilter filter) {
+    _payFilter.value = filter;
+    _open(EventHubTab.payments);
+  }
 
   /// The activity as last read: an edit from the pencil replaces it.
   late Event _event = widget.event;
@@ -126,6 +136,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   @override
   void dispose() {
     _controller.dispose();
+    _payFilter.dispose();
     super.dispose();
   }
 
@@ -183,19 +194,21 @@ class _EventDetailScreenState extends State<EventDetailScreen>
               onChanged: _changed,
             ),
         EventHubTab.payments =>
-          widget.paymentsBuilder?.call(_event, _paymentsKey) ??
+          widget.paymentsBuilder?.call(_event, _paymentsKey, _payFilter) ??
               EventPaymentsTab(
                 key: _paymentsKey,
                 event: _event,
                 canManage: _canManage,
+                filter: _payFilter,
               ),
-        _ => widget.overviewBuilder?.call(_open) ??
+        _ => widget.overviewBuilder?.call(_open, _openPayments) ??
             LiveEventOverview(
               key: ValueKey(_rev),
               event: _event,
               summary: _summary,
               payment: _payment,
               onOpen: _open,
+              onOpenPayments: _openPayments,
               onChanged: _changed,
               today: widget.today,
             ),

@@ -64,6 +64,14 @@ String _methodLine(Map<String, double> m) =>
     '${AppStrings.paymentMethodCash}\u00A0${_money(m['cash']!)}'
     '  •  ${AppStrings.paymentMethodTayo}\u00A0${_money(m['tayo']!)}';
 
+/// Who still owes, for «تحصيل الفلوس»: those who paid nothing, else those
+/// who paid part, else everyone.
+EventFilter owingFilter(EventPaymentSummary money) => money.notPaid > 0
+    ? EventFilter.noPay
+    : money.started > 0
+        ? EventFilter.partial
+        : EventFilter.all;
+
 /// The body of an activity's payments page: what the booked have paid, a name
 /// search and the filters (both stay on screen while the list scrolls), then
 /// the chosen children under their classes.
