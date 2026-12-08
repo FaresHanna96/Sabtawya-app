@@ -24,6 +24,7 @@ import '../../state/session_controller.dart';
 import 'servant_data_screen.dart';
 import 'servant_invite_screen.dart';
 import 'servant_permissions_card.dart';
+import '../../core/widgets/search_field.dart';
 
 /// Admin-only servant management: registered accounts and pending invites.
 class ServantsScreen extends StatefulWidget {
@@ -289,21 +290,10 @@ class _ServantsScreenState extends State<ServantsScreen> {
                   onSelected: (g) => setState(() => _group = g),
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                SearchField(
                   controller: _search,
+                  hint: AppStrings.searchServantHint,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: AppStrings.searchServantHint,
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: AppStrings.clearSearch,
-                            icon: const Icon(Icons.clear),
-                            onPressed: () => setState(_search.clear),
-                          ),
-                  ),
                 ),
                 const SizedBox(height: 12),
                 ..._servantCards(data, myId),

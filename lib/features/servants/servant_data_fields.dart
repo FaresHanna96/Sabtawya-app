@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/person_name.dart';
+import '../../core/utils/phone.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/date_picker.dart';
+import '../../data/models/profile.dart';
 
 /// The controllers behind the servant data fields, shared by the add form and
 /// the edit screen so both ask for exactly the same things.
@@ -135,4 +139,63 @@ class ServantDataFields extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A servant's name and mobile (with the e-mail shown, not editable), checked
+/// against [servant]'s saved values. Used by «بياناتي» and the admin's edit.
+class ServantNameFields extends StatelessWidget {
+  const ServantNameFields({
+    super.key,
+    required this.servant,
+    required this.name,
+    required this.mobile,
+  });
+
+  final Profile servant;
+  final TextEditingController name;
+  final TextEditingController mobile;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+        child: Column(
+          children: [
+            TextFormField(
+              controller: name,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: AppStrings.servantName,
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              validator: (value) => validatePersonName(
+                value,
+                requiredMessage: AppStrings.servantNameRequired,
+                original: servant.fullName,
+                gender: servant.gender,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: mobile,
+              keyboardType: TextInputType.phone,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              decoration: const InputDecoration(
+                labelText: AppStrings.mobile,
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              validator: (value) =>
+                  validateServantMobile(value, original: servant.mobile),
+            ),
+            if (servant.email != null) ...[
+              const SizedBox(height: 4),
+              InfoRow(
+                label: AppStrings.email,
+                value: servant.email,
+                icon: Icons.alternate_email,
+              ),
+            ],
+          ],
+        ),
+      );
 }

@@ -129,8 +129,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           // On a phone one column in this order; on a wide window what to
           // act on stays at the start (the right) and the chart and the
           // activity feed move beside it.
-          // The chart sits above the shortcuts on a phone, and beside everything
-          // on a wide window.
           child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 840;
             return TwoColumns(

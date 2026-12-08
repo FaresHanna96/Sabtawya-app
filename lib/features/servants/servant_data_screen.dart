@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/form_reveal.dart';
-import '../../core/utils/person_name.dart';
-import '../../core/utils/phone.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
@@ -124,49 +121,10 @@ class _ServantDataScreenState extends State<ServantDataScreen> {
           child: FormScroll(
             padding: const EdgeInsets.all(16),
             children: staggerAll([
-              SectionCard(
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _name,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: AppStrings.servantName,
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                      validator: (value) => validatePersonName(
-                        value,
-                        requiredMessage: AppStrings.servantNameRequired,
-                        original: widget.servant.fullName,
-                        gender: widget.servant.gender,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _mobile,
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: <TextInputFormatter>[
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: AppStrings.mobile,
-                        prefixIcon: Icon(Icons.phone_outlined),
-                      ),
-                      validator: (value) => validateServantMobile(
-                        value,
-                        original: widget.servant.mobile,
-                      ),
-                    ),
-                    if (widget.servant.email != null) ...[
-                      const SizedBox(height: 4),
-                      InfoRow(
-                        label: AppStrings.email,
-                        value: widget.servant.email,
-                        icon: Icons.alternate_email,
-                      ),
-                    ],
-                  ],
-                ),
+              ServantNameFields(
+                servant: widget.servant,
+                name: _name,
+                mobile: _mobile,
               ),
               const SizedBox(height: 16),
               SectionCard(

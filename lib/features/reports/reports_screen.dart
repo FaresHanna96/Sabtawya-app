@@ -21,6 +21,7 @@ import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
 import '../children/child_profile_screen.dart';
+import '../../core/widgets/search_field.dart';
 
 /// Year standings, class standings, and the monthly breakdown.
 ///
@@ -875,24 +876,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          TextField(
+          SearchField(
             controller: _searchCtrl,
+            hint: AppStrings.search,
             onChanged: (v) => setState(() => _query = v),
-            decoration: InputDecoration(
-              hintText: AppStrings.search,
-              isDense: true,
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: searching
-                  ? IconButton(
-                      tooltip: AppStrings.clearSearch,
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _query = '');
-                      },
-                    )
-                  : null,
-            ),
           ),
           const SizedBox(height: 12),
           if (podium.isNotEmpty) ...[
@@ -930,8 +917,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
 
   Widget _scoreCard(_ChildScore r, int rank, {required bool showClass}) {
-    final ratio =
-        percentOf(r.attendancePoints, r.maxPoints);
+    final ratio = percentOf(r.attendancePoints, r.maxPoints);
     final color = _pctColor(ratio);
     return Card(
       margin: EdgeInsets.zero,
@@ -1186,8 +1172,7 @@ class _ChildScore {
   final int sessionsTotal;
 
   /// Attendance: Saturdays came over Saturdays held.
-  double get percentage =>
-      percentOf(sessionsAttended, sessionsTotal);
+  double get percentage => percentOf(sessionsAttended, sessionsTotal);
 }
 
 class _ClassScore {

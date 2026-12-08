@@ -527,69 +527,19 @@ class _ServantBirthdays extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: servants.map((s) => _ServantBirthdayRow(servant: s)).toList(),
-    );
-  }
-}
-
-class _ServantBirthdayRow extends StatelessWidget {
-  const _ServantBirthdayRow({required this.servant});
-
-  final Profile servant;
-
-  @override
-  Widget build(BuildContext context) {
-    final birth = servant.birthDate!;
-    final age = DateTime.now().year - birth.year;
-    final hasPhone = servant.mobile != null && servant.mobile!.isNotEmpty;
-
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      leading: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.warning.withValues(alpha: 0.15),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.cake_outlined,
-          size: 16,
-          color: AppColors.warning,
-        ),
-      ),
-      title: Text(
-        servant.fullName,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-      ),
-      subtitle: Text(
-        '${AppStrings.turningAge} $age ${AppStrings.years}',
-        style: const TextStyle(fontSize: 12),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          BirthdayWhatsAppButton(
-            name: servant.fullName,
-            servantName: context.read<SessionController>().displayName,
-            ownMobile: servant.mobile,
-            girl: servant.gender == Gender.girl,
-            compact: true,
+      children: [
+        for (final s in servants)
+          _BirthdayRow(
+            name: s.fullName,
+            birthDate: s.birthDate!,
+            girl: s.gender == Gender.girl,
+            ownMobile: s.mobile,
+            callTo: (s.mobile ?? '').isEmpty ? null : s.mobile,
+            child: null,
+            // A servant's row keeps the call button, greyed, with no number.
+            showMissingPhone: true,
           ),
-          IconButton(
-            icon: const Icon(Icons.call, size: 18),
-            color: hasPhone ? AppColors.success : AppColors.muted,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            tooltip: hasPhone ? AppStrings.call : AppStrings.noPhoneNumber,
-            onPressed: hasPhone
-                ? () => callNumber(servant.mobile!)
-                : null,
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -632,7 +582,7 @@ class _GroupedBirthdays extends StatelessWidget {
       );
       first = false;
       for (final child in entry.value) {
-        widgets.add(_BirthdayRow(child: child));
+        widgets.add(_BirthdayRow.child(child));
       }
     }
 
@@ -655,25 +605,52 @@ class _FlatBirthdays extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: birthdays.map((c) => _BirthdayRow(child: c)).toList(),
+      children: birthdays.map(_BirthdayRow.child).toList(),
     );
   }
 }
 
 // --------------------------------------------------------------- single row
 
+/// One birthday: a cake, the name, the age they turn, WhatsApp and a call.
 class _BirthdayRow extends StatelessWidget {
-  const _BirthdayRow({required this.child});
+  const _BirthdayRow({
+    required this.name,
+    required this.birthDate,
+    required this.girl,
+    required this.ownMobile,
+    required this.callTo,
+    required this.child,
+    this.showMissingPhone = false,
+  });
 
-  final Child child;
+  /// A child's row: their best number to ring, and their page on tap.
+  _BirthdayRow.child(Child c)
+      : this(
+          name: c.fullName,
+          birthDate: c.birthDate!,
+          girl: c.gender == Gender.girl,
+          ownMobile: c.mobile,
+          callTo: callNumberFor(c),
+          child: c,
+        );
+
+  final String name;
+  final DateTime birthDate;
+  final bool girl;
+  final String? ownMobile;
+
+  /// The number the call button rings; null hides it, or greys it out when
+  /// [showMissingPhone].
+  final String? callTo;
+  final Child? child;
+  final bool showMissingPhone;
 
   @override
   Widget build(BuildContext context) {
-    final birth = child.birthDate!;
-    final age = DateTime.now().year - birth.year;
-    final callTo = callNumberFor(child);
-    final hasPhone = callTo != null;
-
+    final age = DateTime.now().year - birthDate.year;
+    final callTo = this.callTo;
+    final kid = child;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
@@ -692,7 +669,7 @@ class _BirthdayRow extends StatelessWidget {
         ),
       ),
       title: Text(
-        child.fullName,
+        name,
         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
@@ -703,29 +680,32 @@ class _BirthdayRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           BirthdayWhatsAppButton(
-            name: child.fullName,
+            name: name,
             servantName: context.read<SessionController>().displayName,
-            ownMobile: child.mobile,
-            child: child,
-            girl: child.gender == Gender.girl,
+            ownMobile: ownMobile,
+            child: kid,
+            girl: girl,
             compact: true,
           ),
-          if (hasPhone)
+          if (callTo != null || showMissingPhone)
             IconButton(
               icon: const Icon(Icons.call, size: 18),
-              color: AppColors.success,
+              color: callTo != null ? AppColors.success : AppColors.muted,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              tooltip: AppStrings.call,
-              onPressed: () => callNumber(callTo),
+              tooltip:
+                  callTo != null ? AppStrings.call : AppStrings.noPhoneNumber,
+              onPressed: callTo == null ? null : () => callNumber(callTo),
             ),
         ],
       ),
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => ChildProfileScreen(childId: child.id),
-        ),
-      ),
+      onTap: kid == null
+          ? null
+          : () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChildProfileScreen(childId: kid.id),
+                ),
+              ),
     );
   }
 }

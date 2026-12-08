@@ -37,9 +37,13 @@ import '../badges/badge_earned_dialog.dart';
 import '../children/child_form_screen.dart';
 import '../children/child_profile_screen.dart';
 import 'attendance_draft.dart';
+import 'entry_booking.dart';
+
+export 'entry_booking.dart' show EntryBooking;
 import 'attendance_header_widgets.dart';
 import 'attendance_swipe.dart';
 import 'break_sheet.dart';
+import '../../core/widgets/search_field.dart';
 
 export 'attendance_header_widgets.dart';
 
@@ -1686,28 +1690,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     FocusNode? focusNode,
     bool autofocus = false,
   }) {
-    return TextField(
+    return SearchField(
       key: fieldKey,
       autofocus: autofocus,
       controller: _search,
       focusNode: focusNode,
+      hint: AppStrings.attendanceSearchHint,
       onChanged: (v) => setState(() => _query = v),
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        isDense: true,
-        hintText: AppStrings.attendanceSearchHint,
-        prefixIcon: const Icon(Icons.search),
-        suffixIcon: _query.isEmpty
-            ? null
-            : IconButton(
-                tooltip: AppStrings.clearSearch,
-                icon: const Icon(Icons.clear),
-                onPressed: () => setState(() {
-                  _search.clear();
-                  _query = '';
-                }),
-              ),
-      ),
     );
   }
 
@@ -2209,18 +2198,6 @@ void markAllEntries(
   }
 }
 
-/// Where a child stands for the upcoming نشاط ترفيهي being booked.
-enum EntryBooking {
-  /// No place booked yet.
-  none,
-
-  /// A place booked, not paid.
-  reserved,
-
-  /// Paid already (counts as booked).
-  paid,
-}
-
 /// One child on one line: the name, then the four activities as round
 /// buttons. About twice as many children fit on a screen as with the cards.
 @visibleForTesting
@@ -2271,68 +2248,8 @@ class AttendanceEntryRow extends StatelessWidget {
                 enabled: enabled,
                 onTap: () => onToggle(a),
               ),
-            if (booking != null) _BookMark(state: booking!, onTap: onBook),
+            if (booking != null) BookMark(state: booking!, onTap: onBook),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The round bookmark on a compact line.
-class _BookMark extends StatelessWidget {
-  const _BookMark({required this.state, required this.onTap});
-
-  final EntryBooking state;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final paid = state == EntryBooking.paid;
-    final on = state != EntryBooking.none;
-    final color = paid ? AppColors.success : AppColors.sky;
-    final label = switch (state) {
-      EntryBooking.none => AppStrings.bookShort,
-      EntryBooking.reserved => AppStrings.bookedShort,
-      EntryBooking.paid => AppStrings.bookedPaidShort,
-    };
-    return Semantics(
-      button: true,
-      toggled: on,
-      label: label,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: label,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 22,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: on ? color.withValues(alpha: 0.16) : null,
-                  border: Border.all(
-                    color: on
-                        ? color.withValues(alpha: 0.6)
-                        : AppColors.muted.withValues(alpha: 0.25),
-                    width: 1.4,
-                  ),
-                ),
-                child: Icon(
-                  on
-                      ? Icons.bookmark_added_rounded
-                      : Icons.bookmark_add_outlined,
-                  size: 17,
-                  color: on ? color : AppColors.muted.withValues(alpha: 0.55),
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -2494,77 +2411,10 @@ class AttendanceEntryCard extends StatelessWidget {
               const SizedBox(height: 8),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: _BookChip(state: booking!, onTap: onBook),
+                child: BookChip(state: booking!, onTap: onBook),
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "حجز" / "محجوز" / "دفع" under a child's four toggles.
-class _BookChip extends StatelessWidget {
-  const _BookChip({required this.state, required this.onTap});
-
-  final EntryBooking state;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final paid = state == EntryBooking.paid;
-    final on = state != EntryBooking.none;
-    final color = paid ? AppColors.success : AppColors.sky;
-    final label = switch (state) {
-      EntryBooking.none => AppStrings.bookShort,
-      EntryBooking.reserved => AppStrings.bookedShort,
-      EntryBooking.paid => AppStrings.bookedPaidShort,
-    };
-    return Semantics(
-      button: true,
-      toggled: on,
-      label: label,
-      excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: on ? color.withValues(alpha: 0.12) : null,
-            border: Border.all(
-              color: on
-                  ? color.withValues(alpha: 0.45)
-                  : AppColors.muted.withValues(alpha: 0.3),
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                paid
-                    ? Icons.check_circle_rounded
-                    : (on
-                        ? Icons.bookmark_added_rounded
-                        : Icons.bookmark_add_outlined),
-                size: 15,
-                color: on ? color : AppColors.muted,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  fontWeight: FontWeight.w700,
-                  color: on ? color : AppColors.muted,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
