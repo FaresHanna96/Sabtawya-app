@@ -65,10 +65,6 @@ class EventHubRepository {
         return id as String;
       });
 
-  /// Makes the job the activity's «توزيع الأتوبيسات» (or a plain job again).
-  Future<void> setJobKind(String id, {required bool bus}) => _rpc(
-      'set_responsibility_kind', {'p_id': id, 'p_kind': bus ? 'bus' : null});
-
   /// A servant adds a job for themself.
   Future<String> addOwn({
     required String eventId,
@@ -182,6 +178,10 @@ class EventHubRepository {
 
   Future<void> setBusClasses(String busId, List<String> classIds) =>
       _rpc('set_event_bus_classes', {'p_bus': busId, 'p_classes': classIds});
+
+  /// «بيساعد في التوزيع»: the whole list (the admin or the leader only).
+  Future<void> setBusHelpers(String eventId, List<String> servantIds) => _rpc(
+      'set_event_bus_helpers', {'p_event': eventId, 'p_servants': servantIds});
 
   // ------------------------------------------------------------------ preps
 

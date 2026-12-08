@@ -28,11 +28,62 @@ void main() {
       expect(find.text(k.label), findsOneWidget);
     }
     expect(find.byKey(const Key('event-place')), findsOneWidget);
-    expect(find.byKey(const Key('event-map')), findsOneWidget);
     expect(find.byKey(const Key('event-meet')), findsOneWidget);
     expect(find.byKey(const Key('event-return')), findsOneWidget);
-    expect(find.byKey(const Key('event-capacity')), findsOneWidget);
     expect(find.text(AppStrings.eventSaveNew), findsOneWidget);
+  });
+
+  group('«تفاصيل أكتر» holds the extras', () {
+    const extras = [
+      'event-map',
+      'event-capacity',
+      'payment-deadline',
+      'event-description'
+    ];
+
+    testWidgets('a new one keeps them folded until asked', (t) async {
+      await _pump(t);
+      for (final k in extras) {
+        expect(find.byKey(Key(k)), findsNothing, reason: k);
+      }
+      expect(find.byKey(const Key('event-cost')), findsOneWidget);
+      await t.tap(find.byKey(const Key('event-more')));
+      await t.pumpAndSettle();
+      for (final k in extras) {
+        expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+      }
+    });
+
+    testWidgets('one already filled in shows them open', (t) async {
+      await _pump(t,
+          event: Event(
+            id: 'e1',
+            title: 'رحلة',
+            eventDate: DateTime(2026, 12, 18),
+            cost: 100,
+            createdBy: 'a',
+            createdAt: DateTime(2026, 12, 1),
+            paymentDeadline: DateTime(2026, 12, 15),
+          ));
+      expect(find.byKey(const Key('payment-deadline')), findsOneWidget);
+    });
+
+    testWidgets('a bad value folded away opens them to show it', (t) async {
+      await _pump(t);
+      await t.enterText(
+          find.widgetWithText(TextFormField, AppStrings.eventTitleLabel),
+          'رحلة');
+      await t.enterText(find.byKey(const Key('event-cost')), '100');
+      await t.tap(find.byKey(const Key('event-more')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('event-map')), 'maps');
+      await t.tap(find.byKey(const Key('event-more')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('event-map')), findsNothing);
+      await t.tap(find.text(AppStrings.eventSaveNew));
+      await t.pumpAndSettle();
+      expect(find.text(AppStrings.eventMapInvalid), findsOneWidget);
+    });
   });
 
   testWidgets('a bad map link and zero seats are refused', (t) async {
@@ -41,12 +92,41 @@ void main() {
         find.widgetWithText(TextFormField, AppStrings.eventTitleLabel), 'رحلة');
     await t.enterText(
         find.widgetWithText(TextFormField, AppStrings.eventCost), '100');
+    await t.tap(find.byKey(const Key('event-more')));
+    await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('event-map')), 'maps');
     await t.enterText(find.byKey(const Key('event-capacity')), '0');
     await t.tap(find.text(AppStrings.eventSaveNew));
     await t.pumpAndSettle();
     expect(find.text(AppStrings.eventMapInvalid), findsOneWidget);
     expect(find.text(AppStrings.eventCapacityInvalid), findsOneWidget);
+  });
+
+  testWidgets('a free activity (cost 0) is fine; an empty cost is not',
+      (t) async {
+    await _pump(t);
+    final cost = find.widgetWithText(TextFormField, AppStrings.eventCost);
+    expect(find.text(AppStrings.eventCostFreeHint), findsOneWidget);
+    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventCostRequired), findsOneWidget);
+    await t.enterText(cost, '0');
+    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventCostRequired), findsNothing);
+  });
+
+  testWidgets('a free activity asks for no payment deadline', (t) async {
+    await _pump(t);
+    await t.tap(find.byKey(const Key('event-more')));
+    await t.pumpAndSettle();
+    final cost = find.widgetWithText(TextFormField, AppStrings.eventCost);
+    await t.enterText(cost, '0');
+    await t.pump();
+    expect(find.byKey(const Key('payment-deadline')), findsNothing);
+    await t.enterText(cost, '150');
+    await t.pump();
+    expect(find.byKey(const Key('payment-deadline')), findsOneWidget);
   });
 
   testWidgets('editing fills in what was saved', (t) async {

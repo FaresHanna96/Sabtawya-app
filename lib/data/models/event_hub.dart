@@ -29,6 +29,7 @@ class EventHubSummary {
     this.classesNoBus = 0,
     this.myBus,
     this.canEditBuses = false,
+    this.seesBuses = false,
   });
 
   final int jobsDone;
@@ -74,8 +75,11 @@ class EventHubSummary {
   final int classesNoBus;
   final int? myBus;
 
-  /// I may set the buses up: admin, the leader, or on «توزيع الأتوبيسات».
+  /// I may set the buses up: the admin, the leader or a bus helper.
   final bool canEditBuses;
+
+  /// I have a bus to look at: I edit them, lead one, or my class rides one.
+  final bool seesBuses;
 
   /// Every bus has a leader and every booked class is on a bus.
   bool get busesReady =>
@@ -116,6 +120,7 @@ class EventHubSummary {
         classesNoBus: asInt(map['classes_no_bus']),
         myBus: map['my_bus'] == null ? null : asInt(map['my_bus']),
         canEditBuses: map['can_edit_buses'] == true,
+        seesBuses: map['sees_buses'] == true,
       );
 }
 
@@ -178,8 +183,6 @@ class EventResponsibility {
     this.note,
     this.dueDate,
     this.selfAdded = false,
-    this.isBusJob = false,
-    this.isBusBooking = false,
     this.assignees = const [],
     this.items = const [],
   });
@@ -194,18 +197,16 @@ class EventResponsibility {
   /// The servant added it for themself (the admin did not assign it).
   final bool selfAdded;
 
-  /// «توزيع الأتوبيسات»: opens the bus setup.
-  final bool isBusJob;
-
-  /// «حجز الأتوبيسات»: a plain job a رحلة or a مؤتمر must keep.
-  final bool isBusBooking;
-
-  /// One of the two jobs a رحلة or a مؤتمر always has.
-  bool get isBusKind => isBusJob || isBusBooking;
   final List<({String id, String name})> assignees;
   final List<ResponsibilityItem> items;
 
   bool get isDone => state == ResponsibilityState.done;
+
+  /// «شغال عليها»: not done, and a checklist line is ticked (or it was
+  /// saved as «doing» before the state became a single «خلصت» switch).
+  bool get underWay =>
+      !isDone &&
+      (state == ResponsibilityState.doing || items.any((i) => i.done));
 
   /// Nobody is on it.
   bool get unassigned => assignees.isEmpty;
@@ -225,8 +226,6 @@ class EventResponsibility {
         dueDate: asDateOrNull(map['due_date']),
         state: ResponsibilityState.fromWire(asTextOrNull(map['state'])),
         selfAdded: map['self_added'] == true,
-        isBusJob: map['kind'] == 'bus',
-        isBusBooking: map['kind'] == 'bus_booking',
         assignees: [
           for (final a in map['assignees'] as List? ?? const [])
             (
@@ -454,10 +453,18 @@ class BusClass {
 
 /// The buses of a trip and the classes to put on them.
 class EventBusPlan {
-  const EventBusPlan({this.buses = const [], this.classes = const []});
+  const EventBusPlan({
+    this.buses = const [],
+    this.classes = const [],
+    this.helpers = const [],
+  });
 
   final List<EventBus> buses;
   final List<BusClass> classes;
+
+  /// «بيساعد في التوزيع»: servants who edit the buses with the admin and the
+  /// leader.
+  final List<HubServant> helpers;
 
   /// The bus a class rides, or null.
   EventBus? busOf(String classId) {
@@ -480,6 +487,10 @@ class EventBusPlan {
         classes: [
           for (final m in (map['classes'] as List? ?? const []))
             BusClass.fromMap(Map<String, dynamic>.from(m as Map)),
+        ],
+        helpers: [
+          for (final m in (map['helpers'] as List? ?? const []))
+            (id: asText((m as Map)['id']), name: asText(m['name'])),
         ],
       );
 }

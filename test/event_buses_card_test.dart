@@ -1,5 +1,6 @@
-// «توزيع الأتوبيسات» on the «المهام» tab: the count, the leaders, the classes
-// left with no bus, and who may change them.
+// «التوزيع» on the bus screen: helpers first, the labelled count, the
+// classes left with no bus by name, a status per bus, and who may change
+// what.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
@@ -17,6 +18,10 @@ class _Repo extends EventHubRepository {
 
   @override
   Future<EventBusPlan> buses(String eventId) async => plan;
+
+  @override
+  Future<List<HubServant>> servants() async =>
+      const [(id: 's1', name: 'أبونا مينا')];
 
   @override
   Future<void> setBusCount(String eventId, int count) async {
@@ -38,7 +43,11 @@ Future<void> _pump(WidgetTester t, _Repo repo, {bool canEdit = true}) async {
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: EventBusesCard(eventId: 'e1', canEdit: canEdit, repo: repo),
+        body: SingleChildScrollView(
+          // A new card each time: a second pump loads its own plan.
+          child: EventBusesCard(
+              key: UniqueKey(), eventId: 'e1', canEdit: canEdit, repo: repo),
+        ),
       ),
     ),
   ));
@@ -46,35 +55,79 @@ Future<void> _pump(WidgetTester t, _Repo repo, {bool canEdit = true}) async {
 }
 
 void main() {
-  testWidgets('adding a bus asks for its leader and classes', (t) async {
+  testWidgets('helpers come first, then the labelled count', (t) async {
+    await _pump(t, _Repo(const EventBusPlan(classes: _classes)));
+    final helpers = t.getTopLeft(find.text(AppStrings.busesHelpers)).dy;
+    final count = t.getTopLeft(find.text(AppStrings.busesCount)).dy;
+    expect(helpers, lessThan(count));
+    expect(find.text(AppStrings.busesNone), findsOneWidget);
+  });
+
+  testWidgets('a new bus says what it lacks and offers both', (t) async {
     final repo = _Repo(const EventBusPlan(classes: _classes));
     await _pump(t, repo);
-    expect(find.text(AppStrings.busesNone), findsOneWidget);
-
-    await t.tap(find.byIcon(Icons.add_circle_outline_rounded));
+    await t.tap(find.byKey(const Key('bus-add')));
     await t.pumpAndSettle();
     expect(repo.counts, [1]);
     expect(find.text(AppStrings.busName(1)), findsOneWidget);
-    expect(find.text(AppStrings.busesNoLeader), findsOneWidget);
-    expect(find.text('• ${AppStrings.busesClassesLeft(2)}'), findsOneWidget);
+    expect(find.text(AppStrings.busNeedsLeader), findsOneWidget);
+    expect(find.text(AppStrings.busNeedsClasses), findsOneWidget);
+    expect(find.text(AppStrings.busPickLeader), findsOneWidget);
+    expect(find.text(AppStrings.busAddClasses), findsOneWidget);
+    // The classes on no bus, by name.
+    expect(find.text(AppStrings.busesClassesMissing(['أولى', 'تانية'])),
+        findsOneWidget);
+    // No repeated «من غير مسؤول» line above the buses.
+    expect(find.textContaining(AppStrings.busesNoLeader), findsNothing);
   });
 
-  testWidgets('a bus shows its leader, classes and children', (t) async {
-    final repo = _Repo(const EventBusPlan(classes: _classes, buses: [
-      EventBus(
-          id: 'b1',
-          number: 1,
-          leaderId: 's1',
-          leaderName: 'أبونا مينا',
-          classIds: ['a', 'b']),
-    ]));
-    await _pump(t, repo, canEdit: false);
+  testWidgets('«اختار المسؤول» opens the servant picker', (t) async {
+    final repo = _Repo(const EventBusPlan(
+        classes: _classes, buses: [EventBus(id: 'b1', number: 1)]));
+    await _pump(t, repo);
+    await t.tap(find.text(AppStrings.busPickLeader));
+    await t.pumpAndSettle();
+    expect(find.textContaining(AppStrings.busesPickLeader), findsOneWidget);
     expect(find.text('أبونا مينا'), findsOneWidget);
-    expect(find.text('أولى، تانية'), findsOneWidget);
+  });
+
+  const ready = EventBusPlan(classes: _classes, buses: [
+    EventBus(
+        id: 'b1',
+        number: 1,
+        leaderId: 's1',
+        leaderName: 'أبونا مينا',
+        classIds: ['a', 'b']),
+  ]);
+
+  testWidgets('a bus with a leader and classes is «جاهز»', (t) async {
+    await _pump(t, _Repo(ready));
+    expect(find.text(AppStrings.busReady), findsOneWidget);
+    expect(find.text('أبونا مينا'), findsOneWidget);
+    expect(find.text('أولى'), findsOneWidget);
+    expect(find.text('تانية'), findsOneWidget);
     expect(find.text(AppStrings.busesKids(8)), findsOneWidget);
-    // Not the admin or the trip's leader: nothing to change.
-    expect(find.byIcon(Icons.add_circle_outline_rounded), findsNothing);
-    expect(find.byIcon(Icons.edit_rounded), findsNothing);
+    expect(find.text(AppStrings.busEditClasses), findsOneWidget);
+    expect(find.byKey(const Key('buses-missing')), findsNothing);
+  });
+
+  testWidgets('read only: the same facts, no buttons', (t) async {
+    await _pump(t, _Repo(ready), canEdit: false);
+    expect(find.text('أبونا مينا'), findsOneWidget);
+    expect(find.text(AppStrings.busesSummary(1)), findsOneWidget);
+    expect(find.byKey(const Key('bus-add')), findsNothing);
+    expect(find.text(AppStrings.busEditClasses), findsNothing);
+
+    await _pump(
+        t,
+        _Repo(const EventBusPlan(
+            classes: _classes, buses: [EventBus(id: 'b1', number: 1)])),
+        canEdit: false);
+    expect(find.text(AppStrings.busPickLeader), findsNothing);
+    expect(find.text(AppStrings.busAddClasses), findsNothing);
+    // No helpers and no leader: both say «لسه محدش».
+    expect(find.text(AppStrings.busNobody), findsNWidgets(2));
+    expect(find.text(AppStrings.busNoClassesShort), findsOneWidget);
   });
 
   test('the bus step is done once every class rides a led bus', () {
@@ -97,7 +150,7 @@ void main() {
     expect(half.hint, AppStrings.busesClassesLeft(1));
     expect(last(const EventHubSummary(busesTotal: 2)).state,
         PrepStepState.done);
-    expect(last(const EventHubSummary()).label, 'تسجيل الركوب');
+    expect(last(const EventHubSummary()).label, 'الأتوبيسات');
 
     // «هيحتاج أتوبيسات» off: no boarding step at all.
     final noBuses = Event(

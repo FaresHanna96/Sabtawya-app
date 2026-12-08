@@ -205,19 +205,19 @@ void main() {
         (tester) async {
       await openList(tester,
           PermissionSession(permissions: {ServantPermission.eventsCreate}));
-      expect(find.text(AppStrings.addEvent), findsOneWidget);
+      expect(find.text(AppStrings.eventNew), findsOneWidget);
       expect(find.byType(PopupMenuButton), findsNothing);
     });
 
     testWidgets('a خادم عام is offered it too', (tester) async {
       await openList(
           tester, PermissionSession(role: AppRole.generalServant));
-      expect(find.text(AppStrings.addEvent), findsOneWidget);
+      expect(find.text(AppStrings.eventNew), findsOneWidget);
     });
 
     testWidgets('a plain خادم is not', (tester) async {
       await openList(tester, PermissionSession(permissions: const {}));
-      expect(find.text(AppStrings.addEvent), findsNothing);
+      expect(find.text(AppStrings.eventNew), findsNothing);
     });
 
     testWidgets('«كل الفصول» alone does not list other classes as unpaid',

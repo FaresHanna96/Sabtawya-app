@@ -395,6 +395,9 @@ void main() {
       final manager = find.byKey(const Key('prep-aids-manager'));
       expect(find.descendant(of: manager, matching: find.text('وسيلة m1')),
           findsOneWidget);
+      // Two groups: each says whose it is.
+      expect(find.text(AppStrings.prepAidsFromManager), findsOneWidget);
+      expect(find.text(AppStrings.prepAidsFromServant), findsOneWidget);
       // Each kind has its icon.
       expect(
           find.descendant(
@@ -437,6 +440,8 @@ void main() {
       expect(find.text(AppStrings.prepAidAdd), findsNothing);
       expect(find.byKey(const Key('prep-aids-manager')), findsNothing,
           reason: 'no managers\' aids and nothing to add');
+      expect(find.text(AppStrings.prepAidsFromServant), findsNothing,
+          reason: 'one group alone needs no «من …» label');
     });
 
     testWidgets('a prep with no aids and nobody to add shows no section',

@@ -107,15 +107,11 @@ begin
   end;
   assert v_denied, 'a third child paid into a full trip';
 
-  -- Since 20261222018 the whole list is for the admin, the leader and the
-  -- servants on «توزيع الأتوبيسات»: the servant going is put on it.
-  insert into public.event_responsibilities (event_id, title, kind, created_by)
-  select e, 'توزيع الأتوبيسات', 'bus', v_admin from unnest(array[v_trip, v_later]) e
-  where not exists (select 1 from public.event_responsibilities
-                     where event_id = e and kind = 'bus');
-  insert into public.event_responsibility_assignees (responsibility_id, servant_id)
-  select id, v_going from public.event_responsibilities
-   where event_id in (v_trip, v_later) and kind = 'bus';
+  -- The whole list is for the admin, the leader and the bus helpers
+  -- (20261222014): the servant going helps with the buses.
+  insert into public.event_bus_helpers (event_id, servant_id, added_by)
+  select e, v_going, v_admin from unnest(array[v_trip, v_later]) e
+  on conflict do nothing;
 
   -- RSVPs.
   insert into public.event_rsvps (event_id, user_id, choice)
@@ -134,7 +130,7 @@ begin
   end;
   assert v_denied, 'a servant not going ticked a child';
 
-  -- The servant going (on the bus job) ticks a booked child, not an unbooked one.
+  -- The servant going (a bus helper) ticks a booked child, not an unbooked one.
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_going, 'role', 'authenticated')::text, true);
   v_list := public.event_checkin_list(v_trip);

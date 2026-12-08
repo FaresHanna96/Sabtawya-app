@@ -192,11 +192,14 @@ class EventRepository {
     }
   }
 
-  Future<void> setCheckin(String eventId, String childId, bool on) async {
+  /// Ticks (or unticks) [childIds] as on the bus, in one call: all of them
+  /// or, if the server refuses one, none.
+  Future<void> setCheckins(
+      String eventId, List<String> childIds, bool on) async {
     try {
-      await Db.client.rpc('set_event_checkin', params: {
+      await Db.client.rpc('set_event_checkins', params: {
         'p_event': eventId,
-        'p_child': childId,
+        'p_children': childIds,
         'p_on': on,
       });
     } catch (e) {

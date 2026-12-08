@@ -47,15 +47,25 @@ class _EventFormScreenState extends State<EventFormScreen> {
 
   late DateTime _eventDate = widget.event?.eventDate ?? DateTime.now();
   late DateTime? _deadline = widget.event?.paymentDeadline;
+
+  /// Cost 0: the deadline field hides and none is saved.
+  bool get _free => (double.tryParse(_cost.text.trim()) ?? -1) == 0;
   late EventKind _kind = widget.event?.kind ?? EventKind.trip;
   late String? _meet = widget.event?.meetTime;
   late String? _return = widget.event?.returnTime;
   late DateTime? _returnDate = widget.event?.returnDate;
 
   /// «هيحتاج أتوبيسات»; follows the kind until changed by hand.
-  late bool _buses =
-      widget.event?.needsBuses ?? Event.defaultNeedsBuses(_kind);
+  late bool _buses = widget.event?.needsBuses ?? Event.defaultNeedsBuses(_kind);
   bool _busesTouched = false;
+
+  /// «تفاصيل أكتر»: the map, seats, payment deadline and description.
+  /// Open from the start when any of them is already filled in.
+  late bool _more = widget.event != null &&
+      ((widget.event!.mapUrl ?? '').isNotEmpty ||
+          widget.event!.capacity != null ||
+          widget.event!.paymentDeadline != null ||
+          (widget.event!.description ?? '').isNotEmpty);
 
   /// Only a conference can come back on a later day.
   bool get _canStayOver => _kind == EventKind.conference;
@@ -147,7 +157,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      // A bad value may sit in the folded extras: show it.
+      if (!_more) setState(() => _more = true);
+      return;
+    }
     FocusScope.of(context).unfocus();
 
     final title = _title.text.trim();
@@ -174,8 +188,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
             eventDate: _eventDate,
             cost: cost,
             description: description,
-            paymentDeadline: _deadline,
-            clearPaymentDeadline: _deadline == null,
+            paymentDeadline: cost <= 0 ? null : _deadline,
+            clearPaymentDeadline: cost <= 0 || _deadline == null,
             details: details,
           );
         } else {
@@ -184,7 +198,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
             eventDate: _eventDate,
             cost: cost,
             description: description.isEmpty ? null : description,
-            paymentDeadline: _deadline,
+            paymentDeadline: cost <= 0 ? null : _deadline,
             kind: details.kind,
             place: details.place,
             mapUrl: details.mapUrl,
@@ -357,26 +371,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
-                  key: const Key('event-map'),
-                  controller: _mapUrl,
-                  keyboardType: TextInputType.url,
-                  textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.eventMapLabel,
-                    hintText: AppStrings.eventMapHint,
-                    prefixIcon: Icon(Icons.map_outlined),
-                  ),
-                  validator: (v) {
-                    final t = v?.trim() ?? '';
-                    if (t.isEmpty) return null;
-                    return t.startsWith('http')
-                        ? null
-                        : AppStrings.eventMapInvalid;
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
+                  key: const Key('event-cost'),
                   controller: _cost,
+                  // Free or not decides whether the deadline is asked.
+                  onChanged: (_) => setState(() {}),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -385,73 +383,122 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   ],
                   decoration: const InputDecoration(
                     labelText: AppStrings.eventCost,
+                    helperText: AppStrings.eventCostFreeHint,
                     prefixIcon: Icon(Icons.payments_outlined),
                   ),
-                  validator: (v) {
-                    final n = double.tryParse(v?.trim() ?? '');
-                    if (n == null) return AppStrings.eventCostRequired;
-                    if (n <= 0) return AppStrings.eventCostInvalid;
-                    return null;
-                  },
+                  // Free (0) is fine; the field takes no minus sign.
+                  validator: (v) => double.tryParse(v?.trim() ?? '') == null
+                      ? AppStrings.eventCostRequired
+                      : null,
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  key: const Key('event-capacity'),
-                  controller: _capacity,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.eventCapacityLabel,
-                    helperText: AppStrings.eventCapacityHint,
-                    prefixIcon: Icon(Icons.event_seat_outlined),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('event-more'),
+                    onPressed: () => setState(() => _more = !_more),
+                    icon: Icon(_more
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded),
+                    label: Text(_more
+                        ? AppStrings.eventLessDetails
+                        : AppStrings.eventMoreDetails),
                   ),
-                  validator: (v) {
-                    final t = v?.trim() ?? '';
-                    if (t.isEmpty) return null;
-                    final n = int.tryParse(t);
-                    return n == null || n <= 0
-                        ? AppStrings.eventCapacityInvalid
-                        : null;
-                  },
                 ),
-                const SizedBox(height: 16),
-                InkWell(
-                  key: const Key('payment-deadline'),
-                  onTap: _pickDeadline,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: AppStrings.paymentDeadline,
-                      helperText: AppStrings.paymentDeadlineHint,
-                      prefixIcon: const Icon(Icons.event_busy_outlined),
-                      suffixIcon: _deadline == null
-                          ? const Icon(Icons.edit_calendar_outlined, size: 20)
-                          : IconButton(
-                              tooltip: AppStrings.delete,
-                              icon: const Icon(Icons.close, size: 20),
-                              onPressed: () => setState(() {
-                                _dirty = true;
-                                _deadline = null;
-                              }),
+                // Folded, the fields stay (offstage), so their checks run.
+                Visibility(
+                  visible: _more,
+                  maintainState: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('event-map'),
+                        controller: _mapUrl,
+                        keyboardType: TextInputType.url,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.eventMapLabel,
+                          hintText: AppStrings.eventMapHint,
+                          prefixIcon: Icon(Icons.map_outlined),
+                        ),
+                        validator: (v) {
+                          final t = v?.trim() ?? '';
+                          if (t.isEmpty) return null;
+                          return t.startsWith('http')
+                              ? null
+                              : AppStrings.eventMapInvalid;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('event-capacity'),
+                        controller: _capacity,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.eventCapacityLabel,
+                          helperText: AppStrings.eventCapacityHint,
+                          prefixIcon: Icon(Icons.event_seat_outlined),
+                        ),
+                        validator: (v) {
+                          final t = v?.trim() ?? '';
+                          if (t.isEmpty) return null;
+                          final n = int.tryParse(t);
+                          return n == null || n <= 0
+                              ? AppStrings.eventCapacityInvalid
+                              : null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      // A free activity collects nothing: no deadline.
+                      if (!_free) ...[
+                        InkWell(
+                          key: const Key('payment-deadline'),
+                          onTap: _pickDeadline,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: AppStrings.paymentDeadline,
+                              helperText: AppStrings.paymentDeadlineHint,
+                              prefixIcon: const Icon(Icons.event_busy_outlined),
+                              suffixIcon: _deadline == null
+                                  ? const Icon(Icons.edit_calendar_outlined,
+                                      size: 20)
+                                  : IconButton(
+                                      tooltip: AppStrings.delete,
+                                      icon: const Icon(Icons.close, size: 20),
+                                      onPressed: () => setState(() {
+                                        _dirty = true;
+                                        _deadline = null;
+                                      }),
+                                    ),
                             ),
-                    ),
-                    child: Text(
-                      _deadline == null
-                          ? '—'
-                          : AppDateUtils.formatDate(_deadline!),
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _description,
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.eventDescription,
-                    prefixIcon: Icon(Icons.notes_outlined),
-                    alignLabelWithHint: true,
+                            child: Text(
+                              _deadline == null
+                                  ? '—'
+                                  : AppDateUtils.formatDate(_deadline!),
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('event-description'),
+                        controller: _description,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.eventDescription,
+                          prefixIcon: Icon(Icons.notes_outlined),
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 24),

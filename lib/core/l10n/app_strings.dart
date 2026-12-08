@@ -1268,12 +1268,16 @@ class AppStrings {
   // ------------------------------------------------------------------- events
   static const events = 'الرحلات والأنشطة';
   static const addEvent = 'إضافة رحلة أو نشاط';
+  static const eventNew = 'رحلة جديدة';
 
   // The tabs of an activity's page, and its overview.
   static const eventTabOverview = 'الملخص';
   static const eventTabResponsibilities = 'المهام';
   static const eventTabPreps = 'التحضيرات';
   static const eventTabPayments = 'الدفع';
+
+  /// The money tab of a free activity: bookings only.
+  static const eventTabBooking = 'الحجز';
   static const eventAbout = 'عن النشاط';
   static const eventOverviewAttention = 'مستني منك';
   static const eventOverviewMine = 'مستني منك';
@@ -1339,7 +1343,7 @@ class AppStrings {
   static const eventStepJobs = 'توزيع المهام';
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
-  static const eventStepDay = 'تسجيل الركوب';
+  static const eventStepDay = 'الأتوبيسات';
   static const busesTitle = 'توزيع الأتوبيسات';
   static const busesCount = 'عدد الأتوبيسات';
   static String busName(int n) => 'أتوبيس $n';
@@ -1356,16 +1360,31 @@ class AppStrings {
   static String busesLeadersLeft(int n) =>
       n == 1 ? 'أتوبيس من غير مسؤول' : '$n أتوبيسات من غير مسؤول';
   static String busesOnOther(int n) => 'على أتوبيس $n';
+  static String busesClassesMissing(List<String> names) =>
+      'فصول لسه من غير أتوبيس: ${names.join('، ')}';
+  static const busReady = 'جاهز';
+  static const busNeedsLeader = 'ناقص مسؤول';
+  static const busNeedsClasses = 'مفيش فصول';
+  static const busLeaderLabel = 'المسؤول';
+  static const busClassesLabel = 'الفصول';
+  static const busPickLeader = 'اختار المسؤول';
+  static const busAddClasses = 'ضيف فصول';
+  static const busEditClasses = 'تعديل الفصول';
+  static const busNobody = 'لسه محدش';
+  static const busNoClassesShort = 'لسه مفيش فصول';
   static const busesNoBus = 'من غير أتوبيس';
+  static const busesScreenTitle = 'الأتوبيسات';
+  static const busesTabPlan = 'التوزيع';
+  static const busesTabBoarding = 'الركوب';
+  static const busesHelpers = 'بيساعد في التوزيع';
+  static const busesHelpersHint =
+      'بيعدّلوا الأتوبيسات ويسجّلوا ركوب الكل، زي القائد';
+  static const busesHelpersPick = 'اختار';
+  static const busesHelpersNone = 'لسه محدش';
   static const eventNeedsBuses = 'هيحتاج أتوبيسات';
   static const eventNeedsBusesHint =
       'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
   static const busesOpenList = 'قائمة الركوب';
-  static const jobTypeBusHint =
-      'اللي على المهمة دي يحددوا عدد الأتوبيسات، الفصول على كل أتوبيس، ومسؤول كل أتوبيس';
-  static const busesJobDetails = 'المسؤولين عن التوزيع';
-  static const busesJobDetailsHint =
-      'مين شايل توزيع الأتوبيسات، حالة المهمة، والملاحظات';
   static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
@@ -1391,6 +1410,8 @@ class AppStrings {
   static const tripDayAll = 'الكل';
   static const tripDayOn = 'ركب';
   static const tripDayNotYet = 'لسه';
+  static String tripDayTab(String label, int n) => '$label · $n';
+  static const tripDayAllBuses = 'كل الأتوبيسات';
   static const tripDaySearch = 'دوّر باسم المخدوم';
   static const tripDayEmpty = 'محدش حاجز في الرحلة دي';
   static const tripDayEmptyBody = 'احجز للأطفال الأول من تبويب الدفع.';
@@ -1434,8 +1455,8 @@ class AppStrings {
   static const jobItemTakeBack = 'شيل الخادم من البند';
   static const jobNotes = 'ملاحظات التقدّم';
   static const jobNotesHint = 'اكتب آخر التطورات';
+  static const jobNotesAutoSave = 'بتتحفظ لوحدها';
   static const jobSave = 'حفظ';
-  static const jobHandOver = 'سلّمها لحد أو اطلب مساعدة';
   static const jobRemove = 'احذف المهمة';
   static const jobRemoveBody = 'المهمة هتتشال من النشاط بكل بنودها.';
   static String prepUploadProgress(int done, int total) =>
@@ -1484,7 +1505,7 @@ class AppStrings {
   static const jobNoteLabel = 'ملاحظة (اختياري)';
   static const jobTemplatesLabel = 'قوالب سريعة';
   static const jobTemplates = [
-    'مواصلات',
+    'حجز الأتوبيسات',
     'أكل ومياه',
     'إسعافات أولية',
     'كشف الأسماء',
@@ -1497,12 +1518,12 @@ class AppStrings {
   static const jobAddOwnSave = 'إضافة';
   static const jobAddOwnHint =
       'هتظهر لأمين الخدمة بعلامة «أضافها الخادم» ويوصله إشعار.';
-  static const jobHandOverTitle = 'سلّمها أو اطلب مساعدة';
-  static const jobHandOverFull = 'أسلّمها بالكامل';
-  static const jobHandOverHelper = 'أضيفه معايا';
   static const jobHandOverConfirm = 'تأكيد';
-  static const jobHandOverHint =
-      'أمين الخدمة والخادم الجديد يوصلهم إشعار، وأمين الخدمة يقدر يرجّعها.';
+  static const jobWhoHint =
+      'ضيف حد معاك، أو شيل نفسك وضيف حد يستلمها. اللي اتضاف يوصله إشعار.';
+  static const jobWhoLeaveToSomeone = 'لو هتسيبها، ضيف حد يستلمها';
+  static const jobWhoOnlyAdminRemoves = 'أمين الخدمة بس يقدر يشيل حد تاني';
+  static const jobDoneSwitch = 'خلصت ✓';
   static const jobChangeWho = 'غيّر المسؤول';
   static const jobChangeWhoHint =
       'اختار مين عليها. اللي اتضاف واللي اتشال يوصلهم إشعار.';
@@ -1532,11 +1553,13 @@ class AppStrings {
   static const eventDateLabel = 'تاريخ النشاط';
   static const eventCost = 'التكلفة (ج.م)';
   static const eventDescription = 'وصف (اختياري)';
+  static const eventMoreDetails = 'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
+  static const eventLessDetails = 'تفاصيل أقل';
   static const noEvents = 'مفيش رحلات ولا أنشطة';
   static const noEventsBody = 'ضيف رحلة أو نشاط علشان تبدأ.';
   static const eventTitleRequired = 'اسم النشاط مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
-  static const eventCostInvalid = 'التكلفة لازم تكون أكبر من صفر';
+  static const eventCostFreeHint = 'اكتب 0 لو النشاط مجاني';
   static const confirmDeleteEvent = 'تحذف النشاط ده وكل مدفوعاته؟';
   static const addPayment = 'سجّل الدفعة';
   static const deletePayment = 'حذف الدفعة';
@@ -1639,6 +1662,12 @@ class AppStrings {
   static const nobodyHere = 'مفيش';
   static const nobodyHereBody = 'جرّب فلتر تاني أو امسح البحث';
   static const bookedNoPay = 'حاجز بدون دفع';
+
+  static const eventFree = 'مجاني';
+  /// A free activity: who booked, with no money.
+  static String eventFreeBooked(int n) =>
+      n == 0 ? 'مجاني • لسه محدش حجز' : 'مجاني • $n حاجزين';
+  static const freeBookedPill = 'حاجز';
   static const searchEventHint = 'دوّر باسم المخدوم';
   static const bookAction = 'احجز له';
   static const eventPrice = 'الاشتراك';
@@ -1944,6 +1973,7 @@ class AppStrings {
   static const prepAidsFromManager = 'من أمين الخدمة';
   static const prepAidsFromServant = 'من الخادم';
   static const prepAidAdd = 'إضافة وسيلة إيضاح';
+  static const prepAidAddHint = 'لينك أو ملف PDF أو صورة';
   static const prepAidRemove = 'حذف وسيلة الإيضاح';
   static const prepAidsDraftHint =
       'مرجع أو صورة أو فيديو يساعد الخادم (اختياري)';

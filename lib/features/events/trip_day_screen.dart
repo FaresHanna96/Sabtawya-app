@@ -12,34 +12,34 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/pill_tabs.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
-import 'event_buses_card.dart';
 import 'event_look.dart';
+import 'payment_status.dart' show ProgressRing;
 
 enum _Show { all, on, notYet }
 
-/// The trip day: every booked child by class, one tap when they get on the
-/// bus, and a live «28 من 32 ركبوا». For the admin, the leader and the
-/// servants going.
-class TripDayScreen extends StatefulWidget {
-  const TripDayScreen({
+/// «الركوب», the boarding tab of «الأتوبيسات»: every booked child by bus and
+/// class, one tap when they get on, and a live «28 من 32 ركبوا». For whoever
+/// edits the buses (everyone) and a bus leader (their own bus).
+class BusBoardingView extends StatefulWidget {
+  const BusBoardingView({
     super.key,
     required this.event,
     this.repo = const EventRepository(),
-    this.canManageBuses = false,
+    this.myBus,
   });
 
   final Event event;
-
-  /// Shows «توزيع الأتوبيسات» in the bar: the admin, the leader, and the
-  /// servants on the bus job.
-  final bool canManageBuses;
   final EventRepository repo;
 
+  /// The number of the bus I lead, if any: the list opens on it. Null,
+  /// failing or not among the riders' buses opens on every bus.
+  final Future<int?>? myBus;
+
   @override
-  State<TripDayScreen> createState() => _TripDayScreenState();
+  State<BusBoardingView> createState() => _BusBoardingViewState();
 }
 
-class _TripDayScreenState extends State<TripDayScreen>
+class _BusBoardingViewState extends State<BusBoardingView>
     with SingleTickerProviderStateMixin {
   final _sectionKey = GlobalKey<AsyncSectionState<List<TripRider>>>();
   late final TabController _tabs = TabController(length: 3, vsync: this)
@@ -53,6 +53,30 @@ class _TripDayScreenState extends State<TripDayScreen>
   List<TripRider> _riders = const [];
   bool _cheered = false;
 
+  /// The bus picked in the chip row; null shows every bus. A rider with no
+  /// bus is the key [_noBus].
+  int? _bus;
+  static const _noBus = -1;
+
+  /// The opening bus is picked once, on the first load; after that the
+  /// chips are the servant's.
+  bool _openedOnMine = false;
+
+  /// The riders of the picked bus (all of them when none is picked).
+  List<TripRider> get _inBus => _bus == null
+      ? _riders
+      : [
+          for (final r in _riders)
+            if ((r.busNumber ?? _noBus) == _bus) r
+        ];
+
+  /// The trip's buses in order, «من غير أتوبيس» last.
+  List<int> get _buses {
+    final set = {for (final r in _riders) r.busNumber ?? _noBus};
+    return set.toList()
+      ..sort((a, b) => a == _noBus ? 1 : (b == _noBus ? -1 : a.compareTo(b)));
+  }
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -64,10 +88,20 @@ class _TripDayScreenState extends State<TripDayScreen>
     final list = await widget.repo.checkins(widget.event.id);
     _riders = list;
     _cheered = list.isNotEmpty && list.every((r) => r.checked);
+    if (!_openedOnMine) {
+      _openedOnMine = true;
+      try {
+        final mine = await widget.myBus;
+        if (mine != null && _buses.contains(mine)) _bus = mine;
+      } catch (_) {
+        // Every bus, as before.
+      }
+    }
+    if (_bus != null && !_buses.contains(_bus)) _bus = null;
+    // The tab counts live in the app bar, outside the loaded section.
+    if (mounted) setState(() {});
     return list;
   }
-
-  int get _on => _riders.where((r) => r.checked).length;
 
   Future<void> _set(Iterable<TripRider> who, bool on) async {
     final ids = {
@@ -82,11 +116,10 @@ class _TripDayScreenState extends State<TripDayScreen>
         for (final r in _riders) ids.contains(r.childId) ? r.withChecked(on) : r
       ];
     });
-    final ok = await Ui.runGuarded(context, () async {
-      for (final id in ids) {
-        await widget.repo.setCheckin(widget.event.id, id, on);
-      }
-    });
+    // One call for the whole group: quicker on a weak signal, and never
+    // half saved.
+    final ok = await Ui.runGuarded(context,
+        () => widget.repo.setCheckins(widget.event.id, ids.toList(), on));
     if (!mounted) return;
     if (!ok) {
       setState(() => _riders = before);
@@ -103,62 +136,37 @@ class _TripDayScreenState extends State<TripDayScreen>
     }
   }
 
-  /// Opens the bus setup; the list follows it when back.
-  Future<void> _manageBuses() async {
-    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) =>
-          BusSetupScreen(eventId: widget.event.id, canEdit: true),
-    ));
-    if (mounted) await _sectionKey.currentState?.reload();
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppStrings.tripDayTitle),
-        actions: [
-          if (widget.canManageBuses)
-            IconButton(
-              key: const Key('manage-buses'),
-              tooltip: AppStrings.busesTitle,
-              icon: const Icon(Icons.directions_bus_rounded),
-              onPressed: _manageBuses,
+    final inBus = _inBus;
+    final on = inBus.where((r) => r.checked).length;
+    Tab tab(String key, String label, int n) => Tab(
+        child: Text(AppStrings.tripDayTab(label, n),
+            key: Key('trip-tab-$key'), maxLines: 1));
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SizedBox(
+            height: 44,
+            child: pillTabs(
+              controller: _tabs,
+              tabs: [
+                tab('all', AppStrings.tripDayAll, inBus.length),
+                tab('on', AppStrings.tripDayOn, on),
+                tab('not-yet', AppStrings.tripDayNotYet, inBus.length - on),
+              ],
             ),
-        ],
-        bottom: PreferredSize(
-          preferredSize:
-              Size.fromHeight(MediaQuery.textScalerOf(context).scale(30) + 52),
-          child: Column(
-            children: [
-              Text(
-                widget.event.title,
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                height: 48,
-                child: pillTabs(
-                  controller: _tabs,
-                  onDark: true,
-                  tabs: const [
-                    Tab(text: AppStrings.tripDayAll),
-                    Tab(text: AppStrings.tripDayOn),
-                    Tab(text: AppStrings.tripDayNotYet),
-                  ],
-                ),
-              ),
-            ],
           ),
         ),
-      ),
-      body: SafeArea(
-        child: AsyncSection<List<TripRider>>(
-          key: _sectionKey,
-          load: _load,
-          builder: (context, _, reload) => _body(),
+        Expanded(
+          child: AsyncSection<List<TripRider>>(
+            key: _sectionKey,
+            load: _load,
+            builder: (context, _, reload) => _body(),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -175,8 +183,9 @@ class _TripDayScreenState extends State<TripDayScreen>
     }
     final show = _Show.values[_tabs.index];
     final q = _query.trim();
+    final buses = _buses;
     final shown = [
-      for (final r in _riders)
+      for (final r in _inBus)
         if ((q.isEmpty || r.childName.contains(q)) &&
             switch (show) {
               _Show.all => true,
@@ -196,6 +205,10 @@ class _TripDayScreenState extends State<TripDayScreen>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
+        if (buses.length > 1) ...[
+          _busChips(buses),
+          const SizedBox(height: 12),
+        ],
         _counter(),
         const SizedBox(height: 12),
         TextField(
@@ -218,22 +231,47 @@ class _TripDayScreenState extends State<TripDayScreen>
           _classHeader(entry.key.$2, entry.value),
           const SizedBox(height: 6),
           for (var i = 0; i < entry.value.length; i++)
-            FadeSlideIn(
+            _RiderTile(
               key: ValueKey('rider-${entry.value[i].childId}'),
-              index: i,
-              child: _RiderTile(
-                rider: entry.value[i],
-                onTap: () => _set([entry.value[i]], !entry.value[i].checked),
-              ),
+              rider: entry.value[i],
+              onTap: () => _set([entry.value[i]], !entry.value[i].checked),
             ),
         ],
       ],
     );
   }
 
+  /// One chip per bus, so a servant can keep to their own bus.
+  Widget _busChips(List<int> buses) {
+    Widget chip(int? bus, String label) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: ChoiceChip(
+            key: Key('bus-chip-${bus ?? 'all'}'),
+            label: Text(label),
+            selected: _bus == bus,
+            onSelected: (_) {
+              Haptics.select();
+              setState(() => _bus = bus);
+            },
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip(null, AppStrings.tripDayAllBuses),
+          for (final b in buses)
+            chip(
+                b, b == _noBus ? AppStrings.busesNoBus : AppStrings.busName(b)),
+        ],
+      ),
+    );
+  }
+
   Widget _counter() {
-    final total = _riders.length;
-    final on = _on;
+    final riders = _inBus;
+    final total = riders.length;
+    final on = riders.where((r) => r.checked).length;
     final done = on == total;
     return Container(
       padding: const EdgeInsets.all(14),
@@ -243,14 +281,19 @@ class _TripDayScreenState extends State<TripDayScreen>
       ),
       child: Row(
         children: [
-          AnimatedRing(
+          ProgressRing(
             value: total == 0 ? 0 : on / total,
             color: done ? AppColors.success : AppColors.gold,
-            track: Colors.black12,
-            centerColor: AppColors.navy,
-            center: '${total == 0 ? 0 : (on * 100 / total).round()}%',
             size: 52,
             stroke: 6,
+            child: Text(
+              '${total == 0 ? 0 : (on * 100 / total).round()}%',
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -291,7 +334,8 @@ class _TripDayScreenState extends State<TripDayScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.directions_bus_rounded, color: Colors.white, size: 20),
+          const Icon(Icons.directions_bus_rounded,
+              color: Colors.white, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -337,7 +381,7 @@ class _TripDayScreenState extends State<TripDayScreen>
 }
 
 class _RiderTile extends StatelessWidget {
-  const _RiderTile({required this.rider, required this.onTap});
+  const _RiderTile({super.key, required this.rider, required this.onTap});
 
   final TripRider rider;
   final VoidCallback onTap;

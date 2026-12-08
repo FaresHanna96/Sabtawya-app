@@ -7,6 +7,7 @@ import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/utils/app_failure.dart';
 import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/data/repositories/event_repository.dart';
+import 'package:sabtawya/features/events/payment_status.dart' show ProgressRing;
 import 'package:sabtawya/features/events/trip_day_screen.dart';
 
 final _event = Event(
@@ -31,19 +32,22 @@ class _Repo extends EventRepository {
   _Repo(this.riders, {this.fail = false});
   final List<TripRider> riders;
   final bool fail;
-  final calls = <(String, bool)>[];
+
+  /// One entry per server call: who, and on or off.
+  final calls = <(List<String>, bool)>[];
 
   @override
   Future<List<TripRider>> checkins(String eventId) async => riders;
 
   @override
-  Future<void> setCheckin(String eventId, String childId, bool on) async {
-    calls.add((childId, on));
+  Future<void> setCheckins(
+      String eventId, List<String> childIds, bool on) async {
+    calls.add((childIds, on));
     if (fail) throw AppFailure('تسجيل الركوب بيفتح يوم الرحلة بس');
   }
 }
 
-Future<void> _pump(WidgetTester t, _Repo repo, {bool manage = false}) async {
+Future<void> _pump(WidgetTester t, _Repo repo, {Future<int?>? myBus}) async {
   t.view.physicalSize = const Size(400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -53,12 +57,23 @@ Future<void> _pump(WidgetTester t, _Repo repo, {bool manage = false}) async {
       data: MediaQuery.of(context).copyWith(disableAnimations: true),
       child: Directionality(textDirection: TextDirection.rtl, child: app!),
     ),
-    home: TripDayScreen(event: _event, repo: repo, canManageBuses: manage),
+    home: Scaffold(
+        body: BusBoardingView(event: _event, repo: repo, myBus: myBus)),
   ));
   await t.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('the boarding share is the same ring the payments use',
+      (t) async {
+    await _pump(
+        t, _Repo([_r('c1', 'مينا', 'a', on: true), _r('c2', 'مارك', 'a')]));
+    expect(
+        find.descendant(
+            of: find.byType(ProgressRing), matching: find.text('50%')),
+        findsOneWidget);
+  });
+
   testWidgets('tapping a child ticks them on and the count follows', (t) async {
     final repo = _Repo([
       _r('c1', 'مينا', 'a'),
@@ -72,7 +87,8 @@ void main() {
 
     await t.tap(find.text('مينا'));
     await t.pumpAndSettle();
-    expect(repo.calls, [('c1', true)]);
+    expect(repo.calls.single.$1, ['c1']);
+    expect(repo.calls.single.$2, isTrue);
     expect(find.text(AppStrings.tripDayCount(2, 3)), findsOneWidget);
   });
 
@@ -84,7 +100,9 @@ void main() {
     await _pump(t, repo);
     await t.tap(find.text(AppStrings.tripDayAllClass));
     await t.pumpAndSettle();
-    expect(repo.calls.map((c) => c.$1).toSet(), {'c1', 'c2'});
+    // One call for the whole class, not one per child.
+    expect(repo.calls, hasLength(1));
+    expect(repo.calls.single.$1.toSet(), {'c1', 'c2'});
     expect(find.text(AppStrings.tripDayAllOn), findsWidgets);
   });
 
@@ -99,10 +117,119 @@ void main() {
   testWidgets('the «لسه» tab shows only who is not on yet', (t) async {
     await _pump(
         t, _Repo([_r('c1', 'مينا', 'a'), _r('c2', 'مارك', 'a', on: true)]));
-    await t.tap(find.text(AppStrings.tripDayNotYet).first);
+    await t.tap(find.byKey(const Key('trip-tab-not-yet')));
     await t.pumpAndSettle();
     expect(find.text('مينا'), findsOneWidget);
     expect(find.text('مارك'), findsNothing);
+  });
+
+  testWidgets('the tabs show how many are in each, and follow a tick',
+      (t) async {
+    await _pump(
+        t, _Repo([_r('c1', 'مينا', 'a'), _r('c2', 'مارك', 'a', on: true)]));
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayAll, 2)),
+        findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayOn, 1)),
+        findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayNotYet, 1)),
+        findsOneWidget);
+    await t.tap(find.text('مينا'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayOn, 2)),
+        findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayNotYet, 0)),
+        findsOneWidget);
+  });
+
+  testWidgets('one bus picked: only its children, counts and tabs', (t) async {
+    TripRider r(String id, String name, int? bus, {bool on = false}) =>
+        TripRider(
+            childId: id,
+            childName: name,
+            classId: 'a',
+            className: 'فصل a',
+            busNumber: bus,
+            checked: on);
+    await _pump(
+        t,
+        _Repo([
+          r('c1', 'مينا', 1),
+          r('c2', 'كيرلس', 2, on: true),
+          r('c3', 'مارك', 2),
+          r('c4', 'بولا', null),
+        ]));
+    expect(find.text(AppStrings.tripDayAllBuses), findsOneWidget);
+    expect(find.byKey(const Key('bus-chip--1')), findsOneWidget);
+
+    await t.ensureVisible(find.byKey(const Key('bus-chip-2')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('bus-chip-2')));
+    await t.pumpAndSettle();
+    expect(find.text('مينا'), findsNothing);
+    expect(find.text('بولا'), findsNothing);
+    expect(find.text('كيرلس'), findsOneWidget);
+    expect(find.text('مارك'), findsOneWidget);
+    expect(find.text(AppStrings.tripDayCount(1, 2)), findsOneWidget);
+    expect(find.text(AppStrings.tripDayTab(AppStrings.tripDayAll, 2)),
+        findsOneWidget);
+
+    await t.ensureVisible(find.byKey(const Key('bus-chip-all')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('bus-chip-all')));
+    await t.pumpAndSettle();
+    expect(find.text('مينا'), findsOneWidget);
+    expect(find.text(AppStrings.tripDayCount(1, 4)), findsOneWidget);
+  });
+
+  group('opens on the bus I lead', () {
+    TripRider r(String id, String name, int? bus) => TripRider(
+        childId: id,
+        childName: name,
+        classId: 'a',
+        className: 'فصل a',
+        busNumber: bus,
+        checked: false);
+    _Repo two() => _Repo([r('c1', 'مينا', 1), r('c2', 'كيرلس', 2)]);
+
+    testWidgets('my bus first, and the others one tap away', (t) async {
+      await _pump(t, two(), myBus: Future.value(2));
+      expect(find.text('مينا'), findsNothing);
+      expect(find.text('كيرلس'), findsOneWidget);
+      await t.ensureVisible(find.byKey(const Key('bus-chip-all')));
+      await t.tap(find.byKey(const Key('bus-chip-all')));
+      await t.pumpAndSettle();
+      expect(find.text('مينا'), findsOneWidget);
+    });
+
+    testWidgets('no bus of mine: every bus, as before', (t) async {
+      for (final mine in [Future<int?>.value(null), Future<int?>.value(7)]) {
+        await _pump(t, two(), myBus: mine);
+        expect(find.text('مينا'), findsOneWidget);
+        expect(find.text('كيرلس'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('my bus failing to load still opens the list', (t) async {
+      await _pump(t, two(),
+          myBus: Future<int?>.error(Exception('offline'))..ignore());
+      expect(find.text('مينا'), findsOneWidget);
+      expect(find.text('كيرلس'), findsOneWidget);
+    });
+  });
+
+  testWidgets('one bus only: no bus chips', (t) async {
+    await _pump(
+        t,
+        _Repo([
+          TripRider(
+              childId: 'c1',
+              childName: 'مينا',
+              classId: 'a',
+              className: 'فصل a',
+              busNumber: 1),
+        ]));
+    expect(find.text(AppStrings.tripDayAllBuses), findsNothing);
   });
 
   testWidgets('nobody booked: says so', (t) async {
@@ -127,17 +254,10 @@ void main() {
           checked: true),
     ]);
     await _pump(t, repo);
-    expect(find.text(AppStrings.busName(1)), findsOneWidget);
-    expect(find.text(AppStrings.busName(2)), findsOneWidget);
+    // The bus header, and its chip in the bus row.
+    expect(find.text(AppStrings.busName(1)), findsNWidgets(2));
+    expect(find.text(AppStrings.busName(2)), findsNWidgets(2));
     expect(find.text('0/1'), findsOneWidget);
     expect(find.text('1/1'), findsOneWidget);
-  });
-
-  testWidgets('«توزيع الأتوبيسات» shows for those who manage the buses',
-      (t) async {
-    await _pump(t, _Repo([_r('c1', 'مينا', 'a')]));
-    expect(find.byKey(const Key('manage-buses')), findsNothing);
-    await _pump(t, _Repo([_r('c1', 'مينا', 'a')]), manage: true);
-    expect(find.byKey(const Key('manage-buses')), findsOneWidget);
   });
 }

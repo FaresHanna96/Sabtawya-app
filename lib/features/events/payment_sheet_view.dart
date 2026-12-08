@@ -55,6 +55,13 @@ class PaymentSheetView extends StatelessWidget {
     // Booking without money is only for someone who has paid nothing.
     final canBook = !loading && paid == 0;
     final media = MediaQuery.of(context);
+    // A free activity is booking only: no price, payments or cheer.
+    final free = balance.cost <= 0;
+    final (shownStatus, shownState) = !free
+        ? (status, state)
+        : reserved || paid > 0
+            ? (AppStrings.freeBookedPill, PayState.paid)
+            : (AppStrings.tripNotBooked, PayState.notBooked);
 
     return SafeArea(
       top: false,
@@ -78,14 +85,16 @@ class PaymentSheetView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              _header(status, state),
-              if (done) ...[
+              _header(shownStatus, shownState),
+              if (done && !free) ...[
                 const SizedBox(height: 12),
                 const _Cheer(),
               ],
               const SizedBox(height: 14),
-              _money3(paid, left),
-              const SizedBox(height: 14),
+              if (!free) ...[
+                _money3(paid, left),
+                const SizedBox(height: 14),
+              ],
               if (left > 0)
                 FilledButton.icon(
                   onPressed: onAdd,
@@ -114,11 +123,14 @@ class PaymentSheetView extends StatelessWidget {
                           ),
                         ),
                         icon: const Icon(Icons.bookmark_add_outlined, size: 20),
-                        label: const Text(AppStrings.reserveWithoutPay),
+                        label: Text(free
+                            ? AppStrings.bookAction
+                            : AppStrings.reserveWithoutPay),
                       ),
               ],
               const SizedBox(height: 18),
-              ..._history(),
+              // Old payments still show if the price was dropped to free.
+              if (!free || (payments?.isNotEmpty ?? false)) ..._history(),
             ],
           ),
         ),

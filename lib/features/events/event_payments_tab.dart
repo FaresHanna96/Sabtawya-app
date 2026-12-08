@@ -7,8 +7,6 @@ import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
-import '../../core/utils/phone.dart';
-import '../../core/utils/whatsapp.dart';
 import '../../data/models/event.dart';
 import '../../data/models/school_class.dart';
 import '../../data/repositories/child_repository.dart';
@@ -19,6 +17,7 @@ import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
 import 'add_payment_sheet.dart';
 import 'event_payments_view.dart';
+import 'payment_contacts.dart';
 import 'payment_sheet_view.dart';
 
 export 'add_payment_sheet.dart' show NewPayment, showAddPaymentSheet;
@@ -31,9 +30,14 @@ class EventPaymentsTab extends StatefulWidget {
     super.key,
     required this.event,
     this.canManage = false,
+    this.filter,
   });
 
   final Event event;
+
+  /// What the list shows, when the page decides it (the overview's money
+  /// step opens it on who still owes); else the tab keeps its own.
+  final ValueNotifier<EventFilter>? filter;
 
   /// The admin or the activity's leader: every class, and any payment.
   final bool canManage;
@@ -52,7 +56,8 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
   final _sectionKey = GlobalKey<AsyncSectionState<List<ChildEventBalance>>>();
 
   /// What the list is showing.
-  final _filter = ValueNotifier<EventFilter>(EventFilter.all);
+  final _ownFilter = ValueNotifier<EventFilter>(EventFilter.all);
+  ValueNotifier<EventFilter> get _filter => widget.filter ?? _ownFilter;
 
   @override
   void didUpdateWidget(covariant EventPaymentsTab oldWidget) {
@@ -67,19 +72,15 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
   @override
   void dispose() {
     exporting.dispose();
-    _filter.dispose();
+    _ownFilter.dispose();
     super.dispose();
   }
 
   /// Collected so far, by payment method (`cash` / `tayo`).
   Map<String, Map<String, double>> _byChild = const {};
 
-  /// Who to ring for each child: his own number, else his mother's, else his
-  /// father's. Children with no number at all are left out.
-  Map<String, String> _phones = const {};
-
-  /// The same for WhatsApp, in its international form.
-  Map<String, String> _whatsapps = const {};
+  /// Call and WhatsApp numbers: read once, not on every reload.
+  final _contacts = PaymentContacts(() => const ChildRepository().all());
 
   Future<List<ChildEventBalance>> _load() async {
     final session = context.read<SessionController>();
@@ -97,23 +98,7 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
         // Only the chips miss the other classes.
       }
     }
-    try {
-      final children = await const ChildRepository().all();
-      final phones = <String, String>{};
-      for (final c in children) {
-        final n = callNumberFor(c);
-        if (n != null) phones[c.id] = n;
-      }
-      _phones = phones;
-      _whatsapps = {
-        for (final c in children)
-          if (WhatsApp.numberFor(c) case final n?) c.id: n,
-      };
-    } catch (_) {
-      // The call and WhatsApp buttons are extras; never block the list.
-      _phones = const {};
-      _whatsapps = const {};
-    }
+    await _contacts.load();
     try {
       _byChild = await _repository.methodTotalsByChild(widget.event.id);
     } catch (_) {
@@ -153,7 +138,7 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
       final bytes = ExcelService.eventWorkbook(
         balances: balances,
         methodByChild: _byChild,
-        phones: _phones,
+        phones: _contacts.phones,
         classNameOf: (id) => names[id] ?? AppStrings.unknown,
         tabs: picked,
         eventName: widget.event.title,
@@ -219,22 +204,7 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final day = widget.event.paymentDeadline;
-    if (day == null) return _children();
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: AppColors.goldTint,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            '${AppStrings.paymentDeadline}: ${AppDateUtils.formatDate(day)}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-        Expanded(child: _children()),
-      ],
-    );
+    return _children();
   }
 
   Widget _children() => AsyncSection<List<ChildEventBalance>>(
@@ -273,8 +243,9 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
                         (id: c.classId, name: c.className),
                   ],
             methodByChild: _byChild,
-            phones: _phones,
-            whatsapps: _whatsapps,
+            phones: _contacts.phones,
+            whatsapps: _contacts.whatsapps,
+            deadline: widget.event.paymentDeadline,
             onOpen: _openPayments,
             onPay: _pay,
           );

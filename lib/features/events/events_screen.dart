@@ -70,7 +70,11 @@ class EventsScreen extends StatefulWidget {
     super.key,
     @visibleForTesting this.loader,
     @visibleForTesting this.today,
+    @visibleForTesting this.hubLoader,
   });
+
+  /// Replaces the hub numbers' read (tests only), so they can arrive late.
+  final Future<Map<String, EventHubSummary>> Function()? hubLoader;
 
   /// Replaces the database reads (tests only): the events, their money and
   /// their hub numbers.
@@ -106,6 +110,10 @@ class _EventsScreenState extends State<EventsScreen>
   Map<String, EventPaymentSummary> _summaries = const {};
   Map<String, EventHubSummary> _hub = const {};
 
+  /// The hub numbers came back (or failed): until then «بتاعتي» waits
+  /// instead of saying there is nothing of mine.
+  bool _hubLoaded = false;
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -119,7 +127,12 @@ class _EventsScreenState extends State<EventsScreen>
     if (fake != null) {
       final (events, money, hub) = await fake();
       _summaries = money;
-      _hub = hub;
+      if (widget.hubLoader == null) {
+        _hub = hub;
+        _hubLoaded = true;
+      } else {
+        unawaited(_loadHub());
+      }
       return events;
     }
     final events = await _repository.listEvents();
@@ -139,10 +152,13 @@ class _EventsScreenState extends State<EventsScreen>
 
   Future<void> _loadHub() async {
     try {
-      final s = await const EventHubRepository().summaries();
+      final s =
+          await (widget.hubLoader ?? const EventHubRepository().summaries)();
       if (mounted) setState(() => _hub = s);
     } catch (_) {
       // Just no badges.
+    } finally {
+      if (mounted) setState(() => _hubLoaded = true);
     }
   }
 
@@ -225,11 +241,31 @@ class _EventsScreenState extends State<EventsScreen>
                 end: 16,
                 child: HideOnScroll(
                   visible: _fabShown,
+                  // A small pill, not a slab over the list.
                   child: FloatingActionButton.extended(
                     heroTag: 'add-event',
                     onPressed: _add,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text(AppStrings.addEvent),
+                    elevation: 3,
+                    highlightElevation: 6,
+                    backgroundColor: AppColors.navy,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    extendedPadding:
+                        const EdgeInsetsDirectional.fromSTEB(10, 0, 18, 0),
+                    icon: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: AppColors.gold,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.add_rounded,
+                          size: 18, color: AppColors.navyDark),
+                    ),
+                    label: const Text(
+                      AppStrings.eventNew,
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
@@ -277,34 +313,29 @@ class _EventsScreenState extends State<EventsScreen>
           ),
         if (shown.isEmpty) _empty(view),
         if (hero != null)
-          FadeSlideIn(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: EventHeroCard(
-                event: hero,
-                summary: _summaries[hero.id],
-                hub: _hub[hero.id],
-                today: widget.today,
-                onTap: () => _open(hero),
-                trailing: _menuFor(hero, isAdmin: isAdmin, onDark: true),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: EventHeroCard(
+              event: hero,
+              summary: _summaries[hero.id],
+              hub: _hub[hero.id],
+              today: widget.today,
+              onTap: () => _open(hero),
+              trailing: _menuFor(hero, isAdmin: isAdmin, onDark: true),
             ),
           ),
         for (var i = 0; i < rest.length; i++)
-          FadeSlideIn(
+          Padding(
             key: ValueKey('${view.name}-${rest[i].id}'),
-            index: i + 1,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: EventRow(
-                event: rest[i],
-                summary: _summaries[rest[i].id],
-                hub: _hub[rest[i].id],
-                today: widget.today,
-                past: view == EventsView.past,
-                onTap: () => _open(rest[i]),
-                trailing: _menuFor(rest[i], isAdmin: isAdmin),
-              ),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: EventRow(
+              event: rest[i],
+              summary: _summaries[rest[i].id],
+              hub: _hub[rest[i].id],
+              today: widget.today,
+              past: view == EventsView.past,
+              onTap: () => _open(rest[i]),
+              trailing: _menuFor(rest[i], isAdmin: isAdmin),
             ),
           ),
       ],
@@ -312,6 +343,13 @@ class _EventsScreenState extends State<EventsScreen>
   }
 
   Widget _empty(EventsView view) {
+    if (view == EventsView.mine && !_hubLoaded) {
+      return const Padding(
+        key: ValueKey('mine-loading'),
+        padding: EdgeInsets.only(top: 60),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_query.isNotEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 40),

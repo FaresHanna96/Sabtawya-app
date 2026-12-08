@@ -135,6 +135,8 @@ class _PrepAidsSectionState extends State<PrepAidsSection> {
     final showManager = manager.isNotEmpty || widget.canManage;
     final showServant = servant.isNotEmpty || widget.canAddOwn;
     if (!showManager && !showServant) return const SizedBox.shrink();
+    // A group's «من …» label only tells two groups apart: alone, it's noise.
+    final both = showManager && showServant;
     return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       alignment: Alignment.topCenter,
@@ -151,7 +153,7 @@ class _PrepAidsSectionState extends State<PrepAidsSection> {
           if (showManager)
             _group(
               key: const Key('prep-aids-manager'),
-              label: AppStrings.prepAidsFromManager,
+              label: both ? AppStrings.prepAidsFromManager : null,
               aids: manager,
               canEdit: widget.canManage,
               onAdd: () => _add(fromManager: true),
@@ -159,7 +161,7 @@ class _PrepAidsSectionState extends State<PrepAidsSection> {
           if (showServant)
             _group(
               key: const Key('prep-aids-servant'),
-              label: AppStrings.prepAidsFromServant,
+              label: both ? AppStrings.prepAidsFromServant : null,
               aids: servant,
               canEdit: widget.canAddOwn,
               onAdd: () => _add(fromManager: false),
@@ -171,7 +173,7 @@ class _PrepAidsSectionState extends State<PrepAidsSection> {
 
   Widget _group({
     required Key key,
-    required String label,
+    required String? label,
     required List<EventPrepAid> aids,
     required bool canEdit,
     required VoidCallback onAdd,
@@ -188,43 +190,87 @@ class _PrepAidsSectionState extends State<PrepAidsSection> {
           ),
           clipBehavior: Clip.antiAlias,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 4, 6),
+            padding: const EdgeInsets.all(6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(label,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.muted)),
-                      ),
-                    ),
-                    if (canEdit)
-                      TextButton.icon(
-                        onPressed: onAdd,
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          minimumSize: const Size(0, 36),
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text(AppStrings.prepAidAdd),
-                      ),
-                  ],
-                ),
+                if (label != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 8, 2),
+                    child: Text(label,
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted)),
+                  ),
                 for (final a in aids)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    padding: const EdgeInsetsDirectional.only(start: 6, end: 2),
                     child: PrepAidTile(
                       aid: a,
                       onOpen: () => openPrepAid(context, a),
                       onRemove: canEdit ? () => _remove(a) : null,
                     ),
                   ),
+                if (canEdit) ...[
+                  if (aids.isNotEmpty) const SizedBox(height: 4),
+                  _AddAidRow(onTap: onAdd, empty: aids.isEmpty),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// The whole-width «إضافة وسيلة إيضاح» row of a group. With no aids yet it
+/// also says what can be added.
+class _AddAidRow extends StatelessWidget {
+  const _AddAidRow({required this.onTap, required this.empty});
+
+  final VoidCallback onTap;
+  final bool empty;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.navyTint,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+                horizontal: 10, vertical: empty ? 10 : 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(Icons.add_rounded,
+                      size: 20, color: Colors.white),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(AppStrings.prepAidAdd,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.navy)),
+                      if (empty)
+                        const Text(AppStrings.prepAidAddHint,
+                            style: TextStyle(
+                                fontSize: 12, color: AppColors.muted)),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
