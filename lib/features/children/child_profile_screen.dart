@@ -468,22 +468,13 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                       onOpen: _openCompetition,
                     ),
                   ],
-                  if (!session.isOutsideClass(child.classId)) ...[
+                  if (!session.isOutsideClass(child.classId))
                     FollowServantRow(
                       key: ValueKey(
                           'follow|${child.classId}|${child.followServantId}'),
                       child: child,
                       onChanged: _reload,
                     ),
-                    const SizedBox(height: 12),
-                    Builder(
-                      builder: (context) => _lastFollowUp(
-                        data,
-                        onOpen: () =>
-                            DefaultTabController.of(context).animateTo(3),
-                      ),
-                    ),
-                  ],
                 ],
                 // ── الحضور: every Saturday.
                 [
@@ -498,7 +489,7 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                 ],
                 // ── البيانات: only what is not already above.
                 _dataTab(child, data, session, canEdit),
-                // ── المتابعة: record a call or a visit, then the history.
+                // ── الافتقاد: record a call or a visit, then the history.
                 [
                   if (canEdit) ...[
                     _VisitSection(
@@ -606,29 +597,6 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                 ),
               ],
             ),
-    );
-  }
-
-  /// The last call or visit, one line; the whole follow-up one tap away.
-  Widget _lastFollowUp(_ProfileData data, {required VoidCallback onOpen}) {
-    final last = data.visitLogs.isEmpty ? null : data.visitLogs.first;
-    return SectionCard(
-      title: AppStrings.profileTabFollowUp,
-      icon: Icons.support_agent_rounded,
-      accent: AppColors.coral,
-      trailing: TextButton(
-        onPressed: onOpen,
-        child: const Text(AppStrings.seeAll),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      child: Text(
-        last == null
-            ? AppStrings.noVisitHistory
-            : '${last.isPhone ? AppStrings.followUpPhone : AppStrings.followUpHome}'
-                ' • ${AppDateUtils.formatDate(last.visitDate)}'
-                ' • ${AppDateUtils.sinceLabel(last.visitDate)}',
-        style: const TextStyle(fontSize: 13, color: AppColors.muted),
-      ),
     );
   }
 
