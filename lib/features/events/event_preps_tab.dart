@@ -244,15 +244,12 @@ class EventPrepsTabState extends State<EventPrepsTab>
               for (var i = 0; i < shown.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: FadeSlideIn(
-                    index: i,
-                    child: _PrepCard(
-                      prep: shown[i],
-                      // A servant sees who else is on a shared prep.
-                      showServant:
-                          widget.canReview || shown[i].servants.length > 1,
-                      onTap: () => _open(shown[i]),
-                    ),
+                  child: _PrepCard(
+                    prep: shown[i],
+                    // A servant sees who else is on a shared prep.
+                    showServant:
+                        widget.canReview || shown[i].servants.length > 1,
+                    onTap: () => _open(shown[i]),
                   ),
                 ),
             ],

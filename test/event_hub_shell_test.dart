@@ -50,11 +50,11 @@ void main() {
         paymentLoader: (_) async => null,
       ),
     );
-    // Each label is on its tab and under its ring.
+    // Each label is on its tab only: no progress rings in the header.
     expect(find.text(AppStrings.eventTabOverview), findsOneWidget);
-    expect(find.text(AppStrings.eventTabResponsibilities), findsNWidgets(2));
-    expect(find.text(AppStrings.eventTabPreps), findsNWidgets(2));
-    expect(find.text(AppStrings.eventTabPayments), findsNWidgets(2));
+    expect(find.text(AppStrings.eventTabResponsibilities), findsOneWidget);
+    expect(find.text(AppStrings.eventTabPreps), findsOneWidget);
+    expect(find.text(AppStrings.eventTabPayments), findsOneWidget);
     expect(find.text('PAYMENTS-BODY'), findsOneWidget);
     expect(find.text('OVERVIEW-BODY'), findsNothing);
 
@@ -65,73 +65,6 @@ void main() {
     await t.tap(find.text(AppStrings.eventTabPreps).last);
     await t.pumpAndSettle();
     expect(find.text('PREPS-BODY'), findsOneWidget);
-  });
-
-  testWidgets('scrolling down shrinks the header, scrolling up brings it back',
-      (t) async {
-    await _pump(
-      t,
-      EventDetailScreen(
-        event: _event,
-        // The rings show on every tab but «الملخص».
-        initialTab: EventHubTab.responsibilities,
-        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
-        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
-        responsibilitiesBuilder: (_) => ListView(
-          key: const Key('long-list'),
-          children: [
-            for (var i = 0; i < 40; i++)
-              SizedBox(height: 60, child: Text('row $i')),
-          ],
-        ),
-        prepsBuilder: (_, __) => const Text('PREPS-BODY'),
-        summaryLoader: (_) async =>
-            const EventHubSummary(jobsDone: 3, jobsTotal: 6),
-        paymentLoader: (_) async => null,
-      ),
-    );
-    final full = t.getSize(find.byType(AppBar)).height;
-    expect(find.byKey(const ValueKey('ring-responsibilities')), findsOneWidget);
-    expect(
-        find.byKey(const ValueKey('mini-ring-responsibilities')), findsNothing);
-
-    await t.drag(find.byKey(const Key('long-list')), const Offset(0, -300));
-    await t.pumpAndSettle();
-    expect(t.getSize(find.byType(AppBar)).height, lessThan(full - 40));
-    expect(find.byKey(const ValueKey('ring-responsibilities')), findsNothing);
-    expect(find.text('3/6'), findsOneWidget, reason: 'the small ring keeps it');
-    // The small rings still open their tab.
-    await t.tap(find.byKey(const ValueKey('mini-ring-payments')));
-    await t.pumpAndSettle();
-    expect(find.text('PAYMENTS-BODY'), findsOneWidget);
-    await t.tap(find.byIcon(Icons.checklist_rounded));
-    await t.pumpAndSettle();
-
-    await t.drag(find.byKey(const Key('long-list')), const Offset(0, 200));
-    await t.pumpAndSettle();
-    expect(t.getSize(find.byType(AppBar)).height, full);
-    expect(find.byKey(const ValueKey('ring-responsibilities')), findsOneWidget);
-  });
-
-  testWidgets('the money ring counts those who started paying, as the tab',
-      (t) async {
-    await _pump(
-      t,
-      EventDetailScreen(
-        event: _event,
-        initialTab: EventHubTab.payments,
-        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
-        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
-        responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
-        prepsBuilder: (_, __) => const Text('PREPS-BODY'),
-        summaryLoader: (_) async => const EventHubSummary(),
-        // 9 booked, nobody paid in full, 2 paid part of it.
-        paymentLoader: (_) async => const EventPaymentSummary(
-            booked: 9, unpaid: 9, started: 2, collected: 300, expected: 1800),
-      ),
-    );
-    expect(find.text('2/9'), findsOneWidget);
-    expect(find.text('0/9'), findsNothing);
   });
 
   group('the leader runs the activity', () {
@@ -201,32 +134,7 @@ void main() {
     expect(s.paidSomething, 2);
   });
 
-  testWidgets('the header rings show the numbers and open their tab',
-      (t) async {
-    await _pump(
-      t,
-      EventDetailScreen(
-        event: _event,
-        initialTab: EventHubTab.preps,
-        overviewBuilder: (_) => const Text('OVERVIEW-BODY'),
-        paymentsBuilder: (_, __) => const Text('PAYMENTS-BODY'),
-        responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
-        prepsBuilder: (_, __) => const Text('PREPS-BODY'),
-        summaryLoader: (_) async => const EventHubSummary(
-            jobsDone: 3, jobsTotal: 6, prepsAccepted: 2, prepsTotal: 5),
-        paymentLoader: (_) async => const EventPaymentSummary(
-            booked: 10, unpaid: 4, collected: 100, expected: 200),
-      ),
-    );
-    expect(find.text('3/6'), findsOneWidget);
-    expect(find.text('2/5'), findsOneWidget);
-    expect(find.text('6/10'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('ring-payments')));
-    await t.pumpAndSettle();
-    expect(find.text('PAYMENTS-BODY'), findsOneWidget);
-  });
-
-  testWidgets('«الملخص» has no header rings: its checklist has the numbers',
+  testWidgets('the header is the same on every tab, with no numbers',
       (t) async {
     await _pump(
       t,
@@ -241,14 +149,13 @@ void main() {
         paymentLoader: (_) async => null,
       ),
     );
-    final summaryHeight = t.getSize(find.byType(AppBar)).height;
-    expect(find.byKey(const ValueKey('ring-responsibilities')), findsNothing);
+    final height = t.getSize(find.byType(AppBar)).height;
     expect(find.text('3/6'), findsNothing);
-
     await t.tap(find.byIcon(Icons.checklist_rounded));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('ring-responsibilities')), findsOneWidget);
-    expect(t.getSize(find.byType(AppBar)).height, greaterThan(summaryHeight));
+    expect(find.text('JOBS-BODY'), findsOneWidget);
+    expect(find.text('3/6'), findsNothing);
+    expect(t.getSize(find.byType(AppBar)).height, height);
   });
 
   testWidgets('the overview shows the steps, the done ones ticked', (t) async {
@@ -266,6 +173,7 @@ void main() {
               prepsTotal: 5),
           payment: const EventPaymentSummary(
               booked: 15, unpaid: 9, collected: 980, expected: 2850),
+          isAdmin: true,
           onOpen: (_) {},
           today: DateTime(2026, 12, 10),
         ),
@@ -321,6 +229,7 @@ void main() {
           summary: null,
           payment: const EventPaymentSummary(
               booked: 15, unpaid: 9, collected: 980, expected: 2850),
+          isAdmin: true,
           onOpen: (tab) => opened = tab,
         ),
       ),
@@ -371,6 +280,73 @@ void main() {
       ),
     );
     expect(find.text(AppStrings.eventLeader), findsNothing);
+  });
+
+  testWidgets('nothing on the page loops forever, even with motion on',
+      (t) async {
+    // No «reduce motion» here: an endless spin or pulse would never settle.
+    await t.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: EventOverviewTab(
+            event: _event,
+            summary: const EventHubSummary(
+                leaderId: 'l1', leaderName: 'مينا', jobsDone: 1, jobsTotal: 3),
+            payment: null,
+            isAdmin: true,
+            onOpen: (_) {},
+            onPickLeader: () {},
+            onTripDay: () {},
+          ),
+        ),
+      ),
+    ));
+    await t.pumpAndSettle(const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('trip-day')), findsOneWidget);
+  });
+
+  group('ordered by role', () {
+    Widget overview(EventHubSummary s, {bool admin = false}) => Scaffold(
+          body: EventOverviewTab(
+            event: _event.copyWith(paymentDeadline: DateTime(2099, 1, 1)),
+            summary: s,
+            payment: null,
+            isAdmin: admin,
+            onOpen: (_) {},
+            rsvp: const SizedBox(height: 40, child: Text('RSVP')),
+          ),
+        );
+
+    testWidgets('a servant: coming? then the facts; no steps', (t) async {
+      await _pump(t, overview(const EventHubSummary()));
+      expect(find.text(AppStrings.eventStepsTitle), findsNothing);
+      expect(t.getTopLeft(find.text('RSVP')).dy,
+          lessThan(t.getTopLeft(find.text(AppStrings.paymentDeadline)).dy));
+    });
+
+    testWidgets('the admin and the leader: the steps, then the facts',
+        (t) async {
+      for (final w in [
+        overview(const EventHubSummary(), admin: true),
+        overview(const EventHubSummary(iLead: true)),
+      ]) {
+        await _pump(t, w);
+        expect(find.text(AppStrings.eventStepsTitle), findsOneWidget);
+        expect(find.byKey(const ValueKey('readiness')), findsOneWidget);
+        expect(t.getTopLeft(find.text(AppStrings.eventStepsTitle)).dy,
+            lessThan(t.getTopLeft(find.text(AppStrings.paymentDeadline)).dy));
+      }
+    });
+
+    test('no jobs is «مش مطلوب», so it can be all ready', () {
+      final jobs = prepSteps(_event, const EventHubSummary(), null)
+          .firstWhere((s) => s.kind == PrepStepKind.jobs);
+      expect(jobs.state, PrepStepState.skipped);
+      expect(jobs.note, AppStrings.eventStepNotNeeded);
+    });
   });
 
   group('«مستني منك»', () {
@@ -502,6 +478,77 @@ void main() {
       expect(find.byKey(const ValueKey('trip-day')), findsNothing);
       await _pump(t, overview(_event, onTripDay: () => opened++));
       await t.tap(find.byKey(const ValueKey('trip-day')));
+      expect(opened, 1);
+    });
+  });
+
+  group('the buses step', () {
+    // A رحلة starts with buses needed; _event (a نشاط) does not.
+    final trip = _event.copyWith(kind: EventKind.trip);
+    final before = DateTime(2026, 12, 10);
+    PrepStep? buses(Event e, EventHubSummary s, {DateTime? today}) {
+      for (final step in prepSteps(e, s, null, today: today ?? before)) {
+        if (step.kind == PrepStepKind.buses) return step;
+      }
+      return null;
+    }
+
+    test('is «الأتوبيسات», never «تسجيل الركوب»', () {
+      final step = buses(trip, const EventHubSummary());
+      expect(step!.label, 'الأتوبيسات');
+      expect(AppStrings.eventStepDay, 'الأتوبيسات');
+    });
+
+    test('on the day it counts who is on; before, the buses', () {
+      const s = EventHubSummary(busesTotal: 2, checkedIn: 5, booked: 20);
+      expect(buses(trip, s, today: DateTime(2026, 12, 18))!.note,
+          contains(AppStrings.tripDayCount(5, 20)));
+      expect(buses(trip, s)!.note, contains(AppStrings.busesSummary(2)));
+    });
+
+    test('is done exactly when the buses are ready', () {
+      expect(buses(trip, const EventHubSummary(busesTotal: 2))!.state,
+          PrepStepState.done);
+      expect(
+          buses(trip, const EventHubSummary(busesTotal: 2, classesNoBus: 1))!
+              .state,
+          isNot(PrepStepState.done));
+      // Ticking everyone on does not make it done by itself.
+      expect(
+          buses(trip, const EventHubSummary(checkedIn: 20, booked: 20),
+                  today: DateTime(2026, 12, 18))!
+              .state,
+          isNot(PrepStepState.done));
+    });
+
+    test('no buses needed: no step, whatever the counts', () {
+      expect(
+          buses(_event, const EventHubSummary(busesTotal: 2)),
+          isNull);
+    });
+
+    Widget overview({VoidCallback? onBuses}) => Scaffold(
+          body: EventOverviewTab(
+            event: trip,
+            summary: const EventHubSummary(busesTotal: 2),
+            payment: null,
+            isAdmin: true,
+            onOpen: (_) {},
+            onBuses: onBuses,
+            today: before,
+          ),
+        );
+
+    testWidgets('tapping it opens the buses when allowed, else nothing',
+        (t) async {
+      var opened = 0;
+      await _pump(t, overview(onBuses: () => opened++));
+      await t.ensureVisible(find.text('الأتوبيسات'));
+      await t.tap(find.text('الأتوبيسات'));
+      expect(opened, 1);
+      await _pump(t, overview());
+      await t.ensureVisible(find.text('الأتوبيسات'));
+      await t.tap(find.text('الأتوبيسات'), warnIfMissed: false);
       expect(opened, 1);
     });
   });

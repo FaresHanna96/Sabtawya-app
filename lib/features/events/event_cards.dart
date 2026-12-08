@@ -237,7 +237,7 @@ class _Countdown extends StatelessWidget {
         ],
       ),
     );
-    return days <= 7 ? Pulse(child: box) : box;
+    return box;
   }
 }
 

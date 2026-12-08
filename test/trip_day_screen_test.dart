@@ -43,7 +43,7 @@ class _Repo extends EventRepository {
   }
 }
 
-Future<void> _pump(WidgetTester t, _Repo repo, {bool manage = false}) async {
+Future<void> _pump(WidgetTester t, _Repo repo) async {
   t.view.physicalSize = const Size(400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -53,7 +53,7 @@ Future<void> _pump(WidgetTester t, _Repo repo, {bool manage = false}) async {
       data: MediaQuery.of(context).copyWith(disableAnimations: true),
       child: Directionality(textDirection: TextDirection.rtl, child: app!),
     ),
-    home: TripDayScreen(event: _event, repo: repo, canManageBuses: manage),
+    home: Scaffold(body: BusBoardingView(event: _event, repo: repo)),
   ));
   await t.pumpAndSettle();
 }
@@ -204,13 +204,5 @@ void main() {
     expect(find.text(AppStrings.busName(2)), findsNWidgets(2));
     expect(find.text('0/1'), findsOneWidget);
     expect(find.text('1/1'), findsOneWidget);
-  });
-
-  testWidgets('«توزيع الأتوبيسات» shows for those who manage the buses',
-      (t) async {
-    await _pump(t, _Repo([_r('c1', 'مينا', 'a')]));
-    expect(find.byKey(const Key('manage-buses')), findsNothing);
-    await _pump(t, _Repo([_r('c1', 'مينا', 'a')]), manage: true);
-    expect(find.byKey(const Key('manage-buses')), findsOneWidget);
   });
 }

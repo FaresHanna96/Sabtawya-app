@@ -1339,7 +1339,7 @@ class AppStrings {
   static const eventStepJobs = 'توزيع المهام';
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
-  static const eventStepDay = 'تسجيل الركوب';
+  static const eventStepDay = 'الأتوبيسات';
   static const busesTitle = 'توزيع الأتوبيسات';
   static const busesCount = 'عدد الأتوبيسات';
   static String busName(int n) => 'أتوبيس $n';
@@ -1356,16 +1356,31 @@ class AppStrings {
   static String busesLeadersLeft(int n) =>
       n == 1 ? 'أتوبيس من غير مسؤول' : '$n أتوبيسات من غير مسؤول';
   static String busesOnOther(int n) => 'على أتوبيس $n';
+  static String busesClassesMissing(List<String> names) =>
+      'فصول لسه من غير أتوبيس: ${names.join('، ')}';
+  static const busReady = 'جاهز';
+  static const busNeedsLeader = 'ناقص مسؤول';
+  static const busNeedsClasses = 'مفيش فصول';
+  static const busLeaderLabel = 'المسؤول';
+  static const busClassesLabel = 'الفصول';
+  static const busPickLeader = 'اختار المسؤول';
+  static const busAddClasses = 'ضيف فصول';
+  static const busEditClasses = 'تعديل الفصول';
+  static const busNobody = 'لسه محدش';
+  static const busNoClassesShort = 'لسه مفيش فصول';
   static const busesNoBus = 'من غير أتوبيس';
+  static const busesScreenTitle = 'الأتوبيسات';
+  static const busesTabPlan = 'التوزيع';
+  static const busesTabBoarding = 'الركوب';
+  static const busesHelpers = 'بيساعد في التوزيع';
+  static const busesHelpersHint =
+      'بيعدّلوا الأتوبيسات ويسجّلوا ركوب الكل، زي القائد';
+  static const busesHelpersPick = 'اختار';
+  static const busesHelpersNone = 'لسه محدش';
   static const eventNeedsBuses = 'هيحتاج أتوبيسات';
   static const eventNeedsBusesHint =
       'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
   static const busesOpenList = 'قائمة الركوب';
-  static const jobTypeBusHint =
-      'اللي على المهمة دي يحددوا عدد الأتوبيسات، الفصول على كل أتوبيس، ومسؤول كل أتوبيس';
-  static const busesJobDetails = 'المسؤولين عن التوزيع';
-  static const busesJobDetailsHint =
-      'مين شايل توزيع الأتوبيسات، حالة المهمة، والملاحظات';
   static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
@@ -1436,8 +1451,8 @@ class AppStrings {
   static const jobItemTakeBack = 'شيل الخادم من البند';
   static const jobNotes = 'ملاحظات التقدّم';
   static const jobNotesHint = 'اكتب آخر التطورات';
+  static const jobNotesAutoSave = 'بتتحفظ لوحدها';
   static const jobSave = 'حفظ';
-  static const jobHandOver = 'سلّمها لحد أو اطلب مساعدة';
   static const jobRemove = 'احذف المهمة';
   static const jobRemoveBody = 'المهمة هتتشال من النشاط بكل بنودها.';
   static String prepUploadProgress(int done, int total) =>
@@ -1486,7 +1501,7 @@ class AppStrings {
   static const jobNoteLabel = 'ملاحظة (اختياري)';
   static const jobTemplatesLabel = 'قوالب سريعة';
   static const jobTemplates = [
-    'مواصلات',
+    'حجز الأتوبيسات',
     'أكل ومياه',
     'إسعافات أولية',
     'كشف الأسماء',
@@ -1499,12 +1514,12 @@ class AppStrings {
   static const jobAddOwnSave = 'إضافة';
   static const jobAddOwnHint =
       'هتظهر لأمين الخدمة بعلامة «أضافها الخادم» ويوصله إشعار.';
-  static const jobHandOverTitle = 'سلّمها أو اطلب مساعدة';
-  static const jobHandOverFull = 'أسلّمها بالكامل';
-  static const jobHandOverHelper = 'أضيفه معايا';
   static const jobHandOverConfirm = 'تأكيد';
-  static const jobHandOverHint =
-      'أمين الخدمة والخادم الجديد يوصلهم إشعار، وأمين الخدمة يقدر يرجّعها.';
+  static const jobWhoHint =
+      'ضيف حد معاك، أو شيل نفسك وضيف حد يستلمها. اللي اتضاف يوصله إشعار.';
+  static const jobWhoLeaveToSomeone = 'لو هتسيبها، ضيف حد يستلمها';
+  static const jobWhoOnlyAdminRemoves = 'أمين الخدمة بس يقدر يشيل حد تاني';
+  static const jobDoneSwitch = 'خلصت ✓';
   static const jobChangeWho = 'غيّر المسؤول';
   static const jobChangeWhoHint =
       'اختار مين عليها. اللي اتضاف واللي اتشال يوصلهم إشعار.';

@@ -277,34 +277,29 @@ class _EventsScreenState extends State<EventsScreen>
           ),
         if (shown.isEmpty) _empty(view),
         if (hero != null)
-          FadeSlideIn(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: EventHeroCard(
-                event: hero,
-                summary: _summaries[hero.id],
-                hub: _hub[hero.id],
-                today: widget.today,
-                onTap: () => _open(hero),
-                trailing: _menuFor(hero, isAdmin: isAdmin, onDark: true),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: EventHeroCard(
+              event: hero,
+              summary: _summaries[hero.id],
+              hub: _hub[hero.id],
+              today: widget.today,
+              onTap: () => _open(hero),
+              trailing: _menuFor(hero, isAdmin: isAdmin, onDark: true),
             ),
           ),
         for (var i = 0; i < rest.length; i++)
-          FadeSlideIn(
+          Padding(
             key: ValueKey('${view.name}-${rest[i].id}'),
-            index: i + 1,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: EventRow(
-                event: rest[i],
-                summary: _summaries[rest[i].id],
-                hub: _hub[rest[i].id],
-                today: widget.today,
-                past: view == EventsView.past,
-                onTap: () => _open(rest[i]),
-                trailing: _menuFor(rest[i], isAdmin: isAdmin),
-              ),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: EventRow(
+              event: rest[i],
+              summary: _summaries[rest[i].id],
+              hub: _hub[rest[i].id],
+              today: widget.today,
+              past: view == EventsView.past,
+              onTap: () => _open(rest[i]),
+              trailing: _menuFor(rest[i], isAdmin: isAdmin),
             ),
           ),
       ],

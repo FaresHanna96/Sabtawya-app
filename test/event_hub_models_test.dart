@@ -79,6 +79,30 @@ Map<String, dynamic> _prepMap({String status = 'assigned'}) => {
     };
 
 void main() {
+  group('buses', () {
+    test('the plan reads its helpers', () {
+      final plan = EventBusPlan.fromMap(const {
+        'buses': [],
+        'classes': [],
+        'helpers': [
+          {'id': 's1', 'name': 'مينا'}
+        ],
+      });
+      expect(plan.helpers.single.name, 'مينا');
+      expect(plan.helpers.single.id, 's1');
+    });
+
+    test('an older plan without helpers reads as none', () {
+      expect(EventBusPlan.fromMap(const {}).helpers, isEmpty);
+    });
+
+    test('the summary says whether I see any bus', () {
+      expect(EventHubSummary.fromMap(const {'sees_buses': true}).seesBuses,
+          isTrue);
+      expect(EventHubSummary.fromMap(const {}).seesBuses, isFalse);
+    });
+  });
+
   group('EventPrep', () {
     test('reads the database answer', () {
       final p = EventPrep.fromMap(_prepMap());
@@ -309,6 +333,15 @@ void main() {
         'p_title': 'الألعاب',
         'p_note': null,
         'p_due': '2026-12-17',
+        'p_servants': ['s1', 's2'],
+      });
+    });
+
+    test('sets the bus helpers through their function', () async {
+      await const EventHubRepository().setBusHelpers('e1', ['s1', 's2']);
+      expect(calls.single.path, endsWith('/rpc/set_event_bus_helpers'));
+      expect(jsonDecode(calls.single.body as String), {
+        'p_event': 'e1',
         'p_servants': ['s1', 's2'],
       });
     });

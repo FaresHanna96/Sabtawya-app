@@ -10,7 +10,6 @@ import '../../core/widgets/motion.dart';
 import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
-import 'event_buses_card.dart';
 import 'event_look.dart';
 import 'responsibility_sheets.dart';
 
@@ -49,14 +48,8 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
   final _sectionKey = GlobalKey<AsyncSectionState<List<EventResponsibility>>>();
   _JobFilter _filter = _JobFilter.all;
 
-  /// The activity already has its «توزيع الأتوبيسات» job.
-  bool _hasBusJob = false;
-
-  Future<List<EventResponsibility>> _load() async {
-    final jobs = await widget.repo.responsibilities(widget.event.id);
-    _hasBusJob = jobs.any((j) => j.isBusJob);
-    return jobs;
-  }
+  Future<List<EventResponsibility>> _load() =>
+      widget.repo.responsibilities(widget.event.id);
 
   Future<void> reload() async {
     await _sectionKey.currentState?.reload();
@@ -86,23 +79,6 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
           ],
       };
 
-  /// The bus job opens the bus setup; its details are one tap away there.
-  Future<void> _open(EventResponsibility job) async {
-    if (!job.isBusJob) return _sheet(job);
-    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => BusJobScreen(
-        event: widget.event,
-        job: job,
-        canEditFor: (j) => widget.isAdmin || j.isMine(widget.myId),
-        openDetails: _sheet,
-        reloadJob: () => _fresh(job.id),
-        repo: widget.repo,
-        onChanged: widget.onChanged,
-      ),
-    ));
-    if (mounted) await reload();
-  }
-
   Future<void> _sheet(EventResponsibility job) => showResponsibilitySheet(
         context,
         job: job,
@@ -111,22 +87,14 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
         isAdmin: widget.isAdmin,
         refresh: () => _fresh(job.id),
         onChanged: reload,
-        canRemove: !(job.isBusKind && widget.event.needsBuses),
-        onHandOver: (j) => showHandOverSheet(
-          context,
-          job: j,
-          repo: widget.repo,
-          myId: widget.myId,
-          onDone: reload,
-        ),
+        myId: widget.myId,
       );
 
   Future<void> _add() => widget.isAdmin
       ? showAssignResponsibilitySheet(context,
           eventId: widget.event.id,
           repo: widget.repo,
-          onDone: reload,
-          offerBus: !widget.event.needsBuses && !_hasBusJob)
+          onDone: reload)
       : showSelfResponsibilitySheet(context,
           eventId: widget.event.id, repo: widget.repo, onDone: reload);
 
@@ -193,14 +161,11 @@ class EventResponsibilitiesTabState extends State<EventResponsibilitiesTab>
             for (var i = 0; i < shown.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: FadeSlideIn(
-                  index: i,
-                  child: _JobCard(
-                    job: shown[i],
-                    canTick: widget.isAdmin || shown[i].isMine(widget.myId),
-                    onTap: () => _open(shown[i]),
-                    onTick: () => _tick(shown[i]),
-                  ),
+                child: _JobCard(
+                  job: shown[i],
+                  canTick: widget.isAdmin || shown[i].isMine(widget.myId),
+                  onTap: () => _sheet(shown[i]),
+                  onTick: () => _tick(shown[i]),
                 ),
               ),
           ],
@@ -326,8 +291,7 @@ class _JobCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (job.state == ResponsibilityState.doing)
-                const _StatePill(AppStrings.jobStateDoing),
+              if (job.underWay) const _StatePill(AppStrings.jobStateDoing),
             ],
           ),
         ),

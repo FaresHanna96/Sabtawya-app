@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -10,7 +12,8 @@ import '../../data/repositories/event_hub_repository.dart';
 
 /// A job's sheet: its state, the servant's own checklist, the notes, and (for
 /// the admin) removing it. [refresh] reads the job again after each change;
-/// [onHandOver] shows «سلّمها / اطلب مساعدة» when given.
+/// «مين عليها» is the one way to change who is on it: the admin sets
+/// anyone; a servant on it ([myId]) adds helpers or hands it over.
 Future<void> showResponsibilitySheet(
   BuildContext context, {
   required EventResponsibility job,
@@ -19,7 +22,7 @@ Future<void> showResponsibilitySheet(
   required bool isAdmin,
   required Future<EventResponsibility?> Function() refresh,
   required VoidCallback onChanged,
-  Future<void> Function(EventResponsibility job)? onHandOver,
+  String myId = '',
   bool canRemove = true,
 }) =>
     showModalBottomSheet<void>(
@@ -35,7 +38,7 @@ Future<void> showResponsibilitySheet(
         isAdmin: isAdmin,
         refresh: refresh,
         onChanged: onChanged,
-        onHandOver: onHandOver,
+        myId: myId,
         canRemove: canRemove,
       ),
     );
@@ -48,7 +51,7 @@ class _JobSheet extends StatefulWidget {
     required this.isAdmin,
     required this.refresh,
     required this.onChanged,
-    this.onHandOver,
+    this.myId = '',
     this.canRemove = true,
   });
 
@@ -60,7 +63,8 @@ class _JobSheet extends StatefulWidget {
   final bool isAdmin;
   final Future<EventResponsibility?> Function() refresh;
   final VoidCallback onChanged;
-  final Future<void> Function(EventResponsibility job)? onHandOver;
+  /// The servant looking: on the job, «مين عليها» adds or hands over.
+  final String myId;
 
   @override
   State<_JobSheet> createState() => _JobSheetState();
@@ -71,8 +75,51 @@ class _JobSheetState extends State<_JobSheet> {
   late final _note = TextEditingController(text: widget.job.note ?? '');
   final _newItem = TextEditingController();
 
+  /// The notes as last sent: only a change is saved.
+  late String _sentNote = widget.job.note ?? '';
+  Timer? _noteTimer;
+  bool _noteSaved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _note.addListener(_noteTyped);
+  }
+
+  /// Notes save by themselves a moment after typing stops.
+  void _noteTyped() {
+    if (!widget.canEdit || _note.text == _sentNote) return;
+    _noteTimer?.cancel();
+    _noteTimer = Timer(const Duration(milliseconds: 800), _saveNote);
+    if (_noteSaved) setState(() => _noteSaved = false);
+  }
+
+  Future<void> _saveNote() async {
+    final text = _note.text;
+    if (text == _sentNote || !mounted) return;
+    final before = _sentNote;
+    _sentNote = text;
+    final ok =
+        await Ui.runGuarded(context, () => widget.repo.saveNote(_job.id, text));
+    if (!mounted) return;
+    if (!ok) {
+      _sentNote = before;
+      return;
+    }
+    widget.onChanged();
+    setState(() => _noteSaved = true);
+  }
+
   @override
   void dispose() {
+    _noteTimer?.cancel();
+    // Closed before the pause was over: the last words still go.
+    final text = _note.text;
+    if (widget.canEdit && text != _sentNote) {
+      unawaited(widget.repo
+          .saveNote(_job.id, text)
+          .then((_) => widget.onChanged(), onError: (_) {}));
+    }
     _note.dispose();
     _newItem.dispose();
     super.dispose();
@@ -93,29 +140,48 @@ class _JobSheetState extends State<_JobSheet> {
     setState(() => _job = fresh);
   }
 
-  Future<void> _changeWho() async {
+  /// «مين عليها»: the admin sets exactly who; a servant on it adds helpers,
+  /// and unticking themself as well hands it to the first one added.
+  Future<void> _who() async {
+    final job = _job;
+    final current = {for (final a in job.assignees) a.id};
     final picked = await pickServants(
       context,
-      title: AppStrings.jobChangeWho,
-      hint: AppStrings.jobChangeWhoHint,
+      title: AppStrings.jobWho,
+      hint: widget.isAdmin ? AppStrings.jobChangeWhoHint : AppStrings.jobWhoHint,
       servants: widget.repo.servants(),
-      current: {for (final a in _job.assignees) a.id},
+      current: current,
       multiple: true,
     );
     if (picked == null || !mounted) return;
-    await _change(() => widget.repo.setAssignees(_job.id, picked));
-  }
-
-  /// Saves the notes, closes the sheet and says so.
-  Future<void> _save() async {
-    final ok = await Ui.runGuarded(
-      context,
-      () => widget.repo.saveNote(_job.id, _note.text),
-      successMessage: AppStrings.saved,
-    );
-    if (!ok || !mounted) return;
-    widget.onChanged();
-    Navigator.of(context).pop();
+    if (widget.isAdmin) {
+      await _change(() => widget.repo.setAssignees(job.id, picked));
+      return;
+    }
+    final added = [
+      for (final id in picked)
+        if (!current.contains(id)) id
+    ];
+    final stays = picked.contains(widget.myId);
+    final othersOff = current.any((id) => id != widget.myId && !picked.contains(id));
+    if (othersOff) {
+      Ui.info(context, AppStrings.jobWhoOnlyAdminRemoves);
+      return;
+    }
+    if (!stays && added.isEmpty) {
+      Ui.info(context, AppStrings.jobWhoLeaveToSomeone);
+      return;
+    }
+    await _change(() async {
+      // Helpers first: once handed over, the job is no longer this
+      // servant's to add people to.
+      for (final id in stays ? added : added.skip(1)) {
+        await widget.repo.handOver(job.id, id, asHelper: true);
+      }
+      if (!stays) {
+        await widget.repo.handOver(job.id, added.first, asHelper: false);
+      }
+    });
   }
 
   Future<void> _remove() async {
@@ -157,20 +223,20 @@ class _JobSheetState extends State<_JobSheet> {
             ].join(' • '),
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
-          if (widget.isAdmin) ...[
+          if (widget.isAdmin || widget.canEdit) ...[
             const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: OutlinedButton.icon(
-                key: const Key('job-change-who'),
-                onPressed: _changeWho,
+                key: const Key('job-who'),
+                onPressed: _who,
                 icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                label: const Text(AppStrings.jobChangeWho),
+                label: const Text(AppStrings.jobWho),
               ),
             ),
           ],
           const SizedBox(height: 12),
-          if (widget.canEdit) _stateSegments(job) else _stateChip(job),
+          if (widget.canEdit) _doneSwitch(job) else _stateChip(job),
           const SizedBox(height: 14),
           const Text(AppStrings.jobChecklist,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
@@ -198,33 +264,16 @@ class _JobSheetState extends State<_JobSheet> {
               isDense: true,
             ),
           ),
-          if (widget.canEdit) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (widget.onHandOver != null && !widget.isAdmin)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        Navigator.of(context).pop();
-                        await widget.onHandOver!(job);
-                      },
-                      child: const Text(AppStrings.jobHandOver,
-                          textAlign: TextAlign.center),
-                    ),
-                  ),
-                if (widget.onHandOver != null && !widget.isAdmin)
-                  const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    key: const Key('job-save'),
-                    onPressed: _save,
-                    child: const Text(AppStrings.jobSave),
-                  ),
-                ),
-              ],
+          if (widget.canEdit)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _noteSaved ? AppStrings.saved : AppStrings.jobNotesAutoSave,
+                style: TextStyle(
+                    fontSize: 11.5,
+                    color: _noteSaved ? AppColors.success : AppColors.muted),
+              ),
             ),
-          ],
           if (widget.isAdmin && widget.canRemove) ...[
             const SizedBox(height: 8),
             TextButton.icon(
@@ -239,33 +288,35 @@ class _JobSheetState extends State<_JobSheet> {
     );
   }
 
-  Widget _stateSegments(EventResponsibility job) {
-    const labels = {
-      ResponsibilityState.todo: AppStrings.jobStateTodo,
-      ResponsibilityState.doing: AppStrings.jobStateDoing,
-      ResponsibilityState.done: AppStrings.jobStateDone,
-    };
-    return SegmentedButton<ResponsibilityState>(
-      showSelectedIcon: false,
-      segments: [
-        for (final s in ResponsibilityState.values)
-          ButtonSegment(value: s, label: Text(labels[s]!)),
-      ],
-      selected: {job.state},
-      onSelectionChanged: (s) =>
-          _change(() => widget.repo.setState(job.id, s.first)),
-    );
-  }
+  /// «لسه ما بدأتش» / «شغال عليها» / «تمت», as the list shows it.
+  static String _stateText(EventResponsibility job) => job.isDone
+      ? AppStrings.jobStateDone
+      : job.underWay
+          ? AppStrings.jobStateDoing
+          : AppStrings.jobStateTodo;
+
+  /// One switch: done or not. «شغال عليها» follows the checklist.
+  Widget _doneSwitch(EventResponsibility job) => Material(
+        color: job.isDone ? AppColors.successTint : AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: SwitchListTile(
+          key: const Key('job-done'),
+          value: job.isDone,
+          onChanged: (on) => _change(() => widget.repo.setState(
+              job.id, on ? ResponsibilityState.done : ResponsibilityState.todo)),
+          title: const Text(AppStrings.jobDoneSwitch,
+              style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(_stateText(job)),
+          activeThumbColor: AppColors.success,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      );
 
   Widget _stateChip(EventResponsibility job) => Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Chip(
-          label: Text(switch (job.state) {
-            ResponsibilityState.todo => AppStrings.jobStateTodo,
-            ResponsibilityState.doing => AppStrings.jobStateDoing,
-            ResponsibilityState.done => AppStrings.jobStateDone,
-          }),
-        ),
+        child: Chip(label: Text(_stateText(job))),
       );
 
   Widget _itemRow(ResponsibilityItem item) => InkWell(
@@ -420,12 +471,10 @@ Future<void> showAssignResponsibilitySheet(
   required String eventId,
   required EventHubRepository repo,
   required VoidCallback onDone,
-  bool offerBus = true,
 }) =>
     _showFormSheet(
       context,
-      _AssignSheet(
-          eventId: eventId, repo: repo, onDone: onDone, offerBus: offerBus),
+      _AssignSheet(eventId: eventId, repo: repo, onDone: onDone),
     );
 
 /// A servant adds a job for themself.
@@ -446,11 +495,8 @@ class _AssignSheet extends StatefulWidget {
     required this.repo,
     required this.onDone,
     this.own = false,
-    this.offerBus = true,
   });
 
-  /// The «توزيع الأتوبيسات» chip; off when the activity already has the job.
-  final bool offerBus;
   final String eventId;
   final EventHubRepository repo;
   final VoidCallback onDone;
@@ -465,9 +511,6 @@ class _AssignSheetState extends State<_AssignSheet> {
   final _note = TextEditingController();
   final _picked = <String>{};
   DateTime? _due;
-
-  /// «توزيع الأتوبيسات» rather than a plain job.
-  bool _bus = false;
   late final Future<List<HubServant>> _servants =
       widget.own ? Future.value(const []) : widget.repo.servants();
 
@@ -505,16 +548,13 @@ class _AssignSheetState extends State<_AssignSheet> {
       context,
       () => widget.own
           ? widget.repo.addOwn(eventId: widget.eventId, title: title, due: _due)
-          : () async {
-              final id = await widget.repo.assign(
-                eventId: widget.eventId,
-                title: title,
-                note: note.isEmpty ? null : note,
-                due: _due,
-                servantIds: _picked.toList(),
-              );
-              if (_bus) await widget.repo.setJobKind(id, bus: true);
-            }(),
+          : widget.repo.assign(
+              eventId: widget.eventId,
+              title: title,
+              note: note.isEmpty ? null : note,
+              due: _due,
+              servantIds: _picked.toList(),
+            ),
     );
     if (!ok || !mounted) return;
     widget.onDone();
@@ -555,35 +595,13 @@ class _AssignSheetState extends State<_AssignSheet> {
               spacing: 6,
               runSpacing: 0,
               children: [
-                // «توزيع الأتوبيسات» is a template that also makes it the bus job.
-                if (widget.offerBus)
-                ChoiceChip(
-                  key: const Key('job-bus'),
-                  avatar: const Icon(Icons.directions_bus_rounded, size: 16),
-                  label: const Text(AppStrings.busesTitle,
-                      style: TextStyle(fontSize: 12)),
-                  selected: _bus,
-                  onSelected: (on) => setState(() {
-                    _bus = on;
-                    _title.text = on ? AppStrings.busesTitle : '';
-                  }),
-                ),
                 for (final t in AppStrings.jobTemplates)
                   ActionChip(
                     label: Text(t, style: const TextStyle(fontSize: 12)),
-                    onPressed: () => setState(() {
-                      _bus = false;
-                      _title.text = t;
-                    }),
+                    onPressed: () => setState(() => _title.text = t),
                   ),
               ],
             ),
-            if (_bus)
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(AppStrings.jobTypeBusHint,
-                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              ),
             const SizedBox(height: 10),
             const Text(AppStrings.jobWho,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
@@ -654,117 +672,6 @@ class _AssignSheetState extends State<_AssignSheet> {
             child: Text(widget.own
                 ? AppStrings.jobAddOwnSave
                 : AppStrings.jobAssignSave),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Hands a job to another servant: all of it, or just a helper.
-Future<void> showHandOverSheet(
-  BuildContext context, {
-  required EventResponsibility job,
-  required EventHubRepository repo,
-  required String myId,
-  required VoidCallback onDone,
-}) =>
-    _showFormSheet(
-      context,
-      _HandOverSheet(job: job, repo: repo, myId: myId, onDone: onDone),
-    );
-
-class _HandOverSheet extends StatefulWidget {
-  const _HandOverSheet({
-    required this.job,
-    required this.repo,
-    required this.myId,
-    required this.onDone,
-  });
-
-  final EventResponsibility job;
-  final EventHubRepository repo;
-  final String myId;
-  final VoidCallback onDone;
-
-  @override
-  State<_HandOverSheet> createState() => _HandOverSheetState();
-}
-
-class _HandOverSheetState extends State<_HandOverSheet> {
-  late final Future<List<HubServant>> _servants = widget.repo.servants();
-  String? _to;
-  bool _helper = false;
-
-  Future<void> _confirm() async {
-    final ok = await Ui.runGuarded(
-      context,
-      () => widget.repo.handOver(widget.job.id, _to!, asHelper: _helper),
-    );
-    if (!ok || !mounted) return;
-    widget.onDone();
-    Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final taken = {
-      widget.myId,
-      for (final a in widget.job.assignees) a.id,
-    };
-    return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          const Text(AppStrings.jobHandOverTitle,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          const Text(AppStrings.jobHandOverHint,
-              style: TextStyle(fontSize: 12, color: AppColors.muted)),
-          const SizedBox(height: 10),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                  value: false, label: Text(AppStrings.jobHandOverFull)),
-              ButtonSegment(
-                  value: true, label: Text(AppStrings.jobHandOverHelper)),
-            ],
-            selected: {_helper},
-            onSelectionChanged: (s) => setState(() => _helper = s.first),
-          ),
-          const SizedBox(height: 10),
-          FutureBuilder<List<HubServant>>(
-            future: _servants,
-            builder: (context, snap) {
-              if (snap.hasError) return const Text(AppStrings.loadFailed);
-              if (!snap.hasData) {
-                return const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              return Wrap(
-                spacing: 6,
-                children: [
-                  for (final s in snap.data!)
-                    if (!taken.contains(s.id))
-                      ChoiceChip(
-                        label: Text(s.name),
-                        selected: _to == s.id,
-                        onSelected: (_) => setState(() => _to = s.id),
-                      ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _to == null ? null : _confirm,
-            child: const Text(AppStrings.jobHandOverConfirm),
           ),
         ],
       ),

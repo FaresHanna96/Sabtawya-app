@@ -1,13 +1,10 @@
 import 'dart:async';
 
-import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/widgets/pill_tabs.dart';
 import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
@@ -24,7 +21,7 @@ import 'event_responsibilities_tab.dart';
 export 'add_payment_sheet.dart' show NewPayment, showAddPaymentSheet;
 export 'event_payments_tab.dart' show showChildPaymentSheet;
 
-/// An activity's page: a header with the countdown and three progress rings,
+/// An activity's page: a header with the date and countdown,
 /// and a tab for each part of running it. [initialTab] is where it opens,
 /// e.g. from a notification.
 class EventDetailScreen extends StatefulWidget {
@@ -63,7 +60,7 @@ class EventDetailScreen extends StatefulWidget {
 }
 
 class _EventDetailScreenState extends State<EventDetailScreen>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   /// The tabs shown, in order.
   static const _tabs = [
     EventHubTab.overview,
@@ -79,26 +76,6 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   );
 
   final _paymentsKey = GlobalKey<EventPaymentsTabState>();
-
-  /// 0 = the full header, 1 = shrunk: scrolling a tab down slides the date
-  /// line away and turns the big rings into one small row; scrolling back
-  /// up (or reaching the top) brings them back.
-  late final AnimationController _shrink = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  );
-
-  bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
-    if (n is UserScrollNotification) {
-      if (n.direction == ScrollDirection.reverse) _shrink.forward();
-      if (n.direction == ScrollDirection.forward) _shrink.reverse();
-    } else if (n is ScrollUpdateNotification &&
-        n.metrics.pixels <= n.metrics.minScrollExtent) {
-      _shrink.reverse();
-    }
-    return false;
-  }
 
   /// The activity as last read: an edit from the pencil replaces it.
   late Event _event = widget.event;
@@ -120,7 +97,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           (e) => const EventHubRepository().summary(e.id))(_event);
       if (mounted) setState(() => _summary = s);
     } catch (_) {
-      // Without it the rings and the steps simply wait.
+      // Without it the steps simply wait.
     }
     try {
       final p = await (widget.paymentLoader ??
@@ -130,7 +107,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       );
       if (mounted) setState(() => _payment = p);
     } catch (_) {
-      // The money ring is an extra.
+      // The money step is an extra.
     }
   }
 
@@ -149,7 +126,6 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   @override
   void dispose() {
     _controller.dispose();
-    _shrink.dispose();
     super.dispose();
   }
 
@@ -256,35 +232,20 @@ class _EventDetailScreenState extends State<EventDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    final body = SafeArea(
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: TabBarView(
-          controller: _controller,
-          children: [for (final t in _tabs) _body(t)],
-        ),
+    return _scaffold(SafeArea(
+      child: TabBarView(
+        controller: _controller,
+        children: [for (final t in _tabs) _body(t)],
       ),
-    );
-    return AnimatedBuilder(
-      // The tab swipe too: the rings fold away on «الملخص».
-      animation: Listenable.merge([_shrink, _controller.animation]),
-      child: body,
-      builder: (context, body) => _scaffold(body!),
-    );
+    ));
   }
 
   Widget _scaffold(Widget body) {
     final scale = MediaQuery.textScalerOf(context);
     final e = _event;
-    final t = Curves.easeOut.transform(_shrink.value);
     // Grows with large text so nothing under the title is ever clipped.
-    final subtitleH = scale.scale(26) * (1 - t);
-    // «الملخص» has the same numbers in its checklist, so there the rings
-    // fold away; they open again as the other tabs swipe in.
-    final o = _onOverview;
-    final ringsH = lerpDouble(scale.scale(66), scale.scale(30), t)! * (1 - o);
-    final gapH = lerpDouble(10, 6, t)!;
-    final headerHeight = subtitleH + 8 * (1 - t) + ringsH + gapH + 56;
+    final subtitleH = scale.scale(26);
+    final headerHeight = subtitleH + 10 + 56;
     return Scaffold(
       appBar: AppBar(
         title: Hero(
@@ -315,74 +276,8 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           preferredSize: Size.fromHeight(headerHeight),
           child: Column(
             children: [
-              // Slides up under the title as it fades.
-              SizedBox(
-                height: subtitleH,
-                child: t >= 1
-                    ? null
-                    : ClipRect(
-                        child: OverflowBox(
-                          minHeight: 0,
-                          maxHeight: scale.scale(26),
-                          alignment: Alignment.bottomCenter,
-                          child: Opacity(
-                            opacity: 1 - t,
-                            child: _subtitle(e),
-                          ),
-                        ),
-                      ),
-              ),
-              SizedBox(height: 8 * (1 - t)),
-              SizedBox(
-                height: ringsH,
-                child: o >= 1
-                    ? null
-                    : Opacity(
-                        opacity: 1 - o,
-                        child: IgnorePointer(
-                          ignoring: o > 0.5,
-                          child: ClipRect(
-                            child: Stack(
-                              children: [
-                                if (t < 1)
-                                  Positioned.fill(
-                                    child: IgnorePointer(
-                                      ignoring: t > 0.5,
-                                      child: Opacity(
-                                        opacity: (1 - t * 2).clamp(0.0, 1.0),
-                                        child: ClipRect(
-                                          child: OverflowBox(
-                                            minHeight: 0,
-                                            maxHeight: scale.scale(66),
-                                            alignment: Alignment.topCenter,
-                                            child: Transform.scale(
-                                              scale: lerpDouble(1, 0.45, t)!,
-                                              alignment: Alignment.topCenter,
-                                              child: _rings(),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                if (t > 0)
-                                  Positioned.fill(
-                                    child: IgnorePointer(
-                                      ignoring: t <= 0.5,
-                                      child: Opacity(
-                                        opacity:
-                                            ((t - 0.5) * 2).clamp(0.0, 1.0),
-                                        child: _miniRings(),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-              ),
-              SizedBox(height: gapH),
+              SizedBox(height: subtitleH, child: _subtitle(e)),
+              const SizedBox(height: 10),
               SizedBox(
                 height: 56,
                 child: pillTabs(
@@ -410,14 +305,6 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     );
   }
 
-  /// How much «الملخص» is showing, 0..1, following the tab swipe.
-  double get _onOverview {
-    final i = _tabs.indexOf(EventHubTab.overview);
-    if (i < 0) return 0;
-    final v = _controller.animation?.value ?? _controller.index.toDouble();
-    return (1 - (v - i).abs()).clamp(0.0, 1.0);
-  }
-
   Widget _subtitle(Event e) => SizedBox(
         height: MediaQuery.textScalerOf(context).scale(26),
         child: Row(
@@ -442,130 +329,4 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           ],
         ),
       );
-
-  /// المهام / التحضيرات / الدفع as rings that fill when the page opens; a
-  /// tap opens that tab.
-  /// The three rings: (label, done, started, total, colour, tab). The
-  /// money ring counts everyone who paid anything, as the payments tab's
-  /// «بدأ الدفع» + «مسدّد»: the full payers fill it solid, those who started
-  /// lighter.
-  List<_Ring> get _ringData {
-    final s = _summary;
-    final p = _payment;
-    return [
-      (
-        AppStrings.eventTabResponsibilities,
-        s?.jobsDone ?? 0,
-        0,
-        s?.jobsTotal ?? 0,
-        AppColors.oliveLight,
-        EventHubTab.responsibilities
-      ),
-      (
-        AppStrings.eventTabPreps,
-        s?.prepsAccepted ?? 0,
-        0,
-        s?.prepsTotal ?? 0,
-        AppColors.sky,
-        EventHubTab.preps
-      ),
-      (
-        AppStrings.eventTabPayments,
-        p?.paidInFull ?? 0,
-        p?.started ?? 0,
-        p?.booked ?? 0,
-        AppColors.gold,
-        EventHubTab.payments
-      ),
-    ];
-  }
-
-  /// The shrunk header: each ring small, with its numbers beside it.
-  Widget _miniRings() => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final (label, done, started, total, color, tab) in _ringData)
-            Tooltip(
-              message: label,
-              child: InkWell(
-                key: ValueKey('mini-ring-${tab.name}'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _open(tab),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedRing(
-                        key: ValueKey('mini-$label-$done-$started-$total'),
-                        value: total == 0 ? 0 : done / total,
-                        partial: total == 0 ? 0 : started / total,
-                        color: color,
-                        center: '',
-                        size: 20,
-                        stroke: 3,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        total == 0 ? '–' : '${done + started}/$total',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-
-  Widget _rings() {
-    Widget ring(_Ring r) {
-      final (label, done, started, total, color, tab) = r;
-      final value = total == 0 ? 0.0 : done / total;
-      return Expanded(
-        child: InkWell(
-          key: ValueKey('ring-${tab.name}'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => _open(tab),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedRing(
-                key: ValueKey('$label-$done-$started-$total'),
-                value: value,
-                partial: total == 0 ? 0 : started / total,
-                color: color,
-                center: total == 0 ? '–' : '${done + started}/$total',
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: MediaQuery.textScalerOf(context).scale(66),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Row(
-          children: [
-            for (final r in _ringData) ring(r),
-          ],
-        ),
-      ),
-    );
-  }
 }
-
-typedef _Ring = (String, int, int, int, Color, EventHubTab);

@@ -3,140 +3,29 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui.dart';
-import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import 'responsibility_sheets.dart' show pickServants;
 
-/// «توزيع الأتوبيسات», the bus job opened from «المهام»: the bus setup, and a
-/// card to the job itself (its servants, state, checklist). After that sheet
-/// the job is read again: gone, the page closes; changed, it follows (who is
-/// on it, and so who may edit the buses).
-class BusJobScreen extends StatefulWidget {
-  const BusJobScreen({
-    super.key,
-    required this.event,
-    required this.job,
-    required this.canEditFor,
-    required this.openDetails,
-    required this.reloadJob,
-    this.repo = const EventHubRepository(),
-    this.onChanged,
-  });
-
-  final Event event;
-  final EventResponsibility job;
-
-  /// Whether the person looking may edit the buses, for the job as it is.
-  final bool Function(EventResponsibility job) canEditFor;
-  final Future<void> Function(EventResponsibility job) openDetails;
-
-  /// The job as it is now; null once it was removed.
-  final Future<EventResponsibility?> Function() reloadJob;
-  final EventHubRepository repo;
-  final VoidCallback? onChanged;
-
-  @override
-  State<BusJobScreen> createState() => _BusJobScreenState();
-}
-
-class _BusJobScreenState extends State<BusJobScreen> {
-  late EventResponsibility _job = widget.job;
-  var _cardKey = UniqueKey();
-
-  Future<void> _details() async {
-    await widget.openDetails(_job);
-    final fresh = await widget.reloadJob();
-    if (!mounted) return;
-    if (fresh == null) {
-      Navigator.of(context).pop();
-      return;
-    }
-    setState(() {
-      _job = fresh;
-      _cardKey = UniqueKey();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final who = _job.assignees.map((a) => a.name).join('، ');
-    return Scaffold(
-      appBar: AppBar(title: Text(_job.title)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            EventBusesCard(
-              key: _cardKey,
-              eventId: widget.event.id,
-              canEdit: widget.canEditFor(_job),
-              repo: widget.repo,
-              onChanged: widget.onChanged,
-            ),
-            Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                onTap: _details,
-                leading: const Icon(Icons.manage_accounts_rounded,
-                    color: AppColors.navy),
-                title: const Text(AppStrings.busesJobDetails,
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text(who.isEmpty
-                    ? AppStrings.busesJobDetailsHint
-                    : '$who\n${AppStrings.busesJobDetailsHint}'),
-                isThreeLine: who.isNotEmpty,
-                trailing: const Icon(Icons.chevron_left_rounded),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The bus setup on its own page, opened from the boarding list.
-class BusSetupScreen extends StatelessWidget {
-  const BusSetupScreen({
-    super.key,
-    required this.eventId,
-    required this.canEdit,
-    this.repo = const EventHubRepository(),
-  });
-
-  final String eventId;
-  final bool canEdit;
-  final EventHubRepository repo;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text(AppStrings.busesTitle)),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              EventBusesCard(eventId: eventId, canEdit: canEdit, repo: repo),
-            ],
-          ),
-        ),
-      );
-}
-
-/// How many buses, which classes ride each (a whole class on one bus) and
-/// who leads each bus. The admin, the trip's leader and the servants on the
-/// bus job change it; everyone else sees it.
+/// «التوزيع»: how many buses, which classes ride each (a whole class on one
+/// bus), who leads each bus, and who helps. The admin, the trip's leader and
+/// the helpers change the buses; only the admin and the leader pick helpers;
+/// everyone else sees what is theirs to see.
 class EventBusesCard extends StatefulWidget {
   const EventBusesCard({
     super.key,
     required this.eventId,
     required this.canEdit,
+    this.canPickHelpers = false,
     this.repo = const EventHubRepository(),
     this.onChanged,
   });
 
   final String eventId;
   final bool canEdit;
+
+  /// «بيساعد في التوزيع» can be changed: the admin and the trip's leader.
+  final bool canPickHelpers;
   final EventHubRepository repo;
   final VoidCallback? onChanged;
 
@@ -190,6 +79,19 @@ class _EventBusesCardState extends State<EventBusesCard> {
     await _run(() => widget.repo.setBusLeader(bus.id, picked.first));
   }
 
+  Future<void> _helpers(EventBusPlan plan) async {
+    final picked = await pickServants(
+      context,
+      title: AppStrings.busesHelpers,
+      hint: AppStrings.busesHelpersHint,
+      servants: widget.repo.servants(),
+      current: {for (final h in plan.helpers) h.id},
+      multiple: true,
+    );
+    if (picked == null || !mounted) return;
+    await _run(() => widget.repo.setBusHelpers(widget.eventId, picked));
+  }
+
   Future<void> _classes(EventBus bus, EventBusPlan plan) async {
     final picked = await showModalBottomSheet<List<String>>(
       context: context,
@@ -209,7 +111,7 @@ class _EventBusesCardState extends State<EventBusesCard> {
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
         child: plan == null
             ? const SizedBox(
                 height: 48,
@@ -217,7 +119,9 @@ class _EventBusesCardState extends State<EventBusesCard> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _head(plan),
+                  _helpersRow(plan),
+                  const Divider(height: 20),
+                  _countRow(plan),
                   ..._warnings(plan),
                   for (final bus in plan.buses) _busTile(bus, plan),
                 ],
@@ -226,68 +130,101 @@ class _EventBusesCardState extends State<EventBusesCard> {
     );
   }
 
-  Widget _head(EventBusPlan plan) {
+  /// «عدد الأتوبيسات  [−] n [+]» for whoever edits; «n أتوبيسات» otherwise.
+  Widget _countRow(EventBusPlan plan) {
     final n = plan.buses.length;
     return Row(
       children: [
         const Icon(Icons.directions_bus_rounded, color: AppColors.navy),
         const SizedBox(width: 8),
         const Expanded(
-          child: Text(AppStrings.busesTitle,
+          child: Text(AppStrings.busesCount,
               style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy)),
         ),
-        if (widget.canEdit) ...[
-          IconButton(
-            tooltip: AppStrings.busesCount,
-            onPressed: _busy || n == 0 ? null : () => _count(n - 1),
-            icon: const Icon(Icons.remove_circle_outline_rounded),
-          ),
-          Text('$n',
-              key: const ValueKey('bus-count'),
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          IconButton(
-            tooltip: AppStrings.busesCount,
-            onPressed: _busy || n >= 50 ? null : () => _count(n + 1),
-            icon: const Icon(Icons.add_circle_outline_rounded),
-          ),
-        ] else
+        if (widget.canEdit)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.navyTint,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: const Key('bus-remove'),
+                  tooltip: AppStrings.busesCount,
+                  onPressed: _busy || n == 0 ? null : () => _count(n - 1),
+                  icon: const Icon(Icons.remove_rounded),
+                ),
+                SizedBox(
+                  width: 28,
+                  child: Text('$n',
+                      key: const ValueKey('bus-count'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+                IconButton(
+                  key: const Key('bus-add'),
+                  tooltip: AppStrings.busesCount,
+                  onPressed: _busy || n >= 50 ? null : () => _count(n + 1),
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
+          )
+        else
           Text(n == 0 ? '' : AppStrings.busesSummary(n),
-              style: const TextStyle(color: AppColors.muted)),
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700, color: AppColors.muted)),
       ],
     );
   }
 
+  /// No buses yet, or the booked classes on no bus, by name.
   List<Widget> _warnings(EventBusPlan plan) {
     if (plan.buses.isEmpty) {
       return [
         const Padding(
-          padding: EdgeInsets.only(top: 6),
+          padding: EdgeInsets.only(top: 8),
           child: Text(AppStrings.busesNone,
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
         ),
       ];
     }
-    final noBus = plan.classes
-        .where((c) => c.booked > 0 && plan.busOf(c.id) == null)
-        .length;
-    final noLeader = plan.buses.where((b) => b.leaderId == null).length;
+    final missing = [
+      for (final c in plan.classes)
+        if (c.booked > 0 && plan.busOf(c.id) == null) c.name
+    ];
+    if (missing.isEmpty) return const [];
     return [
-      for (final line in [
-        if (noBus > 0) AppStrings.busesClassesLeft(noBus),
-        if (noLeader > 0) AppStrings.busesLeadersLeft(noLeader),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text('• $line',
-              style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.gold)),
+      Container(
+        key: const Key('buses-missing'),
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.goldTint,
+          borderRadius: BorderRadius.circular(12),
         ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.warning_amber_rounded,
+                size: 18, color: AppColors.goldText),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(AppStrings.busesClassesMissing(missing),
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldText)),
+            ),
+          ],
+        ),
+      ),
     ];
   }
 
@@ -296,74 +233,221 @@ class _EventBusesCardState extends State<EventBusesCard> {
       for (final c in plan.classes)
         if (bus.classIds.contains(c.id)) c.name
     ];
+    final noLeader = bus.leaderId == null;
+    final edit = widget.canEdit && !_busy;
     return Container(
-      margin: const EdgeInsets.only(top: 10),
+      margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: AppColors.navyTint.withValues(alpha: 0.45),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: noLeader || names.isEmpty
+                ? AppColors.gold.withValues(alpha: 0.5)
+                : AppColors.success.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          // The status drops under the name when the line is too short.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Text(AppStrings.busName(bus.number),
-                  style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy)),
-              const Spacer(),
-              Text(AppStrings.busesKids(plan.kidsOn(bus)),
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.directions_bus_rounded,
+                      size: 18, color: AppColors.navy),
+                  const SizedBox(width: 6),
+                  Text(AppStrings.busName(bus.number),
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy)),
+                  const Text('  ·  ', style: TextStyle(color: AppColors.muted)),
+                  Text(AppStrings.busesKids(plan.kidsOn(bus)),
+                      style: const TextStyle(
+                          fontSize: 12.5, color: AppColors.muted)),
+                ],
+              ),
+              Wrap(
+                key: Key('bus-status-${bus.number}'),
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  if (!noLeader && names.isNotEmpty)
+                    _status(AppStrings.busReady, ok: true),
+                  if (noLeader) _status(AppStrings.busNeedsLeader),
+                  if (names.isEmpty) _status(AppStrings.busNeedsClasses),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          _line(
-            icon: Icons.person_rounded,
-            text: bus.leaderName ?? AppStrings.busesNoLeader,
-            warn: bus.leaderId == null,
-            onTap: widget.canEdit && !_busy ? () => _leader(bus) : null,
+          const SizedBox(height: 8),
+          _field(
+            AppStrings.busLeaderLabel,
+            noLeader
+                ? widget.canEdit
+                    ? _addButton(AppStrings.busPickLeader,
+                        edit ? () => _leader(bus) : null)
+                    : _empty(AppStrings.busNobody)
+                : InkWell(
+                    onTap: edit ? () => _leader(bus) : null,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.person_rounded,
+                              size: 18, color: AppColors.navy),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(bus.leaderName ?? '',
+                                style: const TextStyle(
+                                    fontSize: 14, fontWeight: FontWeight.w700)),
+                          ),
+                          if (widget.canEdit)
+                            const Icon(Icons.chevron_left_rounded,
+                                size: 20, color: AppColors.muted),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
-          _line(
-            icon: Icons.groups_rounded,
-            text: names.isEmpty ? AppStrings.busesNoClasses : names.join('، '),
-            warn: names.isEmpty,
-            onTap: widget.canEdit && !_busy ? () => _classes(bus, plan) : null,
+          const SizedBox(height: 4),
+          _field(
+            AppStrings.busClassesLabel,
+            names.isEmpty
+                ? widget.canEdit
+                    ? _addButton(AppStrings.busAddClasses,
+                        edit ? () => _classes(bus, plan) : null)
+                    : _empty(AppStrings.busNoClassesShort)
+                : Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final n in names)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.navyTint,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(n,
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy)),
+                        ),
+                      if (widget.canEdit)
+                        TextButton.icon(
+                          onPressed: edit ? () => _classes(bus, plan) : null,
+                          style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              visualDensity: VisualDensity.compact),
+                          icon: const Icon(Icons.edit_rounded, size: 16),
+                          label: const Text(AppStrings.busEditClasses),
+                        ),
+                    ],
+                  ),
           ),
         ],
       ),
     );
   }
 
-  Widget _line({
-    required IconData icon,
-    required String text,
-    required bool warn,
-    VoidCallback? onTap,
-  }) =>
-      InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
+  /// «جاهز» in green, or what the bus still lacks in gold.
+  Widget _status(String text, {bool ok = false}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: ok ? AppColors.successTint : AppColors.goldTint,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(ok ? Icons.check_rounded : Icons.error_outline_rounded,
+                size: 14, color: ok ? AppColors.success : AppColors.goldText),
+            const SizedBox(width: 3),
+            Text(text,
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: ok ? AppColors.success : AppColors.goldText)),
+          ],
+        ),
+      );
+
+  /// A label on the side, its value or button after it.
+  Widget _field(String label, Widget value) => Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 64,
+            child: Text(label,
+                style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          ),
+          Expanded(child: value),
+        ],
+      );
+
+  Widget _addButton(String text, VoidCallback? onTap) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 36),
+            visualDensity: VisualDensity.compact,
+            foregroundColor: AppColors.navy,
+            side: BorderSide(color: AppColors.gold.withValues(alpha: 0.8)),
+          ),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: Text(text),
+        ),
+      );
+
+  Widget _empty(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(text,
+            style: const TextStyle(fontSize: 13.5, color: AppColors.muted)),
+      );
+
+  /// «بيساعد في التوزيع»: their names, and «اختار» for the admin and leader.
+  Widget _helpersRow(EventBusPlan plan) {
+    final names = plan.helpers.map((h) => h.name).join('، ');
+    return Row(
+      children: [
+        const Icon(Icons.group_add_rounded, size: 20, color: AppColors.navy),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: warn ? AppColors.gold : AppColors.navy),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(text,
-                    style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: warn ? AppColors.gold : null)),
-              ),
-              if (onTap != null)
-                const Icon(Icons.edit_rounded, size: 16, color: AppColors.muted),
+              const Text(AppStrings.busesHelpers,
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text(names.isEmpty ? AppStrings.busesHelpersNone : names,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700)),
             ],
           ),
         ),
-      );
+        if (widget.canPickHelpers)
+          FilledButton.tonal(
+            key: const Key('bus-helpers-pick'),
+            onPressed: _busy ? null : () => _helpers(plan),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size(64, 36),
+                visualDensity: VisualDensity.compact),
+            child: const Text(AppStrings.busesHelpersPick),
+          ),
+      ],
+    );
+  }
 }
 
 /// Ticks the classes of one bus; a class on another bus says which.

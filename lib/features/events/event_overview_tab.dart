@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -14,17 +13,20 @@ import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 import '../../state/session_controller.dart';
 import 'event_leader_sheet.dart';
-import 'event_buses_card.dart';
+import 'buses_screen.dart';
 import 'event_look.dart';
 import 'event_rsvp_card.dart';
-import 'trip_day_screen.dart';
 
 /// Where one item of getting an activity ready stands. The items are a
 /// checklist worked on side by side, not one after another.
 enum PrepStepState { done, started, todo, skipped }
 
+/// Which item a step is; a tap goes by this, never by the label.
+enum PrepStepKind { leader, jobs, preps, money, buses }
+
 /// One step of «خطوات التجهيز».
 typedef PrepStep = ({
+  PrepStepKind kind,
   String label,
   PrepStepState state,
   String? note,
@@ -54,10 +56,22 @@ List<PrepStep> prepSteps(
   final hasJobs = hub.jobsTotal > 0;
   final hasPreps = hub.prepsTotal > 0;
   final hasMoney = money.booked > 0;
-  final raw =
-      <(String, bool?, String?, EventHubTab?, double?, double, String?)>[
-    // (label, done? (null = not needed), note, tab, progress, partial, hint)
+  final onTheDay = event.needsBuses &&
+      isTripDayWindow(event.eventDate, until: event.endDate, today: today);
+  final raw = <(
+    PrepStepKind,
+    String,
+    bool?,
+    String?,
+    EventHubTab?,
+    double?,
+    double,
+    String?
+  )>[
+    // (kind, label, done? (null = not needed), note, tab, progress, partial,
+    // hint)
     (
+      PrepStepKind.leader,
       AppStrings.eventStepLeader,
       s?.leaderId != null,
       s?.leaderName,
@@ -67,21 +81,26 @@ List<PrepStep> prepSteps(
       AppStrings.eventNoLeader,
     ),
     (
+      PrepStepKind.jobs,
       AppStrings.eventStepJobs,
+      // No jobs is «مش مطلوب», as preps: readiness can still reach 100%.
       !hasJobs
-          ? false
+          ? null
           : hub.jobsUnassigned == 0 && hub.jobsDone == hub.jobsTotal,
-      !hasJobs ? null : AppStrings.eventStepCount(hub.jobsDone, hub.jobsTotal),
+      !hasJobs
+          ? AppStrings.eventStepNotNeeded
+          : AppStrings.eventStepCount(hub.jobsDone, hub.jobsTotal),
       EventHubTab.responsibilities,
       !hasJobs ? null : hub.jobsDone / hub.jobsTotal,
       0,
       !hasJobs
-          ? AppStrings.eventHintNoJobs
+          ? null
           : hub.jobsUnassigned > 0
               ? AppStrings.jobsUnassigned(hub.jobsUnassigned)
               : AppStrings.eventHintJobsLeft(hub.jobsTotal - hub.jobsDone),
     ),
     (
+      PrepStepKind.preps,
       AppStrings.eventStepPreps,
       !hasPreps ? null : hub.prepsAccepted == hub.prepsTotal,
       !hasPreps
@@ -95,6 +114,7 @@ List<PrepStep> prepSteps(
           : AppStrings.eventHintPrepsLeft(hub.prepsTotal - hub.prepsAccepted),
     ),
     (
+      PrepStepKind.money,
       AppStrings.eventStepMoney,
       !hasMoney ? false : money.allPaid,
       !hasMoney
@@ -117,13 +137,17 @@ List<PrepStep> prepSteps(
     // Only when the activity needs buses («هيحتاج أتوبيسات»).
     if (event.needsBuses)
     (
+      PrepStepKind.buses,
       AppStrings.eventStepDay,
       hub.busesReady || days < 0,
-      hub.busesTotal == 0
-          // The countdown is in the readiness header; here, the day itself.
-          ? eventDateText(event)
-          : '${AppStrings.busesSummary(hub.busesTotal)} • ${eventDateText(event)}',
-      EventHubTab.responsibilities,
+      // On the day itself: who is on; before it, the buses and the day.
+      onTheDay
+          ? AppStrings.tripDayCount(hub.checkedIn, hub.booked ?? money.booked)
+          : hub.busesTotal == 0
+              // The countdown is in the readiness header; here, the day.
+              ? eventDateText(event)
+              : '${AppStrings.busesSummary(hub.busesTotal)} • ${eventDateText(event)}',
+      null,
       null,
       hub.busesTotal > 0 ? 1 : 0,
       hub.busesTotal == 0
@@ -136,7 +160,7 @@ List<PrepStep> prepSteps(
     ),
   ];
   final steps = <PrepStep>[];
-  for (final (label, done, note, tab, progress, partial, hint) in raw) {
+  for (final (kind, label, done, note, tab, progress, partial, hint) in raw) {
     final PrepStepState state;
     if (done == null) {
       state = PrepStepState.skipped;
@@ -148,6 +172,7 @@ List<PrepStep> prepSteps(
       state = PrepStepState.todo;
     }
     steps.add((
+      kind: kind,
       label: label,
       state: state,
       note: note,
@@ -205,17 +230,21 @@ class EventOverviewTab extends StatelessWidget {
     final s = summary;
     final p = payment;
     final waiting = _waitingLines(s, p);
-    var i = 0;
-    Widget item(Widget child) => FadeSlideIn(index: i++, child: child);
+    // The admin and the leader run it: how ready it is comes right after
+    // what waits on them. Everyone else: am I coming, then where and when.
+    final runs = isAdmin || (s?.iLead ?? false);
+    final rsvpCard = rsvp == null
+        ? const <Widget>[]
+        : [rsvp!, const SizedBox(height: 12)];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
       children: [
-        if (onTripDay != null) item(_tripDayButton()),
-        item(_headCard(s, p)),
-        if (waiting.isNotEmpty) item(_waitingBanner(waiting)),
-        item(_steps(context, s, p)),
-        if (rsvp != null) ...[item(rsvp!), const SizedBox(height: 12)],
-        if ((event.description ?? '').trim().isNotEmpty) item(_about()),
+        if (onTripDay != null) _tripDayButton(),
+        if (waiting.isNotEmpty) _waitingBanner(waiting),
+        if (runs) _steps(context, s, p) else ...rsvpCard,
+        _headCard(s),
+        if (runs) ...rsvpCard,
+        if ((event.description ?? '').trim().isNotEmpty) _about(),
       ],
     );
   }
@@ -277,10 +306,7 @@ class EventOverviewTab extends StatelessWidget {
 
   Widget _tripDayButton() => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Pulse(
-          minScale: 0.98,
-          maxScale: 1.02,
-          child: FilledButton.icon(
+        child: FilledButton.icon(
             key: const ValueKey('trip-day'),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.gold,
@@ -302,7 +328,6 @@ class EventOverviewTab extends StatelessWidget {
                       '${AppStrings.tripDayCount(summary!.checkedIn, summary!.booked ?? payment?.booked ?? 0)}',
             ),
           ),
-        ),
       );
 
   Widget _waitingBanner(List<(String, EventHubTab)> lines) => Container(
@@ -396,38 +421,31 @@ class EventOverviewTab extends StatelessWidget {
         EventHubTab.payments => Icons.payments_rounded,
       };
 
-  /// The first card: how ready it is, the leader, then the trip facts.
-  Widget _headCard(EventHubSummary? s, EventPaymentSummary? p) {
+  /// The leader, then the trip facts; nothing when there is neither.
+  Widget _headCard(EventHubSummary? s) {
     final facts = _hasFacts ? _factRows(s) : const <Widget>[];
+    final leader = _showLeader(s);
+    if (!leader && facts.isEmpty) return const SizedBox.shrink();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ReadinessHeader(
-            steps: prepSteps(event, s, p, today: today),
-            value: readiness(s, p),
-            leader: !_showLeader(s)
-                ? null
-                : _LeaderStrip(
-                    name: s!.leaderName,
-                    canPick: isAdmin,
-                    onTap: isAdmin ? onPickLeader : null,
-                  ),
-          ),
-          if (facts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-              child: Column(
-                children: [
-                  // The facts drop in one after another under the header.
-                  for (var k = 0; k < facts.length; k++)
-                    FadeSlideIn(index: 4 + k, offset: 10, child: facts[k]),
-                ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (leader)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _LeaderStrip(
+                  name: s!.leaderName,
+                  canPick: isAdmin,
+                  onTap: isAdmin ? onPickLeader : null,
+                ),
               ),
-            ),
-        ],
+            ...facts,
+          ],
+        ),
       ),
     );
   }
@@ -562,25 +580,20 @@ class EventOverviewTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(AppStrings.eventStepsTitle,
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.muted)),
+                _StepsTitle(steps: steps, value: readiness(s, p)),
                 const SizedBox(height: 8),
                 for (var i = 0; i < steps.length; i++)
                   _StepRow(
                     index: i,
                     step: steps[i],
                     last: i == steps.length - 1,
-                    onTap: steps[i].tab == null
-                        ? null
-                        : steps[i].label == AppStrings.eventStepDay
-                            ? (onBuses ??
-                                () => onOpen(EventHubTab.responsibilities))
-                            : steps[i].tab == EventHubTab.overview
-                            ? (isAdmin ? onPickLeader : null)
-                            : () => onOpen(steps[i].tab!),
+                    onTap: switch (steps[i].kind) {
+                      PrepStepKind.leader => isAdmin ? onPickLeader : null,
+                      PrepStepKind.buses => onBuses,
+                      _ => steps[i].tab == null
+                          ? null
+                          : () => onOpen(steps[i].tab!),
+                    },
                   ),
               ],
             ),
@@ -612,56 +625,19 @@ class EventOverviewTab extends StatelessWidget {
       );
 }
 
-/// Runs [builder] from 0 to 1 once, after a delay set by [index], so rows
-/// play one after another. "Reduce motion" shows the end at once.
-class _Staged extends StatelessWidget {
-  const _Staged({
-    required this.index,
-    required this.builder,
-    this.child,
-    this.duration = 520,
-    this.curve = Curves.easeOutCubic,
-  });
-
-  final int index;
-  final int duration;
-  final Curve curve;
-  final Widget Function(BuildContext, double, Widget?) builder;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (reduceMotion(context)) return builder(context, 1, child);
-    final delay = 120 + 110 * index.clamp(0, 8);
-    final total = delay + duration;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
-      curve: Interval(delay / total, 1, curve: curve),
-      builder: builder,
-      child: child,
-    );
-  }
-}
-
-/// Grows its child from nothing with a little bounce.
+/// Formerly grew in with a bounce; now shows still.
 class _PopIn extends StatelessWidget {
   const _PopIn({required this.child, this.index = 0});
 
   final Widget child;
   final int index;
 
+  // Kept as a name for where it sits; it no longer moves.
   @override
-  Widget build(BuildContext context) => _Staged(
-        index: index,
-        duration: 700,
-        curve: Curves.elasticOut,
-        child: child,
-        builder: (_, t, c) => Transform.scale(scale: t, child: c),
-      );
+  Widget build(BuildContext context) => child;
 }
 
-/// An icon that swings like a bell once when it shows.
+/// The banner's bell (it used to swing; now still).
 class _RingingIcon extends StatelessWidget {
   const _RingingIcon({required this.icon, required this.color});
 
@@ -669,17 +645,7 @@ class _RingingIcon extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => _Staged(
-        index: 0,
-        duration: 1100,
-        curve: Curves.linear,
-        child: Icon(icon, size: 20, color: color),
-        builder: (_, v, c) => Transform.rotate(
-          angle: math.sin(v * math.pi * 6) * 0.35 * (1 - v),
-          alignment: Alignment.topCenter,
-          child: c,
-        ),
-      );
+  Widget build(BuildContext context) => Icon(icon, size: 20, color: color);
 }
 
 /// A thin bar that fills to [progress], with a lighter [partial] after it.
@@ -697,14 +663,12 @@ class _StepBar extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) => _Staged(
-        index: index,
-        duration: 900,
-        builder: (_, t, __) {
+  Widget build(BuildContext context) => Builder(
+        builder: (_) {
           Widget fill(double f, Color c) => Positioned.fill(
                 child: FractionallySizedBox(
                   alignment: AlignmentDirectional.centerStart,
-                  widthFactor: (f * t).clamp(0.0, 1.0),
+                  widthFactor: f.clamp(0.0, 1.0),
                   child: ColoredBox(color: c),
                 ),
               );
@@ -729,18 +693,13 @@ class _StepBar extends StatelessWidget {
 
 /// The top of the steps card: how ready it is and the next step, with a
 /// strip of the five steps. The countdown is in the page header already.
-class _ReadinessHeader extends StatelessWidget {
-  const _ReadinessHeader({
-    required this.steps,
-    required this.value,
-    this.leader,
-  });
+/// «خطوات التجهيز» with how ready it is beside it: the one progress
+/// display of the activity.
+class _StepsTitle extends StatelessWidget {
+  const _StepsTitle({required this.steps, required this.value});
 
   final List<PrepStep> steps;
   final double? value;
-
-  /// The leader, under the strip; null when there is none to show.
-  final Widget? leader;
 
   @override
   Widget build(BuildContext context) {
@@ -751,92 +710,48 @@ class _ReadinessHeader extends StatelessWidget {
     final pct = (ready * 100).round();
     final left = steps
         .where((s) =>
-            s.tab != null &&
-            (s.state == PrepStepState.started || s.state == PrepStepState.todo))
+            s.state == PrepStepState.started || s.state == PrepStepState.todo)
         .length;
-    final ringColor = ready >= 1
+    final color = ready >= 1
         ? AppColors.success
         : ready >= 0.5
-            ? AppColors.gold
-            : AppColors.coral;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      color: AppColors.navyTint.withValues(alpha: 0.55),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+            ? AppColors.goldText
+            : AppColors.coralText;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AnimatedRing(
-                value: ready,
-                color: ringColor,
-                center: '$pct%',
-                size: 62,
-                stroke: 7,
-                track: const Color(0xFFDDE3EE),
-                centerColor: AppColors.navy,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(AppStrings.eventReadyTitle,
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy)),
-                    const SizedBox(height: 2),
-                    Text(
-                      left == 0
-                          ? AppStrings.eventAllReady
-                          : AppStrings.eventItemsLeft(left),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color:
-                            left == 0 ? AppColors.success : AppColors.goldText,
-                      ),
-                    ),
-                  ],
-                ),
+              const Text(AppStrings.eventStepsTitle,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy)),
+              Text(
+                left == 0
+                    ? AppStrings.eventAllReady
+                    : AppStrings.eventItemsLeft(left),
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: left == 0 ? AppColors.success : AppColors.goldText),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 0; i < steps.length; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(
-                  child: _Staged(
-                    index: i,
-                    builder: (_, t, __) => Opacity(
-                      opacity: t.clamp(0.0, 1.0),
-                      child: Container(
-                        height: 6,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(3),
-                          color: switch (steps[i].state) {
-                            PrepStepState.done => AppColors.success,
-                            PrepStepState.started => AppColors.gold,
-                            PrepStepState.todo => const Color(0xFFD5D8E0),
-                            PrepStepState.skipped => const Color(0xFFEDEFF3),
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+        ),
+        Container(
+          key: const ValueKey('readiness'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(20),
           ),
-          if (leader != null) ...[
-            const SizedBox(height: 12),
-            leader!,
-          ],
-        ],
-      ),
+          child: Text('$pct%',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w800, color: color)),
+        ),
+      ],
     );
   }
 }
@@ -853,17 +768,7 @@ class _LeaderStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = name;
-    return _Staged(
-      index: 3,
-      duration: 600,
-      builder: (_, t, child) => Opacity(
-        opacity: t.clamp(0.0, 1.0),
-        child: Transform.translate(
-          offset: Offset(0, (1 - t) * 14),
-          child: child,
-        ),
-      ),
-      child: Material(
+    return Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
@@ -931,14 +836,10 @@ class _LeaderStrip extends StatelessWidget {
                   ),
                 ),
                 if (canPick && n == null)
-                  const Pulse(
-                    minScale: 0.97,
-                    maxScale: 1.04,
-                    child: EventChip(
-                      label: AppStrings.eventPickLeaderShort,
-                      icon: Icons.person_add_rounded,
-                      color: AppColors.navy,
-                    ),
+                  const EventChip(
+                    label: AppStrings.eventPickLeaderShort,
+                    icon: Icons.person_add_rounded,
+                    color: AppColors.navy,
                   )
                 else if (canPick)
                   Container(
@@ -953,75 +854,38 @@ class _LeaderStrip extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
 
-/// The leader's initial inside a gold ring that turns slowly.
-class _LeaderAvatar extends StatefulWidget {
+/// The leader's initial inside a gold ring.
+class _LeaderAvatar extends StatelessWidget {
   const _LeaderAvatar({required this.name});
 
   final String name;
 
   @override
-  State<_LeaderAvatar> createState() => _LeaderAvatarState();
-}
-
-class _LeaderAvatarState extends State<_LeaderAvatar>
-    with SingleTickerProviderStateMixin {
-  late final _spin =
-      AnimationController(vsync: this, duration: const Duration(seconds: 6));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (reduceMotion(context)) {
-      _spin.stop();
-    } else if (!_spin.isAnimating) {
-      _spin.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) => SizedBox.square(
         dimension: 48,
-        child: Stack(
+        child: Container(
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: SweepGradient(colors: [
+              AppColors.gold,
+              Color(0x26E8A93B),
+              Color(0xB3EF7D00),
+              AppColors.gold,
+            ]),
+          ),
           alignment: Alignment.center,
-          children: [
-            RotationTransition(
-              turns: _spin,
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: SweepGradient(colors: [
-                    AppColors.gold,
-                    AppColors.gold.withValues(alpha: 0.15),
-                    AppColors.orange.withValues(alpha: 0.7),
-                    AppColors.gold,
-                  ]),
-                ),
-              ),
-            ),
-            Container(
-              width: 42,
-              height: 42,
-              decoration: const BoxDecoration(
-                  color: Colors.white, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: _PopIn(
-                index: 3,
-                child: InitialAvatar(
-                    name: widget.name, size: 38, color: AppColors.gold),
-              ),
-            ),
-          ],
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: const BoxDecoration(
+                color: Colors.white, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: InitialAvatar(name: name, size: 38, color: AppColors.gold),
+          ),
         ),
       );
 }
@@ -1083,16 +947,12 @@ class _StepRow extends StatelessWidget {
       // Under way: a ring that fills to how far along it is.
       PrepStepState.started => SizedBox.square(
           dimension: 26,
-          child: _Staged(
-            index: index,
-            duration: 900,
-            builder: (_, t, __) => CircularProgressIndicator(
-              value: ((progress ?? 0) + step.partial).clamp(0.08, 1.0) * t,
-              strokeWidth: 3.5,
-              strokeCap: StrokeCap.round,
-              backgroundColor: AppColors.gold.withValues(alpha: 0.2),
-              color: AppColors.gold,
-            ),
+          child: CircularProgressIndicator(
+            value: ((progress ?? 0) + step.partial).clamp(0.08, 1.0),
+            strokeWidth: 3.5,
+            strokeCap: StrokeCap.round,
+            backgroundColor: AppColors.gold.withValues(alpha: 0.2),
+            color: AppColors.gold,
           ),
         ),
       PrepStepState.todo => Container(
@@ -1152,16 +1012,21 @@ class _StepRow extends StatelessWidget {
                               child: Text(step.label),
                             ),
                           ),
+                          // Wraps rather than pushing past a small phone's
+                          // edge («أتوبيسين • السبت 18 ديسمبر»).
                           if (step.note != null)
-                            Text(step.note!,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: started
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: started
-                                        ? AppColors.goldText
-                                        : AppColors.muted)),
+                            Flexible(
+                              child: Text(step.note!,
+                                  textAlign: TextAlign.end,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: started
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                      color: started
+                                          ? AppColors.goldText
+                                          : AppColors.muted)),
+                            ),
                           if (onTap != null)
                             const Icon(Icons.chevron_left_rounded,
                                 size: 18, color: AppColors.muted),
@@ -1275,22 +1140,17 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
     if (changed) widget.onChanged?.call();
   }
 
-  /// Only sets the buses up (on «توزيع الأتوبيسات», not ticking): the setup.
-  Future<void> _busSetup() async {
-    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) =>
-          BusSetupScreen(eventId: widget.event.id, canEdit: true),
-    ));
-    widget.onChanged?.call();
-  }
-
-  Future<void> _tripDay() async {
+  /// The one bus screen; [tab] picks the tab it opens on.
+  Future<void> _openBuses({BusTab? tab}) async {
     final session = context.read<SessionController>();
+    final s = widget.summary;
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => TripDayScreen(
+      builder: (_) => BusesScreen(
         event: widget.event,
-        canManageBuses:
-            (widget.summary?.canEditBuses ?? false) || session.isAdmin,
+        canEdit: (s?.canEditBuses ?? false) || session.isAdmin,
+        canTick: (s?.canCheckIn ?? false) || session.isAdmin,
+        canPickHelpers: session.isAdmin || (s?.iLead ?? false),
+        initialTab: tab,
       ),
     ));
     widget.onChanged?.call();
@@ -1312,12 +1172,13 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
       onOpen: widget.onOpen,
       isAdmin: session.isAdmin,
       onPickLeader: _pickLeader,
-      onTripDay: showTripDay ? _tripDay : null,
-      onBuses: canTick
-          ? _tripDay
-          : (s?.canEditBuses ?? false)
-              ? _busSetup
-              : null,
+      onTripDay:
+          showTripDay ? () => _openBuses(tab: BusTab.boarding) : null,
+      onBuses: canTick ||
+              (s?.canEditBuses ?? false) ||
+              (s?.seesBuses ?? false)
+          ? _openBuses
+          : null,
       today: widget.today,
       rsvp: EventRsvpCard.of(
         widget.event.id,

@@ -149,14 +149,41 @@ void main() {
     expect(find.text('الكشوف'), findsOneWidget);
   });
 
-  testWidgets('a servant on the job sets its state from the sheet', (t) async {
+  testWidgets('one «خلصت» switch: no three-way state', (t) async {
     final repo = _FakeRepo(jobs);
     await _pump(t, repo);
     await t.tap(find.text('الأكل والمياه'));
     await t.pumpAndSettle();
-    await t.tap(find.text(AppStrings.jobStateDone).last);
+    expect(find.byType(SegmentedButton<ResponsibilityState>), findsNothing);
+    await t.tap(find.byKey(const Key('job-done')));
     await t.pumpAndSettle();
     expect(repo.stateCalls, [('1', ResponsibilityState.done)]);
+  });
+
+  testWidgets('switching «خلصت» off puts it back to not done', (t) async {
+    final repo = _FakeRepo([
+      _job('5', 'الهدايا', on: [_me], state: ResponsibilityState.done),
+    ]);
+    await _pump(t, repo);
+    await t.tap(find.text('الهدايا'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('job-done')));
+    await t.pumpAndSettle();
+    expect(repo.stateCalls, [('5', ResponsibilityState.todo)]);
+  });
+
+  test('«شغال عليها» comes from the checklist', () {
+    EventResponsibility job(List<ResponsibilityItem> items,
+            [ResponsibilityState s = ResponsibilityState.todo]) =>
+        EventResponsibility(
+            id: 'x', eventId: 'e', title: 't', state: s, items: items);
+    const open = ResponsibilityItem(id: 'a', text: 'أ', done: false);
+    const ticked = ResponsibilityItem(id: 'b', text: 'ب', done: true);
+    expect(job(const [open]).underWay, isFalse);
+    expect(job(const [open, ticked]).underWay, isTrue);
+    // Saved as «doing» before: still under way.
+    expect(job(const [], ResponsibilityState.doing).underWay, isTrue);
+    expect(job(const [ticked], ResponsibilityState.done).underWay, isFalse);
   });
 
   testWidgets('a servant on the job ticks a checklist line', (t) async {
@@ -169,18 +196,41 @@ void main() {
     expect(repo.itemToggles, [('i2', true)]);
   });
 
-  testWidgets('a servant on the job saves the notes', (t) async {
+  testWidgets('notes save by themselves after a pause; no save button',
+      (t) async {
+    final repo = _FakeRepo(jobs);
+    await _pump(t, repo);
+    await t.tap(find.text('الأكل والمياه'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.jobSave), findsNothing);
+    await t.enterText(find.byKey(const Key('job-note')), 'اشتريت المياه');
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(repo.noteCalls, [('1', 'اشتريت المياه')]);
+    expect(find.text(AppStrings.saved), findsOneWidget);
+  });
+
+  testWidgets('closing the sheet right after typing still saves', (t) async {
     final repo = _FakeRepo(jobs);
     await _pump(t, repo);
     await t.tap(find.text('الأكل والمياه'));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('job-note')), 'اشتريت المياه');
-    await t.tap(find.text(AppStrings.jobSave));
+    // Closed before the pause is over.
+    await t.tapAt(const Offset(20, 20));
     await t.pumpAndSettle();
-    expect(repo.noteCalls, [('1', 'اشتريت المياه')]);
-    // The sheet closes and the green toast says it was saved.
     expect(find.byKey(const Key('job-note')), findsNothing);
-    expect(find.text(AppStrings.saved), findsOneWidget);
+    expect(repo.noteCalls, [('1', 'اشتريت المياه')]);
+  });
+
+  testWidgets('an unchanged note is not sent again', (t) async {
+    final repo = _FakeRepo(jobs);
+    await _pump(t, repo);
+    await t.tap(find.text('الأكل والمياه'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(20, 20));
+    await t.pumpAndSettle();
+    expect(repo.noteCalls, isEmpty);
   });
 
   testWidgets('someone not on the job can look but not change it', (t) async {
@@ -222,7 +272,7 @@ void main() {
     });
   }
 
-  testWidgets('the bus job opens the bus setup, as a servant on it may edit',
+  testWidgets('a «توزيع الأتوبيسات» job is a plain job the admin may remove',
       (t) async {
     final repo = _FakeRepo([
       EventResponsibility(
@@ -230,60 +280,13 @@ void main() {
         eventId: 'e1',
         title: 'توزيع الأتوبيسات',
         state: ResponsibilityState.todo,
-        assignees: const [_me],
-        isBusJob: true,
-      ),
-    ]);
-    await _pump(t, repo);
-    await t.tap(find.text('توزيع الأتوبيسات'));
-    await t.pumpAndSettle();
-    expect(find.text(AppStrings.busesJobDetails), findsOneWidget);
-    expect(find.text(AppStrings.busesNone), findsOneWidget);
-    // On the job, so the count can be changed.
-    expect(find.byIcon(Icons.add_circle_outline_rounded), findsOneWidget);
-  });
-
-  testWidgets('a required bus job has no «احذف المهمة»', (t) async {
-    final repo = _FakeRepo([
-      EventResponsibility(
-        id: 'book',
-        eventId: 'e1',
-        title: 'حجز الأتوبيسات',
-        state: ResponsibilityState.todo,
-        isBusBooking: true,
       ),
     ]);
     await _pump(t, repo,
         admin: true, event: _event.copyWith(kind: EventKind.trip));
-    await t.tap(find.text('حجز الأتوبيسات'));
-    await t.pumpAndSettle();
-    expect(find.text(AppStrings.jobRemove), findsNothing);
-  });
-
-  testWidgets('removing the bus job closes the bus page too', (t) async {
-    final repo = _FakeRepo([
-      EventResponsibility(
-        id: 'bus',
-        eventId: 'e1',
-        title: 'توزيع الأتوبيسات',
-        state: ResponsibilityState.todo,
-        isBusJob: true,
-      ),
-    ]);
-    await _pump(t, repo, admin: true);
     await t.tap(find.text('توزيع الأتوبيسات'));
     await t.pumpAndSettle();
-    await t.tap(find.text(AppStrings.busesJobDetails));
-    await t.pumpAndSettle();
-    // The event in this test is not a trip, so it may go.
-    repo.jobs = const [];
-    await t.tap(find.text(AppStrings.jobRemove));
-    await t.pumpAndSettle();
-    await t.tap(find.text(AppStrings.confirm));
-    // The empty list animates on, so no settling: a few frames are enough.
-    for (var i = 0; i < 10; i++) {
-      await t.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.text(AppStrings.busesJobDetails), findsNothing);
+    expect(find.text(AppStrings.jobNotes), findsOneWidget);
+    expect(find.text(AppStrings.jobRemove), findsOneWidget);
   });
 }
