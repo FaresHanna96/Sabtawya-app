@@ -59,11 +59,16 @@ class AttendanceScreen extends StatefulWidget {
     super.key,
     this.showAppBar = false,
     this.initialClassId,
+    this.initialClassIds,
     this.initialDate,
   });
 
   final bool showAppBar;
   final String? initialClassId;
+
+  /// Several classes at once (empty: «كل الفصول»), as سجل الحضور had them.
+  /// Wins over [initialClassId].
+  final Set<String>? initialClassIds;
   final DateTime? initialDate;
 
   /// True while the attendance TAB (the one without its own app bar) holds
@@ -410,7 +415,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     _year = session.currentYear;
     _isAdmin = session.isAdmin;
     // An admin opens on "كل الفصول" (empty); a servant on their own class.
-    _classIds = widget.initialClassId != null
+    _classIds = widget.initialClassIds != null
+        ? {...widget.initialClassIds!}
+        : widget.initialClassId != null
         ? {widget.initialClassId!}
         : (_classes.isEmpty || (_isAdmin && _classes.length > 1))
             ? <String>{}

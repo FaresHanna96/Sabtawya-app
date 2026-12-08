@@ -64,8 +64,8 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
             : {own!.classId};
   }
 
-  /// The chosen classes (all when none is ticked): with more than one, each
-  /// Saturday appears once per class, the class named on the row.
+  /// The chosen classes (all when none is ticked), one summary per class and
+  /// Saturday; [mergeByDate] joins them when several are on screen.
   Future<List<SessionSummary>> _load() async {
     final session = context.read<SessionController>();
     final yearId = session.currentYear?.id;
@@ -89,7 +89,9 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
       MaterialPageRoute<void>(
         builder: (_) => AttendanceScreen(
           showAppBar: true,
-          initialClassId: summary.classId,
+          // Several classes: the same ones there, «كل الفصول» included.
+          initialClassId: summary.classId.isEmpty ? null : summary.classId,
+          initialClassIds: summary.classId.isEmpty ? {..._classIds} : null,
           initialDate: summary.sessionDate,
         ),
       ),
@@ -102,6 +104,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     final session = context.watch<SessionController>();
     final classes = session.visibleClasses;
     final maxPerSession = session.currentYear?.maxPointsPerSession ?? 20;
+    final several = _severalClasses(classes);
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.attendanceHistory)),
@@ -114,7 +117,8 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                 loading: const SkeletonList(),
                 key: _sectionKey,
                 load: _load,
-                builder: (context, all, reload) {
+                builder: (context, perClass, reload) {
+                  final all = several ? mergeByDate(perClass) : perClass;
                   final today = AppDateUtils.dateOnly(DateTime.now());
 
                   final visible = all.where(
@@ -212,11 +216,11 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                         )
                       else
                         Expanded(
-                          // Several classes: a section per class, its
-                          // Saturdays oldest first inside it.
+                          // Several classes are one row per Saturday, so the
+                          // list is never split by class.
                           child: ClassGroupedList<SessionSummary>(
                             items: visible,
-                            grouped: _severalClasses(classes),
+                            grouped: false,
                             classOf: (s) => s.classId,
                             classOrder: [for (final c in classes) c.classId],
                             classNameOf: (id) =>
@@ -294,6 +298,30 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 }
 
 // -----------------------------------------------------------------------
+
+/// One summary per Saturday, the classes' numbers added up; its class is
+/// empty. Locked only when every class is.
+@visibleForTesting
+List<SessionSummary> mergeByDate(List<SessionSummary> summaries) {
+  final byDate = <DateTime, List<SessionSummary>>{};
+  for (final s in summaries) {
+    (byDate[s.sessionDate] ??= []).add(s);
+  }
+  return [
+    for (final MapEntry(key: date, value: list) in byDate.entries)
+      SessionSummary(
+        sessionId: '',
+        classId: '',
+        yearId: list.first.yearId,
+        sessionDate: date,
+        isLocked: list.every((s) => s.isLocked),
+        recordedCount: list.fold(0, (n, s) => n + s.recordedCount),
+        presentCount: list.fold(0, (n, s) => n + s.presentCount),
+        points: list.fold(0, (n, s) => n + s.points),
+        activeChildren: list.fold(0, (n, s) => n + s.activeChildren),
+      ),
+  ];
+}
 
 class _SummaryTile extends StatelessWidget {
   const _SummaryTile({
