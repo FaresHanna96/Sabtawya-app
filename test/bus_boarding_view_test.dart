@@ -8,7 +8,7 @@ import 'package:sabtawya/core/utils/app_failure.dart';
 import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/data/repositories/event_repository.dart';
 import 'package:sabtawya/features/events/payment_status.dart' show ProgressRing;
-import 'package:sabtawya/features/events/trip_day_screen.dart';
+import 'package:sabtawya/features/events/bus_boarding_view.dart';
 
 final _event = Event(
   id: 'e1',
@@ -47,7 +47,7 @@ class _Repo extends EventRepository {
   }
 }
 
-Future<void> _pump(WidgetTester t, _Repo repo, {Future<int?>? myBus}) async {
+Future<void> _pump(WidgetTester t, _Repo repo, {int? myBus}) async {
   t.view.physicalSize = const Size(400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -192,7 +192,7 @@ void main() {
     _Repo two() => _Repo([r('c1', 'مينا', 1), r('c2', 'كيرلس', 2)]);
 
     testWidgets('my bus first, and the others one tap away', (t) async {
-      await _pump(t, two(), myBus: Future.value(2));
+      await _pump(t, two(), myBus: 2);
       expect(find.text('مينا'), findsNothing);
       expect(find.text('كيرلس'), findsOneWidget);
       await t.ensureVisible(find.byKey(const Key('bus-chip-all')));
@@ -202,7 +202,7 @@ void main() {
     });
 
     testWidgets('no bus of mine: every bus, as before', (t) async {
-      for (final mine in [Future<int?>.value(null), Future<int?>.value(7)]) {
+      for (final mine in [null, 7]) {
         await _pump(t, two(), myBus: mine);
         expect(find.text('مينا'), findsOneWidget);
         expect(find.text('كيرلس'), findsOneWidget);
@@ -210,12 +210,6 @@ void main() {
       }
     });
 
-    testWidgets('my bus failing to load still opens the list', (t) async {
-      await _pump(t, two(),
-          myBus: Future<int?>.error(Exception('offline'))..ignore());
-      expect(find.text('مينا'), findsOneWidget);
-      expect(find.text('كيرلس'), findsOneWidget);
-    });
   });
 
   testWidgets('one bus only: no bus chips', (t) async {

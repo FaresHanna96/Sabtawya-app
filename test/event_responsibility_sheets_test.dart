@@ -192,7 +192,7 @@ void main() {
       await t.tap(find.text(AppStrings.jobsAdd));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('job-bus')), findsNothing);
-      expect(find.text(AppStrings.busesTitle), findsNothing);
+      expect(find.text('توزيع الأتوبيسات'), findsNothing);
       expect(find.text('حجز الأتوبيسات'), findsOneWidget);
       expect(find.text('مواصلات'), findsNothing);
     });
@@ -237,7 +237,7 @@ void main() {
         await t.pumpAndSettle();
         expect(find.byKey(const Key('job-who')), findsOneWidget);
         expect(find.text('سلّمها لحد أو اطلب مساعدة'), findsNothing);
-        expect(find.text(AppStrings.jobChangeWho), findsNothing);
+        expect(find.text('غيّر المسؤول'), findsNothing);
         await t.tapAt(const Offset(20, 20));
         await t.pumpAndSettle();
       }
