@@ -729,7 +729,7 @@ class AppStrings {
   static const profileTabOverview = 'نظرة عامة';
   static const profileTabAttendance = 'الحضور';
   static const profileTabData = 'البيانات';
-  static const profileTabFollowUp = 'المتابعة';
+  static const profileTabFollowUp = 'الافتقاد';
   static String attendedSaturdays(int came, int of) => 'حضر $came من $of سبت';
   static const profileMoreActions = 'خيارات أكتر';
   static const attendanceChip = 'حضور السنة';
