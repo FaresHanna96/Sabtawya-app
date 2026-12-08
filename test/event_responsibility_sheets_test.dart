@@ -165,8 +165,8 @@ void main() {
       await t.tap(find.text(AppStrings.jobsAdd));
       await t.pumpAndSettle();
 
-      FilledButton save() =>
-          t.widget<FilledButton>(find.widgetWithText(FilledButton, AppStrings.jobAssignSave));
+      FilledButton save() => t.widget<FilledButton>(
+          find.widgetWithText(FilledButton, AppStrings.jobAssignSave));
       expect(save().onPressed, isNull);
 
       // A template fills the title: games are a normal job.
@@ -186,8 +186,7 @@ void main() {
       expect(repo.assigned.single['servants'], ['s2', 's3']);
     });
 
-    testWidgets('no bus type; the templates offer «حجز الأتوبيسات»',
-        (t) async {
+    testWidgets('no bus type; the templates offer «حجز الأتوبيسات»', (t) async {
       final repo = _Repo();
       await _pump(t, repo, admin: true);
       await t.tap(find.text(AppStrings.jobsAdd));
@@ -231,8 +230,7 @@ void main() {
 
     Finder chip(String name) => find.widgetWithText(FilterChip, name);
 
-    testWidgets('the admin and a servant on it both get it, alone',
-        (t) async {
+    testWidgets('the admin and a servant on it both get it, alone', (t) async {
       for (final admin in [true, false]) {
         await _pump(t, _Repo(), admin: admin);
         await t.tap(find.text('الأكل والمياه'));

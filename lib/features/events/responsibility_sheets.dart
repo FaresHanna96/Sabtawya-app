@@ -10,6 +10,8 @@ import '../../core/widgets/date_picker.dart';
 import '../../data/models/event_hub.dart';
 import '../../data/repositories/event_hub_repository.dart';
 
+import 'event_look.dart' show showEventSheet;
+
 /// A job's sheet: its state, the servant's own checklist, the notes, and (for
 /// the admin) removing it. [refresh] reads the job again after each change;
 /// «مين عليها» is the one way to change who is on it: the admin sets
@@ -63,6 +65,7 @@ class _JobSheet extends StatefulWidget {
   final bool isAdmin;
   final Future<EventResponsibility?> Function() refresh;
   final VoidCallback onChanged;
+
   /// The servant looking: on the job, «مين عليها» adds or hands over.
   final String myId;
 
@@ -148,7 +151,8 @@ class _JobSheetState extends State<_JobSheet> {
     final picked = await pickServants(
       context,
       title: AppStrings.jobWho,
-      hint: widget.isAdmin ? AppStrings.jobChangeWhoHint : AppStrings.jobWhoHint,
+      hint:
+          widget.isAdmin ? AppStrings.jobChangeWhoHint : AppStrings.jobWhoHint,
       servants: widget.repo.servants(),
       current: current,
       multiple: true,
@@ -163,7 +167,8 @@ class _JobSheetState extends State<_JobSheet> {
         if (!current.contains(id)) id
     ];
     final stays = picked.contains(widget.myId);
-    final othersOff = current.any((id) => id != widget.myId && !picked.contains(id));
+    final othersOff =
+        current.any((id) => id != widget.myId && !picked.contains(id));
     if (othersOff) {
       Ui.info(context, AppStrings.jobWhoOnlyAdminRemoves);
       return;
@@ -302,8 +307,8 @@ class _JobSheetState extends State<_JobSheet> {
         child: SwitchListTile(
           key: const Key('job-done'),
           value: job.isDone,
-          onChanged: (on) => _change(() => widget.repo.setState(
-              job.id, on ? ResponsibilityState.done : ResponsibilityState.todo)),
+          onChanged: (on) => _change(() => widget.repo.setState(job.id,
+              on ? ResponsibilityState.done : ResponsibilityState.todo)),
           title: const Text(AppStrings.jobDoneSwitch,
               style: TextStyle(fontWeight: FontWeight.w800)),
           subtitle: Text(_stateText(job)),
@@ -455,16 +460,6 @@ class _JobSheetState extends State<_JobSheet> {
   }
 }
 
-Future<void> _showFormSheet(BuildContext context, Widget child) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => child,
-    );
-
 /// The admin's sheet: a name (or a template), who is on it, an optional date.
 Future<void> showAssignResponsibilitySheet(
   BuildContext context, {
@@ -472,7 +467,7 @@ Future<void> showAssignResponsibilitySheet(
   required EventHubRepository repo,
   required VoidCallback onDone,
 }) =>
-    _showFormSheet(
+    showEventSheet(
       context,
       _AssignSheet(eventId: eventId, repo: repo, onDone: onDone),
     );
@@ -484,7 +479,7 @@ Future<void> showSelfResponsibilitySheet(
   required EventHubRepository repo,
   required VoidCallback onDone,
 }) =>
-    _showFormSheet(
+    showEventSheet(
       context,
       _AssignSheet(eventId: eventId, repo: repo, onDone: onDone, own: true),
     );

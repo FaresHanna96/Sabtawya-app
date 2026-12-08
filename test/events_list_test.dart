@@ -1,5 +1,7 @@
 // The trips and activities list: الجاية / اللي فاتت / بتاعتي, the big card
 // for the nearest one, and the search.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -38,7 +40,8 @@ final _events = [
 Future<void> _pump(WidgetTester t,
     {Map<String, EventHubSummary> hub = const {},
     Map<String, EventPaymentSummary> money = const {},
-    AppRole role = AppRole.admin}) async {
+    AppRole role = AppRole.admin,
+    Future<Map<String, EventHubSummary>> Function()? hubLoader}) async {
   t.view.physicalSize = const Size(400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -54,6 +57,7 @@ Future<void> _pump(WidgetTester t,
       home: EventsScreen(
         today: _today,
         loader: () async => (_events, money, hub),
+        hubLoader: hubLoader,
       ),
     ),
   ));
@@ -115,6 +119,30 @@ void main() {
 
   testWidgets('mine with nothing of mine explains what goes there', (t) async {
     await _pump(t);
+    await t.tap(find.text(AppStrings.eventsMine));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventsNoneMine), findsOneWidget);
+  });
+
+  testWidgets('«بتاعتي» waits for its numbers instead of flashing empty',
+      (t) async {
+    final hub = Completer<Map<String, EventHubSummary>>();
+    await _pump(t, hubLoader: () => hub.future);
+    await t.tap(find.text(AppStrings.eventsMine));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('mine-loading')), findsOneWidget);
+    expect(find.text(AppStrings.eventsNoneMine), findsNothing);
+
+    hub.complete({'far': const EventHubSummary(iLead: true)});
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mine-loading')), findsNothing);
+    expect(find.text('مؤتمر الشتاء'), findsOneWidget);
+  });
+
+  testWidgets('«بتاعتي» still explains itself when its numbers fail',
+      (t) async {
+    await _pump(t, hubLoader: () async => throw Exception('offline'));
     await t.tap(find.text(AppStrings.eventsMine));
     await t.pumpAndSettle();
     expect(find.text(AppStrings.eventsNoneMine), findsOneWidget);

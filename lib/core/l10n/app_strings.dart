@@ -1553,7 +1553,7 @@ class AppStrings {
   static const noEventsBody = 'ضيف رحلة أو نشاط علشان تبدأ.';
   static const eventTitleRequired = 'اسم النشاط مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
-  static const eventCostInvalid = 'التكلفة لازم تكون أكبر من صفر';
+  static const eventCostFreeHint = 'اكتب 0 لو النشاط مجاني';
   static const confirmDeleteEvent = 'تحذف النشاط ده وكل مدفوعاته؟';
   static const addPayment = 'سجّل الدفعة';
   static const deletePayment = 'حذف الدفعة';
@@ -1656,6 +1656,11 @@ class AppStrings {
   static const nobodyHere = 'مفيش';
   static const nobodyHereBody = 'جرّب فلتر تاني أو امسح البحث';
   static const bookedNoPay = 'حاجز بدون دفع';
+
+  /// A free activity: who booked, with no money.
+  static String eventFreeBooked(int n) =>
+      n == 0 ? 'مجاني • لسه محدش حجز' : 'مجاني • $n حاجزين';
+  static const freeBookedPill = 'حاجز';
   static const searchEventHint = 'دوّر باسم المخدوم';
   static const bookAction = 'احجز له';
   static const eventPrice = 'الاشتراك';

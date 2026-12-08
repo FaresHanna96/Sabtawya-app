@@ -18,16 +18,6 @@ import 'event_look.dart';
 import 'event_prep_aids.dart';
 import 'responsibility_sheets.dart' show pickServants;
 
-Future<void> _sheet(BuildContext context, Widget child) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => child,
-    );
-
 /// أمين الخدمة asks one or more servants for a spiritual prep (one shared
 /// prep): a topic (or a chip), what is wanted, who, and by when.
 Future<void> showAssignPrepSheet(
@@ -36,7 +26,8 @@ Future<void> showAssignPrepSheet(
   required EventHubRepository repo,
   required VoidCallback onDone,
 }) =>
-    _sheet(context, _AssignPrepSheet(event: event, repo: repo, onDone: onDone));
+    showEventSheet(
+        context, _AssignPrepSheet(event: event, repo: repo, onDone: onDone));
 
 class _AssignPrepSheet extends StatefulWidget {
   const _AssignPrepSheet(
@@ -264,7 +255,7 @@ Future<void> showPrepSheet(
   required VoidCallback onDone,
   bool canManage = false,
 }) =>
-    _sheet(
+    showEventSheet(
       context,
       _PrepSheet(
         prep: prep,
@@ -415,7 +406,6 @@ class _PrepSheetState extends State<_PrepSheet> {
     widget.onDone();
     Navigator.of(context).pop();
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -684,8 +674,7 @@ class _PrepSheetState extends State<_PrepSheet> {
             decoration: BoxDecoration(
               color: AppColors.navyTint.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(14),
-              border:
-                  Border.all(color: AppColors.navy.withValues(alpha: 0.12)),
+              border: Border.all(color: AppColors.navy.withValues(alpha: 0.12)),
             ),
             child: const Column(
               children: [
@@ -693,8 +682,8 @@ class _PrepSheetState extends State<_PrepSheet> {
                     size: 30, color: AppColors.navyLight),
                 SizedBox(height: 6),
                 Text(AppStrings.prepNoFilesYet,
-                    style: TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    style:
+                        TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
                 SizedBox(height: 2),
                 Text(AppStrings.prepFilesHint,
                     textAlign: TextAlign.center,

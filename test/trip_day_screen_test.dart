@@ -7,6 +7,7 @@ import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/utils/app_failure.dart';
 import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/data/repositories/event_repository.dart';
+import 'package:sabtawya/features/events/payment_status.dart' show ProgressRing;
 import 'package:sabtawya/features/events/trip_day_screen.dart';
 
 final _event = Event(
@@ -31,14 +32,17 @@ class _Repo extends EventRepository {
   _Repo(this.riders, {this.fail = false});
   final List<TripRider> riders;
   final bool fail;
-  final calls = <(String, bool)>[];
+
+  /// One entry per server call: who, and on or off.
+  final calls = <(List<String>, bool)>[];
 
   @override
   Future<List<TripRider>> checkins(String eventId) async => riders;
 
   @override
-  Future<void> setCheckin(String eventId, String childId, bool on) async {
-    calls.add((childId, on));
+  Future<void> setCheckins(
+      String eventId, List<String> childIds, bool on) async {
+    calls.add((childIds, on));
     if (fail) throw AppFailure('تسجيل الركوب بيفتح يوم الرحلة بس');
   }
 }
@@ -59,6 +63,16 @@ Future<void> _pump(WidgetTester t, _Repo repo) async {
 }
 
 void main() {
+  testWidgets('the boarding share is the same ring the payments use',
+      (t) async {
+    await _pump(
+        t, _Repo([_r('c1', 'مينا', 'a', on: true), _r('c2', 'مارك', 'a')]));
+    expect(
+        find.descendant(
+            of: find.byType(ProgressRing), matching: find.text('50%')),
+        findsOneWidget);
+  });
+
   testWidgets('tapping a child ticks them on and the count follows', (t) async {
     final repo = _Repo([
       _r('c1', 'مينا', 'a'),
@@ -72,7 +86,8 @@ void main() {
 
     await t.tap(find.text('مينا'));
     await t.pumpAndSettle();
-    expect(repo.calls, [('c1', true)]);
+    expect(repo.calls.single.$1, ['c1']);
+    expect(repo.calls.single.$2, isTrue);
     expect(find.text(AppStrings.tripDayCount(2, 3)), findsOneWidget);
   });
 
@@ -84,7 +99,9 @@ void main() {
     await _pump(t, repo);
     await t.tap(find.text(AppStrings.tripDayAllClass));
     await t.pumpAndSettle();
-    expect(repo.calls.map((c) => c.$1).toSet(), {'c1', 'c2'});
+    // One call for the whole class, not one per child.
+    expect(repo.calls, hasLength(1));
+    expect(repo.calls.single.$1.toSet(), {'c1', 'c2'});
     expect(find.text(AppStrings.tripDayAllOn), findsWidgets);
   });
 

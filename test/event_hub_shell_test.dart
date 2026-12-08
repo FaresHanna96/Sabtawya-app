@@ -347,6 +347,16 @@ void main() {
       expect(jobs.state, PrepStepState.skipped);
       expect(jobs.note, AppStrings.eventStepNotNeeded);
     });
+
+    test('a free activity needs no money step, even with bookings', () {
+      final money = prepSteps(
+        _event.copyWith(cost: 0),
+        const EventHubSummary(),
+        const EventPaymentSummary(booked: 4, unpaid: 0),
+      ).firstWhere((s) => s.kind == PrepStepKind.money);
+      expect(money.state, PrepStepState.skipped);
+      expect(money.note, AppStrings.eventStepNotNeeded);
+    });
   });
 
   group('«مستني منك»', () {
@@ -522,9 +532,7 @@ void main() {
     });
 
     test('no buses needed: no step, whatever the counts', () {
-      expect(
-          buses(_event, const EventHubSummary(busesTotal: 2)),
-          isNull);
+      expect(buses(_event, const EventHubSummary(busesTotal: 2)), isNull);
     });
 
     Widget overview({VoidCallback? onBuses}) => Scaffold(

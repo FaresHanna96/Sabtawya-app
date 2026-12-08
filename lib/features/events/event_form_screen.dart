@@ -53,8 +53,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late DateTime? _returnDate = widget.event?.returnDate;
 
   /// «هيحتاج أتوبيسات»; follows the kind until changed by hand.
-  late bool _buses =
-      widget.event?.needsBuses ?? Event.defaultNeedsBuses(_kind);
+  late bool _buses = widget.event?.needsBuses ?? Event.defaultNeedsBuses(_kind);
   bool _busesTouched = false;
 
   /// Only a conference can come back on a later day.
@@ -385,14 +384,13 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   ],
                   decoration: const InputDecoration(
                     labelText: AppStrings.eventCost,
+                    helperText: AppStrings.eventCostFreeHint,
                     prefixIcon: Icon(Icons.payments_outlined),
                   ),
-                  validator: (v) {
-                    final n = double.tryParse(v?.trim() ?? '');
-                    if (n == null) return AppStrings.eventCostRequired;
-                    if (n <= 0) return AppStrings.eventCostInvalid;
-                    return null;
-                  },
+                  // Free (0) is fine; the field takes no minus sign.
+                  validator: (v) => double.tryParse(v?.trim() ?? '') == null
+                      ? AppStrings.eventCostRequired
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

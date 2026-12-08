@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -56,6 +55,7 @@ List<PrepStep> prepSteps(
   final hasJobs = hub.jobsTotal > 0;
   final hasPreps = hub.prepsTotal > 0;
   final hasMoney = money.booked > 0;
+  final free = event.cost <= 0;
   final onTheDay = event.needsBuses &&
       isTripDayWindow(event.eventDate, until: event.endDate, today: today);
   final raw = <(
@@ -116,48 +116,53 @@ List<PrepStep> prepSteps(
     (
       PrepStepKind.money,
       AppStrings.eventStepMoney,
-      !hasMoney ? false : money.allPaid,
-      !hasMoney
-          ? null
-          // As the money ring: paid in full or started.
-          : AppStrings.eventStepCount(money.paidSomething, money.booked),
+      // A free activity has nothing to collect: «مش مطلوب».
+      free ? null : (!hasMoney ? false : money.allPaid),
+      free
+          ? AppStrings.eventStepNotNeeded
+          : !hasMoney
+              ? null
+              // As the money ring: paid in full or started.
+              : AppStrings.eventStepCount(money.paidSomething, money.booked),
       EventHubTab.payments,
-      !hasMoney ? null : money.paidInFull / money.booked,
-      !hasMoney ? 0 : money.started / money.booked,
-      !hasMoney
-          ? AppStrings.eventHintNoBookings
-          // As the payments tab: who paid nothing, who paid part.
-          : money.notPaid == 0
-              ? AppStrings.stillOweCount(money.unpaid)
-              : money.started == 0
-                  ? AppStrings.unpaidCount(money.notPaid)
-                  : '${AppStrings.unpaidCount(money.notPaid)} • '
-                      '${AppStrings.startedCount(money.started)}',
+      free || !hasMoney ? null : money.paidInFull / money.booked,
+      free || !hasMoney ? 0 : money.started / money.booked,
+      free
+          ? null
+          : !hasMoney
+              ? AppStrings.eventHintNoBookings
+              // As the payments tab: who paid nothing, who paid part.
+              : money.notPaid == 0
+                  ? AppStrings.stillOweCount(money.unpaid)
+                  : money.started == 0
+                      ? AppStrings.unpaidCount(money.notPaid)
+                      : '${AppStrings.unpaidCount(money.notPaid)} • '
+                          '${AppStrings.startedCount(money.started)}',
     ),
     // Only when the activity needs buses («هيحتاج أتوبيسات»).
     if (event.needsBuses)
-    (
-      PrepStepKind.buses,
-      AppStrings.eventStepDay,
-      hub.busesReady || days < 0,
-      // On the day itself: who is on; before it, the buses and the day.
-      onTheDay
-          ? AppStrings.tripDayCount(hub.checkedIn, hub.booked ?? money.booked)
-          : hub.busesTotal == 0
-              // The countdown is in the readiness header; here, the day.
-              ? eventDateText(event)
-              : '${AppStrings.busesSummary(hub.busesTotal)} • ${eventDateText(event)}',
-      null,
-      null,
-      hub.busesTotal > 0 ? 1 : 0,
-      hub.busesTotal == 0
-          ? AppStrings.busesNone
-          : hub.classesNoBus > 0
-              ? AppStrings.busesClassesLeft(hub.classesNoBus)
-              : hub.busesNoLeader > 0
-                  ? AppStrings.busesLeadersLeft(hub.busesNoLeader)
-                  : null,
-    ),
+      (
+        PrepStepKind.buses,
+        AppStrings.eventStepDay,
+        hub.busesReady || days < 0,
+        // On the day itself: who is on; before it, the buses and the day.
+        onTheDay
+            ? AppStrings.tripDayCount(hub.checkedIn, hub.booked ?? money.booked)
+            : hub.busesTotal == 0
+                // The countdown is in the readiness header; here, the day.
+                ? eventDateText(event)
+                : '${AppStrings.busesSummary(hub.busesTotal)} • ${eventDateText(event)}',
+        null,
+        null,
+        hub.busesTotal > 0 ? 1 : 0,
+        hub.busesTotal == 0
+            ? AppStrings.busesNone
+            : hub.classesNoBus > 0
+                ? AppStrings.busesClassesLeft(hub.classesNoBus)
+                : hub.busesNoLeader > 0
+                    ? AppStrings.busesLeadersLeft(hub.busesNoLeader)
+                    : null,
+      ),
   ];
   final steps = <PrepStep>[];
   for (final (kind, label, done, note, tab, progress, partial, hint) in raw) {
@@ -233,9 +238,8 @@ class EventOverviewTab extends StatelessWidget {
     // The admin and the leader run it: how ready it is comes right after
     // what waits on them. Everyone else: am I coming, then where and when.
     final runs = isAdmin || (s?.iLead ?? false);
-    final rsvpCard = rsvp == null
-        ? const <Widget>[]
-        : [rsvp!, const SizedBox(height: 12)];
+    final rsvpCard =
+        rsvp == null ? const <Widget>[] : [rsvp!, const SizedBox(height: 12)];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
       children: [
@@ -307,27 +311,27 @@ class EventOverviewTab extends StatelessWidget {
   Widget _tripDayButton() => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: FilledButton.icon(
-            key: const ValueKey('trip-day'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.gold,
-              foregroundColor: AppColors.goldText,
-              minimumSize: const Size.fromHeight(56),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18)),
-              textStyle: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800),
-            ),
-            onPressed: onTripDay,
-            icon: const Icon(Icons.directions_bus_rounded),
-            label: Text(
-              summary == null || summary!.checkedIn == 0
-                  ? AppStrings.tripDayOpen
-                  : '${AppStrings.tripDayOpen} • '
-                      '${AppStrings.tripDayCount(summary!.checkedIn, summary!.booked ?? payment?.booked ?? 0)}',
-            ),
+          key: const ValueKey('trip-day'),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.gold,
+            foregroundColor: AppColors.goldText,
+            minimumSize: const Size.fromHeight(56),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            textStyle: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 16,
+                fontWeight: FontWeight.w800),
           ),
+          onPressed: onTripDay,
+          icon: const Icon(Icons.directions_bus_rounded),
+          label: Text(
+            summary == null || summary!.checkedIn == 0
+                ? AppStrings.tripDayOpen
+                : '${AppStrings.tripDayOpen} • '
+                    '${AppStrings.tripDayCount(summary!.checkedIn, summary!.booked ?? payment?.booked ?? 0)}',
+          ),
+        ),
       );
 
   Widget _waitingBanner(List<(String, EventHubTab)> lines) => Container(
@@ -769,91 +773,91 @@ class _LeaderStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = name;
     return Material(
-        color: Colors.white,
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                  color: n == null
-                      ? const Color(0xFFD5D8E0)
-                      : AppColors.gold.withValues(alpha: 0.45)),
-              gradient: n == null
-                  ? null
-                  : LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: [
-                        AppColors.goldTint,
-                        Colors.white.withValues(alpha: 0),
-                      ],
-                    ),
-            ),
-            child: Row(
-              children: [
-                n == null ? const _EmptySeat() : _LeaderAvatar(name: n),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Flexible(
-                            child: Text(AppStrings.eventLeader,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.muted)),
-                          ),
-                          if (n != null) ...[
-                            const SizedBox(width: 4),
-                            const _PopIn(
-                              index: 5,
-                              child: Icon(Icons.star_rounded,
-                                  size: 14, color: AppColors.gold),
-                            ),
-                          ],
-                        ],
-                      ),
-                      Text(
-                        n ?? AppStrings.eventNoLeader,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          color: n == null ? AppColors.muted : AppColors.navy,
-                        ),
-                      ),
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: n == null
+                    ? const Color(0xFFD5D8E0)
+                    : AppColors.gold.withValues(alpha: 0.45)),
+            gradient: n == null
+                ? null
+                : LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [
+                      AppColors.goldTint,
+                      Colors.white.withValues(alpha: 0),
                     ],
                   ),
+          ),
+          child: Row(
+            children: [
+              n == null ? const _EmptySeat() : _LeaderAvatar(name: n),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Flexible(
+                          child: Text(AppStrings.eventLeader,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.muted)),
+                        ),
+                        if (n != null) ...[
+                          const SizedBox(width: 4),
+                          const _PopIn(
+                            index: 5,
+                            child: Icon(Icons.star_rounded,
+                                size: 14, color: AppColors.gold),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      n ?? AppStrings.eventNoLeader,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: n == null ? AppColors.muted : AppColors.navy,
+                      ),
+                    ),
+                  ],
                 ),
-                if (canPick && n == null)
-                  const EventChip(
-                    label: AppStrings.eventPickLeaderShort,
-                    icon: Icons.person_add_rounded,
-                    color: AppColors.navy,
-                  )
-                else if (canPick)
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(
-                        color: AppColors.navyTint, shape: BoxShape.circle),
-                    child: const Icon(Icons.edit_rounded,
-                        size: 16, color: AppColors.navy),
-                  ),
-              ],
-            ),
+              ),
+              if (canPick && n == null)
+                const EventChip(
+                  label: AppStrings.eventPickLeaderShort,
+                  icon: Icons.person_add_rounded,
+                  color: AppColors.navy,
+                )
+              else if (canPick)
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                      color: AppColors.navyTint, shape: BoxShape.circle),
+                  child: const Icon(Icons.edit_rounded,
+                      size: 16, color: AppColors.navy),
+                ),
+            ],
           ),
         ),
+      ),
     );
   }
 }
@@ -1172,11 +1176,8 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
       onOpen: widget.onOpen,
       isAdmin: session.isAdmin,
       onPickLeader: _pickLeader,
-      onTripDay:
-          showTripDay ? () => _openBuses(tab: BusTab.boarding) : null,
-      onBuses: canTick ||
-              (s?.canEditBuses ?? false) ||
-              (s?.seesBuses ?? false)
+      onTripDay: showTripDay ? () => _openBuses(tab: BusTab.boarding) : null,
+      onBuses: canTick || (s?.canEditBuses ?? false) || (s?.seesBuses ?? false)
           ? _openBuses
           : null,
       today: widget.today,

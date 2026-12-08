@@ -70,7 +70,11 @@ class EventsScreen extends StatefulWidget {
     super.key,
     @visibleForTesting this.loader,
     @visibleForTesting this.today,
+    @visibleForTesting this.hubLoader,
   });
+
+  /// Replaces the hub numbers' read (tests only), so they can arrive late.
+  final Future<Map<String, EventHubSummary>> Function()? hubLoader;
 
   /// Replaces the database reads (tests only): the events, their money and
   /// their hub numbers.
@@ -106,6 +110,10 @@ class _EventsScreenState extends State<EventsScreen>
   Map<String, EventPaymentSummary> _summaries = const {};
   Map<String, EventHubSummary> _hub = const {};
 
+  /// The hub numbers came back (or failed): until then «بتاعتي» waits
+  /// instead of saying there is nothing of mine.
+  bool _hubLoaded = false;
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -119,7 +127,12 @@ class _EventsScreenState extends State<EventsScreen>
     if (fake != null) {
       final (events, money, hub) = await fake();
       _summaries = money;
-      _hub = hub;
+      if (widget.hubLoader == null) {
+        _hub = hub;
+        _hubLoaded = true;
+      } else {
+        unawaited(_loadHub());
+      }
       return events;
     }
     final events = await _repository.listEvents();
@@ -139,10 +152,13 @@ class _EventsScreenState extends State<EventsScreen>
 
   Future<void> _loadHub() async {
     try {
-      final s = await const EventHubRepository().summaries();
+      final s =
+          await (widget.hubLoader ?? const EventHubRepository().summaries)();
       if (mounted) setState(() => _hub = s);
     } catch (_) {
       // Just no badges.
+    } finally {
+      if (mounted) setState(() => _hubLoaded = true);
     }
   }
 
@@ -307,6 +323,13 @@ class _EventsScreenState extends State<EventsScreen>
   }
 
   Widget _empty(EventsView view) {
+    if (view == EventsView.mine && !_hubLoaded) {
+      return const Padding(
+        key: ValueKey('mine-loading'),
+        padding: EdgeInsets.only(top: 60),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (_query.isNotEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 40),

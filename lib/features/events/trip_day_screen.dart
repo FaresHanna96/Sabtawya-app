@@ -13,6 +13,7 @@ import '../../core/widgets/pill_tabs.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
 import 'event_look.dart';
+import 'payment_status.dart' show ProgressRing;
 
 enum _Show { all, on, notYet }
 
@@ -97,11 +98,10 @@ class _BusBoardingViewState extends State<BusBoardingView>
         for (final r in _riders) ids.contains(r.childId) ? r.withChecked(on) : r
       ];
     });
-    final ok = await Ui.runGuarded(context, () async {
-      for (final id in ids) {
-        await widget.repo.setCheckin(widget.event.id, id, on);
-      }
-    });
+    // One call for the whole group: quicker on a weak signal, and never
+    // half saved.
+    final ok = await Ui.runGuarded(context,
+        () => widget.repo.setCheckins(widget.event.id, ids.toList(), on));
     if (!mounted) return;
     if (!ok) {
       setState(() => _riders = before);
@@ -243,7 +243,8 @@ class _BusBoardingViewState extends State<BusBoardingView>
         children: [
           chip(null, AppStrings.tripDayAllBuses),
           for (final b in buses)
-            chip(b, b == _noBus ? AppStrings.busesNoBus : AppStrings.busName(b)),
+            chip(
+                b, b == _noBus ? AppStrings.busesNoBus : AppStrings.busName(b)),
         ],
       ),
     );
@@ -262,14 +263,19 @@ class _BusBoardingViewState extends State<BusBoardingView>
       ),
       child: Row(
         children: [
-          AnimatedRing(
+          ProgressRing(
             value: total == 0 ? 0 : on / total,
             color: done ? AppColors.success : AppColors.gold,
-            track: Colors.black12,
-            centerColor: AppColors.navy,
-            center: '${total == 0 ? 0 : (on * 100 / total).round()}%',
             size: 52,
             stroke: 6,
+            child: Text(
+              '${total == 0 ? 0 : (on * 100 / total).round()}%',
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -310,7 +316,8 @@ class _BusBoardingViewState extends State<BusBoardingView>
       ),
       child: Row(
         children: [
-          const Icon(Icons.directions_bus_rounded, color: Colors.white, size: 20),
+          const Icon(Icons.directions_bus_rounded,
+              color: Colors.white, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

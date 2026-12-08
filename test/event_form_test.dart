@@ -49,6 +49,20 @@ void main() {
     expect(find.text(AppStrings.eventCapacityInvalid), findsOneWidget);
   });
 
+  testWidgets('a free activity (cost 0) is fine; an empty cost is not',
+      (t) async {
+    await _pump(t);
+    final cost = find.widgetWithText(TextFormField, AppStrings.eventCost);
+    expect(find.text(AppStrings.eventCostFreeHint), findsOneWidget);
+    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventCostRequired), findsOneWidget);
+    await t.enterText(cost, '0');
+    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.eventCostRequired), findsNothing);
+  });
+
   testWidgets('editing fills in what was saved', (t) async {
     await _pump(
       t,

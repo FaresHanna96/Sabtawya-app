@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/class_colors.dart';
+import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/arabic_sort.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/utils/phone.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/whatsapp_icon.dart';
 import '../../data/models/event.dart';
 import '../../data/services/excel_service.dart';
+import 'event_look.dart' show daysUntil;
 import 'payment_status.dart';
 
 /// What the page can list: everyone, the booked (and, inside them, how far
@@ -76,11 +78,15 @@ class EventPaymentsView extends StatefulWidget {
     this.methodByChild = const {},
     this.phones = const {},
     this.whatsapps = const {},
-    this.summaryFooter,
+    this.deadline,
+    this.today,
   });
 
-  /// The lower part of the summary card («جاي معانا؟»).
-  final Widget? summaryFooter;
+  /// «آخر ميعاد للدفع», shown in the money card; null for none.
+  final DateTime? deadline;
+
+  /// Today, for tests; null for the real date.
+  final DateTime? today;
 
   /// Every child of the activity, in name order.
   final List<ChildEventBalance> balances;
@@ -223,7 +229,15 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
                   methods: widget.methodByChild.isEmpty
                       ? null
                       : _methodSum(widget.methodByChild),
-                  footer: widget.summaryFooter,
+                  footer: widget.deadline == null
+                      ? null
+                      : _DeadlineLine(
+                          day: widget.deadline!,
+                          overdue:
+                              daysUntil(widget.deadline!, today: widget.today) <
+                                      0 &&
+                                  EventPaymentSummary.of(balances).unpaid > 0,
+                        ),
                 ),
               ),
             ),
@@ -746,7 +760,39 @@ class _CollectionSummary extends StatelessWidget {
     final money = EventPaymentSummary.of(balances);
     final Widget body;
     var done = false;
-    if (money.booked == 0) {
+    final free = balances.isNotEmpty && balances.every((b) => b.cost <= 0);
+    if (free) {
+      // Nothing to collect: who booked, and that it is free.
+      done = money.booked > 0;
+      body = Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              color: AppColors.navyTint,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.event_seat_rounded,
+              color: AppColors.navy,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              AppStrings.eventFreeBooked(money.booked),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
+              ),
+            ),
+          ),
+        ],
+      );
+    } else if (money.booked == 0) {
       body = Row(
         children: [
           Container(
@@ -924,6 +970,38 @@ class _CollectionSummary extends StatelessWidget {
   }
 }
 
+/// The payment deadline under the money card; coral once it has passed and
+/// someone booked still owes.
+class _DeadlineLine extends StatelessWidget {
+  const _DeadlineLine({required this.day, required this.overdue});
+
+  final DateTime day;
+  final bool overdue;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = overdue ? AppColors.coralText : AppColors.muted;
+    return Padding(
+      key: const ValueKey('payments-deadline'),
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Icon(Icons.event_busy_rounded, size: 16, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '${AppStrings.paymentDeadline}: ${AppDateUtils.formatDate(day)}'
+              '${overdue ? ' • ${AppStrings.paymentOverdue}' : ''}',
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A small rounded label with an icon, for the summary's facts.
 class _SoftChip extends StatelessWidget {
   const _SoftChip({
@@ -1003,7 +1081,8 @@ class _BalanceRow extends StatelessWidget {
     final status = switch (state) {
       PayState.notBooked => AppStrings.tripNotBooked,
       PayState.booked => AppStrings.bookedNoPay,
-      PayState.paid => AppStrings.paidInFull,
+      PayState.paid =>
+        balance.cost <= 0 ? AppStrings.freeBookedPill : AppStrings.paidInFull,
       PayState.partial => AppStrings.paidAndLeft(
           _money(balance.totalPaid),
           _money(balance.remaining),

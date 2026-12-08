@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/app.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/utils/app_date_utils.dart';
 import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/features/events/event_payments_view.dart';
 
@@ -16,15 +17,16 @@ ChildEventBalance _child(
   double paid = 0,
   bool reserved = false,
   String? name,
+  double cost = 50,
 }) =>
     ChildEventBalance(
       eventId: 'e',
       childId: id,
       childName: name ?? 'مخدوم $id',
       classId: classId,
-      cost: 50,
+      cost: cost,
       totalPaid: paid,
-      remaining: 50 - paid,
+      remaining: cost - paid,
       reserved: reserved,
     );
 
@@ -54,7 +56,7 @@ Future<_Page> _pump(
   Map<String, String> whatsapps = const {},
   Size size = const Size(400, 1400),
   double scale = 1,
-  Widget? footer,
+  DateTime? deadline,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -79,7 +81,8 @@ Future<_Page> _pump(
         },
         phones: phones,
         whatsapps: whatsapps,
-        summaryFooter: footer,
+        deadline: deadline,
+        today: DateTime(2026, 12, 8),
         onOpen: (b) => page.opened.add(b.childId),
         onPay: (b) {
           page.paid.add(b.childId);
@@ -113,19 +116,63 @@ void main() {
     expect(_mixed.where(EventFilter.notBooked.matches).single.childId, 'none');
   });
 
-  testWidgets('the footer sits inside the money card, booked or not',
-      (tester) async {
-    for (final balances in [_mixed, [_child('none')]]) {
-      await _pump(tester, balances: balances, footer: const Text('تحت'));
+  group('the payment deadline lives in the money card, nowhere else', () {
+    Finder inCard(Finder f) =>
+        find.ancestor(of: f, matching: find.byType(AnimatedContainer));
+    final line = find.byKey(const ValueKey('payments-deadline'));
+
+    testWidgets('shown with its date, booked or not', (tester) async {
+      for (final balances in [
+        _mixed,
+        [_child('none')]
+      ]) {
+        await _pump(tester,
+            balances: balances, deadline: DateTime(2026, 12, 10));
+        expect(inCard(line), findsOneWidget);
+        expect(
+            find.textContaining(
+                AppDateUtils.formatDate(DateTime(2026, 12, 10))),
+            findsOneWidget);
+        expect(find.textContaining(AppStrings.paymentOverdue), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('past it with money still owed, it says so', (tester) async {
+      await _pump(tester, deadline: DateTime(2026, 12, 1));
       expect(
-        find.ancestor(
-          of: find.text('تحت'),
-          matching: find.byType(AnimatedContainer),
-        ),
-        findsOneWidget,
-      );
-      await tester.pumpWidget(const SizedBox());
-    }
+          find.descendant(
+              of: line,
+              matching: find.textContaining(AppStrings.paymentOverdue)),
+          findsOneWidget);
+    });
+
+    testWidgets('past it with everyone paid, no alarm', (tester) async {
+      await _pump(tester,
+          balances: [_child('full', paid: 50)],
+          deadline: DateTime(2026, 12, 1));
+      expect(line, findsOneWidget);
+      expect(find.textContaining(AppStrings.paymentOverdue), findsNothing);
+    });
+
+    testWidgets('no deadline, no line', (tester) async {
+      await _pump(tester);
+      expect(line, findsNothing);
+    });
+  });
+
+  testWidgets('a free activity: bookings only, no money', (tester) async {
+    await _pump(tester, balances: [
+      _child('a', cost: 0, reserved: true),
+      _child('b', cost: 0, reserved: true),
+      _child('c', cost: 0),
+    ]);
+    expect(find.text(AppStrings.eventFreeBooked(2)), findsOneWidget);
+    expect(find.textContaining('ج.م'), findsNothing);
+    expect(find.text(AppStrings.paidInFull), findsNothing);
+    expect(find.text(AppStrings.freeBookedPill), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('book-c')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pay-a')), findsNothing);
   });
 
   testWidgets('the money card counts the booked only', (tester) async {

@@ -101,83 +101,17 @@ double? readiness(EventHubSummary? hub, EventPaymentSummary? money) {
   return parts.reduce((a, b) => a + b) / parts.length;
 }
 
-/// A ring that fills from empty to [value] when it first shows, with a
-/// [label] under it. Used in the activity's header.
-class AnimatedRing extends StatelessWidget {
-  const AnimatedRing({
-    super.key,
-    required this.value,
-    required this.color,
-    required this.center,
-    this.size = 40,
-    this.stroke = 5,
-    this.track = Colors.white24,
-    this.centerColor = Colors.white,
-    this.partial = 0,
-  });
-
-  final double value;
-  final Color color;
-
-  /// A lighter stretch after [value]: started but not finished (children
-  /// who paid part of the cost).
-  final double partial;
-  final String center;
-  final double size;
-  final double stroke;
-  final Color track;
-  final Color centerColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final full = value.clamp(0.0, 1.0);
-    final upTo = (value + partial).clamp(0.0, 1.0);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: reduce ? 1 : 0, end: 1),
-      duration: const Duration(milliseconds: 1100),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, _) => SizedBox.square(
-        dimension: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (upTo > full)
-              SizedBox.square(
-                dimension: size,
-                child: CircularProgressIndicator(
-                  value: upTo * t,
-                  strokeWidth: stroke,
-                  strokeCap: StrokeCap.round,
-                  backgroundColor: track,
-                  color: color.withValues(alpha: 0.45),
-                ),
-              ),
-            SizedBox.square(
-              dimension: size,
-              child: CircularProgressIndicator(
-                value: full * t,
-                strokeWidth: stroke,
-                strokeCap: StrokeCap.round,
-                backgroundColor: upTo > full ? Colors.transparent : track,
-                color: color,
-              ),
-            ),
-            Text(
-              center,
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontSize: size < 44 ? 10.5 : 12,
-                fontWeight: FontWeight.w800,
-                color: centerColor,
-              ),
-            ),
-          ],
-        ),
-      ),
+/// The activity's form sheets (jobs, preps): full height when needed, over
+/// the bottom bar, with a drag handle.
+Future<void> showEventSheet(BuildContext context, Widget child) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => child,
     );
-  }
-}
 
 /// A thin bar that fills from empty to [value] when it first shows.
 class AnimatedBar extends StatelessWidget {
