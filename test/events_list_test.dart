@@ -11,6 +11,7 @@ import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/data/models/event_hub.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/features/events/event_cards.dart';
+import 'package:sabtawya/features/events/event_look.dart' show EventChip;
 import 'package:sabtawya/features/events/events_screen.dart';
 import 'package:sabtawya/state/session_controller.dart';
 
@@ -108,6 +109,41 @@ void main() {
         reason: 'past ones are on their own tab');
   });
 
+  group('a calm list', () {
+    testWidgets('the big card sums up in one line, no chips', (t) async {
+      await _pump(t, hub: {
+        'near': const EventHubSummary(booked: 9, jobsTotal: 2)
+      }, money: {
+        'near': const EventPaymentSummary(
+            booked: 9, unpaid: 7, started: 2, expected: 900)
+      });
+      final hero = find.byType(EventHeroCard);
+      expect(find.descendant(of: hero, matching: find.byType(EventChip)),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: hero,
+              matching: find.textContaining(AppStrings.eventBookedChip(9))),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: hero,
+              matching: find.textContaining(AppStrings.unpaidCount(5))),
+          findsOneWidget);
+    });
+
+    testWidgets('a row: no jobs or preps counts, one money marker', (t) async {
+      await _pump(t, hub: {
+        'far': const EventHubSummary(jobsTotal: 3, jobsDone: 1, prepsTotal: 2)
+      });
+      final row = find.widgetWithText(EventRow, 'مؤتمر الشتاء');
+      expect(
+          find.descendant(of: row, matching: find.text('1/3')), findsNothing);
+      expect(find.descendant(of: row, matching: find.text('100 ج.م')),
+          findsOneWidget);
+    });
+  });
+
   testWidgets('the past tab lists what is over, without the big card',
       (t) async {
     await _pump(t);
@@ -150,9 +186,9 @@ void main() {
 
   testWidgets('the add button is for those who may add', (t) async {
     await _pump(t);
-    expect(find.text(AppStrings.addEvent), findsOneWidget);
+    expect(find.text(AppStrings.eventNew), findsOneWidget);
     await _pump(t, role: AppRole.servant);
-    expect(find.text(AppStrings.addEvent), findsNothing);
+    expect(find.text(AppStrings.eventNew), findsNothing);
   });
 
   testWidgets(
@@ -163,9 +199,10 @@ void main() {
       'near': const EventPaymentSummary(
           booked: 9, unpaid: 9, started: 2, collected: 300, expected: 900),
     });
-    expect(find.text(AppStrings.unpaidCount(7)), findsOneWidget);
-    expect(find.text(AppStrings.startedCount(2)), findsOneWidget);
-    expect(find.text(AppStrings.unpaidCount(9)), findsNothing);
+    // The one-line summary names who paid nothing; part-payers are not
+    // counted with them.
+    expect(find.textContaining(AppStrings.unpaidCount(7)), findsOneWidget);
+    expect(find.textContaining(AppStrings.unpaidCount(9)), findsNothing);
   });
 
   testWidgets('the admin edits and deletes, the big card included', (t) async {

@@ -69,6 +69,23 @@ void main() {
     expect(find.text('PREPS-BODY'), findsOneWidget);
   });
 
+  testWidgets('a free activity calls the money tab «الحجز»', (t) async {
+    await _pump(
+      t,
+      EventDetailScreen(
+        event: _event.copyWith(cost: 0),
+        overviewBuilder: (_, __) => const Text('OVERVIEW-BODY'),
+        paymentsBuilder: (_, __, ___) => const Text('PAYMENTS-BODY'),
+        responsibilitiesBuilder: (_) => const Text('JOBS-BODY'),
+        prepsBuilder: (_, __) => const Text('PREPS-BODY'),
+        summaryLoader: (_) async => const EventHubSummary(),
+        paymentLoader: (_) async => null,
+      ),
+    );
+    expect(find.text(AppStrings.eventTabBooking), findsOneWidget);
+    expect(find.text(AppStrings.eventTabPayments), findsNothing);
+  });
+
   group('the leader runs the activity', () {
     Widget hub(EventHubSummary s) => EventDetailScreen(
           key: UniqueKey(),

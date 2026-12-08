@@ -191,6 +191,8 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
     // sideways, or large text on a small one) they scroll with the page.
     final pin = MediaQuery.sizeOf(context).height >=
         MediaQuery.textScalerOf(context).scale(500);
+    // A free activity is bookings only: no payment states, no deadline.
+    final free = balances.isNotEmpty && balances.every((b) => b.cost <= 0);
 
     return ValueListenableBuilder<EventFilter>(
       valueListenable: widget.filter,
@@ -211,7 +213,7 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
                   onSelect: _select,
                 ),
                 // Only the booked have a payment state.
-                if (selected.inBooked) ...[
+                if (selected.inBooked && !free) ...[
                   const SizedBox(height: 8),
                   _StateChips(
                     counts: counts,
@@ -237,7 +239,7 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
                   methods: widget.methodByChild.isEmpty
                       ? null
                       : _methodSum(widget.methodByChild),
-                  footer: widget.deadline == null
+                  footer: widget.deadline == null || free
                       ? null
                       : _DeadlineLine(
                           day: widget.deadline!,

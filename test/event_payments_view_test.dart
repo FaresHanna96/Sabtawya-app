@@ -175,6 +175,19 @@ void main() {
     expect(find.byKey(const ValueKey('pay-a')), findsNothing);
   });
 
+  testWidgets('a free activity has no payment states and no deadline',
+      (tester) async {
+    await _pump(tester,
+        balances: [
+          _child('a', cost: 0, reserved: true),
+          _child('c', cost: 0),
+        ],
+        deadline: DateTime(2026, 12, 1));
+    expect(find.byKey(const ValueKey('filter-noPay')), findsNothing);
+    expect(find.byKey(const ValueKey('filter-partial')), findsNothing);
+    expect(find.textContaining(AppStrings.paymentDeadline), findsNothing);
+  });
+
   testWidgets('the money card counts the booked only', (tester) async {
     await _pump(tester);
     expect(

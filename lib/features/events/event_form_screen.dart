@@ -47,6 +47,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
 
   late DateTime _eventDate = widget.event?.eventDate ?? DateTime.now();
   late DateTime? _deadline = widget.event?.paymentDeadline;
+
+  /// Cost 0: the deadline field hides and none is saved.
+  bool get _free => (double.tryParse(_cost.text.trim()) ?? -1) == 0;
   late EventKind _kind = widget.event?.kind ?? EventKind.trip;
   late String? _meet = widget.event?.meetTime;
   late String? _return = widget.event?.returnTime;
@@ -185,8 +188,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
             eventDate: _eventDate,
             cost: cost,
             description: description,
-            paymentDeadline: _deadline,
-            clearPaymentDeadline: _deadline == null,
+            paymentDeadline: cost <= 0 ? null : _deadline,
+            clearPaymentDeadline: cost <= 0 || _deadline == null,
             details: details,
           );
         } else {
@@ -195,7 +198,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
             eventDate: _eventDate,
             cost: cost,
             description: description.isEmpty ? null : description,
-            paymentDeadline: _deadline,
+            paymentDeadline: cost <= 0 ? null : _deadline,
             kind: details.kind,
             place: details.place,
             mapUrl: details.mapUrl,
@@ -370,6 +373,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 TextFormField(
                   key: const Key('event-cost'),
                   controller: _cost,
+                  // Free or not decides whether the deadline is asked.
+                  onChanged: (_) => setState(() {}),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -449,35 +454,38 @@ class _EventFormScreenState extends State<EventFormScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      InkWell(
-                        key: const Key('payment-deadline'),
-                        onTap: _pickDeadline,
-                        borderRadius: BorderRadius.circular(12),
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: AppStrings.paymentDeadline,
-                            helperText: AppStrings.paymentDeadlineHint,
-                            prefixIcon: const Icon(Icons.event_busy_outlined),
-                            suffixIcon: _deadline == null
-                                ? const Icon(Icons.edit_calendar_outlined,
-                                    size: 20)
-                                : IconButton(
-                                    tooltip: AppStrings.delete,
-                                    icon: const Icon(Icons.close, size: 20),
-                                    onPressed: () => setState(() {
-                                      _dirty = true;
-                                      _deadline = null;
-                                    }),
-                                  ),
-                          ),
-                          child: Text(
-                            _deadline == null
-                                ? '—'
-                                : AppDateUtils.formatDate(_deadline!),
-                            style: const TextStyle(fontSize: 15),
+                      // A free activity collects nothing: no deadline.
+                      if (!_free) ...[
+                        InkWell(
+                          key: const Key('payment-deadline'),
+                          onTap: _pickDeadline,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: AppStrings.paymentDeadline,
+                              helperText: AppStrings.paymentDeadlineHint,
+                              prefixIcon: const Icon(Icons.event_busy_outlined),
+                              suffixIcon: _deadline == null
+                                  ? const Icon(Icons.edit_calendar_outlined,
+                                      size: 20)
+                                  : IconButton(
+                                      tooltip: AppStrings.delete,
+                                      icon: const Icon(Icons.close, size: 20),
+                                      onPressed: () => setState(() {
+                                        _dirty = true;
+                                        _deadline = null;
+                                      }),
+                                    ),
+                            ),
+                            child: Text(
+                              _deadline == null
+                                  ? '—'
+                                  : AppDateUtils.formatDate(_deadline!),
+                              style: const TextStyle(fontSize: 15),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                       const SizedBox(height: 16),
                       TextFormField(
                         key: const Key('event-description'),

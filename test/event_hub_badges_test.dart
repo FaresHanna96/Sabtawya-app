@@ -23,7 +23,8 @@ Future<void> _pump(WidgetTester t, Widget child, {double scale = 1}) async {
   await t.pumpWidget(MaterialApp(
     theme: AppTheme.light(),
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+      data:
+          MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(textDirection: TextDirection.rtl, child: app!),
     ),
     home: Scaffold(body: child),
@@ -32,39 +33,6 @@ Future<void> _pump(WidgetTester t, Widget child, {double scale = 1}) async {
 }
 
 void main() {
-  group('EventHubBadges', () {
-    testWidgets('shows jobs and preps progress', (t) async {
-      await _pump(
-        t,
-        const EventHubBadges(
-          summary: EventHubSummary(
-              jobsDone: 3, jobsTotal: 6, prepsAccepted: 2, prepsTotal: 5),
-        ),
-        scale: 1.5,
-      );
-      expect(find.text('3/6'), findsOneWidget);
-      expect(find.text('2/5'), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
-
-    testWidgets('a missing or empty summary draws nothing', (t) async {
-      await _pump(t, const EventHubBadges(summary: null));
-      expect(find.byType(Text), findsNothing);
-      await _pump(t, const EventHubBadges(summary: EventHubSummary()));
-      expect(find.byType(Text), findsNothing);
-    });
-
-    testWidgets('only the part that exists is shown', (t) async {
-      await _pump(
-        t,
-        const EventHubBadges(
-            summary: EventHubSummary(jobsDone: 1, jobsTotal: 2)),
-      );
-      expect(find.text('1/2'), findsOneWidget);
-      expect(find.byIcon(Icons.auto_stories_outlined), findsNothing);
-    });
-  });
-
   group('EventDutiesCard', () {
     testWidgets('names the activity a servant has something open in',
         (t) async {
@@ -79,8 +47,8 @@ void main() {
           onOpen: (e) => opened = e,
         ),
       );
-      expect(find.text(AppStrings.eventDutiesTitle('رحلة الدير')),
-          findsOneWidget);
+      expect(
+          find.text(AppStrings.eventDutiesTitle('رحلة الدير')), findsOneWidget);
       await t.tap(find.text(AppStrings.eventDutiesTitle('رحلة الدير')));
       expect(opened?.id, 'e1');
     });

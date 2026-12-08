@@ -6,7 +6,6 @@ import '../../core/widgets/date_cube.dart';
 import '../../core/widgets/motion.dart';
 import '../../data/models/event.dart';
 import '../../data/models/event_hub.dart';
-import 'event_hub_badges.dart';
 import 'event_look.dart';
 
 /// The nearest coming activity, big and navy at the top of the list: what and
@@ -38,6 +37,18 @@ class EventHeroCard extends StatelessWidget {
     final days = daysUntil(event.eventDate, today: today);
     final ready = readiness(hub, summary);
     final booked = hub?.booked ?? summary?.booked;
+    final seatsLeft = event.capacity == null
+        ? null
+        : (event.capacity! - (booked ?? 0)).clamp(0, 9999);
+    final line = [
+      if (ready != null) AppStrings.eventReadiness((ready * 100).round()),
+      if (booked != null && booked > 0) AppStrings.eventBookedChip(booked),
+      if (event.cost > 0 && (summary?.notPaid ?? 0) > 0)
+        AppStrings.unpaidCount(summary!.notPaid),
+      // Seats only when they are running out.
+      if (seatsLeft != null && seatsLeft <= 5)
+        AppStrings.eventSeatsLeft(seatsLeft),
+    ].join('  •  ');
     final where = [
       if ((event.place ?? '').isNotEmpty) event.place!,
       if (event.meetTime != null) formatTime(event.meetTime),
@@ -134,53 +145,17 @@ class EventHeroCard extends StatelessWidget {
                   ),
               ],
             ),
-            if (ready != null) ...[
-              const SizedBox(height: 14),
+            if (line.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              // One line, not a bar and four chips: the numbers live in
+              // the trip.
               Text(
-                AppStrings.eventReadiness((ready * 100).round()),
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-              const SizedBox(height: 5),
-              AnimatedBar(value: ready, color: AppColors.gold),
-            ],
-            if (booked != null && booked > 0 ||
-                (summary?.unpaid ?? 0) > 0 ||
-                event.capacity != null) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (booked != null && booked > 0)
-                    EventChip(
-                      label: AppStrings.eventBookedChip(booked),
-                      icon: Icons.group_rounded,
-                      color: Colors.white,
-                      background: Colors.white.withValues(alpha: 0.16),
-                    ),
-                  if ((summary?.notPaid ?? 0) > 0)
-                    EventChip(
-                      label: AppStrings.unpaidCount(summary!.notPaid),
-                      icon: Icons.payments_outlined,
-                      color: Colors.white,
-                      background: AppColors.coral.withValues(alpha: 0.55),
-                    ),
-                  if ((summary?.started ?? 0) > 0)
-                    EventChip(
-                      label: AppStrings.startedCount(summary!.started),
-                      icon: Icons.timelapse_rounded,
-                      color: Colors.white,
-                      background: AppColors.gold.withValues(alpha: 0.45),
-                    ),
-                  if (event.capacity != null)
-                    EventChip(
-                      label: AppStrings.eventSeatsLeft(
-                          (event.capacity! - (booked ?? 0)).clamp(0, 9999)),
-                      icon: Icons.event_seat_rounded,
-                      color: Colors.white,
-                      background: Colors.white.withValues(alpha: 0.16),
-                    ),
-                ],
+                line,
+                key: const ValueKey('hero-summary'),
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600),
               ),
             ],
           ],
@@ -284,27 +259,7 @@ class EventRow extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
             child: Row(
               children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    DateCube(date: event.eventDate, color: kind.color),
-                    // Top corner: the month name sits at the bottom.
-                    PositionedDirectional(
-                      top: -6,
-                      end: -6,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: kind.tint),
-                        ),
-                        child: Icon(kind.icon,
-                            size: 13, color: AppColors.readable(kind.color)),
-                      ),
-                    ),
-                  ],
-                ),
+                DateCube(date: event.eventDate, color: kind.color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -344,10 +299,6 @@ class EventRow extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 12.5, color: AppColors.muted),
                       ),
-                      if (hub != null) ...[
-                        const SizedBox(height: 4),
-                        EventHubBadges(summary: hub),
-                      ],
                     ],
                   ),
                 ),
@@ -377,54 +328,30 @@ class EventMoneyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    if (s == null || s.booked == 0) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.olive.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          '${_money(event.cost)} ج.م',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppColors.oliveText,
-          ),
-        ),
-      );
-    }
-    final color = s.allPaid ? AppColors.success : AppColors.coral;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            s.allPaid
-                ? AppStrings.everyonePaid
+    // One marker: what needs doing, else what it costs.
+    final (String text, Color color) = event.cost <= 0
+        ? (AppStrings.eventFree, AppColors.olive)
+        : s == null || s.booked == 0
+            ? ('${_money(event.cost)} ج.م', AppColors.olive)
+            : s.allPaid
+                ? (AppStrings.everyonePaid, AppColors.success)
                 : s.notPaid > 0
-                    ? AppStrings.unpaidCount(s.notPaid)
-                    : AppStrings.startedCount(s.started),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: AppColors.readable(color),
-            ),
-          ),
+                    ? (AppStrings.unpaidCount(s.notPaid), AppColors.coral)
+                    : (AppStrings.startedCount(s.started), AppColors.gold);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.readable(color),
         ),
-        const SizedBox(height: 3),
-        Text(
-          '${_money(s.collected)} / ${_money(s.expected)} ج.م',
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(fontSize: 12, color: AppColors.muted),
-        ),
-      ],
+      ),
     );
   }
 }

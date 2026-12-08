@@ -1,6 +1,5 @@
 import 'dart:async';
 
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -140,18 +139,20 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     super.dispose();
   }
 
-  static String _label(EventHubTab tab) => switch (tab) {
+  static String _label(EventHubTab tab, {required bool free}) => switch (tab) {
         EventHubTab.overview => AppStrings.eventTabOverview,
         EventHubTab.responsibilities => AppStrings.eventTabResponsibilities,
         EventHubTab.preps => AppStrings.eventTabPreps,
-        EventHubTab.payments => AppStrings.eventTabPayments,
+        EventHubTab.payments =>
+          free ? AppStrings.eventTabBooking : AppStrings.eventTabPayments,
       };
 
-  static IconData _icon(EventHubTab tab) => switch (tab) {
+  static IconData _icon(EventHubTab tab, {required bool free}) => switch (tab) {
         EventHubTab.overview => Icons.dashboard_rounded,
         EventHubTab.responsibilities => Icons.checklist_rounded,
         EventHubTab.preps => Icons.menu_book_rounded,
-        EventHubTab.payments => Icons.payments_rounded,
+        EventHubTab.payments =>
+          free ? Icons.event_seat_rounded : Icons.payments_rounded,
       };
 
   bool get _isAdmin => context.read<SessionController?>()?.isAdmin ?? false;
@@ -301,10 +302,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                       Tab(
                         height: 52,
                         iconMargin: const EdgeInsets.only(bottom: 1),
-                        icon: Icon(_icon(t), size: 18),
+                        icon: Icon(_icon(t, free: e.cost <= 0), size: 18),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(_label(t)),
+                          child: Text(_label(t, free: e.cost <= 0)),
                         ),
                       ),
                   ],

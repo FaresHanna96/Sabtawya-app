@@ -1268,12 +1268,16 @@ class AppStrings {
   // ------------------------------------------------------------------- events
   static const events = 'الرحلات والأنشطة';
   static const addEvent = 'إضافة رحلة أو نشاط';
+  static const eventNew = 'رحلة جديدة';
 
   // The tabs of an activity's page, and its overview.
   static const eventTabOverview = 'الملخص';
   static const eventTabResponsibilities = 'المهام';
   static const eventTabPreps = 'التحضيرات';
   static const eventTabPayments = 'الدفع';
+
+  /// The money tab of a free activity: bookings only.
+  static const eventTabBooking = 'الحجز';
   static const eventAbout = 'عن النشاط';
   static const eventOverviewAttention = 'مستني منك';
   static const eventOverviewMine = 'مستني منك';
@@ -1659,6 +1663,7 @@ class AppStrings {
   static const nobodyHereBody = 'جرّب فلتر تاني أو امسح البحث';
   static const bookedNoPay = 'حاجز بدون دفع';
 
+  static const eventFree = 'مجاني';
   /// A free activity: who booked, with no money.
   static String eventFreeBooked(int n) =>
       n == 0 ? 'مجاني • لسه محدش حجز' : 'مجاني • $n حاجزين';

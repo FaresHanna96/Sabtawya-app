@@ -116,6 +116,19 @@ void main() {
     expect(find.text(AppStrings.eventCostRequired), findsNothing);
   });
 
+  testWidgets('a free activity asks for no payment deadline', (t) async {
+    await _pump(t);
+    await t.tap(find.byKey(const Key('event-more')));
+    await t.pumpAndSettle();
+    final cost = find.widgetWithText(TextFormField, AppStrings.eventCost);
+    await t.enterText(cost, '0');
+    await t.pump();
+    expect(find.byKey(const Key('payment-deadline')), findsNothing);
+    await t.enterText(cost, '150');
+    await t.pump();
+    expect(find.byKey(const Key('payment-deadline')), findsOneWidget);
+  });
+
   testWidgets('editing fills in what was saved', (t) async {
     await _pump(
       t,

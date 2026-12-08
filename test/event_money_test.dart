@@ -26,11 +26,12 @@ final _event = Event(
   createdAt: DateTime(2026, 11, 1),
 );
 
-Future<void> _pump(WidgetTester t, EventPaymentSummary? s) =>
+Future<void> _pump(WidgetTester t, EventPaymentSummary? s, {Event? event}) =>
     t.pumpWidget(MaterialApp(
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: Scaffold(body: EventMoneyBadge(event: _event, summary: s)),
+        child:
+            Scaffold(body: EventMoneyBadge(event: event ?? _event, summary: s)),
       ),
     ));
 
@@ -75,7 +76,16 @@ void main() {
           const EventPaymentSummary(
               booked: 4, unpaid: 3, collected: 59, expected: 400));
       expect(find.text(AppStrings.unpaidCount(3)), findsOneWidget);
-      expect(find.text('59 / 400 ج.م'), findsOneWidget);
+      // One marker only: the money in stays inside the trip.
+      expect(find.text('59 / 400 ج.م'), findsNothing);
+    });
+
+    testWidgets('a free activity says so, booked or not', (t) async {
+      for (final s in [null, const EventPaymentSummary(booked: 3)]) {
+        await _pump(t, s, event: _event.copyWith(cost: 0));
+        expect(find.text(AppStrings.eventFree), findsOneWidget);
+        expect(find.textContaining('ج.م'), findsNothing);
+      }
     });
 
     testWidgets('those who paid part are not counted as paid nothing',

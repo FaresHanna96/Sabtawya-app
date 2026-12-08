@@ -241,11 +241,31 @@ class _EventsScreenState extends State<EventsScreen>
                 end: 16,
                 child: HideOnScroll(
                   visible: _fabShown,
+                  // A small pill, not a slab over the list.
                   child: FloatingActionButton.extended(
                     heroTag: 'add-event',
                     onPressed: _add,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text(AppStrings.addEvent),
+                    elevation: 3,
+                    highlightElevation: 6,
+                    backgroundColor: AppColors.navy,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    extendedPadding:
+                        const EdgeInsetsDirectional.fromSTEB(10, 0, 18, 0),
+                    icon: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: AppColors.gold,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.add_rounded,
+                          size: 18, color: AppColors.navyDark),
+                    ),
+                    label: const Text(
+                      AppStrings.eventNew,
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
