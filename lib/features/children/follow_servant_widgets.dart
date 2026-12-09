@@ -433,9 +433,6 @@ class FollowSplitPreview extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         dense: true,
                         title: Text(m.childName),
-                        subtitle: m.byLocation
-                            ? null
-                            : const Text(AppStrings.followNoPlace),
                         trailing: Text(m.servantName),
                       ),
                   ],

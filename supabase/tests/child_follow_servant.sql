@@ -20,6 +20,7 @@ declare
   v_ses1   uuid;
   v_got    text;
   v_n      integer;
+  v_m      integer;
   v_denied boolean;
 begin
   select id into v_year from public.attendance_years where is_current limit 1;
@@ -90,15 +91,19 @@ begin
                      where class_id = v_class and follow_servant_id is not null),
          'preview saved';
 
-  -- Nearby homes go to the same servant.
-  update public.children set latitude = 30.00, longitude = 31.00
-   where id in (v_kids[1], v_kids[6]);
-  update public.children set latitude = 30.30, longitude = 31.30
-   where id in (v_kids[2], v_kids[7]);
-  select count(distinct servant_id) into v_n
-  from public.preview_follow_split(v_class)
-  where child_id in (v_kids[2], v_kids[7]);
-  assert v_n = 1, 'neighbours split';
+  -- Shuffled, not by home: each child once, and over 30 tries the same
+  -- child goes to both servants.
+  select count(*), count(distinct child_id) into v_n, v_m
+  from public.preview_follow_split(v_class);
+  assert v_n = 5 and v_m = 5, 'a child given twice or left out';
+  v_got := '';
+  for v_m in 1 .. 30 loop
+    select v_got || ',' || servant_id::text into v_got
+    from public.preview_follow_split(v_class) where child_id = v_kids[1];
+  end loop;
+  select count(distinct x) into v_n
+  from unnest(string_to_array(trim(leading ',' from v_got), ',')) x;
+  assert v_n = 2, 'the split is always the same';
 
   -- Already called since Saturday: not given out.
   insert into public.child_visit_logs (child_id, visit_type, visit_date)
@@ -154,7 +159,7 @@ begin
   perform public.notify_absence_followup(true);
   select body into v_got from public.notifications
    where user_id = v_s[1] and ref_id = v_class and kind = 'absence_followup';
-  assert v_got like 'عليك تفتقد مخدومين من فصل «تجربة ولادي» الأسبوع ده: %'
+  assert v_got like 'عليك تفتقد 2 مخدومين من فصل «تجربة ولادي» الأسبوع ده: %'
          and v_got like '%ولد 1 (غايب أسبوعين)%' and v_got like '%ولد 2%'
          and v_got like '%ولسه 3 مخدومين غايبين من غير خادم%'
          and v_got not like '%ولد 5%',

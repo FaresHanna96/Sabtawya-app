@@ -30,7 +30,6 @@ import '../children/birthday_screen.dart';
 import '../children/child_contact_sheet.dart';
 import '../children/child_filters.dart';
 import '../children/missing_info.dart';
-import '../children/missing_info_screen.dart';
 import '../children/child_form_screen.dart';
 import '../children/child_profile_screen.dart';
 import '../children/child_tile.dart';
@@ -772,9 +771,11 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
           .where((c) => c.birthDate != null && c.birthDate!.month == now.month)
           .length,
       missing: MissingInfo.counts(active)[MissingField.birthDate] ?? 0,
-      onAbsent: () => _openScreen(AbsenceFollowUpScreen(initialClassIds: ids)),
+      onAbsent: () => _openScreen(AbsenceFollowUpScreen(
+          initialClassIds: ids, initialKind: FollowKind.absent)),
       onBirthdays: () => _openScreen(BirthdayScreen(initialClassIds: ids)),
-      onMissing: () => _openScreen(MissingInfoScreen(initialClassIds: ids)),
+      onMissing: () => _openScreen(AbsenceFollowUpScreen(
+          initialClassIds: ids, initialKind: FollowKind.missing)),
     );
     if (strip.isEmpty) return const SizedBox.shrink();
     return Padding(

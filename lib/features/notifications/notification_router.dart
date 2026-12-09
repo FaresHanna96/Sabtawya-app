@@ -24,7 +24,6 @@ import '../attendance/attendance_screen.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
 import '../children/child_profile_screen.dart';
-import '../children/missing_info_screen.dart';
 import '../classes/class_detail_screen.dart';
 import '../classes/classes_screen.dart';
 import '../competitions/competition_detail_screen.dart';
@@ -196,14 +195,16 @@ Future<NotificationTarget> notificationTarget(
     case 'birthdays':
       return open(const BirthdayScreen(allClasses: true));
     case 'missing_info':
-      return open(MissingInfoScreen(
+      return open(AbsenceFollowUpScreen(
           initialClassIds: ref == null ? const {} : {ref},
-          allClasses: ref == null));
+          allClasses: ref == null,
+          initialKind: FollowKind.missing));
     case 'absence_followup':
       return open(AbsenceFollowUpScreen(
           initialClassIds: ref == null ? const {} : {ref},
           allClasses: ref == null,
-          openOnAbsent: ref != null));
+          openOnAbsent: ref != null,
+          initialKind: FollowKind.absent));
     case 'absence_child' || 'first_visit' when n.childId != null:
       return open(ChildProfileScreen(childId: n.childId!));
     case 'child_added' when ref != null:

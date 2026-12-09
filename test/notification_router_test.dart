@@ -11,7 +11,6 @@ import 'package:sabtawya/features/attendance/attendance_screen.dart';
 import 'package:sabtawya/features/children/absence_followup_screen.dart';
 import 'package:sabtawya/features/children/birthday_screen.dart';
 import 'package:sabtawya/features/children/child_profile_screen.dart';
-import 'package:sabtawya/features/children/missing_info_screen.dart';
 import 'package:sabtawya/features/classes/class_detail_screen.dart';
 import 'package:sabtawya/features/competitions/competition_detail_screen.dart';
 import 'package:sabtawya/features/competitions/competitions_screen.dart';
@@ -182,9 +181,18 @@ void main() {
             .initialClassIds,
         {'c'});
     expect(
-        (await _screen<MissingInfoScreen>(_n('missing_info', ref: 'c')))
+        (await _screen<AbsenceFollowUpScreen>(_n('missing_info', ref: 'c')))
             .initialClassIds,
         {'c'});
+    // Both open the one «متابعة المخدومين» screen, on their own list.
+    expect(
+        (await _screen<AbsenceFollowUpScreen>(_n('missing_info', ref: 'c')))
+            .initialKind,
+        FollowKind.missing);
+    expect(
+        (await _screen<AbsenceFollowUpScreen>(_n('absence_followup')))
+            .initialKind,
+        FollowKind.absent);
     expect(
         (await _screen<AbsenceFollowUpScreen>(_n('absence_followup')))
             .initialClassIds,

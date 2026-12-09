@@ -6,6 +6,7 @@ import 'package:sabtawya/data/models/reports.dart';
 import 'package:sabtawya/data/repositories/follow_repository.dart';
 import 'package:sabtawya/features/children/absence_followup_screen.dart';
 import 'package:sabtawya/features/children/follow_servant_widgets.dart';
+import 'package:sabtawya/features/children/missing_info.dart';
 
 Child child(String id, {String? follow, String classId = 'c'}) => Child.fromMap({
       'id': id,
@@ -84,7 +85,8 @@ void main() {
     ));
     expect(find.text('Kid'), findsOneWidget);
     expect(find.text('Mark'), findsOneWidget);
-    expect(find.text(AppStrings.followNoPlace), findsOneWidget);
+    // No grouping by home any more: nothing about the map.
+    expect(find.text('مفيش مكان على الخريطة'), findsNothing);
   });
 
   test('one list: every absent child is in exactly one group', () {
@@ -140,6 +142,83 @@ void main() {
     await t.tap(find.text('Kid'));
     expect(done, ['record', 'move', 'open']);
     expect(find.text(AppStrings.notFollowedUp), findsOneWidget);
+  });
+
+  testWidgets('one card shows everything: absence, trend, gaps, who follows',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: FollowCard(
+          name: 'Kid',
+          child: child('Kid'),
+          streak: const ChildStreak(
+              childId: 'Kid',
+              childName: 'Kid',
+              classId: 'c',
+              className: 'c',
+              absentStreak: 3,
+              presentStreak: 0),
+          trend: const ChildTrend(
+              childId: 'Kid',
+              childName: 'Kid',
+              classId: 'c',
+              className: 'c',
+              recentRate: 25,
+              previousRate: 100,
+              isDeclining: true),
+          missing: const [MissingField.birthDate],
+          follower: 'Mark',
+          onFollowedUp: () {},
+          onOpen: () {},
+        ),
+      ),
+    ));
+    expect(find.text(AppStrings.followSaturdays(3)), findsOneWidget);
+    expect(find.text(AppStrings.decliningChip(100, 25)), findsOneWidget);
+    expect(find.text(AppStrings.missingChip(MissingField.birthDate.label)),
+        findsOneWidget);
+    expect(find.text(AppStrings.followByChip('Mark')), findsOneWidget);
+    expect(find.text(AppStrings.markFollowedUp), findsOneWidget);
+  });
+
+  testWidgets('a child only missing info gets «كمّل البيانات»', (t) async {
+    var filled = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: FollowCard(
+          name: 'Kid',
+          child: child('Kid'),
+          missing: const [MissingField.school],
+          onFollowedUp: null,
+          onFill: () => filled++,
+          onOpen: () {},
+        ),
+      ),
+    ));
+    expect(find.text(AppStrings.markFollowedUp), findsNothing);
+    await t.tap(find.text(AppStrings.fillInfo));
+    expect(filled, 1);
+  });
+
+  testWidgets('the tiles filter, and a second tap goes back to all',
+      (t) async {
+    final picked = <FollowKind>[];
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: FollowKindTiles(
+          absent: 4,
+          declining: 2,
+          missing: 1,
+          selected: FollowKind.missing,
+          onSelected: picked.add,
+        ),
+      ),
+    ));
+    expect(find.text('4'), findsOneWidget);
+    await t.tap(find.text(AppStrings.kindDeclining));
+    // The picked one again: back to everything (the screen toggles it).
+    await t.tap(find.text(AppStrings.missingInfoTitle));
+    expect(picked, [FollowKind.declining, FollowKind.missing]);
   });
 
   testWidgets('after the follow-up the card says who did it', (t) async {

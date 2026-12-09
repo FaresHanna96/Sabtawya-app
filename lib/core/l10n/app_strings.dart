@@ -710,7 +710,10 @@ class AppStrings {
   static const ignoreDraft = 'تجاهل';
   static const attendanceNotSaved = 'علامات الحضور لسه ما اتحفظتش';
   static const needsAttention = 'محتاج متابعة';
-  static const attnAbsence = absenceFollowUp;
+  // The same three as the tiles on «متابعة المخدومين».
+  static const attnAbsence = 'محتاجين افتقاد';
+  static const attnDeclining = 'حضوره في تراجع';
+  static const attnTapHint = 'اضغط على أي رقم';
   static const attnMissing = 'بيانات ناقصة';
   static const attnPreps = 'تحضيرات مستنية';
   static const attnInvites = 'طلبات انضمام';
@@ -2037,6 +2040,17 @@ class AppStrings {
   static const followPresent = 'مش غايبين';
   static String followSaturdays(int n) => '$n سبوت';
   static const followThisWeekHint = 'غابوا ولسه ما اتفتقدوش';
+  static const followKidsTitle = 'متابعة المخدومين';
+  static const kindAbsent = attnAbsence;
+  static const kindDeclining = attnDeclining;
+  static const followDecliningTitle = 'حضورهم في تراجع';
+  static const followMissingTitle = 'بياناتهم ناقصة';
+  static const fillInfo = 'كمّل البيانات';
+  static String decliningChip(int before, int now) =>
+      'في تراجع: من $before% لـ $now%';
+  static const checkedOn = 'اطمنت عليه';
+  static String missingChip(String field) => 'ناقص: $field';
+  static String followByChip(String name) => 'بيفتقده: $name';
   static const followWho = 'مين بيفتقد مين الأسبوع ده';
   static const followWeekly =
       'التوزيع لغياب الأسبوع بس، وبيتمسح كل سبت عشان يتوزع من جديد.';
@@ -2045,10 +2059,9 @@ class AppStrings {
   static const followSplitEvenly = 'وزّع بالتساوي';
   static const followSplitPreview = 'معاينة التوزيع';
   static const followSplitHint =
-      'لغياب الأسبوع ده اللي لسه من غير خادم بس، والبيوت القريبة لنفس الخادم.';
+      'لغياب الأسبوع ده اللي لسه من غير خادم بس، متوزعين عشوائي بالتساوي وبيتغيروا كل أسبوع.';
   static const followPick = 'اختار الخادم المتابع';
   static const followChange = 'تغيير';
-  static const followNoPlace = 'مفيش مكان على الخريطة';
   static String followChildren(int n) => '$n مخدوم';
 
   // جدول مهام السبت

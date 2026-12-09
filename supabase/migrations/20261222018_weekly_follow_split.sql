@@ -77,8 +77,6 @@ declare
   v_quota  integer[];
   v_left   uuid[];
   v_take   uuid[];
-  v_lat    double precision;
-  v_lng    double precision;
   v_i      integer;
   v_best   integer;
   v_n      integer;
@@ -92,11 +90,13 @@ begin
     return;
   end if;
 
-  select array_agg(s.id order by s.n, s.name, s.id),
-         array_agg(s.n order by s.n, s.name, s.id)
+  -- Fewest first; equal ones in a new order each time, so the extra child
+  -- does not always land on the same servant.
+  select array_agg(s.id order by s.n, s.r),
+         array_agg(s.n order by s.n, s.r)
     into v_ids, v_counts
   from (
-    select p.id, p.full_name as name,
+    select p.id, random() as r,
            (select count(*)::integer from public.children c
              where c.class_id = p_class_id and c.is_active
                and c.follow_servant_id = p.id) as n
@@ -109,7 +109,9 @@ begin
     return;
   end if;
 
-  select coalesce(array_agg(c.id order by c.full_name, c.id), '{}')
+  -- This week's absentees nobody follows yet, shuffled: every week each
+  -- servant gets different children (no grouping by home).
+  select coalesce(array_agg(c.id order by random()), '{}')
     into v_left
   from public.children c
   join public.v_child_attendance_streak s
@@ -133,51 +135,20 @@ begin
     v_quota[v_best] := v_quota[v_best] + 1;
   end loop;
 
+  -- Each servant takes the next ones from the shuffled list.
+  v_n := 0;
   for v_i in 1 .. cardinality(v_ids) loop
     continue when v_quota[v_i] = 0;
+    v_take := v_left[v_n + 1 : v_n + v_quota[v_i]];
+    v_n := v_n + v_quota[v_i];
 
-    -- Where this servant's children of the week live; with none yet, start
-    -- from the northernmost home still free.
-    v_lat := null;
-    v_lng := null;
-    select avg(c.latitude), avg(c.longitude) into v_lat, v_lng
-    from public.children c
-    where c.class_id = p_class_id and c.is_active
-      and c.follow_servant_id = v_ids[v_i]
-      and c.latitude is not null and c.longitude is not null;
-    if v_lat is null then
-      select c.latitude, c.longitude into v_lat, v_lng
-      from public.children c
-      where c.id = any (v_left)
-        and c.latitude is not null and c.longitude is not null
-      order by c.latitude desc, c.longitude, c.id
-      limit 1;
-    end if;
-
-    -- Nearest homes first, then the ones with no place, by name.
-    select array_agg(t.id) into v_take
-    from (
-      select c.id
-      from public.children c
-      where c.id = any (v_left)
-      order by (c.latitude is null or c.longitude is null),
-               power(c.latitude - v_lat, 2)
-                 + power((c.longitude - v_lng) * cos(radians(v_lat)), 2),
-               c.full_name, c.id
-      limit v_quota[v_i]
-    ) t;
-
+    -- by_location stays true: older apps flag false as «no place on the map».
     return query
-      select c.id, c.full_name, p.id, p.full_name,
-             c.latitude is not null and c.longitude is not null
+      select c.id, c.full_name, p.id, p.full_name, true
       from public.children c
       join public.profiles p on p.id = v_ids[v_i]
       where c.id = any (v_take)
       order by c.full_name, c.id;
-
-    select coalesce(array_agg(x), '{}') into v_left
-    from unnest(v_left) x
-    where x <> all (v_take);
   end loop;
 end;
 $$;
@@ -187,7 +158,7 @@ grant execute on function public.preview_follow_split(uuid) to authenticated;
 
 -- ---------------------------------------------------------------- Sunday push
 
--- «1 مخدوم», «2 مخدومين», «5 مخدومين», «12 مخدوم».
+-- «مخدوم واحد», «2 مخدومين», «5 مخدومين», «12 مخدوم».
 create or replace function public.ar_children_count(p_n bigint)
 returns text
 language sql
@@ -195,7 +166,6 @@ immutable
 set search_path = public, pg_temp
 as $$
   select case when p_n = 1 then 'مخدوم واحد'
-              when p_n = 2 then 'مخدومين'
               when p_n <= 10 then p_n || ' مخدومين'
               else p_n || ' مخدوم'
          end;
@@ -254,14 +224,14 @@ begin
                   then ' (غايب ' || s.absent_streak || ' أسبوع)'
                 else '' end,
          s.absent_streak,
-         -- Given this week to someone still serving this class.
+         -- Given this week to someone still serving this class (the admin
+         -- too, when they took some).
          (select cs.servant_id
             from public.children c
             join public.class_servants cs
               on cs.class_id = c.class_id and cs.servant_id = c.follow_servant_id
             join public.profiles p
               on p.id = cs.servant_id and p.is_active and not p.is_hidden
-                 and p.role = 'servant'
            where c.id = s.child_id),
          -- Already called or visited since Saturday: the page shows them as done.
          exists (
@@ -296,12 +266,16 @@ begin
              case when m.mine > 5 then ' وغيرهم' else '' end || '.' ||
              case when m.free > 0
                   then ' ولسه ' || public.ar_children_count(m.free) ||
-                       ' غايبين من غير خادم، وزّعوهم من «متابعة الفصل».'
+                       case when m.free = 1
+                            then ' غايب من غير خادم، اختاروله خادم من «متابعة الفصل».'
+                            else ' غايبين من غير خادم، وزّعوهم من «متابعة الفصل».' end
                   else '' end
            -- Split, but nothing of theirs: the ones nobody took.
            when m.split then
              'في فصل «' || cl.name || '» لسه ' ||
-             public.ar_children_count(m.free) || ' غايبين من غير خادم: ' ||
+             public.ar_children_count(m.free) ||
+             case when m.free = 1 then ' غايب' else ' غايبين' end ||
+             ' من غير خادم: ' ||
              array_to_string(m.free_names, '، ') ||
              case when m.free > 5 then ' وغيرهم' else '' end ||
              '. وزّعوهم من «متابعة الفصل» أو افتقدهم إنت.'
@@ -351,8 +325,10 @@ begin
          'absence_followup',
          'افتقاد الأسبوع ده ❤️',
          'غاب ' || v_when || ' ' || public.ar_children_count(t.absent) ||
-           ' في الخدمة، لسه ' || public.ar_children_count(t.todo) ||
-           ' محتاجين افتقاد' ||
+           ' في الخدمة' ||
+           case when t.todo = t.absent then ' ومحدش افتقدهم لسه'
+                else '، لسه ' || public.ar_children_count(t.todo) ||
+                     ' محتاجين افتقاد' end ||
            case when t.free = t.todo then ' ولسه متوزعوش على الخدام'
                 when t.free > 0 then ' (' || t.free || ' منهم من غير خادم)'
                 else '' end ||

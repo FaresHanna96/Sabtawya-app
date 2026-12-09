@@ -11,7 +11,6 @@ import '../badges/champions_entry_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
-import '../children/missing_info_screen.dart';
 import '../competitions/competitions_screen.dart';
 import '../duty/duty_screen.dart';
 import '../events/events_screen.dart';
@@ -38,6 +37,7 @@ enum MoreGroup { followUp, reports, service, admin, app }
 /// The numbers an entry can carry as a badge.
 enum MoreCount {
   absence,
+  declining,
   missingInfo,
   birthdays,
   invites,
@@ -101,9 +101,22 @@ class MoreCatalog {
       title: AppStrings.absenceFollowUp,
       color: AppColors.coral,
       group: MoreGroup.followUp,
-      open: () => const AbsenceFollowUpScreen(),
+      open: () =>
+          const AbsenceFollowUpScreen(initialKind: FollowKind.absent),
       keywords: const ['غياب', 'غايبين', 'افتقاد'],
       count: MoreCount.absence,
+      listed: false,
+    ),
+    MoreEntry(
+      id: 'declining',
+      icon: Icons.trending_down_rounded,
+      title: AppStrings.kindDeclining,
+      color: AppColors.gold,
+      group: MoreGroup.followUp,
+      open: () =>
+          const AbsenceFollowUpScreen(initialKind: FollowKind.declining),
+      keywords: const ['تراجع', 'حضور'],
+      count: MoreCount.declining,
       listed: false,
     ),
     MoreEntry(
@@ -112,7 +125,8 @@ class MoreCatalog {
       title: AppStrings.missingInfoTitle,
       color: AppColors.gold,
       group: MoreGroup.followUp,
-      open: () => const MissingInfoScreen(),
+      open: () =>
+          const AbsenceFollowUpScreen(initialKind: FollowKind.missing),
       keywords: const ['ناقص', 'بيانات', 'اكمال'],
       count: MoreCount.missingInfo,
       listed: false,

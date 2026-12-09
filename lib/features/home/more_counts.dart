@@ -62,6 +62,16 @@ class MoreCounts {
                   needsFollowUp(s, byId[s.childId]))
               .length;
         }),
+      // The same list as «حضوره في تراجع» on «متابعة المخدومين».
+      if (yearId != null)
+        put(MoreCount.declining, () async {
+          final (trends, kids) = await (
+            reports.decliningChildren(yearId: yearId),
+            myChildren(),
+          ).wait;
+          final ids = {for (final c in kids) c.id};
+          return trends.where((t) => ids.contains(t.childId)).length;
+        }),
       // These two ask for the same children at the same moment, which the
       // repository answers with one download.
       put(MoreCount.missingInfo, () async {
