@@ -61,7 +61,7 @@ void main() {
   });
 
   group('ServantDayProgress', () {
-    test('a servant with any of the four marks counts as marked', () {
+    test('only «خدمة» counts: not تحضير, اجتماع, افتقاد or اعتراف', () {
       final marks = {
         'a': {'visit'},
         'b': <String>{},
@@ -72,10 +72,10 @@ void main() {
         isMarked: (id, type) => marks[id]!.contains(type),
         preps: [_prep('a', 'pending'), _prep('c', 'accepted')],
       );
-      expect(p.marked, 2);
+      expect(p.marked, 1);
       expect(p.total, 3);
       expect(p.pendingPreps, 1);
-      expect(p.share, closeTo(2 / 3, 0.001));
+      expect(p.share, closeTo(1 / 3, 0.001));
     });
 
     test('a manual prep alone is not attendance', () {

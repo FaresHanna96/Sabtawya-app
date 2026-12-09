@@ -35,8 +35,12 @@ ClassOverview _class(String id, String name) => ClassOverview(
       servantsCount: 1,
     );
 
+// The class filter is for whoever sees every class.
 class _Servant extends SessionController {
   _Servant() : super(auth: const _NoAuth());
+
+  @override
+  bool get isAdmin => true;
 
   @override
   List<ClassOverview> get myClasses =>

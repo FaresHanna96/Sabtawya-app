@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سبتاوية — نموذج «معرض الطايو»</title>
+<style>
+:root{
+  --navy:#1B3A6B;--navy-dark:#12284A;--navy-light:#3D63A0;--navy-tint:#E8EEF8;--olive:#8A9A2B;--olive-tint:#F1F4DC;--olive-text:#616C1E;
+  --gold:#E8A93B;--gold-tint:#FDF3DE;--gold-text:#906211;--coral:#E76F51;--coral-tint:#FCE9E3;--coral-text:#B93919;
+  --sky:#4FA3D1;--sky-tint:#E3F1F9;--sky-text:#276E95;--success:#2E7D4F;--success-tint:#E3F3EA;--danger:#B3261E;--danger-tint:#FBE7E5;
+  --muted:#566070;--surface:#F7F7FB;--card:#fff;--line:#E9EAF0;--page:#E9ECF3;--ink:#16213a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:"Cairo","Segoe UI","Tahoma",system-ui,sans-serif;line-height:1.55}
+header.top{background:linear-gradient(135deg,var(--navy-dark),var(--navy-light));color:#fff;padding:20px}
+header.top h1{margin:0 0 4px;font-size:22px}
+header.top p{margin:0;opacity:.85;font-size:14px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start;padding:24px 14px}
+.side{flex:1 1 300px;max-width:430px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.panel h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.seg{display:flex;background:var(--navy-tint);border-radius:12px;padding:3px}
+.seg button{flex:1;border:0;background:none;font:inherit;font-weight:800;font-size:13px;padding:7px;border-radius:10px;cursor:pointer;color:var(--navy)}
+.seg button.on{background:var(--navy);color:#fff}
+.jump{display:flex;flex-wrap:wrap;gap:6px}
+.jump button{border:1px solid var(--line);background:#fff;border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:5px 11px;cursor:pointer;color:var(--navy)}
+.jump button.on{background:var(--olive-tint);border-color:#cfd98a;color:var(--olive-text)}
+.notes{font-size:13.5px}
+.notes ul{padding-inline-start:18px;margin:6px 0}
+.notes li{margin:4px 0}
+.notes .new{display:inline-block;font-size:11px;font-weight:800;background:var(--gold-tint);color:var(--gold-text);padding:1px 8px;border-radius:999px}
+.notes .q{background:var(--sky-tint);color:var(--sky-text);border-radius:10px;padding:8px 10px;margin-top:8px}
+/* phone */
+.phone{width:370px;height:760px;background:var(--surface);border-radius:34px;border:9px solid #1d2438;box-shadow:0 18px 50px rgba(10,20,50,.28);overflow:hidden;flex:none;position:relative;display:flex;flex-direction:column;color:#16213a}
+.appbar{background:var(--navy);color:#fff;padding:13px 14px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;flex:none}
+.appbar .back{cursor:pointer;font-size:20px;line-height:1;padding:0 2px}
+.appbar .sp{flex:1}
+.appbar .act{font-size:13px;background:rgba(255,255,255,.14);border-radius:10px;padding:4px 10px;cursor:pointer}
+.tabs{display:flex;background:var(--navy);padding:0 6px;flex:none}
+.tabs div{flex:1;text-align:center;color:rgba(255,255,255,.65);font-weight:700;font-size:13px;padding:9px 0;border-bottom:3px solid transparent;cursor:pointer}
+.tabs .on{color:#fff;border-color:#fff}
+.tabs.scroll{overflow-x:auto}
+.tabs.scroll div{flex:none;padding:9px 11px;white-space:nowrap}
+.body{padding:12px 13px 18px;overflow-y:auto;flex:1;position:relative}
+.bottom{display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 4px;flex:none}
+.bottom div{flex:1;text-align:center;font-size:10.5px;color:var(--muted);padding:4px 0;cursor:pointer}
+.bottom div b{display:block;font-size:19px;line-height:1.15}
+.bottom .on{color:var(--navy);font-weight:800}
+.bottom .on b{background:var(--olive-tint);border-radius:14px;margin:0 12px 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.card h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:6px}
+.click{cursor:pointer}
+.click:active{transform:scale(.99)}
+.muted{color:var(--muted);font-size:12px}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.p-coral{background:var(--coral-tint);color:var(--coral-text)}
+.p-gold{background:var(--gold-tint);color:var(--gold-text)}
+.p-sky{background:var(--sky-tint);color:var(--sky-text)}
+.p-olive{background:var(--olive-tint);color:var(--olive-text)}
+.p-success{background:var(--success-tint);color:var(--success)}
+.p-muted{background:#eef0f4;color:var(--muted)}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;flex:none}
+.btn{border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn-navy{background:var(--navy);color:#fff}
+.btn-gold{background:var(--gold);color:#3a2905}
+.btn-soft{background:var(--olive-tint);color:var(--olive-text)}
+.btn-ghost{background:#fff;border:1px solid var(--line);color:var(--navy)}
+.btn-danger{background:var(--danger-tint);color:var(--danger)}
+.full{width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:5px 11px;color:var(--navy);cursor:pointer}
+.chip.on{background:var(--olive-tint);border-color:#cfd98a;color:var(--olive-text)}
+input.field,select.field{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:inherit;font-size:13.5px;margin-bottom:8px;color:var(--ink)}
+label.lb{font-size:12px;font-weight:800;color:var(--muted);display:block;margin-bottom:3px}
+.fab{position:sticky;bottom:4px;margin-inline-start:auto;display:block;background:var(--gold);color:#3a2905;font-weight:900;border-radius:16px;padding:11px 16px;box-shadow:0 6px 18px rgba(232,169,59,.45);font-size:13.5px;border:0;font-family:inherit;cursor:pointer}
+.hero{border-radius:18px;padding:14px;color:#fff;background:linear-gradient(135deg,#b97813,var(--gold));margin-bottom:10px;position:relative;overflow:hidden}
+.hero h3{margin:0;font-size:18px}
+.hero .big{font-size:30px;font-weight:900;line-height:1.1}
+.hero .deco{position:absolute;inset-inline-start:-6px;bottom:-14px;font-size:76px;opacity:.22}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gift{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center;position:relative}
+.gift .em{font-size:34px;line-height:1.2}
+.gift .nm{font-weight:800;font-size:13px;margin:2px 0}
+.gift.off{opacity:.45}
+.qty{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px}
+.qty button{width:28px;height:28px;border-radius:9px;border:0;font-weight:900;font-size:16px;cursor:pointer;background:var(--navy-tint);color:var(--navy)}
+.qty button[disabled]{opacity:.35;cursor:not-allowed}
+.qty b{min-width:16px}
+.cartbar{position:sticky;bottom:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 -4px 16px rgba(10,20,50,.08);margin-top:10px}
+.stat{flex:1;text-align:center;border-radius:12px;padding:8px 4px}
+.stat b{display:block;font-size:20px;line-height:1.2}
+.stat small{font-size:11px;font-weight:700}
+.listrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.listrow:last-child{border-bottom:0}
+.moreRow{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.moreRow:last-child{border-bottom:0}
+.moreRow .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;flex:none}
+.moreRow .t{flex:1;font-weight:700;font-size:14px}
+.newflag{outline:2px dashed var(--gold);outline-offset:3px;border-radius:12px}
+.snack{position:absolute;bottom:72px;inset-inline:16px;background:#243255;color:#fff;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;z-index:30;display:none}
+.snack.show{display:block}
+.ring{--p:60;width:58px;height:58px;border-radius:50%;background:conic-gradient(var(--olive) calc(var(--p)*1%),#e6e8ef 0);display:grid;place-items:center;flex:none}
+.ring span{width:45px;height:45px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:900;color:var(--navy);font-size:13px}
+.bar{height:7px;border-radius:5px;background:#e7e9f1;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--gold)}
+.sheetbg{position:absolute;inset:0;background:rgba(10,20,40,.45);z-index:40;display:flex;align-items:flex-end}
+.sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:16px;max-height:85%;overflow:auto}
+.emojis{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.emojis span{font-size:22px;padding:4px;border-radius:9px;cursor:pointer;border:1px solid transparent}
+.emojis span.on{border-color:var(--gold);background:var(--gold-tint)}
+
+/* «ابطال الطايو + المعرض» */
+.toolbar{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.toolbar .chips{margin:0;padding:0;flex:1}
+.period{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;font-size:11.5px;font-weight:800;padding:5px 10px;color:var(--navy);cursor:pointer;white-space:nowrap}
+.fairbox{background:#fff;border:1px solid #f1d9a6;border-radius:18px;margin-bottom:10px;overflow:hidden}
+.fairhead{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#FFF6E4,#FFFCF5);cursor:pointer}
+.fairhead.closed{background:#f4f5f8}
+.fairhead .nm{font-weight:900;font-size:14.5px;line-height:1.3}
+.fairhead .sub{font-size:11.5px;color:var(--muted)}
+.tiles{display:flex;gap:6px;padding:10px 10px 4px}
+.tile{flex:1;border:1.5px solid var(--line);border-radius:14px;padding:6px 4px;text-align:center;cursor:pointer;background:#fff;transition:.15s}
+.tile b{display:block;font-size:19px;line-height:1.2}
+.tile small{font-size:11px;font-weight:800}
+.tile.on{border-color:currentColor;box-shadow:0 0 0 2px currentColor inset}
+.fairfoot{display:flex;align-items:center;gap:8px;padding:6px 12px 10px;font-size:12px;font-weight:800}
+.fairfoot .lnk{color:var(--sky-text);cursor:pointer}
+.kid{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;cursor:pointer}
+.kid .top{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.kid .rank{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:12.5px;flex:none;background:var(--navy-tint);color:var(--navy)}
+.kid .pts{text-align:center;flex:none}
+.kid .pts b{display:block;font-size:17px;color:var(--olive-text);line-height:1.1}
+.kid .pts small{font-size:10.5px;color:var(--muted)}
+.kid .foot{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px dashed var(--line);font-size:12.5px}
+.kid .foot .w{font-weight:800;color:var(--gold-text)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:2px 0 12px}
+.podium > div{flex:1;text-align:center;cursor:pointer}
+.podium .blk{border-radius:12px 12px 0 0;display:grid;place-items:center;font-weight:900}
+body.hide-new .newflag{outline:none}
+.fairlist .it{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.fairlist .it.on{background:var(--gold-tint);border-radius:12px}
+
+.fairrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.fairrow:last-child{border-bottom:0}
+.fairrow .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:none;background:var(--gold-tint)}
+.fairrow.closed .ic{background:#eef0f4;filter:grayscale(.5)}
+.fairrow .mini{height:5px;border-radius:4px;background:#e7e9f1;overflow:hidden;margin-top:5px}
+.fairrow .mini i{display:block;height:100%;background:var(--success)}
+.sechead{display:flex;align-items:center;gap:8px;margin:2px 4px 6px;font-weight:900;color:var(--navy);font-size:14px}
+.sechead .lnk{font-size:12.5px;color:var(--gold-text);cursor:pointer}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>نموذج «معرض الطايو» — قابل للضغط</h1>
+  <p>نفس شاشات التطبيق (الرئيسية، المزيد، صفحة المخدوم، ابطال الطايو) ومعاهم الشاشات الجديدة. الأجزاء الجديدة عليها إطار ذهبي متقطع. البيانات وهمية والتغييرات بتتمسح لما تعمل refresh.</p>
+</header>
+<div class="wrap">
+  <div class="side">
+    <div class="panel">
+      <h3>شايف التطبيق بصفة</h3>
+      <div class="seg" id="roleSeg">
+        <button data-r="admin" class="on">أدمن</button>
+        <button data-r="servant">خادم (فصل تاني أ)</button>
+      </div>
+    </div>
+    <div class="panel">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;color:var(--navy);cursor:pointer"><input type="checkbox" checked onchange="document.body.classList.toggle('hide-new',!this.checked)"> علّم الأجزاء الجديدة بإطار ذهبي</label>
+    </div>
+    <div class="panel">
+      <h3>روح لشاشة</h3>
+      <div class="jump" id="jump"></div>
+    </div>
+    <div class="panel notes" id="notes"></div>
+  </div>
+  <div class="phone">
+    <div id="appbar" class="appbar"></div>
+    <div id="tabs"></div>
+    <div id="body" class="body"></div>
+    <div class="bottom" id="bottom"></div>
+    <div class="snack" id="snack"></div>
+    <div id="sheet"></div>
+  </div>
+</div>
+
+<script>
+/* ───────── data ───────── */
+const TODAY = new Date('2026-12-09');
+const ME_SERVANT = 'مينا عادل';
+const ME_ADMIN = 'أ. فارس';
+const COLORS = [['var(--sky-tint)','var(--sky-text)'],['var(--coral-tint)','var(--coral-text)'],['var(--olive-tint)','var(--olive-text)'],['var(--gold-tint)','var(--gold-text)']];
+const S = {
+  role:'admin', screen:'home', stack:[], fairId:1, childId:null, classFilter:'الكل', q:'', profileTab:'overview', pageClass:'تانية أ', orderTab:'rank', month:'dec', repTab:'overall', orderClass:'الكل', period:'year', highlight:null, cameFilter:'all',
+  form:null,
+  children:[
+    {id:1,name:'يوسف مينا',cls:'تانية أ',earned:86},
+    {id:2,name:'مريم هاني',cls:'تانية أ',earned:74},
+    {id:3,name:'كيرلس جرجس',cls:'تانية أ',earned:41},
+    {id:4,name:'جويس رامي',cls:'تانية أ',earned:23},
+    {id:5,name:'بيشوي صموئيل',cls:'تالتة ب',earned:95},
+    {id:6,name:'ماريا عماد',cls:'تالتة ب',earned:68},
+    {id:7,name:'أبانوب فادي',cls:'تالتة ب',earned:52},
+    {id:8,name:'كاترين نبيل',cls:'رابعة',earned:110},
+  ],
+  fairs:[
+    {id:1,name:'معرض عيد الميلاد',from:'2026-11-01',to:'2026-12-12',closedEarly:false},
+    {id:2,name:'معرض آخر الترم الأول',from:'2026-09-01',to:'2026-10-31',closedEarly:false},
+  ],
+  sales:[
+    {id:1,fair:2,child:1,total:40,by:'مينا عادل',at:'2026-10-25'},
+    {id:2,fair:2,child:5,total:20,by:'أ. فارس',at:'2026-10-25'},
+    {id:3,fair:2,child:8,total:50,by:'أ. فارس',at:'2026-10-31'},
+    {id:4,fair:1,child:2,total:30,by:'مينا عادل',at:'2026-12-06'},
+    {id:5,fair:1,child:6,total:25,by:'أ. فارس',at:'2026-12-07'},
+  ],
+  came:[{fair:1,child:3},{fair:1,child:7}],
+  amount:0, fairTab:'came',
+  nextId:100,
+};
+/* the wallet is this year only: earned − spent; «قفل السنة» empties it */
+const spent = c => S.sales.filter(s=>s.child===c.id).reduce((a,s)=>a+s.total,0);
+const wallet = c => c.earned - spent(c);
+const child = id => S.children.find(c=>c.id===id);
+const fair = id => S.fairs.find(f=>f.id===id);
+const fmt = d => { const x=new Date(d); return x.getDate()+' '+['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][x.getMonth()]; };
+const daysLeft = f => Math.round((new Date(f.to)-TODAY)/864e5);
+const status = f => f.closedEarly ? 'closed' : (new Date(f.from)>TODAY ? 'upcoming' : (new Date(f.to)<TODAY ? 'closed' : 'open'));
+const openFair = () => S.fairs.find(f=>status(f)==='open');
+const visibleChildren = () => S.role==='admin' ? S.children : S.children.filter(c=>c.cls==='تانية أ');
+const av = (c) => { const k=COLORS[c.id%4]; return `<div class="avatar" style="background:${k[0]};color:${k[1]}">${c.name[0]}</div>`; };
+const cameSet = f => new Set([...S.sales.filter(s=>s.fair===f.id).map(s=>s.child),...S.came.filter(x=>x.fair===f.id).map(x=>x.child)]);
+/* the طايو a child earned inside a معرض's own من / إلى (year started 1 Sep, today is 9 Dec = 99 days) */
+const YEAR_START=new Date('2026-09-01'), YEAR_DAYS=Math.round((TODAY-YEAR_START)/864e5);
+const earnedIn = (c,f) => { const a=Math.max(+new Date(f.from),+YEAR_START), b=Math.min(+new Date(f.to),+TODAY); return b<=a?0:Math.round(c.earned*((b-a)/864e5)/YEAR_DAYS); };
+const rankOf = c => [...S.children].sort((a,b)=>b.earned-a.earned).indexOf(c)+1;
+
+/* ───────── navigation ───────── */
+function go(screen, opts={}){ S.stack.push({screen:S.screen,childId:S.childId,fairId:S.fairId}); Object.assign(S,opts); S.screen=screen; render(); document.getElementById('body').scrollTop=0; }
+function back(){ const p=S.stack.pop(); if(!p){S.screen='home';} else Object.assign(S,p); render(); }
+function root(screen){ S.stack=[]; S.screen=screen; S.amount=0; render(); }
+function snack(t){ const s=document.getElementById('snack'); s.textContent=t; s.classList.add('show'); clearTimeout(snack.t); snack.t=setTimeout(()=>s.classList.remove('show'),2400); }
+
+const ROOT_TAB = {home:'home',more:'more',champions:'more',fairs:'more',fair:'more',fairPage:'more',classOrder:'more',classPage:'classes',pick:'more',shop:'more',done:'more',form:'more',child:'classes'};
+
+/* ───────── screens ───────── */
+const screens = {};
+
+screens.home = () => {
+  const f = openFair();
+  const name = S.role==='admin'?ME_ADMIN:ME_SERVANT;
+  return { title:'الرئيسية', body: `
+  <div class="card" style="background:linear-gradient(135deg,#FFF8EC,#fff)">
+    <div class="row"><div><div style="font-weight:900;font-size:16px">صباح الخير، ${name} 👋</div><div class="muted">الأربعاء ٩ ديسمبر · السبت الجاي فاضل ٣ أيام</div></div></div>
+  </div>
+  ${f ? `<div class="hero click newflag" onclick="go('fairPage',{fairId:${f.id},cameFilter:'all',q:''})">
+      <div class="deco">🎁</div>
+      <div class="row"><span class="pill" style="background:rgba(255,255,255,.25);color:#fff">● مفتوح دلوقتي</span><span class="sp"></span><span style="font-size:13px;font-weight:700">باقي ${daysLeft(f)} أيام</span></div>
+      <h3 style="margin-top:8px">${f.name}</h3>
+      <div style="font-size:13px;opacity:.95">من ${fmt(f.from)} لـ ${fmt(f.to)} · ${S.sales.filter(s=>s.fair===f.id).length} مرات شرا لحد دلوقتي</div>
+      <div style="margin-top:10px"><span class="btn" style="background:#fff;color:#8a5a0c;display:inline-block">سجّل شرا ←</span></div>
+    </div>` : `<div class="card newflag muted">مفيش معرض مفتوح دلوقتي — الكارت ده بيظهر بس وقت المعرض.</div>`}
+  <div class="card"><h4>🔔 محتاج متابعة</h4>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill p-coral">٤ غايبين</span><span class="pill p-gold">٢ حضورهم بيقل</span><span class="pill p-sky">٣ أعياد ميلاد</span></div></div>
+  <div class="card"><h4>📊 حضور السبت اللي فات</h4>
+    <div class="row"><div class="ring" style="--p:78"><span>78%</span></div><div class="muted">٤٧ من ٦٠ مخدوم حضروا. أعلى فصل: تالتة ب.</div></div></div>
+  `};
+};
+
+screens.more = () => {
+  const f=openFair();
+  const grp=(t,rows)=>`<div class="muted" style="font-weight:800;margin:10px 4px 4px">${t}</div><div class="card" style="padding:4px 12px">${rows}</div>`;
+  const r=(ic,bg,t,extra='',on='',cls='')=>`<div class="moreRow ${cls}" onclick="${on||"snack('الشاشة دي زي ما هي في التطبيق')"}"><div class="ico" style="background:${bg}">${ic}</div><div class="t">${t}</div>${extra}<span class="muted">‹</span></div>`;
+  return { title:'المزيد', body: `
+  <input class="field" placeholder="🔍 دوّر في المزيد…">
+  ${grp('المتابعة', r('🎂','var(--gold-tint)','أعياد الميلاد','<span class="pill p-gold">3</span>')+r('📝','var(--coral-tint)','بيانات ناقصة'))}
+  ${grp('التقارير والإكسل', r('🎁','var(--gold-tint)','معارض الطايو', f?'<span class="pill p-success">المعرض مفتوح</span>':'', "go('champions')",'newflag')+(S.role==='admin'?r('🏆','var(--olive-tint)','أبطال مدارس الأحد','', "go('classOrder',{orderClass:'الكل',highlight:null,orderTab:'rank'})",'newflag'):'')+r('📈','var(--sky-tint)','سجل الحضور')+r('📊','var(--olive-tint)','تقارير إكسل'))}
+  ${grp('الخدمة', r('📅','var(--sky-tint)','جدول الدروس')+r('🏅','var(--coral-tint)','المسابقات')+r('🗓️','var(--olive-tint)','النتيجة'))}
+  ${S.role==='admin'?grp('الإدارة', r('👥','var(--navy-tint)','الخدام')+r('📣','var(--coral-tint)','الإعلانات')):''}
+  `};
+};
+
+const badgeOf = f => ({open:'<span class="pill p-success">● مفتوح</span>',upcoming:'<span class="pill p-sky">جاي</span>',closed:'<span class="pill p-muted">خلص</span>'})[status(f)];
+
+screens.fairs = () => { S.repTab='overall'; return screens.champions(); };
+screens.fair = () => { S.repTab='overall'; return screens.champions(); };
+
+/* «ابطال الطايو» and the معرض are one screen: the معرض strip sits on top of
+   «التقرير العام», and the one children list carries rank, wallet and came. */
+const fairBadge = f => ({open:'<span class="pill p-success">● مفتوح</span>',upcoming:'<span class="pill p-sky">جاي</span>',closed:'<span class="pill p-muted">خلص</span>'})[status(f)];
+const curFair = () => fair(S.fairId) || openFair() || [...S.fairs].sort((a,b)=>new Date(b.from)-new Date(a.from))[0];
+function fairsSection(kids){
+  const list=[...S.fairs].sort((a,b)=>({open:0,upcoming:1,closed:2}[status(a)]-{open:0,upcoming:1,closed:2}[status(b)])||new Date(b.from)-new Date(a.from));
+  const rows=list.map(f=>{ const st=status(f), came=cameSet(f), n=kids.filter(c=>came.has(c.id)).length;
+    const when= st==='open'?`باقي ${daysLeft(f)} أيام · لحد ${fmt(f.to)}`:st==='upcoming'?`بيبدأ ${fmt(f.from)}`:`${fmt(f.from)} ← ${fmt(f.to)}`;
+    return `<div class="fairrow ${st}" onclick="go('fairPage',{fairId:${f.id},cameFilter:'all',q:''})"><div class="ic">🎁</div>
+      <div class="sp"><div style="font-weight:800;font-size:14px">${f.name}</div><div class="muted">${when}</div>${st!=='upcoming'?`<div class="row" style="gap:8px;margin-top:4px"><div class="mini sp" style="margin:0"><i style="width:${kids.length?Math.round(n*100/kids.length):0}%"></i></div><span style="font-size:11.5px;font-weight:800;color:var(--success);white-space:nowrap">✓ ${n}/${kids.length} جم</span></div>`:''}</div>
+      ${fairBadge(f)}<span class="muted">‹</span></div>`;}).join('');
+  return `<div class="sechead newflag"><span>🎁 المعارض</span><span class="sp"></span>${S.role==='admin'?`<span class="lnk" onclick="newFair()">＋ معرض جديد</span>`:''}</div>
+  <div class="card newflag" style="padding:0">${rows||'<div class="muted" style="padding:12px;text-align:center">مفيش معارض لسه</div>'}</div>`;
+}
+function fairMenu(){
+  const f=fair(S.fairId), st=status(f), el=document.getElementById('sheet'), close="document.getElementById('sheet').innerHTML=''";
+  el.innerHTML=`<div class="sheetbg" onclick="if(event.target===this)${close}"><div class="sheet">
+    <b style="font-size:16px">${f.name}</b><div style="height:10px"></div>
+    ${st!=='closed'?`<button class="btn btn-ghost full" onclick="${close};editFair()">✏️ تعديل الاسم والفترة</button><div style="height:8px"></div>`:''}
+    ${st==='open'?`<button class="btn btn-danger full" onclick="${close};closeFair()">قفل المعرض دلوقتي</button><div style="height:8px"></div>`:''}
+    <button class="btn btn-ghost full" onclick="${close}">إغلاق</button></div></div>`;
+}
+function overallPanel(){
+  const kids=visibleChildren();
+  return `${fairsSection(kids)}
+  <div class="muted" style="text-align:center;margin-top:6px">الترتيب بقى في «أبطال الفصل».</div>`;
+}
+screens.fairPage = () => {
+  const f=fair(S.fairId), st=status(f);
+  const all=[...S.children].sort((a,b)=>b.earned-a.earned);
+  const kids=all.filter(c=>visibleChildren().includes(c)&&(S.classFilter==='الكل'||c.cls===S.classFilter));
+  const classes=['الكل',...new Set(visibleChildren().map(c=>c.cls))];
+  const came=cameSet(f), n=kids.filter(c=>came.has(c.id)).length;
+  const sales=S.sales.filter(s=>s.fair===f.id&&kids.some(c=>c.id===s.child)), tot=sales.reduce((a,s)=>a+s.total,0);
+  const spentIn=c=>sales.filter(s=>s.child===c.id).reduce((a,s)=>a+s.total,0);
+  const shown=kids.filter(c=>(S.cameFilter==='all'||(S.cameFilter==='came'?came.has(c.id):!came.has(c.id)))&&c.name.includes(S.q||'')).sort((a,b)=>earnedIn(b,f)-earnedIn(a,f));
+  const tile=(k,num,lbl,col)=>`<div class="tile ${S.cameFilter===k?'on':''}" style="color:${col}" onclick="S.cameFilter=S.cameFilter==='${k}'?'all':'${k}';render()"><b>${num}</b><small>${lbl}</small></div>`;
+  const state=c=>{ if(came.has(c.id)){const x=spentIn(c); return x?`<span class="pill p-gold">✓ صرف ${x}</span>`:'<span class="pill p-success">✓ جه</span>';}
+    return st==='open'?`<button class="btn btn-gold" style="padding:5px 12px;font-size:12px" onclick="event.stopPropagation();go('shop',{childId:${c.id},amount:0})">سجّل</button>`:st==='upcoming'?'':'<span class="pill p-muted">ما جاش</span>'; };
+  const when= st==='open'?`مفتوح · باقي ${daysLeft(f)} أيام`:st==='upcoming'?'لسه ما بدأش':'المعرض خلص';
+  return { title:f.name, action:S.role==='admin'&&st!=='closed'?`<span class="act" onclick="fairMenu()">⋯</span>`:'', body:`
+  <div class="fairbox">
+    <div class="fairhead ${st==='closed'?'closed':''}" style="cursor:default"><div style="font-size:26px">🎁</div><div class="sp"><div class="nm">${when}</div><div class="sub">الطايو من ${fmt(f.from)} ← ${fmt(f.to)}</div></div>${fairBadge(f)}</div>
+    ${st==='upcoming'?`<div class="muted" style="padding:10px 12px">التسجيل بيفتح يوم ${fmt(f.from)}.</div>`:`
+    <div class="tiles">${tile('all',kids.length,'الكل','var(--navy)')}${tile('came',n,'✓ جم','var(--success)')}${tile('not',kids.length-n,st==='open'?'لسه ما جوش':'ما جوش','var(--coral-text)')}</div>
+    <div class="fairfoot"><span style="color:var(--gold-text)">🪙 اتصرف ${tot} طايو</span><span class="sp"></span><span class="lnk" onclick="salesSheet(${f.id})">سجل الصرف (${sales.length}) ›</span></div>`}
+  </div>
+  ${classes.length>2?`<div class="chips">${classes.map(c=>`<span class="chip ${S.classFilter===c?'on':''}" onclick="S.classFilter='${c}';render()">${c}</span>`).join('')}</div>`:''}
+  <input class="field" id="fq" placeholder="🔍 اسم المخدوم" value="${S.q||''}" oninput="S.q=this.value;renderBody();const q=document.getElementById('fq');q.focus();q.setSelectionRange(q.value.length,q.value.length)">
+  ${shown.map(c=>`<div class="kid" onclick="go('child',{childId:${c.id},profileTab:'overview'})"><div class="top">${av(c)}<div class="sp"><div style="font-weight:800">${c.name}</div><div class="muted">${c.cls} · 🪙 معاه ${wallet(c)}</div></div><div class="pts" style="margin-inline-end:6px"><b style="color:var(--gold-text)">${earnedIn(c,f)}</b><small>طايو الفترة</small></div>${state(c)}</div></div>`).join('')||'<div class="card muted" style="text-align:center">مفيش حد هنا</div>'}
+  ${st==='open'?`<button class="fab" onclick="go('pick',{q:''})">🪙 سجّل شرا</button>`:''}`};
+};
+function salesSheet(fid){
+  const f=fair(fid), st=status(f), mine=new Set(visibleChildren().map(c=>c.id));
+  const sales=S.sales.filter(s=>s.fair===fid&&mine.has(s.child));
+  const el=document.getElementById('sheet');
+  el.innerHTML=`<div class="sheetbg" onclick="if(event.target===this)this.parentNode.innerHTML=''"><div class="sheet">
+    <div class="row"><b style="font-size:16px" class="sp">سجل الصرف — ${f.name}</b><span class="muted click" onclick="document.getElementById('sheet').innerHTML=''">إغلاق</span></div>
+    ${sales.length?[...sales].reverse().map(s=>{const c=child(s.child);return `<div class="listrow">${av(c)}<div class="sp"><div style="font-weight:800;font-size:13.5px">${c.name}</div><div class="muted">${c.cls} · ${s.by} · ${fmt(s.at)}</div></div><span class="pill p-gold">−${s.total}</span>${st==='open'&&(S.role==='admin'||s.by===ME_SERVANT)?`<span class="pill p-coral click" onclick="document.getElementById('sheet').innerHTML='';undoSale(${s.id})">إلغاء</span>`:''}</div>`}).join(''):'<div class="muted" style="padding:12px;text-align:center">لسه محدش صرف</div>'}
+  </div></div>`;
+}
+/* the class page, as in the app; its «ابطال الطايو» link becomes «أبطال الفصل» */
+screens.classPage = () => {
+  const admin=S.role==='admin', classes=[...new Set(S.children.map(c=>c.cls))];
+  if(!admin) S.pageClass='تانية أ';
+  const cl=S.pageClass||'تانية أ', kids=S.children.filter(c=>c.cls===cl);
+  const link=(ic,lbl,bg,fg,on,cls='')=>`<div class="sp click ${cls}" onclick="${on}" style="background:${bg};color:${fg};border-radius:14px;padding:10px;text-align:center;font-weight:800;font-size:13px">${ic} ${lbl}</div>`;
+  return { title: admin?'الفصول':'فصلي', body:`
+  ${admin?`<div class="chips">${classes.map(c=>`<span class="chip ${cl===c?'on':''}" onclick="S.pageClass='${c}';render()">${c}</span>`).join('')}</div>`:''}
+  <div class="card row"><div class="avatar" style="background:var(--gold-tint);color:var(--gold-text)">🎓</div><div class="sp"><div style="font-weight:900;font-size:16px">${cl}</div><div class="muted">${kids.length} مخدومين · الخادم: ${ME_SERVANT}</div></div></div>
+  <div class="card"><h4>📋 متابعة الفصل</h4>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill p-coral">٢ غايبين</span><span class="pill p-gold">١ حضوره بيقل</span><span class="pill p-sky">١ عيد ميلاد</span><span class="pill p-muted">١ بيانات ناقصة</span></div>
+    <div style="border-top:1px solid var(--line);margin:10px 0 8px"></div>
+    <div class="row" style="gap:8px">${link('🏆','أبطال الفصل','var(--olive-tint)','var(--olive-text)',`go('classOrder',{orderClass:'${cl}',period:'year',highlight:null,orderTab:'rank'})`,'newflag')}${link('🔥','أبطال الالتزام','var(--success-tint)','var(--success)',"snack('زي ما هي في التطبيق')")}</div>
+  </div>
+  <div class="card muted" style="text-align:center">باقي صفحة الفصل زي ما هي في التطبيق</div>`};
+};
+
+screens.champions = () => ({ title:'معارض الطايو', body: overallPanel() });
+
+/* «أبطال الفصل»: one page — dates for everyone, the class filter for the admin */
+const PERIODS=[['year','السنة كلها',1],['month','الشهر ده',.28],['last','الشهر اللي فات',.34]];
+const PRACTICES=[['مدارس الأحد',82],['عشية',61],['قداس',74],['اعتراف',40]];
+const ptsIn = c => Math.round(c.earned*PERIODS.find(p=>p[0]===S.period)[2]);
+screens.classOrder = () => {
+  const admin=S.role==='admin', classes=[...new Set(S.children.map(c=>c.cls))];
+  if(!admin) S.orderClass='تانية أ';
+  const all=S.orderClass==='الكل';
+  const pool=S.children.filter(c=>all||c.cls===S.orderClass);
+  const classChips = admin?`<div class="chips newflag" style="padding:4px">${['الكل',...classes].map(c=>`<span class="chip ${S.orderClass===c?'on':''}" onclick="S.orderClass='${c}';render()">${c==='الكل'?'كل الفصول':c}</span>`).join('')}</div>`:'';
+  const dateChips = `<div class="chips" style="padding:4px">${PERIODS.map(([k,l])=>`<span class="chip ${S.period===k?'on':''}" onclick="S.period='${k}';render()">${l}</span>`).join('')}<span class="chip" onclick="snack('تختار من / إلى بنفسك')">📅 من ← إلى</span></div>`;
+  const kidRow=(c,i,pts)=>`<div class="kid" style="${S.highlight===c.id?'border:2px solid var(--navy);background:var(--navy-tint)':''}" onclick="go('child',{childId:${c.id},profileTab:'overview'})"><div class="top"><span class="rank" style="${i<3?'background:var(--gold-tint);color:var(--gold-text)':''}">${i+1}</span>${av(c)}<div class="sp"><div style="font-weight:800">${c.name}</div><div class="muted">${all?c.cls+' · ':''}${(c.id%3)+1} أوسمة · 🪙 معاه ${wallet(c)}</div></div><div class="pts"><b>${pts}</b><small>طايو</small></div></div></div>`;
+  let body='';
+  if(S.orderTab==='rank'){
+    const kids=[...pool].sort((a,b)=>ptsIn(b)-ptsIn(a));
+    body = dateChips + kids.map((c,i)=>kidRow(c,i,ptsIn(c))).join('') + `<div class="muted" style="text-align:center;font-size:11.5px">الطايو = الحضور + 10 لكل وسام. الصرف في المعارض مش بيقلّل الترتيب.</div>`;
+  } else if(S.orderTab==='classes'){
+    const rows=(all?classes:[S.orderClass]).map(cl=>{const k=S.children.filter(c=>c.cls===cl);return [cl,k.length,k.reduce((a,c)=>a+ptsIn(c),0)];}).sort((a,b)=>b[2]/b[1]-a[2]/a[1]);
+    body = dateChips + `<div class="card" style="padding:2px 12px">${rows.map(([cl,n,p],i)=>`<div class="listrow click" onclick="S.orderClass='${cl}';S.orderTab='rank';render()"><b style="width:22px;text-align:center;color:${i<3?'var(--gold-text)':'var(--muted)'}">${i+1}</b><div class="sp"><div style="font-weight:800">${cl}</div><div class="muted">${n} مخدومين</div></div><div class="pts"><b style="color:var(--olive-text)">${p}</b><small>طايو الحضور</small></div><span class="muted">‹</span></div>`).join('')}</div>${!admin?'<div class="muted" style="text-align:center">الخادم بيشوف فصله بس</div>':''}`;
+  } else if(S.orderTab==='monthly'){
+    const MONTHS=[['dec','ديسمبر',.12],['nov','نوفمبر',.31],['oct','أكتوبر',.3],['sep','سبتمبر',.27]];
+    const m=MONTHS.find(x=>x[0]===S.month)||MONTHS[0];
+    const kids=[...pool].sort((a,b)=>b.earned-a.earned);
+    body = `<div class="chips" style="padding:4px">${MONTHS.map(([k,l])=>`<span class="chip ${m[0]===k?'on':''}" onclick="S.month='${k}';render()">${l}</span>`).join('')}</div>` + kids.map((c,i)=>kidRow(c,i,Math.round(c.earned*m[2]))).join('');
+  } else {
+    const per=(shift)=>PRACTICES.map(([n,v])=>[n,Math.max(5,Math.min(98,v+shift+{year:0,month:5,last:-3}[S.period]))]);
+    const bars=(list)=>list.map(([n,v])=>`<div class="row" style="margin:6px 0"><span style="width:84px;font-size:12.5px;font-weight:700">${n}</span><div class="bar sp"><i style="width:${v}%;background:${v>=75?'var(--success)':v>=50?'var(--gold)':'var(--coral)'}"></i></div><b style="width:36px;text-align:left;font-size:12.5px">${v}%</b></div>`).join('');
+    const shifts={'تانية أ':-4,'تالتة ب':6,'رابعة':3};
+    body = dateChips + `<div class="card"><h4>⛪ ${all?'كل الفصول':S.orderClass}</h4>${bars(per(all?0:shifts[S.orderClass]||0))}</div>` + (all?classes.map(cl=>`<div class="card click" onclick="S.orderClass='${cl}';render()"><h4>${cl}</h4>${bars(per(shifts[cl]||0))}</div>`).join(''):'');
+  }
+  return { title: all?'أبطال مدارس الأحد':'أبطال فصل '+S.orderClass,
+    tabs:[['rank','الترتيب'],['classes','تقرير الفصل'],['monthly','التقرير الشهري'],['practices','الممارسات الروحية']], tab:'orderTab',
+    body: classChips + body };
+};
+
+screens.pick = () => {
+  const kids = visibleChildren();
+  const classes = ['الكل',...new Set(kids.map(c=>c.cls))];
+  const shown = kids.filter(c=>(S.classFilter==='الكل'||c.cls===S.classFilter)&&c.name.includes(S.q));
+  return { title:'اختار المخدوم', body: `
+  <input class="field" id="q" placeholder="🔍 اسم المخدوم" value="${S.q}" oninput="S.q=this.value;renderBody()">
+  ${classes.length>2?`<div class="chips">${classes.map(c=>`<span class="chip ${S.classFilter===c?'on':''}" onclick="S.classFilter='${c}';render()">${c}</span>`).join('')}</div>`:''}
+  <div id="pickList">${shown.map(c=>`<div class="card click row" onclick="go('shop',{childId:${c.id},amount:0})">${av(c)}<div class="sp"><div style="font-weight:800">${c.name}</div><div class="muted">${c.cls}${openFair()&&cameSet(openFair()).has(c.id)?' · <b style="color:var(--success)">✓ حضر</b>':''}</div></div><span class="pill ${wallet(c)>0?'p-gold':'p-muted'}">🪙 ${wallet(c)}</span></div>`).join('')||'<div class="muted">مفيش نتايج</div>'}</div>
+  ${S.role==='servant'?'<div class="muted" style="text-align:center">الخادم بيشوف مخدومين فصله بس</div>':''}
+  `};
+};
+
+screens.shop = () => {
+  const c=child(S.childId), w=wallet(c), a=S.amount, left=w-a, over=a>w;
+  const chip=(n)=>`<span class="chip" onclick="setAmount(S.amount+${n})">+${n}</span>`;
+  return { title:'سجّل شرا', body: `
+  <div class="card row" style="background:var(--gold-tint);border-color:#f1d9a6">${av(c)}<div class="sp"><div style="font-weight:900">${c.name}</div><div class="muted">${c.cls}</div></div>
+    <div style="text-align:center"><div style="font-size:24px;font-weight:900;color:var(--gold-text);line-height:1">${w}</div><div class="muted" style="font-size:11px">معاه</div></div></div>
+  <div class="card" style="text-align:center">
+    <label class="lb">صرف كام طايو؟</label>
+    <input id="amt" class="field" type="number" inputmode="numeric" min="0" value="${a||''}" placeholder="0" oninput="setAmount(+this.value||0,true)" style="font-size:34px;font-weight:900;text-align:center;color:${over?'var(--danger)':'var(--navy)'}">
+    <div class="chips" style="justify-content:center;flex-wrap:wrap">${chip(5)}${chip(10)}${chip(20)}${chip(50)}<span class="chip" onclick="setAmount(${w})">كله (${w})</span><span class="chip" onclick="setAmount(0)">مسح</span></div>
+    <div id="amtMsg" style="font-weight:800;font-size:13px;color:${over?'var(--danger)':'var(--success)'}">${over?`معاه ${w} بس`:(a?`هيفضل معاه ${left} — بيترحّل للمعرض الجاي`:'&nbsp;')}</div>
+  </div>
+  <button id="amtOk" class="btn btn-gold full" ${a>0&&!over?'':'disabled'} onclick="confirmSale()">تأكيد — اخصم ${a||0} طايو</button>
+  <div style="height:8px"></div>
+  ${cameSet(openFair()).has(c.id)?'<div class="muted" style="text-align:center">✓ متسجّل إنه حضر المعرض</div>':`<button class="btn btn-ghost full" onclick="markCame()">حضر بس — ما صرفش</button>`}
+  `};
+};
+
+screens.done = () => {
+  const s=S.sales[S.sales.length-1], c=child(s.child);
+  return { title:'اتسجّل', body: `
+  <div class="card" style="text-align:center;padding:22px 14px">
+    <div style="font-size:48px">🎉</div>
+    <div style="font-weight:900;font-size:18px">${c.name}</div>
+    <div class="row" style="margin-top:14px;gap:8px">
+      <div class="stat" style="background:var(--coral-tint);color:var(--coral-text)"><b>−${s.total}</b><small>اتصرفوا</small></div>
+      <div class="stat" style="background:var(--success-tint);color:var(--success)"><b>${wallet(c)}</b><small>باقي معاه</small></div>
+    </div>
+    <div class="muted" style="margin-top:10px">ترتيبه في «أبطال الفصل» زي ما هو — الصرف مش بيقلّل الطايو اللي كسبه.</div>
+  </div>
+  <button class="btn btn-gold full" onclick="S.stack=S.stack.slice(0,-2);S.screen='pick';S.q='';render()">🪙 مخدوم تاني</button>
+  <div style="height:8px"></div>
+  <button class="btn btn-ghost full" onclick="go('child',{childId:${c.id},profileTab:'overview'})">افتح صفحة ${c.name.split(' ')[0]}</button>
+  <div style="height:8px"></div>
+  <button class="btn btn-ghost full" onclick="S.stack=[];S.screen='more';go('champions');go('fairPage',{fairId:${s.fair},cameFilter:'all',q:''})">رجوع للمعرض</button>
+  `};
+};
+
+screens.child = () => {
+  const c=child(S.childId); const buys=S.sales.filter(s=>s.child===c.id);
+  const overview = `
+    <div class="card"><div class="row"><div class="ring" style="--p:82"><span>82%</span></div><div class="sp"><div style="font-weight:900">مستوى «نجم» ⭐</div><div class="muted">${c.earned} طايو السنة دي · <span class="pill p-sky click" onclick="go('classOrder',{orderClass:'${c.cls}',period:'year',highlight:${c.id},orderTab:'rank'})">#${[...S.children].filter(x=>x.cls===c.cls).sort((a,b)=>b.earned-a.earned).indexOf(c)+1} في الفصل ›</span></div><div class="bar" style="margin-top:6px"><i style="width:70%"></i></div></div></div></div>
+    <div class="card newflag"><h4>🪙 محفظة الطايو</h4>
+      <div class="row" style="gap:6px">
+        <div class="stat" style="background:var(--olive-tint);color:var(--olive-text)"><b>${c.earned}</b><small>كسبهم السنة دي</small></div>
+        <div class="stat" style="background:var(--coral-tint);color:var(--coral-text)"><b>${spent(c)}</b><small>صرفهم</small></div>
+      </div>
+      <div class="row" style="margin-top:10px;background:var(--gold-tint);border-radius:12px;padding:10px"><b style="color:var(--gold-text)">يقدر يصرف دلوقتي</b><span class="sp"></span><b style="font-size:22px;color:var(--gold-text)">${wallet(c)}</b></div>
+      <div class="muted" style="margin-top:4px">الباقي بيترحّل للمعرض الجاي، وبيتصفّر في «قفل السنة».</div>
+      ${buys.length?`<div class="muted" style="font-weight:800;margin-top:10px">صرف قبل كده</div>${buys.map(s=>`<div class="listrow"><div style="font-size:20px">🎁</div><div class="sp"><div style="font-size:13px;font-weight:700">${fair(s.fair).name}</div><div class="muted">${fmt(s.at)} · سجّلها ${s.by}</div></div><span class="pill p-gold">−${s.total}</span></div>`).join('')}`:'<div class="muted" style="margin-top:8px">لسه ما صرفش حاجة.</div>'}
+      ${openFair()?`<button class="btn btn-gold full" style="margin-top:10px" onclick="go('shop',{childId:${c.id},amount:0})">🪙 سجّل شرا في «${openFair().name}»</button>`:''}
+    </div>
+    <div class="card"><h4>🏅 الأوسمة</h4><div class="row" style="gap:6px"><span class="pill p-gold">🔥 ملتزم</span><span class="pill p-sky">⛪ القداس</span></div></div>`;
+  return { title:'صفحة المخدوم', tabs:[['overview','نظرة عامة'],['att','الحضور'],['data','البيانات'],['fu','الافتقاد']], tab:'profileTab', body: `
+    <div class="card row">${av(c)}<div class="sp"><div style="font-weight:900;font-size:16px">${c.name}</div><div class="muted">${c.cls} · ٨ سنين</div></div><span class="pill p-success">نشط</span></div>
+    ${S.profileTab==='overview'?overview:'<div class="card muted" style="text-align:center">التبويب ده زي ما هو في التطبيق</div>'}
+  `};
+};
+
+screens.form = () => {
+  const F=S.form;
+  return { title: F.id?'تعديل المعرض':'معرض جديد', body: `
+  <label class="lb">اسم المعرض</label><input class="field" value="${F.name}" oninput="S.form.name=this.value" placeholder="مثلًا: معرض عيد القيامة">
+  <div class="row" style="gap:8px"><div class="sp"><label class="lb">الطايو من</label><input class="field" type="date" value="${F.from}" onchange="S.form.from=this.value"></div><div class="sp"><label class="lb">لحد</label><input class="field" type="date" value="${F.to}" onchange="S.form.to=this.value"></div></div>
+  <div class="card" style="background:var(--sky-tint);border-color:#bfe0f2;font-size:12.5px;color:var(--sky-text);font-weight:700">المعرض هيعرض الطايو اللي كل مخدوم كسبه من «من» لـ «إلى»، والتسجيل مفتوح طول الفترة دي. الفترة مينفعش تدخل في فترة معرض تاني.</div>
+  <div class="card" style="background:var(--olive-tint);border-color:#dfe6b0;font-size:12.5px;color:var(--olive-text);font-weight:700">الطايو اللي ما يتصرفش بيترحّل للمعرض الجاي لوحده طول السنة، وبيتصفّر في «قفل السنة».</div>
+  <button class="btn btn-navy full" style="margin-top:4px" onclick="saveFair()">حفظ</button>
+  `};
+};
+
+/* ───────── actions ───────── */
+function setAmount(n, typing){
+  S.amount=Math.max(0,Math.floor(n));
+  if(!typing){ renderBody(); return; }
+  const w=wallet(child(S.childId)), a=S.amount, over=a>w, m=document.getElementById('amtMsg'), b=document.getElementById('amtOk'), i=document.getElementById('amt');
+  i.style.color=over?'var(--danger)':'var(--navy)';
+  m.style.color=over?'var(--danger)':'var(--success)';
+  m.innerHTML=over?`معاه ${w} بس`:(a?`هيفضل معاه ${w-a} — بيترحّل للمعرض الجاي`:'&nbsp;');
+  b.disabled=!(a>0&&!over); b.textContent=`تأكيد — اخصم ${a} طايو`;
+}
+function confirmSale(){
+  const c=child(S.childId), a=S.amount;
+  if(!(a>0) || a>wallet(c)) return;
+  S.sales.push({id:S.nextId++,fair:openFair().id,child:c.id,total:a,by:S.role==='admin'?ME_ADMIN:ME_SERVANT,at:'2026-12-09'});
+  S.amount=0; go('done');
+}
+function markCame(){ const f=openFair(), c=child(S.childId); if(!cameSet(f).has(c.id)) S.came.push({fair:f.id,child:c.id}); snack(`اتسجّل إن ${c.name} حضر`); back(); }
+function undoSale(id){
+  const s=S.sales.find(x=>x.id===id);
+  S.sales=S.sales.filter(x=>x.id!==id); snack(`اتلغت — رجعوا ${s.total} طايو لـ ${child(s.child).name}`); render();
+}
+function closeFair(){ fair(S.fairId).closedEarly=true; snack('المعرض اتقفل. الباقي اترحّل للمعرض الجاي'); render(); }
+function newFair(){ S.form={id:null,name:'',from:'2026-12-13',to:'2027-04-17'}; go('form'); }
+function editFair(){ const f=fair(S.fairId); S.form={id:f.id,name:f.name,from:f.from,to:f.to}; go('form'); }
+function saveFair(){
+  const F=S.form; if(!F.name.trim()){snack('اكتب اسم المعرض');return;}
+  if(F.from>F.to){snack('«من» لازم تكون قبل «إلى»');return;}
+  const clash=S.fairs.find(x=>x.id!==F.id&&F.from<=x.to&&x.from<=F.to);
+  if(clash){snack(`الفترة دي داخلة في «${clash.name}» (${fmt(clash.from)} ← ${fmt(clash.to)})`);return;}
+  if(F.id){ Object.assign(fair(F.id),{name:F.name,from:F.from,to:F.to}); }
+  else { S.fairs.push({id:S.nextId++,name:F.name,from:F.from,to:F.to,closedEarly:false}); }
+  snack('اتحفظ بنجاح'); back();
+}
+
+/* ───────── notes beside the phone ───────── */
+const NOTES = {
+  home:`<h3>الرئيسية</h3><ul><li><span class="new">جديد</span> كارت ذهبي للمعرض فوق، بيظهر <b>بس</b> وهو مفتوح، وبيقول باقي كام يوم.</li><li>الضغطة عليه بتفتح صفحة المعرض على طول.</li></ul>`,
+  more:`<h3>المزيد</h3><ul><li><span class="new">جديد</span> «ابطال الطايو» بقى «معارض الطايو»، وعليه «المعرض مفتوح» وقت المعرض.</li><li><span class="new">جديد</span> «أبطال الفصل» جنبه للأدمن بس. الخادم بيلاقيه في صفحة الفصل.</li></ul>`,
+  champions:`<h3>معارض الطايو</h3><ul><li><span class="new">جديد</span> مكان «ابطال الطايو» في المزيد. قايمة المعارض بس: المفتوح الأول، بعده الجاي، بعده اللي خلصوا.</li><li>كل سطر: الاسم، الأيام الباقية أو التواريخ، «جم كام من كام».</li><li>الأدمن: «＋ معرض جديد».</li><li>الترتيب اتنقل لـ «أبطال الفصل».</li></ul>`,
+  classPage:`<h3>صفحة الفصل</h3><ul><li><span class="new">جديد</span> تحت «متابعة الفصل»: زرار «🏆 أبطال الفصل» مكان «ابطال الطايو»، وجنبه «أبطال الالتزام» زي ما هو.</li><li>ده مكان الخادم لـ «أبطال الفصل» — مش موجود له في المزيد.</li></ul>`,
+  classOrder:`<h3>أبطال الفصل</h3><ul><li><span class="new">جديد</span> بيتفتح من صفحة الفصل (مكان «ابطال الطايو»)، ومن الرقم في صفحة المخدوم (بيعلّم المخدوم). في المزيد للأدمن بس.</li><li>4 تبويبات: <b>الترتيب</b> (اللي كان «التقرير العام») + <b>تقرير الفصل</b> + <b>التقرير الشهري</b> + <b>الممارسات الروحية</b>.</li><li>فلتر التاريخ في الترتيب وتقرير الفصل والممارسات. التقرير الشهري بيختار شهر.</li><li>الأدمن بس: في المزيد اسمها <b>«أبطال مدارس الأحد»</b> وبتفتح على «كل الفصول». فلتر الفصل فوق كل التبويبات، و«كل الفصول» بيقارن الفصول. الخادم بيشوف فصله بس.</li><li>المعارض مالهاش فلتر تاريخ: كل معرض بفترته.</li></ul>`,
+  fairPage:`<h3>صفحة المعرض</h3><ul><li><span class="new">جديد</span> مفيش فلتر تاريخ هنا: الفترة هي «من / إلى» اللي الأدمن حطها للمعرض. كل مخدوم جنبه <b>طايو الفترة</b> (اللي كسبه فيها)، والقايمة مترتبة بيه.</li><li>فوق: الحالة والفترة، و3 مربعات <b>الكل / ✓ جم / لسه ما جوش</b> — دوس على واحد يفلتر القايمة.</li><li>«اتصرف كام طايو» و«سجل الصرف ›» (مين صرف كام، والإلغاء).</li><li>القايمة: كل مخدوم ومعاه كام، وحالته: «✓ صرف كذا» / «✓ جه» / زرار «سجّل».</li><li>فلتر الفصل وبحث بالاسم. الخادم بيشوف فصله بس.</li><li>الأدمن: «⋯» فوق للتعديل أو قفل المعرض بدري.</li></ul>`,
+  pick:`<h3>اختيار المخدوم</h3><ul><li>جنب كل اسم الطايو اللي معاه.</li><li>الخادم بيشوف مخدومين فصله بس، والأدمن بيشوف الكل ويفلتر بالفصل. جرّب تغيّر الصفة من فوق.</li></ul>`,
+  shop:`<h3>تسجيل الشرا</h3><ul><li>اكتب الرقم، أو دوس +5 / +10 / +20 / +50 / «كله».</li><li>مينفعش يصرف أكتر من اللي معاه.</li><li>تحت: اللي هيفضل معاه، وده بيترحّل للمعرض الجاي.</li></ul>`,
+  done:`<h3>بعد التسجيل</h3><ul><li>ملخص سريع، وبعدها «مخدوم تاني» علشان الطابور يمشي بسرعة يوم المعرض.</li></ul>`,
+  child:`<h3>صفحة المخدوم — نظرة عامة</h3><ul><li><span class="new">جديد</span> كارت «محفظة الطايو»: كسب كام السنة دي، صرف كام، ويقدر يصرف كام دلوقتي. الرصيد بيتصفّر في «قفل السنة».</li><li>تحته كل مرة صرف فيها: المعرض والرقم والتاريخ.</li><li>المستوى والترتيب فوق ما بيتأثروش بالصرف.</li></ul>`,
+  form:`<h3>معرض جديد / تعديل</h3><ul><li>الاسم و«الطايو من / لحد». الفترة دي هي اللي المعرض بيحسب فيها طايو كل مخدوم، والتسجيل مفتوح طولها.</li><li>فترتين معرضين مينفعش يدخلوا في بعض — جرّب تحط تاريخ جوه «معرض عيد الميلاد».</li><li>الباقي بيترحّل للمعرض الجاي طول السنة، وبيتصفّر في «قفل السنة».</li></ul>`,
+};
+const COMMON_Q = `<div class="q"><b>اتقرر:</b> الباقي بيترحّل من معرض للتاني طول السنة، وبيتصفّر في «قفل السنة». السنة الجديدة كل مخدوم بيبدأ من صفر.</div>`;
+/* ───────── render ───────── */
+const JUMPS=[['home','الرئيسية'],['more','المزيد'],['pick','اختار مخدوم'],['shop','الشرا'],['child','صفحة المخدوم'],['champions','معارض الطايو'],['fairPage','صفحة معرض'],['classPage','صفحة الفصل'],['classOrder','أبطال الفصل'],['form','معرض جديد']];
+function jumpTo(k){
+  S.stack=[]; S.amount=0; S.fairId=openFair()?openFair().id:1; S.childId=S.childId||visibleChildren()[0].id;
+  if(k==='form'){ if(S.role!=='admin'){S.role='admin';} S.screen='fairs'; newFair(); return; }
+  if(k==='shop'&&!openFair()){snack('مفيش معرض مفتوح');return;}
+  if(k==='shop'||k==='pick'){ S.childId=visibleChildren()[0].id; }
+  S.screen=k; if(k==='classOrder'){ S.highlight=null; S.orderTab='rank'; } if(k==='fairPage'){ S.stack=[{screen:'champions',childId:S.childId,fairId:S.fairId}]; S.repTab='overall'; S.cameFilter='all'; S.q=''; S.fairId=openFair()?openFair().id:1; } if(k==='child') S.profileTab='overview'; render();
+}
+let cur;
+function renderBody(){ cur=screens[S.screen](); document.getElementById('body').innerHTML=cur.body; if(S.screen==='pick'){const q=document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length,q.value.length);} }
+function render(){
+  renderBody();
+  const isRoot = S.screen==='home'||S.screen==='more';
+  document.getElementById('appbar').innerHTML = `${isRoot?'':'<span class="back" onclick="back()">→</span>'}<span>${cur.title}</span><span class="sp"></span>${cur.action||''}`;
+  document.getElementById('tabs').innerHTML = cur.tabs?`<div class="tabs ${cur.tabs.length>3&&S.screen==='classOrder'?'scroll':''}">${cur.tabs.map(([k,t])=>`<div class="${S[cur.tab]===k?'on':''}" onclick="S['${cur.tab}']='${k}';render()">${t}</div>`).join('')}</div>`:'';
+  const onTab=document.querySelector('#tabs .on'); if(onTab) onTab.scrollIntoView({inline:'center',block:'nearest'});
+  const rt=S.stack.some(s=>s.screen==='classPage')?'classes':ROOT_TAB[S.screen];
+  const nav=[['home','🏠','الرئيسية'],['classes','🎓',S.role==='admin'?'الفصول':'فصلي'],['att','✅','الحضور'],['act','👥',S.role==='admin'?'متابعة الخدام':'تحضيراتي'],['more','▦','المزيد']];
+  document.getElementById('bottom').innerHTML = nav.map(([k,i,t])=>`<div class="${rt===k?'on':''}" onclick="${k==='home'||k==='more'?`root('${k}')`:k==='classes'?"root('classPage')":"snack('مش جزء من النموذج ده')"}"><b>${i}</b>${t}</div>`).join('');
+  document.getElementById('notes').innerHTML = (NOTES[S.screen]||'') + COMMON_Q;
+  document.querySelectorAll('#jump button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.screen));
+}
+document.getElementById('jump').innerHTML = JUMPS.map(([k,t])=>`<button data-k="${k}">${t}</button>`).join('');
+document.getElementById('jump').onclick = e => { const k=e.target.dataset.k; if(k) jumpTo(k); };
+document.getElementById('roleSeg').onclick = e => { const r=e.target.dataset.r; if(!r) return; S.role=r; document.querySelectorAll('#roleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.r===r)); root(S.screen==='form'?'more':'home'); };
+render();
+</script>
+</body>
+</html>

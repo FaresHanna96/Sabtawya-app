@@ -99,8 +99,7 @@ List<ProfileAlert> profileAlerts({
     final last = [child.lastPhoneVisitDate, child.lastHomeVisitDate]
         .whereType<DateTime>()
         .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
-    final days =
-        last == null ? null : AppDateUtils.daysBetween(last, today);
+    final days = last == null ? null : AppDateUtils.daysBetween(last, today);
     if (days == null || days > 30) {
       out.add(ProfileAlert(
         ProfileAlertKind.noFollowUp,

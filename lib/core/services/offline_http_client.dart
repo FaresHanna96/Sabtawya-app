@@ -63,6 +63,8 @@ class OfflineHttpClient extends http.BaseClient {
     'servant_lesson_preps',
     'servant_lesson_prep_photos',
     'device_tokens',
+    // Closed offline, a معرض looked closed here while others kept recording.
+    'tayio_fairs',
   };
   static const _neverQueueBuckets = <String>{'servant-submissions'};
 
@@ -670,6 +672,9 @@ class OfflineHttpClient extends http.BaseClient {
       }..remove('content-encoding'),
     );
   }
+
+  /// A new row id made on the phone, so a write can be sent again safely.
+  static String newId() => _uuid();
 
   static String _uuid() {
     final r = Random.secure();

@@ -217,7 +217,7 @@ void main() {
     expect(find.text(AppStrings.permissionsCount(0, total)), findsOneWidget);
     expect(find.text(AppStrings.permissionsClear), findsNothing);
     // Each switch that needs «كل الفصول» says so while it is off.
-    expect(find.text(AppStrings.permissionOpensViewAll), findsNWidgets(3));
+    expect(find.text(AppStrings.permissionOpensViewAll), findsNWidgets(4));
 
     await _tap(tester, _flip(_events));
     expect(find.text(AppStrings.permissionsCount(2, total)), findsOneWidget);

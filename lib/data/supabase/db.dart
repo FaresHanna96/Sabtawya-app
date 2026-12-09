@@ -63,6 +63,9 @@ class Db {
   static const tClasses = 'classes';
   static const tClassServants = 'class_servants';
   static const tChildren = 'children';
+  static const tTayioFairs = 'tayio_fairs';
+  static const tTayioSpends = 'tayio_spends';
+  static const tTayioFairVisits = 'tayio_fair_visits';
   static const tAttendanceYears = 'attendance_years';
   static const tAttendanceSessions = 'attendance_sessions';
   static const tAttendanceRecords = 'attendance_records';
