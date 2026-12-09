@@ -172,6 +172,9 @@ class AppStrings {
   static const quickMessage = 'رسالة للأهالي';
   static const quickContacts = 'أرقام الأهالي';
   static const quickAddChild = 'مخدوم جديد';
+  static const addChildHome = 'أضف مخدوم جديد';
+  static String addChildHomeSubClass(String name) =>
+      'فصل «$name»';
   static const showDetails = 'التفاصيل';
   static const hideDetails = 'إخفاء التفاصيل';
 

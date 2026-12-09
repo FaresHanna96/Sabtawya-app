@@ -36,6 +36,8 @@ class HomeStatusCard extends StatelessWidget {
     this.yearName,
     this.totals = const [],
     this.onRecord,
+    this.onAddChild,
+    this.addChildClass,
   });
 
   final String name;
@@ -44,6 +46,12 @@ class HomeStatusCard extends StatelessWidget {
 
   /// Set while a class still has to record: shows «سجّل الحضور».
   final VoidCallback? onRecord;
+
+  /// «أضف مخدوم جديد» at the foot of the card (for whoever may add).
+  final VoidCallback? onAddChild;
+
+  /// The class a new child goes into, when there is just one.
+  final String? addChildClass;
 
   static const _soft = Color(0xFFDCE4F2);
 
@@ -91,6 +99,10 @@ class HomeStatusCard extends StatelessWidget {
           if (totals.isNotEmpty) ...[
             const SizedBox(height: 10),
             _totalsRow(),
+          ],
+          if (onAddChild != null) ...[
+            const SizedBox(height: 8),
+            _addChildButton(),
           ],
         ],
       ),
@@ -155,6 +167,63 @@ class HomeStatusCard extends StatelessWidget {
               ),
             ),
         ],
+      );
+
+  /// A soft, see-through bar on the navy: present, but quieter than
+  /// «سجّل الحضور» and the numbers.
+  Widget _addChildButton() => Semantics(
+        button: true,
+        label: addChildClass == null
+            ? AppStrings.addChildHome
+            : '${AppStrings.addChildHome}، ${AppStrings.addChildHomeSubClass(addChildClass!)}',
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: const ValueKey('homeAddChild'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: onAddChild,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.person_add_alt_1_rounded,
+                        size: 18, color: Colors.white),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          const TextSpan(
+                            text: AppStrings.addChildHome,
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white),
+                          ),
+                          if (addChildClass != null)
+                            TextSpan(
+                              text:
+                                  '  ${AppStrings.addChildHomeSubClass(addChildClass!)}',
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _soft),
+                            ),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       );
 
   Widget _totalsRow() {

@@ -11,6 +11,7 @@ import '../../data/models/reports.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
+import 'add_child_shortcut.dart';
 import 'home_status_card.dart';
 import 'needs_attention_strip.dart';
 import 'next_saturday_prep_card.dart';
@@ -129,6 +130,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     name: session.displayName,
                     yearName: session.currentYear?.name,
                     onRecord: _recordNow(data.weeks),
+                    onAddChild: AddChildShortcut.action(context, session,
+                        onAdded: () => _sectionKey.currentState?.reload()),
                     totals: [
                       HomeTotal(
                         value: stats.childrenCount,
