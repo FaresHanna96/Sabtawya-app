@@ -159,7 +159,7 @@ class SessionController extends ChangeNotifier {
       isAdmin ||
       (canManageFairs && createdBy != null && createdBy == profile?.id);
 
-  /// Recording a spend or «حضر بس» for a child of [classId].
+  /// Recording a spend for a child of [classId].
   bool canRecordFair(String classId) => canManageFairs || serves(classId);
 
   /// Whether a معرض's page offers every class.

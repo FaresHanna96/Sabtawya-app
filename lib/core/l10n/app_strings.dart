@@ -342,7 +342,6 @@ class AppStrings {
   static String fairAvailable(int n) => '🪙 معاه $n';
   static const fairRangeTayio = 'كسبهم في الفترة';
   static String fairSpent(int n) => '✓ صرف $n';
-  static const fairCameOnly = '✓ حضر';
   static const fairRecord = 'سجّل';
   static const fairDidntCome = 'ما حضرش';
   static String fairOpensOn(String date) => 'التسجيل بيفتح يوم $date';
@@ -357,8 +356,6 @@ class AppStrings {
   static const fairCancelSpend = 'تلغي الصرف ده؟ الطايو هيرجع للمخدوم.';
   static const fairPickChild = 'اختار المخدوم';
   static const fairChildNotHere = 'المخدوم ده مش في قايمة المعرض';
-  static const fairUndo = 'إلغاء الحضور';
-  static String fairUndoCame(String name) => 'تلغي تسجيل حضور $name؟';
   static String fairCameOnlyCount(int n) => '✓ حضروا $n';
   static const fairAlreadyCame = '✓ حضر';
   static const fairAll = 'كله';
@@ -367,9 +364,7 @@ class AppStrings {
   static const fairConfirmEmpty = 'اكتب كام طايو الأول';
   static String fairLeft(int n) => 'هيفضل معاه $n';
   static String fairOnlyHas(int n) => 'معاه $n بس';
-  static const fairJustCame = 'حضر بس — ما صرفش';
   static String fairDoneSpent(String name, int n) => '$name صرف $n طايو';
-  static String fairDoneCame(String name) => '$name اتسجّل إنه حضر';
   static String fairDoneLeft(int n) => 'معاه دلوقتي $n — بيترحّل للمعرض الجاي';
   static const fairRankKept = 'ترتيبه ومستواه ما اتغيروش';
   static const fairAnotherChild = 'مخدوم تاني';

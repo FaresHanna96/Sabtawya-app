@@ -51,8 +51,7 @@ class TayioFair {
   int daysLeft(DateTime today) => AppDateUtils.daysBetween(today, endsOn);
 
   /// Whole days from [today] to the first day.
-  int daysToStart(DateTime today) =>
-      AppDateUtils.daysBetween(today, startsOn);
+  int daysToStart(DateTime today) => AppDateUtils.daysBetween(today, startsOn);
 }
 
 /// Open first, then upcoming, then finished; newest start first in each.
@@ -78,8 +77,6 @@ class FairChild {
     required this.rangeEarned,
     required this.available,
     required this.spentHere,
-    required this.came,
-    this.markedBy,
   });
 
   final String childId;
@@ -93,10 +90,9 @@ class FairChild {
   /// What they can spend now («معاه»), never below 0.
   final int available;
   final int spentHere;
-  final bool came;
 
-  /// Who marked «حضر بس»; null when nobody did.
-  final String? markedBy;
+  /// They came when they spent here.
+  bool get came => spentHere > 0;
 
   factory FairChild.fromMap(Map<String, dynamic> map) => FairChild(
         childId: asText(map['child_id']),
@@ -107,8 +103,6 @@ class FairChild {
             map['range_earned'] == null ? null : asInt(map['range_earned']),
         available: asInt(map['available']),
         spentHere: asInt(map['spent_here']),
-        came: asBool(map['came']),
-        markedBy: asTextOrNull(map['marked_by']),
       );
 }
 

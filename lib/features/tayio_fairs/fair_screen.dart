@@ -77,17 +77,6 @@ class _FairScreenState extends State<FairScreen> {
     await _reload();
   }
 
-  Future<void> _undoCame(TayioFair fair, FairChild c) async {
-    final yes = await Ui.confirm(context,
-        title: AppStrings.fairUndo,
-        message: AppStrings.fairUndoCame(c.childName));
-    if (!yes || !mounted) return;
-    if (await Ui.runGuarded(
-        context, () => _repo.unmarkVisit(fair.id, c.childId))) {
-      await _reload();
-    }
-  }
-
   Future<void> _manage(String action, TayioFair fair) async {
     switch (action) {
       case 'edit':
@@ -334,13 +323,6 @@ class _FairScreenState extends State<FairScreen> {
             canRecord:
                 status == FairStatus.open && session.canRecordFair(c.classId),
             onRecord: () => _record(fair, child: c),
-            onUndo: status == FairStatus.open &&
-                    c.spentHere == 0 &&
-                    c.markedBy != null &&
-                    (session.canManageFairs ||
-                        c.markedBy == session.profile?.id)
-                ? () => _undoCame(fair, c)
-                : null,
           ),
       ],
     );
@@ -412,16 +394,12 @@ class _ChildRow extends StatelessWidget {
     required this.status,
     required this.canRecord,
     required this.onRecord,
-    this.onUndo,
   });
 
   final FairChild child;
   final FairStatus status;
   final bool canRecord;
   final VoidCallback onRecord;
-
-  /// Takes back «حضر بس»; null when the reader may not.
-  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -430,26 +408,6 @@ class _ChildRow extends StatelessWidget {
       trailing = Text(AppStrings.fairSpent(child.spentHere),
           style: const TextStyle(
               color: AppColors.success, fontWeight: FontWeight.w800));
-    } else if (child.came) {
-      trailing = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(AppStrings.fairCameOnly,
-              style: TextStyle(
-                  color: AppColors.success, fontWeight: FontWeight.w800)),
-          if (onUndo != null)
-            TextButton(
-              onPressed: onUndo,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                foregroundColor: AppColors.danger,
-              ),
-              child: const Text(AppStrings.fairUndo,
-                  style: TextStyle(fontSize: 12)),
-            ),
-        ],
-      );
     } else if (canRecord) {
       trailing = OutlinedButton(
           onPressed: onRecord,

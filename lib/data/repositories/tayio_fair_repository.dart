@@ -62,29 +62,19 @@ class TayioFairRepository {
     }
   }
 
-  /// How many children came to each معرض (that the reader sees), of one year
+  /// How many children spent at each معرض (that the reader sees), of one year
   /// or of all.
   Future<Map<String, int>> cameCounts({String? yearId}) async {
     try {
-      final (spent, visited) = await (
-        allRows((from, to) {
-          final q = Db.from(Db.tTayioSpends)
-              .select('fair_id, child_id, fair:tayio_fairs!inner(year_id)');
-          return (yearId == null ? q : q.eq('fair.year_id', yearId))
-              .order('id')
-              .range(from, to);
-        }),
-        allRows((from, to) {
-          final q = Db.from(Db.tTayioFairVisits)
-              .select('fair_id, child_id, fair:tayio_fairs!inner(year_id)');
-          return (yearId == null ? q : q.eq('fair.year_id', yearId))
-              .order('fair_id')
-              .order('child_id')
-              .range(from, to);
-        }),
-      ).wait;
+      final spent = await allRows((from, to) {
+        final q = Db.from(Db.tTayioSpends)
+            .select('fair_id, child_id, fair:tayio_fairs!inner(year_id)');
+        return (yearId == null ? q : q.eq('fair.year_id', yearId))
+            .order('id')
+            .range(from, to);
+      });
       final byFair = <String, Set<String>>{};
-      for (final r in [...spent, ...visited]) {
+      for (final r in spent) {
         byFair
             .putIfAbsent(r['fair_id'].toString(), () => {})
             .add(r['child_id'].toString());
@@ -191,14 +181,6 @@ class TayioFairRepository {
         return saved.toString();
       });
 
-  Future<void> markVisit(String fairId, String childId) => _guard(() => Db
-      .client
-      .rpc('mark_fair_visit', params: {'p_fair': fairId, 'p_child': childId}));
-
   Future<void> cancelSpend(String spendId) => _guard(
       () => Db.client.rpc('cancel_fair_spend', params: {'p_spend': spendId}));
-
-  Future<void> unmarkVisit(String fairId, String childId) =>
-      _guard(() => Db.client.rpc('unmark_fair_visit',
-          params: {'p_fair': fairId, 'p_child': childId}));
 }

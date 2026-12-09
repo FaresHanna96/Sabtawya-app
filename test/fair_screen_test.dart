@@ -60,7 +60,7 @@ final _kids = [
     'class_name': 'فصل c2',
     'range_earned': 10,
     'available': 5,
-    'spent_here': 0,
+    'spent_here': 5,
     'came': true,
   },
 ];
@@ -101,14 +101,12 @@ Widget _app(SessionController session, Widget child) =>
 void main() {
   late List<http.Request> sent;
   late Map<String, dynamic> fair;
-  var markedBy = 'other';
   var dropReply = false;
   String? refuse;
 
   setUp(() {
     sent = [];
     fair = _fairRow();
-    markedBy = 'other';
     dropReply = false;
     refuse = null;
     Db.testClient = SupabaseClient(
@@ -126,8 +124,7 @@ void main() {
           final cls = (jsonDecode(r.body) as Map)['p_class'];
           body = [
             for (final k in _kids)
-              if (cls == null || k['class_id'] == cls)
-                {...k, 'marked_by': k['child_id'] == 'k3' ? markedBy : null}
+              if (cls == null || k['class_id'] == cls) k
           ];
         } else if (path.endsWith('/tayio_spends')) {
           body = _spends;
@@ -181,7 +178,7 @@ void main() {
       expect(y('مارك') < y('مينا') && y('مينا') < y('بيتر'), isTrue);
 
       expect(find.text(AppStrings.fairSpent(30)), findsOneWidget);
-      expect(find.text(AppStrings.fairCameOnly), findsOneWidget);
+      expect(find.text(AppStrings.fairSpent(5)), findsOneWidget);
       expect(find.text(AppStrings.fairRecord), findsOneWidget);
 
       await tester.tap(find.text(AppStrings.fairBoxNotYet));
@@ -277,33 +274,6 @@ void main() {
       await tester.tap(find.text(AppStrings.fairSpendLog(2)));
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.cancel), findsNWidgets(2));
-    });
-  });
-
-  group('undoing «حضر»', () {
-    testWidgets('the marker can, after a question', (tester) async {
-      markedBy = 'u1';
-      await open(tester,
-          PermissionSession(permissions: const {}, served: const {'c2'}));
-      await tester.tap(find.text(AppStrings.fairUndo));
-      await tester.pumpAndSettle();
-      expect(find.text(AppStrings.fairUndoCame('بيتر')), findsOneWidget);
-      await tester.tap(find.descendant(
-          of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
-      await tester.pumpAndSettle();
-      final undo =
-          sent.lastWhere((r) => r.url.path.endsWith('/rpc/unmark_fair_visit'));
-      expect(jsonDecode(undo.body), {'p_fair': 'f1', 'p_child': 'k3'});
-    });
-
-    testWidgets('someone else\'s mark: no undo, but a manager has it',
-        (tester) async {
-      await open(tester,
-          PermissionSession(permissions: const {}, served: const {'c2'}));
-      expect(find.text(AppStrings.fairUndo), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-      await open(tester, PermissionSession(role: AppRole.admin));
-      expect(find.text(AppStrings.fairUndo), findsOneWidget);
     });
   });
 
@@ -439,18 +409,11 @@ void main() {
       expect(find.text('مينا'), findsOneWidget);
     });
 
-    testWidgets('«حضر بس» marks a visit and is hidden once they came',
+    testWidgets('the only way to record is an amount: no «حضر بس»',
         (tester) async {
       await openRecord(tester, childId: 'k2');
-      await tester.ensureVisible(find.text(AppStrings.fairJustCame));
-      await tester.tap(find.text(AppStrings.fairJustCame));
-      await tester.pumpAndSettle();
-      expect(
-          sent.any((r) => r.url.path.endsWith('/rpc/mark_fair_visit')), isTrue);
-
-      await tester.pumpWidget(const SizedBox());
-      await openRecord(tester, childId: 'k1');
-      expect(find.text(AppStrings.fairJustCame), findsNothing);
+      expect(find.text(AppStrings.fairConfirmEmpty), findsOneWidget);
+      expect(find.textContaining('حضر بس'), findsNothing);
     });
   });
 }

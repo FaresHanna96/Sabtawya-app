@@ -81,7 +81,7 @@ class _RecordSpendSheetState extends State<RecordSpendSheet> {
   /// This recording's id, the same on every try until it is saved.
   String _spendId = OfflineHttpClient.newId();
 
-  /// What was saved (0 for «حضر بس»); null until it is.
+  /// What was saved; null until it is.
   int? _saved;
 
   @override
@@ -459,20 +459,6 @@ class _RecordSpendSheetState extends State<RecordSpendSheet> {
                     ? AppStrings.fairConfirmEmpty
                     : AppStrings.fairConfirm(value)),
           ),
-          if (!c.came) ...[
-            const SizedBox(height: 6),
-            TextButton.icon(
-              onPressed: _saving
-                  ? null
-                  : () {
-                      _child = c;
-                      _save(
-                          0, () => _repo.markVisit(widget.fair.id, c.childId));
-                    },
-              icon: const Icon(Icons.how_to_reg_rounded, size: 20),
-              label: const Text(AppStrings.fairJustCame),
-            ),
-          ],
         ],
       ),
     );
@@ -541,9 +527,7 @@ class _RecordSpendSheetState extends State<RecordSpendSheet> {
           ),
           const SizedBox(height: 12),
           Text(
-            spent > 0
-                ? AppStrings.fairDoneSpent(c.childName, spent)
-                : AppStrings.fairDoneCame(c.childName),
+            AppStrings.fairDoneSpent(c.childName, spent),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
