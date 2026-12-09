@@ -2037,13 +2037,15 @@ class AppStrings {
   static const followPresent = 'مش غايبين';
   static String followSaturdays(int n) => '$n سبوت';
   static const followThisWeekHint = 'غابوا ولسه ما اتفتقدوش';
-  static const followWho = 'مين بيفتقد مين';
+  static const followWho = 'مين بيفتقد مين الأسبوع ده';
+  static const followWeekly =
+      'التوزيع لغياب الأسبوع بس، وبيتمسح كل سبت عشان يتوزع من جديد.';
   static const followAllDone = 'تمام';
   static String followDue(int n) => '$n للافتقاد';
   static const followSplitEvenly = 'وزّع بالتساوي';
   static const followSplitPreview = 'معاينة التوزيع';
   static const followSplitHint =
-      'للمخدومين اللي من غير خادم بس، والبيوت القريبة لنفس الخادم.';
+      'لغياب الأسبوع ده اللي لسه من غير خادم بس، والبيوت القريبة لنفس الخادم.';
   static const followPick = 'اختار الخادم المتابع';
   static const followChange = 'تغيير';
   static const followNoPlace = 'مفيش مكان على الخريطة';

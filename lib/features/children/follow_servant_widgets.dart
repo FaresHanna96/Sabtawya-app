@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui.dart';
-import '../../core/widgets/app_widgets.dart';
 import '../../data/models/child.dart';
 import '../../data/repositories/follow_repository.dart';
 import '../../state/session_controller.dart';
@@ -34,6 +33,19 @@ bool inFollowScope(Child? child, List<FollowServant> servants, String? scope) {
 /// enforces the same).
 bool canAssignFollow(SessionController session, String classId) =>
     session.isAdmin || session.serves(classId);
+
+/// The children this week's split is about: the absentees still to follow up,
+/// and whoever a servant already took this week (they stay on that servant's
+/// line once called, as done).
+List<Child> weekFollowChildren(
+  List<Child> children,
+  List<FollowServant> servants,
+  Set<String> toFollow,
+) =>
+    [
+      for (final c in children)
+        if (toFollow.contains(c.id) || followerOf(c, servants) != null) c,
+    ];
 
 /// One chip of the list filter.
 typedef FollowChip = ({String? scope, String label, int count});
@@ -183,64 +195,10 @@ Future<bool> changeFollowServant(
   );
 }
 
-/// «الخادم المتابع» on the child's page.
-class FollowServantRow extends StatefulWidget {
-  const FollowServantRow(
-      {super.key, required this.child, required this.onChanged});
-
-  final Child child;
-  final VoidCallback onChanged;
-
-  @override
-  State<FollowServantRow> createState() => _FollowServantRowState();
-}
-
-class _FollowServantRowState extends State<FollowServantRow> {
-  late final Future<List<FollowServant>> _servants =
-      const FollowRepository().servantsOrNone([widget.child.classId]);
-
-  @override
-  Widget build(BuildContext context) {
-    final session = context.watch<SessionController>();
-    return FutureBuilder<List<FollowServant>>(
-      future: _servants,
-      builder: (context, snapshot) {
-        final servants = snapshot.data ?? const <FollowServant>[];
-        if (servants.isEmpty) return const SizedBox.shrink();
-        final follower = followerOf(widget.child, servants);
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: SectionCard(
-            title: AppStrings.followServant,
-            icon: Icons.diversity_1_rounded,
-            trailing: canAssignFollow(session, widget.child.classId)
-                ? TextButton(
-                    onPressed: () async {
-                      if (await changeFollowServant(context,
-                          child: widget.child, servants: servants)) {
-                        widget.onChanged();
-                      }
-                    },
-                    child: const Text(AppStrings.followChange),
-                  )
-                : null,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                follower?.name ?? AppStrings.followNone,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Inside «متابعة الفصل»: who follows whom. How many each servant has and how
-/// many of those still need a follow-up, each one's list, and an even split of
-/// the rest.
+/// Inside «متابعة الفصل»: this week's split. How many absentees each servant
+/// took and how many of those still need a follow-up, each one's list, and an
+/// even split of the absentees nobody took. The split starts over every
+/// Saturday (the server clears it).
 class FollowTeamSection extends StatefulWidget {
   const FollowTeamSection({
     super.key,
@@ -250,7 +208,8 @@ class FollowTeamSection extends StatefulWidget {
     this.toFollow = const {},
   });
 
-  /// Children who were absent and are not followed up yet.
+  /// Children who were absent and are not followed up yet: the ones the
+  /// split gives out.
   final Set<String> toFollow;
 
   final String classId;
@@ -318,11 +277,13 @@ class _FollowTeamSectionState extends State<FollowTeamSection> {
       future: _servants,
       builder: (context, snapshot) {
         final servants = snapshot.data ?? const <FollowServant>[];
-        if (servants.isEmpty || widget.children.isEmpty) {
+        final week = weekFollowChildren(
+            widget.children, servants, widget.toFollow);
+        if (servants.isEmpty || week.isEmpty) {
           return const SizedBox.shrink();
         }
         List<Child> of(String scope) => [
-              for (final c in widget.children)
+              for (final c in week)
                 if (inFollowScope(c, servants, scope)) c,
             ];
         final unassigned = of(followUnassignedScope);
@@ -355,6 +316,8 @@ class _FollowTeamSectionState extends State<FollowTeamSection> {
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: AppColors.muted)),
+              const Text(AppStrings.followWeekly,
+                  style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
               for (final s in servants) row(s.name, s.id, of(s.id)),
               if (unassigned.isNotEmpty) ...[
                 row(AppStrings.followNone, followUnassignedScope, unassigned,

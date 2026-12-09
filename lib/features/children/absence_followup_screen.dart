@@ -264,7 +264,8 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
       absent.where((s) => inScope(data.children[s.childId])),
       data.children,
     );
-    final presentHere = present.where(inScope).toList();
+    // Who came is not in anyone's weekly list: only under «الفصل كله».
+    final presentHere = scope == null ? present : const <Child>[];
     final toDo = groups.long.length + groups.lastWeek.length;
     final total = toDo + groups.done.length;
     final several =
@@ -288,7 +289,7 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
           recordedBy: data.recorders[childId],
           details: [
             if (several) names[classId] ?? streak?.className ?? '',
-            if (scope == null && hasServants)
+            if (scope == null && hasServants && streak != null)
               followerOf(child, data.servants)?.name ?? AppStrings.followNone,
           ],
           // Only whoever may log a visit for this child.
@@ -296,8 +297,11 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
               ? () => _markFollowedUp(
                   childId, name, streak?.absentStreak ?? 0, child)
               : null,
-          onMove:
-              child != null && hasServants && canAssignFollow(session, classId)
+          // This week's split is of the absentees only.
+          onMove: child != null &&
+                  streak != null &&
+                  hasServants &&
+                  canAssignFollow(session, classId)
                   ? () async {
                       if (await changeFollowServant(context,
                           child: child, servants: data.servants)) {
@@ -339,7 +343,6 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
             servants: servants,
             children: [
               for (final s in absent) data.children[s.childId],
-              ...present,
             ],
             me: session.profile?.id,
           ),

@@ -49,6 +49,21 @@ void main() {
     expect(chips.first.scope, isNull);
   });
 
+  test('the weekly split is about the absentees and who was taken', () {
+    final week = weekFollowChildren(
+      [
+        child('absent'),
+        child('came'),
+        // Taken this week and already called: stays on Mark's line.
+        child('called', follow: 'mark'),
+        child('left', follow: 'gone'),
+      ],
+      servants,
+      {'absent'},
+    );
+    expect([for (final c in week) c.id], ['absent', 'called']);
+  });
+
   test('a servant of another class does not count', () {
     expect(followerOf(child('1', follow: 'mark', classId: 'd'), servants),
         isNull);

@@ -48,7 +48,6 @@ import 'health_notes_card.dart';
 import 'location_sheet.dart';
 import 'missing_info.dart';
 import 'missing_info_banner.dart';
-import 'follow_servant_widgets.dart';
 import 'profile/child_activities_cards.dart';
 import 'profile/profile_status.dart';
 import 'profile/profile_tabs.dart';
@@ -468,13 +467,6 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                       onOpen: _openCompetition,
                     ),
                   ],
-                  if (!session.isOutsideClass(child.classId))
-                    FollowServantRow(
-                      key: ValueKey(
-                          'follow|${child.classId}|${child.followServantId}'),
-                      child: child,
-                      onChanged: _reload,
-                    ),
                 ],
                 // ── الحضور: every Saturday.
                 [

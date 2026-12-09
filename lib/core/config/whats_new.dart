@@ -13,6 +13,8 @@ class WhatsNewItem {
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
   79: [
+    WhatsNewItem(Icons.diversity_1_rounded, 'توزيع الافتقاد كل أسبوع',
+        'التوزيع بقى لغياب الأسبوع بس: كل سبت بيتمسح، وبعد الحضور اضغطوا «وزّع بالتساوي» في «متابعة الفصل» يتقسم الغايبين على الخدام. وإشعار الأحد بيقول لكل خادم بالاسم هيفتقد مين وغايب بقاله قد إيه.'),
     WhatsNewItem(Icons.mark_chat_read_rounded, 'يوصلك إشعار بالردود',
         'لما حد يرد على سؤال إعلانك أو على «مين جاي؟» اللي سألته في النشاط، يجيلك إشعار يفتحلك الردود. والردود الكتير بتتجمع في إشعار واحد عشان متتزحمش.'),
     WhatsNewItem(Icons.groups_rounded, 'شوف مين اختار إيه',
