@@ -53,18 +53,17 @@ void main() {
 
   test('who came is counted past the server\'s 1000 rows', () async {
     answer = (r) {
-      final visits = r.url.path.endsWith('/tayio_fair_visits');
       final from = int.parse(r.url.queryParameters['offset'] ?? '0');
       final size = int.parse(r.url.queryParameters['limit'] ?? '1000');
       final body = [
-        if (!visits)
-          for (var i = from; i < 1500 && i < from + size; i++)
-            {'fair_id': 'f1', 'child_id': 'k$i'},
+        for (var i = from; i < 1500 && i < from + size; i++)
+          {'fair_id': 'f1', 'child_id': 'k$i'},
       ];
       return http.Response(jsonEncode(body), 200,
           request: r, headers: {'content-type': 'application/json'});
     };
     expect(await repo.cameCounts(yearId: 'y'), {'f1': 1500});
+    expect(sent.every((r) => r.url.path.endsWith('/tayio_spends')), isTrue);
   });
 
   for (final message in [
@@ -85,7 +84,7 @@ void main() {
   test('another class: no permission', () async {
     answer = (r) => _refuse(r, '42501', 'مالكش صلاحية تعمل ده');
     await expectLater(
-      repo.markVisit('f1', 'k1'),
+      repo.recordSpend('f1', 'k1', 5, id: 'mine'),
       throwsA(isA<AppFailure>()
           .having((f) => f.message, 'message', AppStrings.noPermission)),
     );

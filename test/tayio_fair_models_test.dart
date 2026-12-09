@@ -78,6 +78,13 @@ void main() {
     expect(c.came, isTrue);
   });
 
+  test('a child came when they spent, whatever the server marks', () {
+    FairChild child(int spent, bool came) =>
+        FairChild.fromMap({'spent_here': spent, 'came': came});
+    expect(child(5, true).came, isTrue);
+    expect(child(0, true).came, isFalse);
+  });
+
   test('Wallet reads the RPC row', () {
     final w = Wallet.fromMap({'earned': 60, 'spent': 30, 'available': 30});
     expect([w.earned, w.spent, w.available], [60, 30, 30]);
