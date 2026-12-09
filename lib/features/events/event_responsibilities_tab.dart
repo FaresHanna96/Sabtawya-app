@@ -284,14 +284,25 @@ class _JobCard extends StatelessWidget {
                         if (job.selfAdded) const _Tag(AppStrings.jobSelfAdded),
                       ],
                     ),
-                    if (job.dueDate != null && !job.isDone) ...[
-                      const SizedBox(height: 5),
-                      DueTag(due: job.dueDate!),
-                    ],
+                    // Under the title, not beside it: large text would
+                    // squeeze the title's column to nothing.
+                    if (!job.isDone && (job.dueDate != null || job.underWay))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (job.underWay)
+                              const _StatePill(AppStrings.jobStateDoing),
+                            if (job.dueDate != null) DueTag(due: job.dueDate!),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
-              if (job.underWay) const _StatePill(AppStrings.jobStateDoing),
             ],
           ),
         ),
@@ -322,7 +333,6 @@ class _StatePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsetsDirectional.only(start: 8),
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(
           color: AppColors.skyTint,

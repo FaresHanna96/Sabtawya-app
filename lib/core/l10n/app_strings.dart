@@ -1469,7 +1469,7 @@ class AppStrings {
   static const busesHelpersNone = 'لسه محدش';
   static const eventNeedsBuses = 'هيحتاج أتوبيسات';
   static const eventNeedsBusesHint =
-      'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
+      'هتظهر «الأتوبيسات» في الملخص: التوزيع والركوب';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
   static String eventItemsLeft(int n) => n == 1

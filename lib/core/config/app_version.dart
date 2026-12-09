@@ -3,5 +3,5 @@
 ///
 /// Must match `version:` in pubspec.yaml (`kAppVersion+kAppBuild`); a test
 /// checks it. Raise both for every release that ships an APK.
-const String kAppVersion = '1.0.78';
-const int kAppBuild = 78;
+const String kAppVersion = '1.0.79';
+const int kAppBuild = 79;
