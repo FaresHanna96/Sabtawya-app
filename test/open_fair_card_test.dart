@@ -111,13 +111,13 @@ void main() {
         (tester) async {
       await pump(tester, PermissionSession(permissions: const {}),
           wallet: const Wallet(earned: 90, spent: 30, available: 60));
-      expect(find.textContaining('سجّل صرف'), findsNothing);
+      expect(find.textContaining('سجّل استخدام'), findsNothing);
 
       await pump(tester, PermissionSession(permissions: const {}),
           wallet: const Wallet(earned: 90, spent: 30, available: 60),
           open: _open,
           classId: 'c2');
-      expect(find.textContaining('سجّل صرف'), findsNothing);
+      expect(find.textContaining('سجّل استخدام'), findsNothing);
 
       // A stopped child isn't on the معرض's list.
       await tester.pumpWidget(const SizedBox());
@@ -125,7 +125,7 @@ void main() {
           wallet: const Wallet(earned: 90, spent: 30, available: 60),
           open: _open,
           active: false);
-      expect(find.textContaining('سجّل صرف'), findsNothing);
+      expect(find.textContaining('سجّل استخدام'), findsNothing);
     });
   });
 }

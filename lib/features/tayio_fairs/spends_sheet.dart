@@ -9,7 +9,7 @@ import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
 
-/// «سجل الصرف»: every spend at [fair], with «إلغاء» on the ones the reader may
+/// «سجل الاستخدام»: every spend at [fair], with «إلغاء» on the ones the reader may
 /// cancel (their own, or all for a manager) while the معرض is open.
 Future<void> showSpendsSheet(
   BuildContext context,

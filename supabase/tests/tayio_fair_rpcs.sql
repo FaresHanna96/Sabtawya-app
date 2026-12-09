@@ -157,7 +157,7 @@ begin
     perform public.record_fair_spend(v_fair, v_child, 2, v_spend2);
   exception when raise_exception then v_msg := sqlerrm;
   end;
-  assert v_msg = 'اتسجّل 1 طايو خلاص. راجع «سجل الصرف».',
+  assert v_msg = 'اتسجّل 1 طايو خلاص. راجع «سجل الاستخدام».',
     'changed retry: ' || coalesce(v_msg, 'accepted');
   perform public.cancel_fair_spend(v_spend2);
 
