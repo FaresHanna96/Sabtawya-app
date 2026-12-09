@@ -86,6 +86,7 @@ class MoreEntry {
 
 const _noGeneral = {MoreRole.admin, MoreRole.servant};
 const _adminOnly = {MoreRole.admin};
+const _notServant = {MoreRole.admin, MoreRole.generalServant};
 
 /// Everything المزيد can show, and how each role sees it.
 class MoreCatalog {
@@ -150,6 +151,8 @@ class MoreCatalog {
       group: MoreGroup.reports,
       open: () => const ReportsScreen(),
       keywords: const ['تقارير', 'تقرير', 'احصائيات', 'نسبة الحضور'],
+      // A servant opens it from their class page.
+      roles: _notServant,
     ),
     // A list of children, so it sits with the reports: «المتابعة» would
     // otherwise be one row under its title, its other three being in the grid.
@@ -161,6 +164,8 @@ class MoreCatalog {
       group: MoreGroup.reports,
       open: () => const ChampionsEntryScreen(),
       keywords: const ['مواظبة', 'حضور متتالي', 'وسام', 'أوسمة', 'ملتزم', 'ملتزمين', 'أبطال'],
+      // A servant opens it from their class page.
+      roles: _notServant,
     ),
     MoreEntry(
       id: 'attendanceHistory',
@@ -388,7 +393,7 @@ class MoreCatalog {
     ],
     MoreRole.servant: [
       'birthdays',
-      'reports',
+      'attendanceHistory',
       'lessonSchedule',
       'events',
       'calendar',

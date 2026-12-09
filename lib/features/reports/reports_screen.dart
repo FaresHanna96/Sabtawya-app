@@ -28,7 +28,10 @@ import '../../core/widgets/search_field.dart';
 /// Everything is read from the reporting views, which are `security_invoker`,
 /// so a servant's report silently covers only their own classes.
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key});
+  const ReportsScreen({super.key, this.initialClassIds});
+
+  /// Opened from a class page: only that class to begin with.
+  final Set<String>? initialClassIds;
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -40,7 +43,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   final _sectionKey = GlobalKey<AsyncSectionState<_ReportsData>>();
 
   /// The classes chosen; empty is all of them.
-  late Set<String> _classIds =
+  late Set<String> _classIds = widget.initialClassIds ??
       context.read<SessionController>().defaultClassFilter;
 
   bool _inClasses(String classId) =>

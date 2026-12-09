@@ -134,4 +134,17 @@ void main() {
       expect(MoreCatalog.search(all, 'شيء مش موجود'), isEmpty);
     });
   });
+
+  test('a servant finds the leaderboards on the class page, not in المزيد',
+      () {
+    final servant = {
+      for (final e in MoreCatalog.entriesFor(MoreRole.servant)) e.id,
+    };
+    expect(servant, isNot(contains('reports')));
+    expect(servant, isNot(contains('committed')));
+    final admin = {
+      for (final e in MoreCatalog.listedFor(MoreRole.admin)) e.id,
+    };
+    expect(admin, containsAll(['reports', 'committed']));
+  });
 }

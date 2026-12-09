@@ -2051,9 +2051,12 @@ class AppStrings {
   static const checkedOn = 'اطمنت عليه';
   static String missingChip(String field) => 'ناقص: $field';
   static String followByChip(String name) => 'بيفتقده: $name';
-  static const followWho = 'مين بيفتقد مين الأسبوع ده';
-  static const followWeekly =
-      'التوزيع لغياب الأسبوع بس، وبيتمسح كل سبت عشان يتوزع من جديد.';
+  static const followWho = 'توزيع الافتقاد';
+  static const followWeekly = 'بيتوزع من جديد كل سبت، على غياب الأسبوع بس.';
+  static String followProgress(int done, int total) => 'تم $done من $total';
+  static const followNobodyYet = 'لسه ماخدش حد';
+  static String followSplitCount(int n) =>
+      n == 1 ? 'وزّع الغايب على الخدام' : 'وزّع الـ $n بالتساوي على الخدام';
   static const followAllDone = 'تمام';
   static String followDue(int n) => '$n للافتقاد';
   static const followSplitEvenly = 'وزّع بالتساوي';
@@ -2062,7 +2065,11 @@ class AppStrings {
       'لغياب الأسبوع ده اللي لسه من غير خادم بس، متوزعين عشوائي بالتساوي وبيتغيروا كل أسبوع.';
   static const followPick = 'اختار الخادم المتابع';
   static const followChange = 'تغيير';
-  static String followChildren(int n) => '$n مخدوم';
+  static String followChildren(int n) => n == 1
+      ? 'مخدوم واحد'
+      : n <= 10
+          ? '$n مخدومين'
+          : '$n مخدوم';
 
   // جدول مهام السبت
   static const dutyTitle = 'توزيع خدمة السبت';

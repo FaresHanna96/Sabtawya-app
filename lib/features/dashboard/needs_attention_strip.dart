@@ -110,21 +110,12 @@ class NeedsAttentionStrip extends StatelessWidget {
           ),
           if (tiles.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (n, i) in tiles.indexed) ...[
-                    if (n > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: _Tile(
-                        item: i,
-                        count: counts[i.count]!,
-                        compact: compact,
-                        onTap: () => onOpen(i.entryId),
-                      ),
-                    ),
-                  ],
-                ],
+            AttentionTiles(
+              compact: compact,
+              tiles: [
+                for (final i in tiles)
+                  (i, counts[i.count]!, () => onOpen(i.entryId)),
+              ],
             ),
           ],
           if (chips.isNotEmpty) ...[
@@ -147,6 +138,37 @@ class NeedsAttentionStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The follow-up numbers side by side, as on the home and the class page.
+class AttentionTiles extends StatelessWidget {
+  const AttentionTiles({super.key, required this.tiles, this.compact = false});
+
+  /// What each tile counts, how many, and what a tap opens.
+  final List<(AttentionItem, int, VoidCallback)> tiles;
+  final bool compact;
+
+  /// The item of [count] in [attentionItems].
+  static AttentionItem of(MoreCount count) =>
+      attentionItems.firstWhere((i) => i.count == count);
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (n, (item, count, onTap)) in tiles.indexed) ...[
+            if (n > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _Tile(
+                item: item,
+                count: count,
+                compact: compact,
+                onTap: onTap,
+              ),
+            ),
+          ],
+        ],
+      );
 }
 
 /// One follow-up number: icon, the number large, and what it counts.
