@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
-import 'package:sabtawya/data/models/badges.dart';
 import 'package:sabtawya/data/models/child.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/models/reports.dart';
 import 'package:sabtawya/features/badges/champions_entry_screen.dart';
 import 'package:sabtawya/features/badges/class_champions.dart';
-import 'package:sabtawya/features/badges/class_order_screen.dart';
 import 'package:sabtawya/features/children/child_tile.dart';
 import 'package:sabtawya/features/children/follow_servant_widgets.dart';
 import 'package:sabtawya/features/classes/class_detail_screen.dart';
@@ -148,7 +146,7 @@ void main() {
       footer: ClassChampionsLinks(onPoints: () {}, onCommitted: () {}),
     )));
     expect(find.text(AppStrings.classFollowUp), findsOneWidget);
-    expect(find.text(AppStrings.reportsTitle), findsOneWidget);
+    expect(find.text(AppStrings.classChampions), findsOneWidget);
   });
 
   testWidgets('توزيع الافتقاد: progress, who has whom, nobody yet',
@@ -170,7 +168,7 @@ void main() {
       onPoints: () => taps.add('points'),
       onCommitted: () => taps.add('committed'),
     )));
-    await tester.tap(find.text(AppStrings.reportsTitle));
+    await tester.tap(find.text(AppStrings.classChampions));
     await tester.tap(find.text(AppStrings.committedStreak));
     expect(taps, ['points', 'committed']);
   });
@@ -420,57 +418,6 @@ void main() {
       expect(find.textContaining('باسم'), findsOneWidget);
       expect(find.textContaining('آدم'), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('ClassOrderScreen', () {
-    LeaderboardRow row(String id, String name, int points) => LeaderboardRow(
-          childId: id,
-          childName: name,
-          attendancePoints: points,
-          badgesEarned: 0,
-          gamePoints: points,
-        );
-
-    testWidgets('the class by points, the opened child marked', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: ClassOrderScreen(
-            classId: 'c',
-            className: '6 بنات',
-            highlightChildId: 'b',
-            load: () async => [
-              row('a', 'آدم', 90),
-              row('b', 'باسم', 70),
-              row('c', 'جورج', 70),
-            ],
-          ),
-        ),
-      ));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('آدم'), findsOneWidget);
-      expect(find.text('باسم'), findsOneWidget);
-      // Ties share a place: both 70s are 2nd.
-      expect(find.text('2'), findsNWidgets(2));
-      expect(
-          find.text(AppStrings.rankingPointsNote(AppStrings.practicePoints())),
-          findsOneWidget);
-    });
-
-    testWidgets('nobody with points: the empty state', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: ClassOrderScreen(
-            classId: 'c',
-            className: '6 بنات',
-            load: () async => [row('a', 'آدم', 0)],
-          ),
-        ),
-      ));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text(AppStrings.noRankingYet), findsOneWidget);
     });
   });
 }

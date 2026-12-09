@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../data/repositories/tayio_fair_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ranking.dart';
@@ -27,10 +28,13 @@ import '../../core/widgets/search_field.dart';
 /// Everything is read from the reporting views, which are `security_invoker`,
 /// so a servant's report silently covers only their own classes.
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key, this.initialClassIds});
+  const ReportsScreen({super.key, this.initialClassIds, this.highlightChildId});
 
   /// Opened from a class page: only that class to begin with.
   final Set<String>? initialClassIds;
+
+  /// Opened from a child's rank: their card is marked and scrolled to.
+  final String? highlightChildId;
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -58,10 +62,53 @@ class _ReportsScreenState extends State<ReportsScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
 
+  /// The ranking list, scrolled to [ReportsScreen.highlightChildId] once.
+  final _listScroll = ScrollController();
+  final _highlightKey = GlobalKey();
+  bool _scrolledToHighlight = false;
+
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _listScroll.dispose();
     super.dispose();
+  }
+
+  /// «أبطال فصل X» for one class, «أبطال مدارس الأحد» for several.
+  String _title(SessionController session) {
+    final classes = session.visibleClasses;
+    final one = _classIds.length == 1
+        ? _classIds.first
+        : classes.length == 1
+            ? classes.first.classId
+            : null;
+    if (one == null) return AppStrings.sundaySchoolChampions;
+    for (final c in classes) {
+      if (c.classId == one) return AppStrings.classChampionsOf(c.className);
+    }
+    return AppStrings.classChampions;
+  }
+
+  /// Brings the marked card on screen: the list builds rows lazily, so jump
+  /// near it first, then settle it into view.
+  void _scrollToHighlight(List<_ChildScore> sorted) {
+    final id = widget.highlightChildId;
+    if (id == null || _scrolledToHighlight) return;
+    final index = sorted.indexWhere((r) => r.childId == id);
+    if (index < 0) return;
+    _scrolledToHighlight = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_listScroll.hasClients) return;
+      final pos = _listScroll.position;
+      _listScroll.jumpTo((index * 90.0).clamp(0, pos.maxScrollExtent));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _highlightKey.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(ctx,
+              alignment: 0.3, duration: const Duration(milliseconds: 300));
+        }
+      });
+    });
   }
 
   /// The data the screen is showing, kept so the export button writes the same
@@ -85,19 +132,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
             for (final c in context.read<SessionController>().visibleClasses)
               c.classId
           ];
-    final (children, classes, monthly, activity, bonus) = await (
+    // «معاه» on the cards, counted by the server like the child's wallet. The
+    // ranking never uses it; without it the cards just leave «معاه» out.
+    final availableLoad = const TayioFairRepository()
+        .availableByChild(yearId: yearId, classId: oneClass)
+        .catchError((Object _) => const <String, int>{});
+    final (children, classes, monthly, activity, bonus, available) = await (
       _reports.childYearReports(yearId: yearId, classId: oneClass),
       _reports.classScores(yearId),
       _reports.childMonthly(yearId: yearId, classId: oneClass),
       _reports.activityRates(yearId: yearId, classId: oneClass),
       // The badges' +10 each, added to every child's طايو below.
       BadgeBonus.load(yearId: yearId, classIds: classIds),
+      availableLoad,
     ).wait;
+    final yearRows = children
+        .where((r) => _inClasses(r.classId))
+        .map(bonus.forYear)
+        .toList();
     return _latest = _ReportsData(
-      children: children
-          .where((r) => _inClasses(r.classId))
-          .map(bonus.forYear)
-          .toList(),
+      children: yearRows,
+      available: available,
       classes: classes.where((r) => _inClasses(r.classId)).toList(),
       monthly: monthly
           .where((r) => _inClasses(r.classId))
@@ -319,7 +374,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text(AppStrings.reportsTitle),
+          title: Text(_title(session)),
           actions: [
             // Exports the tab on screen (with the class and period chosen),
             // not the general export menu.
@@ -348,7 +403,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             onDark: true,
             scrollable: true,
             tabs: const [
-              Tab(text: AppStrings.overallReport),
+              Tab(text: AppStrings.rankingTab),
               Tab(text: AppStrings.classReport),
               Tab(text: AppStrings.monthlyReport),
               Tab(text: AppStrings.activityReport),
@@ -360,7 +415,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
             children: [
               // The class picker, only with more than one class to pick
               // from (a servant with one class never sees it).
-              if (classes.length > 1) ...[
+              // The class picker for whoever sees every class, with more than
+              // one to pick from. A servant sees their own class's.
+              if (classes.length > 1 &&
+                  (session.isAdmin ||
+                      session.isGeneralServant ||
+                      session.hasExtraView)) ...[
                 const SizedBox(height: 4),
                 FilterLine(
                   label: AppStrings.classLabel,
@@ -727,6 +787,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       }
     }
 
+    _scrollToHighlight(sorted);
     final q = _query.trim();
     final searching = q.isNotEmpty;
     final shown = searching
@@ -747,6 +808,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       },
       padding: EdgeInsets.fromLTRB(16, topPadding, 16, 32),
       animate: false,
+      controller: _listScroll,
       leading: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -785,8 +847,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _scoreCard(_ChildScore r, int rank, {required bool showClass}) {
     final ratio = percentOf(r.attendancePoints, r.maxPoints);
     final color = _pctColor(ratio);
-    return Card(
+    final marked = r.childId == widget.highlightChildId;
+    final available = _latest?.available[r.childId];
+    final card = Card(
+      key: marked ? const ValueKey('ranking-highlight') : null,
       margin: EdgeInsets.zero,
+      shape: marked
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.gold, width: 2),
+            )
+          : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => _openChild(r.childId),
@@ -813,6 +884,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         if (showClass) r.className,
                         '${r.sessionsAttended}/${r.sessionsTotal} '
                             '${AppStrings.attendedSessions}',
+                        if (available != null)
+                          AppStrings.fairAvailable(available),
                       ].join(' • '),
                       style: const TextStyle(
                         fontSize: 12,
@@ -856,6 +929,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       ),
     );
+    return marked ? KeyedSubtree(key: _highlightKey, child: card) : card;
   }
 
   /// الأنشطة: per class, how often its children came to Sunday school,
@@ -1085,6 +1159,7 @@ class _ReportsData {
     this.activity = const <ChildActivityRate>[],
     this.maxPerSession = 20,
     this.bonus = BadgeBonus.none,
+    this.available = const <String, int>{},
   });
 
   const _ReportsData.empty()
@@ -1093,7 +1168,8 @@ class _ReportsData {
         monthly = const <ChildMonthlyReport>[],
         activity = const <ChildActivityRate>[],
         maxPerSession = 20,
-        bonus = BadgeBonus.none;
+        bonus = BadgeBonus.none,
+        available = const <String, int>{};
 
   final List<ChildYearReport> children;
   final List<ClassYearScore> classes;
@@ -1104,6 +1180,9 @@ class _ReportsData {
 
   /// The badges' +10 each, by child and day (for the period filter).
   final BadgeBonus bonus;
+
+  /// «معاه»: this year's طايو less what was spent at معارض, never below 0.
+  final Map<String, int> available;
 }
 
 // ---------------------------------------------------------------- rank badge

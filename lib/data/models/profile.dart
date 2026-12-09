@@ -43,13 +43,18 @@ enum ServantPermission {
   eventsAll('events_all', AppStrings.permissionEvents,
       AppStrings.permissionEventsHint),
   eventsCreate('events_create', AppStrings.permissionCreateEvent,
-      AppStrings.permissionCreateEventHint);
+      AppStrings.permissionCreateEventHint),
+  tayioFairs('tayio_fairs', AppStrings.permissionTayioFairs,
+      AppStrings.permissionTayioFairsHint);
 
   const ServantPermission(this.wire, this.label, this.hint);
 
   /// Whether it works on other classes' children, so comes with «كل الفصول».
   bool get needsViewAll =>
-      this == attendanceAll || this == competitions || this == eventsAll;
+      this == attendanceAll ||
+      this == competitions ||
+      this == eventsAll ||
+      this == tayioFairs;
 
   final String wire;
   final String label;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../tayio_fairs/open_fair_card.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
@@ -152,6 +153,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                // While a معرض الطايو is open.
+                OpenFairCard(reloadToken: _loads),
                 FadeSlideIn(
                   index: 1,
                   child:

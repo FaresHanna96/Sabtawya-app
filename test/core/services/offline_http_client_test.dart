@@ -162,6 +162,15 @@ void main() {
       ),
       throwsA(isA<http.ClientException>()),
     );
+    // A معرض: closing it must reach everyone, not just this phone.
+    await expectLater(
+      client.patch(
+        Uri.parse('$_base/tayio_fairs?id=eq.f1'),
+        headers: {'content-type': 'application/json'},
+        body: jsonEncode({'closed_at': '2026-12-09T10:00:00Z'}),
+      ),
+      throwsA(isA<http.ClientException>()),
+    );
     // The file itself.
     await expectLater(
       client.post(

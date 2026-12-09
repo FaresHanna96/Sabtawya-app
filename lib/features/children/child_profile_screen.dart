@@ -32,7 +32,8 @@ import '../../data/services/photo_service.dart';
 import '../../data/supabase/db.dart';
 import '../../state/session_controller.dart';
 import '../badges/child_badges_card.dart';
-import '../badges/class_order_screen.dart';
+import '../reports/reports_screen.dart';
+import 'profile/tayio_wallet_card.dart';
 import '../competitions/competition_detail_screen.dart';
 import '../events/event_detail_screen.dart';
 import '../search/recent_children.dart';
@@ -199,13 +200,13 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
     );
   }
 
-  /// ترتيب الفصل, opened from the rank on the points card.
+  /// «أبطال الفصل» on the child's class, opened from the rank on the points
+  /// card, with the child's card marked.
   Future<void> _openRanking(Child child, String className) =>
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => ClassOrderScreen(
-            classId: child.classId,
-            className: className,
+          builder: (_) => ReportsScreen(
+            initialClassIds: {child.classId},
             highlightChildId: child.id,
           ),
         ),
@@ -456,6 +457,11 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                       showPoints: false,
                       detailInSheet: true,
                     ),
+                  TayioWalletCard(
+                    childId: child.id,
+                    classId: child.classId,
+                    active: child.isActive,
+                  ),
                   if (data.trips.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     ChildTripsCard(trips: data.trips, onOpen: _openEvent),

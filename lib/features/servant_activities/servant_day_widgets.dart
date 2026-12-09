@@ -22,7 +22,7 @@ class ServantDayProgress {
     required this.pendingPreps,
   });
 
-  /// Servants with at least one of the four activities marked.
+  /// Servants marked «خدمة»; the other marks don't make a Saturday served.
   final int marked;
   final int total;
 
@@ -39,7 +39,7 @@ class ServantDayProgress {
   }) {
     var marked = 0;
     for (final id in servantIds) {
-      if (servantDayActivities.any((t) => isMarked(id, t))) marked++;
+      if (isMarked(id, 'sunday_school')) marked++;
     }
     return ServantDayProgress(
       marked: marked,

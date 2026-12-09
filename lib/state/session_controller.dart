@@ -150,6 +150,21 @@ class SessionController extends ChangeNotifier {
   bool get canCreateEvents =>
       isAdmin || isGeneralServant || can(ServantPermission.eventsCreate);
 
+  /// Creating معارض الطايو, and recording or cancelling for any child there.
+  bool get canManageFairs =>
+      isAdmin || isGeneralServant || can(ServantPermission.tayioFairs);
+
+  /// Editing, closing and reopening a معرض: the admin, or whoever created it.
+  bool ownsFair(String? createdBy) =>
+      isAdmin ||
+      (canManageFairs && createdBy != null && createdBy == profile?.id);
+
+  /// Recording a spend or «حضر بس» for a child of [classId].
+  bool canRecordFair(String classId) => canManageFairs || serves(classId);
+
+  /// Whether a معرض's page offers every class.
+  bool get seesAllForFairs => canManageFairs || hasExtraView;
+
   /// Seeing everyone's answer to «جاي معانا؟» on an event.
   bool get canAskEvents =>
       canCreateEvents || can(ServantPermission.eventsAll);

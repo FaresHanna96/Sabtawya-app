@@ -297,6 +297,97 @@ class AppStrings {
   static const viewOnly = 'للعرض بس';
   static const permissionCreateEvent = 'إضافة رحلة أو نشاط';
   static const permissionCreateEventHint = 'يضيف رحلة أو نشاط جديد للخدمة';
+  static const permissionTayioFairs = 'إدارة معارض الطايو';
+  static const permissionTayioFairsHint = 'يعمل معارض الطايو ويعدّلها ويقفلها';
+  static const fairNeedsConnection = 'محتاج نت عشان تسجّل في المعرض';
+
+  // ── معارض الطايو
+  static const fairsTitle = 'معارض الطايو';
+  static const sundaySchoolChampions = 'أبطال مدارس الأحد';
+  static const classChampions = 'أبطال الفصل';
+  static const rankingTab = 'الترتيب';
+  static String classChampionsOf(String name) => 'أبطال فصل $name';
+  static const fairNew = 'معرض جديد';
+  static const fairEdit = 'تعديل المعرض';
+  static const fairStatusOpen = 'مفتوح';
+  static const fairStatusUpcoming = 'قريب';
+  static const fairStatusFinished = 'خلص';
+  static const fairOpenPill = 'المعرض مفتوح';
+  static String fairDaysLeft(int n) => n <= 0
+      ? 'آخر يوم النهارده'
+      : n == 1
+          ? 'باقي يوم'
+          : n == 2
+              ? 'باقي يومين'
+              : 'باقي $n أيام';
+  static String fairStartsOn(String date) => 'بيبدأ $date';
+  static String fairUntil(String date) => 'لحد $date';
+  static String fairCame(int came, int total) => '✓ حضروا $came من $total';
+  static const fairsEmpty = 'لسه مفيش معارض السنة دي';
+  static const fairsEmptyHint =
+      'المعرض بيتعمل لفترة، والمخدومين بيصرفوا فيه الطايو بتاعهم';
+  static const fairName = 'اسم المعرض';
+  static const fairFrom = 'الطايو من';
+  static const fairTo = 'لحد';
+  static const fairNameRequired = 'اكتب اسم المعرض';
+  static const fairRangeReversed = '«من» لازم تكون قبل «لحد»';
+  static String fairRangeLine(String from, String to) =>
+      'الطايو من $from ← $to';
+  static const fairBoxAll = 'كل المخدومين';
+  static const fairBoxCame = 'حضروا المعرض';
+  static const fairBoxNotYet = 'لسه ما حضروش';
+  static const fairBoxDidntCome = 'ما حضروش';
+  static String fairSpentTotal(int n) => '🪙 اتصرف $n طايو';
+  static String fairSpendLog(int n) => 'سجل الصرف ($n) ›';
+  static String fairAvailable(int n) => '🪙 معاه $n';
+  static const fairRangeTayio = 'كسبهم في الفترة';
+  static String fairSpent(int n) => '✓ صرف $n';
+  static const fairCameOnly = '✓ حضر';
+  static const fairRecord = 'سجّل';
+  static const fairDidntCome = 'ما حضرش';
+  static String fairOpensOn(String date) => 'التسجيل بيفتح يوم $date';
+  static const fairRecordSpend = '🪙 سجّل صرف طايو';
+  static const fairCloseNow = 'قفل المعرض دلوقتي';
+  static const fairReopen = 'افتح المعرض تاني';
+  static const fairReopenUntil = 'مفتوح لحد';
+  static const fairCloseConfirm =
+      'تقفل المعرض دلوقتي؟ التسجيل هيقف لحد ما تفتحه تاني.';
+  static const fairSearch = 'دوّر باسم المخدوم';
+  static const fairNoSpends = 'لسه ما حدّش صرف في المعرض ده';
+  static const fairCancelSpend = 'تلغي الصرف ده؟ الطايو هيرجع للمخدوم.';
+  static const fairPickChild = 'اختار المخدوم';
+  static const fairChildNotHere = 'المخدوم ده مش في قايمة المعرض';
+  static const fairUndo = 'إلغاء الحضور';
+  static String fairUndoCame(String name) => 'تلغي تسجيل حضور $name؟';
+  static String fairCameOnlyCount(int n) => '✓ حضروا $n';
+  static const fairAlreadyCame = '✓ حضر';
+  static const fairAll = 'كله';
+  static const fairClear = 'مسح';
+  static String fairConfirm(int n) => 'تأكيد — اخصم $n طايو';
+  static const fairConfirmEmpty = 'اكتب كام طايو الأول';
+  static String fairLeft(int n) => 'هيفضل معاه $n';
+  static String fairOnlyHas(int n) => 'معاه $n بس';
+  static const fairJustCame = 'حضر بس — ما صرفش';
+  static String fairDoneSpent(String name, int n) => '$name صرف $n طايو';
+  static String fairDoneCame(String name) => '$name اتسجّل إنه حضر';
+  static String fairDoneLeft(int n) => 'معاه دلوقتي $n — بيترحّل للمعرض الجاي';
+  static const fairRankKept = 'ترتيبه ومستواه ما اتغيروش';
+  static const fairAnotherChild = 'مخدوم تاني';
+  static String fairOpenChild(String name) => 'افتح صفحة $name';
+  static const fairDoneClose = 'تمام';
+  static const fairAmountLabel = 'كام طايو؟';
+  static const fairAmountHint = 'اكتب الرقم هنا';
+  static const homeFairRecord = 'سجّل صرف ←';
+  static String homeFairRecorded(int n) => 'اتسجّل $n لحد دلوقتي';
+  static const walletTitle = 'محفظة الطايو';
+  static const walletEarned = 'كسبهم السنة دي';
+  static const walletSpent = 'صرفهم';
+  static const walletAvailable = 'يقدر يصرف دلوقتي';
+  static String walletRecordIn(String fair) => 'سجّل صرف في «$fair»';
+  static const fairFormNote =
+      'المعرض بيحسب الطايو اللي كل مخدوم جمعه في الفترة دي، والتسجيل مفتوح طول الفترة. '
+      'الفترات ما تدخلش في بعض. اللي بيفضل مع المخدوم بيترحّل للمعرض الجاي، '
+      'وبيتصفّر في «قفل السنة».';
   static const permissionOpensViewAll = 'بتفتح «كل الفصول» معاها';
   static const permissionsGroupClasses = 'الفصول والمخدومين';
   static const permissionsGroupService = 'الخدمة';
@@ -1093,7 +1184,6 @@ class AppStrings {
   static const maxPoints = 'الحد الأقصى للطايوهات';
 
   // ----------------------------------------------------------------- reports
-  static const reportsTitle = 'ابطال الطايو';
   static const classReport = 'تقرير الفصل';
   static const monthlyReport = 'التقرير الشهري';
   static const overallReport = 'التقرير العام';
@@ -1379,7 +1469,7 @@ class AppStrings {
   static const busesHelpersNone = 'لسه محدش';
   static const eventNeedsBuses = 'هيحتاج أتوبيسات';
   static const eventNeedsBusesHint =
-      'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
+      'هتظهر «الأتوبيسات» في الملخص: التوزيع والركوب';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
   static String eventItemsLeft(int n) => n == 1
@@ -1537,7 +1627,8 @@ class AppStrings {
   static const eventDateLabel = 'تاريخ النشاط';
   static const eventCost = 'التكلفة (ج.م)';
   static const eventDescription = 'وصف (اختياري)';
-  static const eventMoreDetails = 'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
+  static const eventMoreDetails =
+      'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
   static const eventLessDetails = 'تفاصيل أقل';
   static const eventTitleRequired = 'اسم النشاط مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
@@ -1646,6 +1737,7 @@ class AppStrings {
   static const bookedNoPay = 'حاجز بدون دفع';
 
   static const eventFree = 'مجاني';
+
   /// A free activity: who booked, with no money.
   static String eventFreeBooked(int n) =>
       n == 0 ? 'مجاني • لسه محدش حجز' : 'مجاني • $n حاجزين';

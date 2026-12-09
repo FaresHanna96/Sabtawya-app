@@ -265,6 +265,7 @@ class _ReadSwipe extends StatelessWidget {
           AppColors.gold
         ),
       'permission_events_create' => (Icons.add_circle_rounded, AppColors.coral),
+      'permission_tayio_fairs' => (Icons.redeem_rounded, AppColors.gold),
       'permission_events_all' => (
           Icons.confirmation_number_rounded,
           AppColors.olive

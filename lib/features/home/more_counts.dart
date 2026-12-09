@@ -4,6 +4,8 @@ import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/repositories/servant_repository.dart';
+import '../../data/models/tayio_fair.dart';
+import '../../data/repositories/tayio_fair_repository.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/missing_info.dart';
 import 'more_entries.dart';
@@ -88,6 +90,15 @@ class MoreCounts {
         );
         return kidsToday.length + staff.length;
       }),
+      if (yearId != null)
+        put(MoreCount.openFair, () async {
+          final today = DateTime.now();
+          final fairs =
+              await const TayioFairRepository().listFairs(yearId: yearId);
+          return fairs.any((f) => f.statusOn(today) == FairStatus.open)
+              ? 1
+              : 0;
+        }),
       if (isAdmin)
         put(MoreCount.invites, () async {
           return (await servants.pendingInvites()).length;

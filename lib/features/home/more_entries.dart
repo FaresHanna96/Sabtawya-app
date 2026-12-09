@@ -25,6 +25,7 @@ import '../servant_activities/preps_inbox_screen.dart';
 import '../servants/servants_screen.dart';
 import '../settings/settings_screen.dart';
 import '../sync/sync_screen.dart';
+import '../tayio_fairs/fairs_screen.dart';
 import 'welcome_tour.dart';
 
 /// Who is looking at المزيد. Hiding an entry is a convenience; the database
@@ -43,6 +44,9 @@ enum MoreCount {
   invites,
   pendingPreps,
   failedSync,
+
+  /// 1 while a معرض الطايو is open: shown as «المعرض مفتوح», not a number.
+  openFair,
 }
 
 /// One place المزيد leads to.
@@ -144,14 +148,25 @@ class MoreCatalog {
     ),
     // ── التقارير والإكسل
     MoreEntry(
+      id: 'tayioFairs',
+      icon: Icons.redeem_rounded,
+      title: AppStrings.fairsTitle,
+      color: AppColors.gold,
+      group: MoreGroup.reports,
+      open: () => const FairsScreen(),
+      keywords: const ['معرض', 'معارض', 'طايو', 'هدايا', 'صرف', 'شرا'],
+      count: MoreCount.openFair,
+    ),
+    // Every class's ranking and reports; a servant opens their class's from
+    // the class page («أبطال الفصل»).
+    MoreEntry(
       id: 'reports',
-      icon: Icons.insert_chart_rounded,
-      title: AppStrings.reportsTitle,
+      icon: Icons.military_tech_rounded,
+      title: AppStrings.sundaySchoolChampions,
       color: AppColors.sky,
       group: MoreGroup.reports,
       open: () => const ReportsScreen(),
-      keywords: const ['تقارير', 'تقرير', 'احصائيات', 'نسبة الحضور'],
-      // A servant opens it from their class page.
+      keywords: const ['تقارير', 'تقرير', 'احصائيات', 'نسبة الحضور', 'ترتيب', 'أبطال', 'ابطال الطايو'],
       roles: _notServant,
     ),
     // A list of children, so it sits with the reports: «المتابعة» would

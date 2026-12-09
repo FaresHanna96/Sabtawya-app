@@ -40,6 +40,7 @@ import '../servant_activities/my_activities_screen.dart';
 import '../servant_activities/prep_review_sheet.dart';
 import '../servant_activities/servant_activity_detail_screen.dart';
 import '../servants/pending_requests_screen.dart';
+import '../tayio_fairs/fairs_screen.dart';
 
 /// What opening a notification does. The bell and a tapped push share it.
 sealed class NotificationTarget {
@@ -224,6 +225,8 @@ Future<NotificationTarget> notificationTarget(
       return open(const CompetitionsScreen());
     case 'permission_events_all' || 'permission_events_create':
       return open(const EventsScreen());
+    case 'permission_tayio_fairs':
+      return open(const FairsScreen());
     // That class's sheet for the Saturday the entry names.
     case 'attendance_taken' when ref != null:
       return open(AttendanceScreen(

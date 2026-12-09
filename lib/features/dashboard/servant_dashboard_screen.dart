@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../events/event_hub_badges.dart';
+import '../tayio_fairs/open_fair_card.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
@@ -147,6 +148,8 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                // While a معرض الطايو is open.
+                OpenFairCard(reloadToken: _loads),
                 DutyCardSection(reloadToken: _loads),
                 LiveEventDuties(reloadToken: _loads),
                 FadeSlideIn(

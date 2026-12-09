@@ -598,7 +598,14 @@ class _Row extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (count > 0) _Pill(count: count, color: entry.color),
+          if (count > 0)
+            _Pill(
+              count: count,
+              color: entry.color,
+              label: entry.count == MoreCount.openFair
+                  ? AppStrings.fairOpenPill
+                  : null,
+            ),
           const Icon(AppIcons.forward, color: AppColors.muted),
         ],
       ),
@@ -636,10 +643,13 @@ class _CountBadge extends StatelessWidget {
 
 /// The count at the end of a row.
 class _Pill extends StatelessWidget {
-  const _Pill({required this.count, required this.color});
+  const _Pill({required this.count, required this.color, this.label});
 
   final int count;
   final Color color;
+
+  /// Words instead of the number (e.g. «المعرض مفتوح»).
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -651,7 +661,7 @@ class _Pill extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        count > 99 ? '99+' : '$count',
+        label ?? (count > 99 ? '99+' : '$count'),
         style: TextStyle(
           color: AppColors.readable(color),
           fontSize: 12,

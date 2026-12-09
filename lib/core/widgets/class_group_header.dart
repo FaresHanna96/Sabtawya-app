@@ -121,6 +121,7 @@ class ClassGroupedList<T> extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 32),
     this.spacing = 8,
     this.animate = true,
+    this.controller,
   });
 
   final List<T> items;
@@ -143,6 +144,8 @@ class ClassGroupedList<T> extends StatelessWidget {
   /// Slides the first screenful in, one row after another.
   final bool animate;
 
+  final ScrollController? controller;
+
   @override
   Widget build(BuildContext context) {
     final rows = <Object>[];
@@ -161,6 +164,7 @@ class ClassGroupedList<T> extends StatelessWidget {
     }
 
     return ListView.builder(
+      controller: controller,
       padding: padding,
       itemCount: rows.length,
       itemBuilder: (context, index) {

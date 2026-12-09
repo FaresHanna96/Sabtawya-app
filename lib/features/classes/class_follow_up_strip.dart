@@ -248,7 +248,7 @@ class ClassChampionsLinks extends StatelessWidget {
 
     return Row(
       children: [
-        link(Icons.insert_chart_rounded, AppStrings.reportsTitle, AppColors.sky,
+        link(Icons.emoji_events_rounded, AppStrings.classChampions, AppColors.sky,
             onPoints),
         const SizedBox(width: 8),
         link(Icons.local_fire_department_rounded, AppStrings.committedStreak,

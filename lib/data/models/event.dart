@@ -63,8 +63,8 @@ class Event {
 
   final EventKind kind;
 
-  /// «هيحتاج أتوبيسات»: the activity always has «حجز الأتوبيسات» and
-  /// «توزيع الأتوبيسات». Null from an older server: on for a رحلة or a مؤتمر.
+  /// «هيحتاج أتوبيسات»: the activity has the «الأتوبيسات» screen. Null from
+  /// an older server: on for a رحلة or a مؤتمر.
   final bool? busesNeeded;
   bool get needsBuses => busesNeeded ?? defaultNeedsBuses(kind);
 
