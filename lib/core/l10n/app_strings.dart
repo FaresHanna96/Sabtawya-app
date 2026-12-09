@@ -1103,6 +1103,9 @@ class AppStrings {
   static const periodFilter = 'الفترة';
   static const periodFrom = 'من';
   static const periodTo = 'إلى';
+  static const periodAllYear = 'السنة كلها';
+  static const periodYearStart = 'أول السنة';
+  static const periodToday = 'النهاردة';
   static const pointsInPeriod = 'طايوهات الفترة';
 
   // ------------------------------------------------------------------- excel

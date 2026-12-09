@@ -11,10 +11,9 @@ import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
-import '../../core/widgets/date_granularity_filter.dart';
+import '../../core/widgets/period_range.dart';
 import '../../core/utils/percent.dart';
 import '../../data/models/reports.dart';
-import '../../data/models/school_class.dart';
 import '../../data/repositories/badge_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../data/services/excel_service.dart';
@@ -49,15 +48,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
   bool _inClasses(String classId) =>
       _classIds.isEmpty || _classIds.contains(classId);
 
-  DateGranularity? _granularity;
   DateTime? _filterFrom;
   DateTime? _filterTo;
 
   /// The month chip tapped on the monthly tab.
   DateTime? _selectedMonth;
-
-  /// The class / period filters are folded into one row until opened.
-  bool _filtersOpen = false;
 
   /// Name search and sort on the children rankings.
   final _searchCtrl = TextEditingController();
@@ -68,9 +63,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
     _searchCtrl.dispose();
     super.dispose();
   }
-
-  bool get _hasPeriod => _filterFrom != null || _filterTo != null;
-  bool get _hasFilters => _classIds.isNotEmpty || _hasPeriod;
 
   /// The data the screen is showing, kept so the export button writes the same
   /// numbers the user sees.
@@ -366,11 +358,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _filterBar(classes),
-              if (_filtersOpen && classes.length > 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              // The class picker, only with more than one class to pick
+              // from (a servant with one class never sees it).
+              if (classes.length > 1) ...[
+                const SizedBox(height: 4),
+                FilterLine(
+                  label: AppStrings.classLabel,
                   child: ClassFilterChips(
+                    minHeight: 38,
                     classes: classes
                         .map((c) =>
                             ClassFilterOption(id: c.classId, name: c.className))
@@ -383,6 +378,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     },
                   ),
                 ),
+              ],
               Expanded(
                 child: AsyncSection<_ReportsData>(
                   key: _sectionKey,
@@ -410,22 +406,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 builder: (context, child) => Visibility(
                                   // Period picker: overall and class tabs
                                   // only (activity counts the whole year).
-                                  visible: _filtersOpen && tabs.index < 2,
+                                  visible: tabs.index < 2,
                                   maintainState: true,
                                   child: child!,
                                 ),
-                                child: DateGranularityFilter(
-                                  availableDates: allDates,
-                                  firstDate: year?.startDate,
-                                  lastDate: year?.endDate,
-                                  modes: const [
-                                    DateGranularity.month,
-                                    DateGranularity.year,
-                                  ],
-                                  initialGranularity: _granularity,
-                                  onChanged: (g, from, to) {
+                                child: PeriodRange(
+                                  yearStart: year?.startDate,
+                                  yearEnd: year?.endDate,
+                                  from: _filterFrom,
+                                  to: _filterTo,
+                                  onChanged: (from, to) {
                                     setState(() {
-                                      _granularity = g;
                                       _filterFrom = from;
                                       _filterTo = to;
                                     });
@@ -710,90 +701,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return _classIds.length > 1 || (_classIds.isEmpty && mine.length > 1);
   }
 
-  /// The folded filter row: what is chosen, one tap to open or clear it.
-  Widget _filterBar(List<ClassOverview> classes) {
-    String iso(DateTime d) => AppDateUtils.toIsoDate(d);
-    final parts = <String>[
-      if (_classIds.isNotEmpty)
-        ClassFilterChips.labelFor(
-          [
-            for (final c in classes)
-              ClassFilterOption(id: c.classId, name: c.className),
-          ],
-          _classIds,
-        ),
-      if (_hasPeriod)
-        '${_filterFrom == null ? '' : iso(_filterFrom!)} ← '
-            '${_filterTo == null ? '' : iso(_filterTo!)}',
-    ];
-    final active = _hasFilters;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Material(
-        color: active ? AppColors.navyTint : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _filtersOpen = !_filtersOpen),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: active ? AppColors.navyLight : const Color(0xFFE2E4EC),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.tune_rounded,
-                  size: 20,
-                  color: active ? AppColors.navy : AppColors.muted,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    active ? parts.join(' • ') : AppStrings.filters,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: active ? AppColors.navy : AppColors.muted,
-                    ),
-                  ),
-                ),
-                if (active)
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        _classIds = <String>{};
-                        _granularity = null;
-                        _filterFrom = null;
-                        _filterTo = null;
-                      });
-                      _loadRange();
-                      _reload();
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(Icons.close_rounded, size: 18),
-                    ),
-                  ),
-                Icon(
-                  _filtersOpen
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.muted,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// A children ranking: totals, search and sort, a podium for the top three,
   /// then a card per child. The rank always comes from the whole ranking, so
   /// searching never renumbers anyone.
@@ -826,17 +733,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ? sorted.where((r) => r.childName.contains(q)).toList()
         : sorted;
 
-    // The podium only for one overall ranking, not while searching.
-    final podium = !grouped && !searching && sorted.length >= 3
-        ? sorted.take(3).toList()
-        : const <_ChildScore>[];
-    final rest = podium.isEmpty ? shown : shown.skip(3).toList();
-
-    final points = all.fold<int>(0, (a, r) => a + r.points);
-
     final classes = context.read<SessionController>().visibleClasses;
     return ClassGroupedList<_ChildScore>(
-      items: rest,
+      items: shown,
       grouped: grouped,
       classOf: (r) => r.classId,
       classOrder: [for (final c in classes) c.classId],
@@ -851,48 +750,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       leading: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              _StatTile(
-                icon: Icons.groups_rounded,
-                value: '${all.length}',
-                label: AppStrings.childrenTitle,
-                color: AppColors.navy,
-              ),
-              const SizedBox(width: 8),
-              _StatTile(
-                icon: Icons.trending_up_rounded,
-                value: '${overallAttendancePct(
-                  all.fold<int>(0, (a, r) => a + r.sessionsAttended),
-                  all.fold<int>(0, (a, r) => a + r.sessionsTotal),
-                ).round()}%',
-                label: AppStrings.attendanceRate,
-                color: AppColors.olive,
-              ),
-              const SizedBox(width: 8),
-              _StatTile(
-                icon: Icons.stars_rounded,
-                value: '$points',
-                label: AppStrings.totalPoints,
-                color: AppColors.gold,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
           SearchField(
             controller: _searchCtrl,
             hint: AppStrings.search,
             onChanged: (v) => setState(() => _query = v),
           ),
-          const SizedBox(height: 12),
-          if (podium.isNotEmpty) ...[
-            _Podium(
-              top: podium,
-              ranks: [for (final r in podium) rankOf[r.childId]!],
-              onOpen: _openChild,
-            ),
-            const SizedBox(height: 12),
-          ],
+          const SizedBox(height: 8),
           if (shown.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
@@ -928,7 +791,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         borderRadius: BorderRadius.circular(16),
         onTap: () => _openChild(r.childId),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               _RankBadge(rank: rank),
@@ -1251,9 +1114,9 @@ class _RankBadge extends StatelessWidget {
   final int rank;
 
   Color get _color => switch (rank) {
-        1 => AppColors.warning,
+        1 => AppColors.gold,
         2 => AppColors.navyLight,
-        3 => AppColors.olive,
+        3 => const Color(0xFFB0703A),
         _ => AppColors.muted,
       };
 
@@ -1267,15 +1130,19 @@ class _RankBadge extends StatelessWidget {
         color: _color.withValues(alpha: 0.14),
         shape: BoxShape.circle,
       ),
-      child: Text(
-        '$rank',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-          color: AppColors.readable(_color),
-        ),
-      ),
+      // The first three wear a cup, in place of the old podium.
+      child: rank >= 1 && rank <= 3
+          ? Icon(Icons.emoji_events_rounded,
+              size: 19, color: AppColors.readable(_color))
+          : Text(
+              '$rank',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.readable(_color),
+              ),
+            ),
     );
   }
 }
@@ -1286,162 +1153,6 @@ Color _pctColor(double pct) => pct >= 75
     : pct >= 50
         ? AppColors.warning
         : AppColors.danger;
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: 18, color: AppColors.readable(color)),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.readable(color),
-              ),
-            ),
-            FittedBox(
-              child: Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The three best children: 2nd, 1st, 3rd, the winner in the middle on the
-/// tallest step.
-class _Podium extends StatelessWidget {
-  const _Podium({
-    required this.top,
-    required this.ranks,
-    required this.onOpen,
-  });
-
-  final List<_ChildScore> top;
-
-  /// The place of each of [top]; children who share one stand level.
-  final List<int> ranks;
-  final void Function(String childId) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    // Left to right regardless of the page direction: 2, 1, 3.
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          _step(1),
-          const SizedBox(width: 8),
-          _step(0),
-          const SizedBox(width: 8),
-          _step(2),
-        ],
-      ),
-    );
-  }
-
-  Widget _step(int i) {
-    final r = top[i];
-    final rank = ranks[i];
-    final (color, height) = switch (rank) {
-      1 => (AppColors.gold, 104.0),
-      2 => (AppColors.navyLight, 78.0),
-      _ => (AppColors.olive, 62.0),
-    };
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => onOpen(r.childId),
-        child: Column(
-          children: [
-            Icon(
-              rank == 1 ? Icons.emoji_events_rounded : Icons.workspace_premium,
-              color: color,
-              size: rank == 1 ? 34 : 28,
-            ),
-            const SizedBox(height: 4),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: Text(
-                r.childName,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              height: height,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.16),
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(12)),
-                border: Border(top: BorderSide(color: color, width: 3)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '$rank',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.readable(color),
-                    ),
-                  ),
-                  Text(
-                    '${r.points}',
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.readable(color),
-                    ),
-                  ),
-                  const Text(
-                    'طايو',
-                    style: TextStyle(fontSize: 10, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 const _activityLabels = [
   AppStrings.sundaySchoolShort,
