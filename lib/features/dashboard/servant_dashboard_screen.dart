@@ -14,7 +14,6 @@ import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
 import '../duty/duty_card.dart';
-import 'add_child_shortcut.dart';
 import 'home_status_card.dart';
 import 'needs_attention_strip.dart';
 import 'next_saturday_prep_card.dart';
@@ -145,10 +144,6 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                                 ))
                             : null,
                     totals: servantHomeTotals(classes),
-                    onAddChild: AddChildShortcut.action(context, session,
-                        onAdded: _reload),
-                    addChildClass:
-                        AddChildShortcut.onlyClass(session)?.className,
                   ),
                 ),
                 const SizedBox(height: 14),
