@@ -27,8 +27,6 @@ class AppStrings {
   static const installSteps =
       'من سفاري دوس على زر المشاركة ⬆️ تحت، واختار «إضافة إلى الشاشة الرئيسية» '
       'وبعدين «إضافة». افتح الأيقونة الجديدة وسجّل الدخول، عشان توصلك الإشعارات.';
-  static const quickActionsHint =
-      'جرّب: دوس مطوّل على أي تبويب تحت تلاقي اختصاراته';
   static const noResults = 'مفيش نتايج';
   static const yearEndTitle = 'قفل السنة';
   static const retry = 'إعادة المحاولة';
@@ -243,7 +241,6 @@ class AppStrings {
   static const missingEditChild = 'كمّل البيانات';
   static const noClassesAssigned = 'لسه ما اتعيّنش ليك أي فصل';
   static const noClassesAssignedBody = 'كلّم أمين الخدمة يعيّنك على فصل.';
-  static const quickActions = 'إجراءات سريعة';
 
   // ----------------------------------------------------------------- classes
   static const classesTitle = 'الفصول';
@@ -288,7 +285,6 @@ class AppStrings {
   static const roleServant = 'خادم';
   static const roleServantFemale = 'خادمة';
   static const roleGeneralServant = 'خادم عام';
-  static const extraPermissions = 'صلاحيات إضافية';
   static const permissionViewAll = 'كل الفصول';
   static const permissionViewAllHint =
       'يشوف كل الفصول والمخدومين والحضور والتقارير';
@@ -429,7 +425,6 @@ class AppStrings {
   static const age = 'السن';
   static const years = 'سنة';
   static const pickDateTitle = 'اختر التاريخ';
-  static const pickDateToday = 'النهارده';
   static const pickDateChooseToday = 'اختار النهارده';
   static const pickDateTodayOutside = 'النهارده برّه الفترة المتاحة';
   static const pickBirthDate = 'اختر تاريخ الميلاد';
@@ -715,7 +710,10 @@ class AppStrings {
   static const ignoreDraft = 'تجاهل';
   static const attendanceNotSaved = 'علامات الحضور لسه ما اتحفظتش';
   static const needsAttention = 'محتاج متابعة';
-  static const attnAbsence = absenceFollowUp;
+  // The same three as the tiles on «متابعة المخدومين».
+  static const attnAbsence = 'محتاجين افتقاد';
+  static const attnDeclining = 'حضوره في تراجع';
+  static const attnTapHint = 'اضغط على أي رقم';
   static const attnMissing = 'بيانات ناقصة';
   static const attnPreps = 'تحضيرات مستنية';
   static const attnInvites = 'طلبات انضمام';
@@ -734,7 +732,7 @@ class AppStrings {
   static const profileTabOverview = 'نظرة عامة';
   static const profileTabAttendance = 'الحضور';
   static const profileTabData = 'البيانات';
-  static const profileTabFollowUp = 'المتابعة';
+  static const profileTabFollowUp = 'الافتقاد';
   static String attendedSaturdays(int came, int of) => 'حضر $came من $of سبت';
   static const profileMoreActions = 'خيارات أكتر';
   static const attendanceChip = 'حضور السنة';
@@ -1105,6 +1103,9 @@ class AppStrings {
   static const periodFilter = 'الفترة';
   static const periodFrom = 'من';
   static const periodTo = 'إلى';
+  static const periodAllYear = 'السنة كلها';
+  static const periodYearStart = 'أول السنة';
+  static const periodToday = 'النهاردة';
   static const pointsInPeriod = 'طايوهات الفترة';
 
   // ------------------------------------------------------------------- excel
@@ -1279,9 +1280,6 @@ class AppStrings {
   /// The money tab of a free activity: bookings only.
   static const eventTabBooking = 'الحجز';
   static const eventAbout = 'عن النشاط';
-  static const eventOverviewAttention = 'مستني منك';
-  static const eventOverviewMine = 'مستني منك';
-  static const eventBooked = 'الحاجزين';
 
   // ── Trips and activities redesign ──────────────────────────────────────────
   static const eventsUpcoming = 'الجاية';
@@ -1344,7 +1342,6 @@ class AppStrings {
   static const eventStepPreps = 'التحضيرات الروحية';
   static const eventStepMoney = 'تحصيل الفلوس';
   static const eventStepDay = 'الأتوبيسات';
-  static const busesTitle = 'توزيع الأتوبيسات';
   static const busesCount = 'عدد الأتوبيسات';
   static String busName(int n) => 'أتوبيس $n';
   static String busesSummary(int n) => n == 1 ? 'أتوبيس واحد' : '$n أتوبيسات';
@@ -1352,7 +1349,6 @@ class AppStrings {
   static const busesNoLeader = 'من غير مسؤول';
   static const busesPickLeader = 'مسؤول الأتوبيس';
   static const busesPickLeaderHint = 'هيسجّل ركوب أطفال الأتوبيس ده يوم الرحلة';
-  static const busesNoClasses = 'لسه مفيش فصول على الأتوبيس ده';
   static const busesPickClasses = 'الفصول اللي راكبة الأتوبيس';
   static String busesKids(int n) => '$n طفل';
   static String busesClassesLeft(int n) =>
@@ -1384,18 +1380,14 @@ class AppStrings {
   static const eventNeedsBuses = 'هيحتاج أتوبيسات';
   static const eventNeedsBusesHint =
       'هتتضاف مهمتين أساسيتين: حجز الأتوبيسات وتوزيع الأتوبيسات';
-  static const busesOpenList = 'قائمة الركوب';
-  static const busesRemoveLeader = 'شيل المسؤول';
   static const eventStepNotNeeded = 'مش مطلوب';
   static String eventStepCount(int done, int total) => '$done من $total';
-  static const eventReadyTitle = 'جاهزية النشاط';
   static String eventItemsLeft(int n) => n == 1
       ? 'فاضل حاجة واحدة'
       : n == 2
           ? 'فاضل حاجتين'
           : 'فاضل $n حاجات';
   static const eventAllReady = 'كل الخطوات خلصت، ربنا معاكم!';
-  static const eventHintNoJobs = 'لسه مفيش مهام متضافة';
   static String eventHintJobsLeft(int n) =>
       n == 1 ? 'فاضل مهمة واحدة تخلص' : 'فاضل $n مهام تخلص';
   static String eventHintPrepsLeft(int n) =>
@@ -1405,7 +1397,6 @@ class AppStrings {
   static const eventAllPaidCheer = 'كل الحاجزين دفعوا! 🎉';
   static const eventAllPrepsCheer = 'كل التحضيرات اتقبلت! 🎉';
   static const tripDayOpen = 'يوم الرحلة: سجّل الركوب';
-  static const tripDayTitle = 'تسجيل الركوب';
   static String tripDayCount(int on, int total) => '$on من $total ركبوا';
   static const tripDayAll = 'الكل';
   static const tripDayOn = 'ركب';
@@ -1418,8 +1409,6 @@ class AppStrings {
   static const tripDayAllOn = 'الكل ركب! على بركة الله 🚌';
   static const tripDayAllClass = 'كلهم ركبوا';
   static const tripDayHint = 'دوس على الطفل لما يركب';
-  static const tripDayNotAllowed =
-      'تسجيل الركوب للقائد وأمين الخدمة والخدام اللي ردوا «جاي».';
   static const waitingOnYou = 'مستني منك';
   static String prepDueIn(int days) => switch (days) {
         0 => 'النهارده',
@@ -1456,7 +1445,6 @@ class AppStrings {
   static const jobNotes = 'ملاحظات التقدّم';
   static const jobNotesHint = 'اكتب آخر التطورات';
   static const jobNotesAutoSave = 'بتتحفظ لوحدها';
-  static const jobSave = 'حفظ';
   static const jobRemove = 'احذف المهمة';
   static const jobRemoveBody = 'المهمة هتتشال من النشاط بكل بنودها.';
   static String prepUploadProgress(int done, int total) =>
@@ -1469,7 +1457,6 @@ class AppStrings {
   static const prepsEmptyBody =
       'أمين الخدمة يطلب من الخدام تحضيرات روحية: كلمة، تأمل، قصة قديس، ترانيم.';
   static String prepsStartReview(int n) => 'ابدأ مراجعة $n تحضير ←';
-  static const prepOverdue = 'متأخر';
   static const prepDueLabel = 'الموعد';
   static const prepStatusAssigned = 'مستني التحضير';
   static const prepTopicLabel = 'موضوع التحضير';
@@ -1486,7 +1473,6 @@ class AppStrings {
   static const prepCancelRequest = 'إلغاء الطلب';
   static const prepCancelBody = 'هيتشال الطلب من الخادم.';
   static const prepFilesTitle = 'الملفات';
-  static const prepAddFiles = 'أضف صور أو ملف PDF';
   static const prepCamera = 'تصوير';
   static const prepPhotos = 'صور';
   static const prepPdf = 'PDF';
@@ -1503,7 +1489,6 @@ class AppStrings {
   static const jobsAddOwn = 'أضيف مهمة عليّا';
   static const jobTitleLabel = 'اسم المهمة';
   static const jobNoteLabel = 'ملاحظة (اختياري)';
-  static const jobTemplatesLabel = 'قوالب سريعة';
   static const jobTemplates = [
     'حجز الأتوبيسات',
     'أكل ومياه',
@@ -1524,7 +1509,6 @@ class AppStrings {
   static const jobWhoLeaveToSomeone = 'لو هتسيبها، ضيف حد يستلمها';
   static const jobWhoOnlyAdminRemoves = 'أمين الخدمة بس يقدر يشيل حد تاني';
   static const jobDoneSwitch = 'خلصت ✓';
-  static const jobChangeWho = 'غيّر المسؤول';
   static const jobChangeWhoHint =
       'اختار مين عليها. اللي اتضاف واللي اتشال يوصلهم إشعار.';
   static const jobChangeWhoNone = 'من غير مسؤول';
@@ -1555,8 +1539,6 @@ class AppStrings {
   static const eventDescription = 'وصف (اختياري)';
   static const eventMoreDetails = 'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
   static const eventLessDetails = 'تفاصيل أقل';
-  static const noEvents = 'مفيش رحلات ولا أنشطة';
-  static const noEventsBody = 'ضيف رحلة أو نشاط علشان تبدأ.';
   static const eventTitleRequired = 'اسم النشاط مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
   static const eventCostFreeHint = 'اكتب 0 لو النشاط مجاني';
@@ -1933,9 +1915,6 @@ class AppStrings {
   static String messageFamilies(int n) => '$n ${n == 1 ? 'أسرة' : 'أسر'}';
 
   // ── Class health ───────────────────────────────────────────────────────────
-  static const classHealthTitle = 'متابعة الفصول';
-  static const allClassesHealthy =
-      'كل الفصول ماشية كويس السنة دي. ربنا يبارك تعبكم!';
   static const healthServants = 'الخدام';
   static const healthChildren = 'الأطفال النشطين';
   static const healthTaken = 'سبوت اتسجّل حضورها';
@@ -1946,8 +1925,6 @@ class AppStrings {
   static const healthGood = 'ماشيين كويس';
   static const healthToFollow = 'محتاجين متابعة';
   static const healthNeedsSupport = 'محتاجين دعم';
-  static const healthScoreHint =
-      'الدرجة من حضور الأطفال وتسجيل الحضور والتحضير والافتقاد. اضغط على الفصل للتفاصيل.';
   static const healthNoAbsent = 'مفيش غياب متكرر';
   static const openClass = 'فتح الفصل';
 
@@ -2066,17 +2043,36 @@ class AppStrings {
   static const followPresent = 'مش غايبين';
   static String followSaturdays(int n) => '$n سبوت';
   static const followThisWeekHint = 'غابوا ولسه ما اتفتقدوش';
-  static const followWho = 'مين بيفتقد مين';
+  static const followKidsTitle = 'متابعة المخدومين';
+  static const kindAbsent = attnAbsence;
+  static const kindDeclining = attnDeclining;
+  static const followDecliningTitle = 'حضورهم في تراجع';
+  static const followMissingTitle = 'بياناتهم ناقصة';
+  static const fillInfo = 'كمّل البيانات';
+  static String decliningChip(int before, int now) =>
+      'في تراجع: من $before% لـ $now%';
+  static const checkedOn = 'اطمنت عليه';
+  static String missingChip(String field) => 'ناقص: $field';
+  static String followByChip(String name) => 'بيفتقده: $name';
+  static const followWho = 'توزيع الافتقاد';
+  static const followWeekly = 'بيتوزع من جديد كل سبت، على غياب الأسبوع بس.';
+  static String followProgress(int done, int total) => 'تم $done من $total';
+  static const followNobodyYet = 'لسه ماخدش حد';
+  static String followSplitCount(int n) =>
+      n == 1 ? 'وزّع الغايب على الخدام' : 'وزّع الـ $n بالتساوي على الخدام';
   static const followAllDone = 'تمام';
   static String followDue(int n) => '$n للافتقاد';
   static const followSplitEvenly = 'وزّع بالتساوي';
   static const followSplitPreview = 'معاينة التوزيع';
   static const followSplitHint =
-      'للمخدومين اللي من غير خادم بس، والبيوت القريبة لنفس الخادم.';
+      'لغياب الأسبوع ده اللي لسه من غير خادم بس، متوزعين عشوائي بالتساوي وبيتغيروا كل أسبوع.';
   static const followPick = 'اختار الخادم المتابع';
   static const followChange = 'تغيير';
-  static const followNoPlace = 'مفيش مكان على الخريطة';
-  static String followChildren(int n) => '$n مخدوم';
+  static String followChildren(int n) => n == 1
+      ? 'مخدوم واحد'
+      : n <= 10
+          ? '$n مخدومين'
+          : '$n مخدوم';
 
   // جدول مهام السبت
   static const dutyTitle = 'توزيع خدمة السبت';

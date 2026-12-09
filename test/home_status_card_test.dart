@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/features/dashboard/home_status_card.dart';
-import 'package:sabtawya/features/dashboard/quick_action_grid.dart';
 import 'package:sabtawya/features/dashboard/today_birthdays_section.dart';
 
 Future<void> _pump(WidgetTester t, Widget w, {double width = 340}) =>
@@ -119,62 +118,5 @@ void main() {
     await t.tap(find.textContaining(AppStrings.birthdaysToday));
     await t.pumpAndSettle();
     expect(find.text('القوائم'), findsOneWidget);
-  });
-
-  group('QuickActionGrid compact', () {
-    testWidgets('a small titled section with slim buttons', (t) async {
-      await _pump(
-        t,
-        QuickActionGrid(
-          compact: true,
-          actions: [
-            DashboardShortcut(Icons.add, 'إضافة', Colors.blue, () {}),
-            DashboardShortcut(Icons.event, 'التقويم', Colors.orange, () {}),
-          ],
-        ),
-      );
-      expect(find.text('إضافة'), findsOneWidget);
-      expect(find.text(AppStrings.quickActions), findsOneWidget);
-      expect(t.getSize(find.byType(InkWell).first).height, 34);
-    });
-
-    testWidgets('three go two to a row, the last spanning, no label cut',
-        (t) async {
-      await _pump(
-        t,
-        QuickActionGrid(
-          compact: true,
-          actions: [
-            DashboardShortcut(Icons.add, 'إضافة مخدوم', Colors.green, () {}),
-            DashboardShortcut(Icons.event, 'نشاطات ترفيهية', Colors.red, () {}),
-            DashboardShortcut(Icons.today, 'التقويم', Colors.orange, () {}),
-          ],
-        ),
-        width: 330,
-      );
-      final a = t.getTopLeft(find.text('إضافة مخدوم')).dy;
-      final b = t.getTopLeft(find.text('نشاطات ترفيهية')).dy;
-      final c = t.getTopLeft(find.text('التقويم')).dy;
-      expect(a, b); // the first two share a row
-      expect(c, greaterThan(a)); // the third is on the next
-      // Full words, not «إضافة مخد…».
-      final text = t.widget<Text>(find.text('إضافة مخدوم'));
-      expect(text.maxLines, 2);
-      expect(t.takeException(), isNull);
-    });
-
-    testWidgets('more than four still use the titled card', (t) async {
-      await _pump(
-        t,
-        QuickActionGrid(
-          compact: true,
-          actions: [
-            for (var i = 0; i < 5; i++)
-              DashboardShortcut(Icons.add, 'عمل $i', Colors.blue, () {}),
-          ],
-        ),
-      );
-      expect(find.text(AppStrings.quickActions), findsOneWidget);
-    });
   });
 }

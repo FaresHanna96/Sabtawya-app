@@ -30,8 +30,8 @@ import '../children/birthday_screen.dart';
 import '../children/child_contact_sheet.dart';
 import '../children/child_filters.dart';
 import '../children/missing_info.dart';
-import '../children/missing_info_screen.dart';
 import '../children/child_form_screen.dart';
+import '../reports/reports_screen.dart';
 import '../children/child_profile_screen.dart';
 import '../children/child_tile.dart';
 import '../children/contacts_export_screen.dart';
@@ -99,15 +99,16 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
 
   // Five independent reads, side by side.
   Future<_ClassDetail> _load() async {
-    final (overview, servants, children, streaks, week, points, health) =
+    final (overview, servants, children, streaks, week, health,
+            declining) =
         await (
       _classes.overviewById(widget.classId),
       _classes.servantsOfClass(widget.classId),
       _children.byClass(widget.classId, includeInactive: true),
       _loadStreaks(),
       _loadWeek(),
-      _loadPoints(),
       _loadHealth(),
+      _loadDeclining(),
     ).wait;
     if (overview == null) {
       throw AppFailure(AppStrings.noPermission);
@@ -121,9 +122,25 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
       absentIds:
           streaks == null ? null : ChildFilter.absentIdsOf(streaks.values),
       week: week,
-      points: points,
       health: health,
+      declining: declining,
     );
+  }
+
+  /// Children of this class whose attendance is going down; a hint, empty on
+  /// failure.
+  Future<List<ChildTrend>> _loadDeclining() async {
+    try {
+      final yearId = context.read<SessionController>().currentYear?.id;
+      if (yearId == null) return const [];
+      final all = await const ReportRepository().decliningChildren(yearId: yearId);
+      return [
+        for (final t in all)
+          if (t.classId == widget.classId) t,
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// This class's health, as in متابعة الفصول: a hint for «أخبار الفصل», null
@@ -149,13 +166,6 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
     }
   }
 
-  /// Each child's game points, to order the champions with equal runs; a
-  /// hint, empty on failure.
-  Future<Map<String, int>> _loadPoints() async {
-    final yearId = context.read<SessionController>().currentYear?.id;
-    if (yearId == null) return const <String, int>{};
-    return pointsOfClass(yearId, widget.classId);
-  }
 
   /// This Saturday's attendance for the class: a hint, null when unknown, and
   /// also null on a Saturday with no lesson (nothing to record then).
@@ -469,18 +479,6 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                             .read<SessionController>()
                             .isOutsideClass(overview.classId))
                           _servants(data.servants, overview),
-                        // The first three on a run, «عرض الكل» for the rest.
-                        if (ClassChampionsCard.championsOf(data.streaks.values)
-                            .isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          ClassChampionsCard(
-                            points: data.points,
-                            champions: ClassChampionsCard.championsOf(
-                                data.streaks.values,
-                                points: data.points),
-                            onSeeAll: () => _openChampions(overview),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -771,10 +769,25 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
       birthdays: active
           .where((c) => c.birthDate != null && c.birthDate!.month == now.month)
           .length,
-      missing: MissingInfo.counts(active)[MissingField.birthDate] ?? 0,
-      onAbsent: () => _openScreen(AbsenceFollowUpScreen(initialClassIds: ids)),
+      // The same numbers as «متابعة المخدومين» on this class.
+      missing: MissingInfo.filter(active, null).length,
+      declining: data.declining
+          .where((t) => byId.containsKey(t.childId))
+          .length,
+      onDeclining: () => _openScreen(AbsenceFollowUpScreen(
+          initialClassIds: ids, initialKind: FollowKind.declining)),
+      onAbsent: () => _openScreen(AbsenceFollowUpScreen(
+          initialClassIds: ids, initialKind: FollowKind.absent)),
       onBirthdays: () => _openScreen(BirthdayScreen(initialClassIds: ids)),
-      onMissing: () => _openScreen(MissingInfoScreen(initialClassIds: ids)),
+      onMissing: () => _openScreen(AbsenceFollowUpScreen(
+          initialClassIds: ids, initialKind: FollowKind.missing)),
+      // The class's leaderboards (for a servant they are here, not in
+      // المزيد).
+      footer: ClassChampionsLinks(
+        onPoints: () =>
+            _openScreen(ReportsScreen(initialClassIds: {widget.classId})),
+        onCommitted: () => _openChampions(data.overview),
+      ),
     );
     if (strip.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -979,15 +992,16 @@ class _ClassDetail {
     required this.streaks,
     this.absentIds,
     this.week,
-    this.points = const {},
     this.health,
+    this.declining = const [],
   });
+
+  /// Children whose attendance is going down.
+  final List<ChildTrend> declining;
 
   /// The class's health score and its parts; null when unknown.
   final ClassHealth? health;
 
-  /// childId -> game points.
-  final Map<String, int> points;
 
   /// This Saturday for the class; null when unknown or no lesson.
   final _Week? week;

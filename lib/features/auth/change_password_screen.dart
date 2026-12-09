@@ -6,6 +6,7 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../state/session_controller.dart';
+import '../../core/widgets/password_field.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -20,9 +21,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
-  bool _obscureCurrent = true;
-  bool _obscureNew = true;
-  bool _obscureConfirm = true;
   bool _busy = false;
 
   @override
@@ -81,47 +79,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       child: Center(child: Pulse(child: AppLogo(size: 76))),
                     ),
                     const SizedBox(height: 20),
-                    TextFormField(
+                    PasswordField(
                       controller: _currentPasswordController,
-                      obscureText: _obscureCurrent,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: AppStrings.currentPassword,
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _obscureCurrent
-                              ? AppStrings.showPassword
-                              : AppStrings.hidePassword,
-                          icon: Icon(_obscureCurrent
-                              ? Icons.visibility_off
-                              : Icons.visibility),
-                          onPressed: () => setState(
-                              () => _obscureCurrent = !_obscureCurrent),
-                        ),
-                      ),
+                      label: AppStrings.currentPassword,
                       validator: (v) => (v == null || v.isEmpty)
                           ? AppStrings.currentPasswordRequired
                           : null,
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
+                    PasswordField(
                       controller: _newPasswordController,
-                      obscureText: _obscureNew,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: AppStrings.newPassword,
-                        prefixIcon: const Icon(Icons.lock_reset_outlined),
-                        suffixIcon: IconButton(
-                          tooltip: _obscureNew
-                              ? AppStrings.showPassword
-                              : AppStrings.hidePassword,
-                          icon: Icon(_obscureNew
-                              ? Icons.visibility_off
-                              : Icons.visibility),
-                          onPressed: () =>
-                              setState(() => _obscureNew = !_obscureNew),
-                        ),
-                      ),
+                      label: AppStrings.newPassword,
+                      icon: Icons.lock_reset_outlined,
                       validator: (v) {
                         if (v == null || v.isEmpty) {
                           return AppStrings.newPasswordRequired;
@@ -131,25 +100,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
+                    PasswordField(
                       controller: _confirmPasswordController,
-                      obscureText: _obscureConfirm,
+                      label: AppStrings.confirmNewPassword,
+                      icon: Icons.lock_outlined,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: AppStrings.confirmNewPassword,
-                        prefixIcon: const Icon(Icons.lock_outlined),
-                        suffixIcon: IconButton(
-                          tooltip: _obscureConfirm
-                              ? AppStrings.showPassword
-                              : AppStrings.hidePassword,
-                          icon: Icon(_obscureConfirm
-                              ? Icons.visibility_off
-                              : Icons.visibility),
-                          onPressed: () => setState(
-                              () => _obscureConfirm = !_obscureConfirm),
-                        ),
-                      ),
                       validator: (v) {
                         if (v == null || v.isEmpty) {
                           return AppStrings.confirmNewPasswordRequired;

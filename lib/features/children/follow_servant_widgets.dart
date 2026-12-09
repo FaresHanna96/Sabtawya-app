@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui.dart';
-import '../../core/widgets/app_widgets.dart';
 import '../../data/models/child.dart';
 import '../../data/repositories/follow_repository.dart';
 import '../../state/session_controller.dart';
@@ -34,6 +33,19 @@ bool inFollowScope(Child? child, List<FollowServant> servants, String? scope) {
 /// enforces the same).
 bool canAssignFollow(SessionController session, String classId) =>
     session.isAdmin || session.serves(classId);
+
+/// The children this week's split is about: the absentees still to follow up,
+/// and whoever a servant already took this week (they stay on that servant's
+/// line once called, as done).
+List<Child> weekFollowChildren(
+  List<Child> children,
+  List<FollowServant> servants,
+  Set<String> toFollow,
+) =>
+    [
+      for (final c in children)
+        if (toFollow.contains(c.id) || followerOf(c, servants) != null) c,
+    ];
 
 /// One chip of the list filter.
 typedef FollowChip = ({String? scope, String label, int count});
@@ -183,64 +195,10 @@ Future<bool> changeFollowServant(
   );
 }
 
-/// «الخادم المتابع» on the child's page.
-class FollowServantRow extends StatefulWidget {
-  const FollowServantRow(
-      {super.key, required this.child, required this.onChanged});
-
-  final Child child;
-  final VoidCallback onChanged;
-
-  @override
-  State<FollowServantRow> createState() => _FollowServantRowState();
-}
-
-class _FollowServantRowState extends State<FollowServantRow> {
-  late final Future<List<FollowServant>> _servants =
-      const FollowRepository().servantsOrNone([widget.child.classId]);
-
-  @override
-  Widget build(BuildContext context) {
-    final session = context.watch<SessionController>();
-    return FutureBuilder<List<FollowServant>>(
-      future: _servants,
-      builder: (context, snapshot) {
-        final servants = snapshot.data ?? const <FollowServant>[];
-        if (servants.isEmpty) return const SizedBox.shrink();
-        final follower = followerOf(widget.child, servants);
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: SectionCard(
-            title: AppStrings.followServant,
-            icon: Icons.diversity_1_rounded,
-            trailing: canAssignFollow(session, widget.child.classId)
-                ? TextButton(
-                    onPressed: () async {
-                      if (await changeFollowServant(context,
-                          child: widget.child, servants: servants)) {
-                        widget.onChanged();
-                      }
-                    },
-                    child: const Text(AppStrings.followChange),
-                  )
-                : null,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                follower?.name ?? AppStrings.followNone,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Inside «متابعة الفصل»: who follows whom. How many each servant has and how
-/// many of those still need a follow-up, each one's list, and an even split of
-/// the rest.
+/// Inside «متابعة الفصل»: this week's split. How many absentees each servant
+/// took and how many of those still need a follow-up, each one's list, and an
+/// even split of the absentees nobody took. The split starts over every
+/// Saturday (the server clears it).
 class FollowTeamSection extends StatefulWidget {
   const FollowTeamSection({
     super.key,
@@ -250,7 +208,8 @@ class FollowTeamSection extends StatefulWidget {
     this.toFollow = const {},
   });
 
-  /// Children who were absent and are not followed up yet.
+  /// Children who were absent and are not followed up yet: the ones the
+  /// split gives out.
   final Set<String> toFollow;
 
   final String classId;
@@ -318,11 +277,13 @@ class _FollowTeamSectionState extends State<FollowTeamSection> {
       future: _servants,
       builder: (context, snapshot) {
         final servants = snapshot.data ?? const <FollowServant>[];
-        if (servants.isEmpty || widget.children.isEmpty) {
+        final week = weekFollowChildren(
+            widget.children, servants, widget.toFollow);
+        if (servants.isEmpty || week.isEmpty) {
           return const SizedBox.shrink();
         }
         List<Child> of(String scope) => [
-              for (final c in widget.children)
+              for (final c in week)
                 if (inFollowScope(c, servants, scope)) c,
             ];
         final unassigned = of(followUnassignedScope);
@@ -339,30 +300,40 @@ class _FollowTeamSectionState extends State<FollowTeamSection> {
           );
         }
 
-        // A sub-section of the follow-up row: set in, on its own tint.
+        final total = week.length;
+        final done = week.where((c) => !widget.toFollow.contains(c.id)).length;
         return Container(
-          margin: const EdgeInsetsDirectional.only(start: 48, bottom: 10),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          margin: const EdgeInsets.only(top: 10, bottom: 4),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           decoration: BoxDecoration(
-            color: AppColors.navy.withValues(alpha: 0.04),
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.navy.withValues(alpha: 0.035),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.navy.withValues(alpha: 0.07)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(AppStrings.followWho,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.muted)),
-              for (final s in servants) row(s.name, s.id, of(s.id)),
+              FollowTeamHeader(done: done, total: total),
+              const SizedBox(height: 6),
+              for (final (i, s) in servants.indexed)
+                row(s.name, s.id, of(s.id), color: followTeamColor(i)),
               if (unassigned.isNotEmpty) ...[
                 row(AppStrings.followNone, followUnassignedScope, unassigned,
                     color: AppColors.danger),
                 if (canAssign)
-                  FilledButton(
-                    onPressed: _split,
-                    child: const Text(AppStrings.followSplitEvenly),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 4),
+                    child: FilledButton.icon(
+                      onPressed: _split,
+                      icon: const Icon(Icons.shuffle_rounded, size: 18),
+                      label: Text(
+                          AppStrings.followSplitCount(unassigned.length)),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(42),
+                        backgroundColor: AppColors.coral,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
                   ),
               ],
             ],
@@ -373,7 +344,80 @@ class _FollowTeamSectionState extends State<FollowTeamSection> {
   }
 }
 
-/// One servant's line: name, how many children, how many still to follow up.
+/// A servant's own colour in «توزيع الافتقاد» (their initial's circle).
+Color followTeamColor(int index) => const [
+      AppColors.navy,
+      AppColors.olive,
+      AppColors.sky,
+      AppColors.gold,
+    ][index % 4];
+
+/// «توزيع الافتقاد»: what it is, that it starts over every Saturday, and how
+/// much of this week's is done.
+class FollowTeamHeader extends StatelessWidget {
+  const FollowTeamHeader({super.key, required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = total > 0 && done >= total;
+    final tone = all ? AppColors.success : AppColors.coral;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.diversity_3_rounded,
+                size: 18, color: AppColors.navy),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                AppStrings.followWho,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Text(
+              AppStrings.followProgress(done, total),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.readable(tone),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : done / total,
+            minHeight: 6,
+            color: tone,
+            backgroundColor: tone.withValues(alpha: 0.14),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Row(
+          children: [
+            Icon(Icons.autorenew_rounded, size: 13, color: AppColors.muted),
+            SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                AppStrings.followWeekly,
+                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One servant's line: their initial, name, how many children, and how many
+/// of them still need a follow-up («تمام» when none).
 class FollowTeamRow extends StatelessWidget {
   const FollowTeamRow({
     super.key,
@@ -391,56 +435,100 @@ class FollowTeamRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    final tint = color ?? AppColors.navy;
+    final unassigned = tint == AppColors.danger;
+    final idle = children == 0;
+    final initial = label.trim().isEmpty ? '?' : label.trim()[0];
+    return Opacity(
+      opacity: idle ? 0.55 : 1,
+      child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label,
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: color)),
-                    Text(AppStrings.followChildren(children),
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.muted)),
-                  ],
-                ),
-              ),
-              if (children > 0)
+          constraints: const BoxConstraints(minHeight: 50),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: (due > 0 ? AppColors.coral : AppColors.success)
-                        .withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(999),
+                    color: tint.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
                   ),
-                  child: Text(
-                    due > 0 ? AppStrings.followDue(due) : AppStrings.followAllDone,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.readable(
-                          due > 0 ? AppColors.coral : AppColors.success),
+                  child: unassigned
+                      ? Icon(Icons.person_off_rounded,
+                          size: 18, color: AppColors.readable(tint))
+                      : Text(
+                          initial,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.readable(tint),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: unassigned ? AppColors.readable(tint) : null,
+                        ),
+                      ),
+                      Text(
+                        idle
+                            ? AppStrings.followNobodyYet
+                            : AppStrings.followChildren(children),
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!idle)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (due > 0 ? AppColors.coral : AppColors.success)
+                          .withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      due > 0
+                          ? AppStrings.followDue(due)
+                          : '✓ ${AppStrings.followAllDone}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.readable(
+                            due > 0 ? AppColors.coral : AppColors.success),
+                      ),
                     ),
                   ),
-                ),
-              if (onTap != null) ...[
-                const SizedBox(width: 4),
-                const Icon(AppIcons.forward, size: 20, color: AppColors.muted),
+                if (onTap != null) ...[
+                  const SizedBox(width: 2),
+                  const Icon(AppIcons.forward, size: 20, color: AppColors.muted),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// What «وزّع بالتساوي» is about to save; pops true to confirm.
@@ -470,9 +558,6 @@ class FollowSplitPreview extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         dense: true,
                         title: Text(m.childName),
-                        subtitle: m.byLocation
-                            ? null
-                            : const Text(AppStrings.followNoPlace),
                         trailing: Text(m.servantName),
                       ),
                   ],

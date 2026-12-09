@@ -13,6 +13,7 @@ import 'features/auth/login_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/lock/app_lock.dart';
 import 'state/session_controller.dart';
+import 'core/widgets/password_field.dart';
 
 /// Arabic-only, right-to-left. The locale is pinned rather than following the
 /// device so the interface never flips to an untranslated language.
@@ -294,7 +295,6 @@ class _PasswordRecoveryScreenState extends State<_PasswordRecoveryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  bool _obscure = true;
   bool _busy = false;
 
   @override
@@ -338,24 +338,10 @@ class _PasswordRecoveryScreenState extends State<_PasswordRecoveryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextFormField(
+                    PasswordField(
                       controller: _passwordController,
-                      obscureText: _obscure,
-                      textInputAction: TextInputAction.next,
+                      label: AppStrings.newPassword,
                       autofocus: true,
-                      decoration: InputDecoration(
-                        labelText: AppStrings.newPassword,
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _obscure
-                              ? AppStrings.showPassword
-                              : AppStrings.hidePassword,
-                          icon: Icon(_obscure
-                              ? Icons.visibility_off
-                              : Icons.visibility),
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                        ),
-                      ),
                       validator: (v) {
                         if (v == null || v.isEmpty) {
                           return AppStrings.passwordRequired;
@@ -365,15 +351,11 @@ class _PasswordRecoveryScreenState extends State<_PasswordRecoveryScreen> {
                       },
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
+                    PasswordField(
                       controller: _confirmController,
-                      obscureText: _obscure,
+                      label: AppStrings.confirmNewPassword,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
-                      decoration: const InputDecoration(
-                        labelText: AppStrings.confirmNewPassword,
-                        prefixIcon: Icon(Icons.lock_outline),
-                      ),
                       validator: (v) => v != _passwordController.text
                           ? AppStrings.passwordsDoNotMatch
                           : null,
@@ -505,4 +487,3 @@ class _SessionErrorScreen extends StatelessWidget {
     );
   }
 }
-

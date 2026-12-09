@@ -11,7 +11,6 @@ import '../badges/champions_entry_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../children/absence_followup_screen.dart';
 import '../children/birthday_screen.dart';
-import '../children/missing_info_screen.dart';
 import '../competitions/competitions_screen.dart';
 import '../duty/duty_screen.dart';
 import '../events/events_screen.dart';
@@ -38,6 +37,7 @@ enum MoreGroup { followUp, reports, service, admin, app }
 /// The numbers an entry can carry as a badge.
 enum MoreCount {
   absence,
+  declining,
   missingInfo,
   birthdays,
   invites,
@@ -61,6 +61,7 @@ class MoreEntry {
       MoreRole.servant,
     },
     this.count,
+    this.listed = true,
   });
 
   final String id;
@@ -77,10 +78,15 @@ class MoreEntry {
   final List<String> keywords;
   final Set<MoreRole> roles;
   final MoreCount? count;
+
+  /// False for a page reached elsewhere (the home's «محتاج متابعة», a class
+  /// page) and kept here only for those links: المزيد does not list it.
+  final bool listed;
 }
 
 const _noGeneral = {MoreRole.admin, MoreRole.servant};
 const _adminOnly = {MoreRole.admin};
+const _notServant = {MoreRole.admin, MoreRole.generalServant};
 
 /// Everything المزيد can show, and how each role sees it.
 class MoreCatalog {
@@ -96,9 +102,23 @@ class MoreCatalog {
       title: AppStrings.absenceFollowUp,
       color: AppColors.coral,
       group: MoreGroup.followUp,
-      open: () => const AbsenceFollowUpScreen(),
+      open: () =>
+          const AbsenceFollowUpScreen(initialKind: FollowKind.absent),
       keywords: const ['غياب', 'غايبين', 'افتقاد'],
       count: MoreCount.absence,
+      listed: false,
+    ),
+    MoreEntry(
+      id: 'declining',
+      icon: Icons.trending_down_rounded,
+      title: AppStrings.kindDeclining,
+      color: AppColors.gold,
+      group: MoreGroup.followUp,
+      open: () =>
+          const AbsenceFollowUpScreen(initialKind: FollowKind.declining),
+      keywords: const ['تراجع', 'حضور'],
+      count: MoreCount.declining,
+      listed: false,
     ),
     MoreEntry(
       id: 'missingInfo',
@@ -106,9 +126,11 @@ class MoreCatalog {
       title: AppStrings.missingInfoTitle,
       color: AppColors.gold,
       group: MoreGroup.followUp,
-      open: () => const MissingInfoScreen(),
+      open: () =>
+          const AbsenceFollowUpScreen(initialKind: FollowKind.missing),
       keywords: const ['ناقص', 'بيانات', 'اكمال'],
       count: MoreCount.missingInfo,
+      listed: false,
     ),
     MoreEntry(
       id: 'birthdays',
@@ -129,6 +151,8 @@ class MoreCatalog {
       group: MoreGroup.reports,
       open: () => const ReportsScreen(),
       keywords: const ['تقارير', 'تقرير', 'احصائيات', 'نسبة الحضور'],
+      // A servant opens it from their class page.
+      roles: _notServant,
     ),
     // A list of children, so it sits with the reports: «المتابعة» would
     // otherwise be one row under its title, its other three being in the grid.
@@ -140,6 +164,8 @@ class MoreCatalog {
       group: MoreGroup.reports,
       open: () => const ChampionsEntryScreen(),
       keywords: const ['مواظبة', 'حضور متتالي', 'وسام', 'أوسمة', 'ملتزم', 'ملتزمين', 'أبطال'],
+      // A servant opens it from their class page.
+      roles: _notServant,
     ),
     MoreEntry(
       id: 'attendanceHistory',
@@ -263,6 +289,8 @@ class MoreCatalog {
       keywords: const ['تحضير', 'تحضيرات', 'مراجعة', 'دروس'],
       roles: _adminOnly,
       count: MoreCount.pendingPreps,
+      // The admin's servants tab and the home's chip open it.
+      listed: false,
     ),
     MoreEntry(
       id: 'assignments',
@@ -348,28 +376,28 @@ class MoreCatalog {
   /// The six each role reaches for most, shown as the grid at the top.
   static const _top = <MoreRole, List<String>>{
     MoreRole.admin: [
-      'absence',
       'reports',
-      'missingInfo',
       'birthdays',
       'servants',
-      'preps',
+      'events',
+      'calendar',
+      'committed',
     ],
     MoreRole.generalServant: [
-      'absence',
       'reports',
-      'missingInfo',
       'birthdays',
       'competitions',
+      'events',
       'calendar',
+      'lessonSchedule',
     ],
     MoreRole.servant: [
-      'absence',
-      'missingInfo',
       'birthdays',
-      'reports',
+      'attendanceHistory',
       'lessonSchedule',
       'events',
+      'calendar',
+      'duty',
     ],
   };
 
@@ -385,9 +413,19 @@ class MoreCatalog {
             e
       ];
 
+  /// What المزيد itself shows: [entriesFor] without the unlisted ones.
+  static List<MoreEntry> listedFor(
+    MoreRole role, {
+    bool competitions = false,
+  }) =>
+      [
+        for (final e in entriesFor(role, competitions: competitions))
+          if (e.listed) e
+      ];
+
   static List<MoreEntry> topFor(MoreRole role, {bool competitions = false}) {
     final mine = {
-      for (final e in entriesFor(role, competitions: competitions)) e.id: e
+      for (final e in listedFor(role, competitions: competitions)) e.id: e
     };
     return [
       for (final id in _top[role]!)
@@ -406,7 +444,7 @@ class MoreCatalog {
     };
     return [
       for (final g in MoreGroup.values)
-        if (entriesFor(role, competitions: competitions)
+        if (listedFor(role, competitions: competitions)
                 .where((e) => e.group == g && !top.contains(e.id))
                 .toList()
             case final rows when rows.isNotEmpty)

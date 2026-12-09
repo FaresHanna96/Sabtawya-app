@@ -265,7 +265,7 @@ class _MoreViewState extends State<MoreView> {
 
   List<Widget> _results() {
     final found = MoreCatalog.search(
-      MoreCatalog.entriesFor(widget.role, competitions: widget.competitions),
+      MoreCatalog.listedFor(widget.role, competitions: widget.competitions),
       _query,
     );
     if (found.isEmpty) {

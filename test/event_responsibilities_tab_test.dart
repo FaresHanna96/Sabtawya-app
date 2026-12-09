@@ -202,7 +202,7 @@ void main() {
     await _pump(t, repo);
     await t.tap(find.text('الأكل والمياه'));
     await t.pumpAndSettle();
-    expect(find.text(AppStrings.jobSave), findsNothing);
+    expect(find.text('حفظ'), findsNothing);
     await t.enterText(find.byKey(const Key('job-note')), 'اشتريت المياه');
     await t.pump(const Duration(seconds: 1));
     await t.pumpAndSettle();
@@ -241,7 +241,7 @@ void main() {
     // The sheet is open and shows the job...
     expect(find.text(AppStrings.jobNotes), findsOneWidget);
     // ...without the state segments or the save button.
-    expect(find.text(AppStrings.jobSave), findsNothing);
+    expect(find.text('حفظ'), findsNothing);
     expect(find.text(AppStrings.jobStateTodo), findsNothing);
   });
 

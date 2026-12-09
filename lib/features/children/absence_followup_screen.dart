@@ -19,9 +19,13 @@ import '../../data/repositories/follow_repository.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import 'child_profile_screen.dart';
-import 'declining_attendance_screen.dart';
+import 'ask_family.dart';
+import 'asked_log.dart';
+import 'child_form_screen.dart';
 import 'follow_servant_widgets.dart';
 import 'follow_up_call.dart';
+import 'missing_info.dart';
+import 'missing_info_screen.dart';
 
 /// The absent children split for one list: those to follow up (absent for a
 /// while, then last Saturday only) and those already contacted. Worst first.
@@ -75,8 +79,13 @@ String? noticeScope({
   return null;
 }
 
-/// «افتقاد الاسبوع دا»: one list of a servant's children (or the whole class),
-/// absent ones on top with call, WhatsApp and "تم الافتقاد" on each card.
+/// What «متابعة المخدومين» lists: everyone needing something, or one kind.
+enum FollowKind { all, absent, declining, missing }
+
+/// «متابعة المخدومين»: every child who needs something, once each, with all of
+/// it on the card: how long they were away (and the افتقاد actions), attendance
+/// going down, and what is missing from their record. Absent children follow
+/// this week's split (the servant chips); the rest are the whole class's.
 class AbsenceFollowUpScreen extends StatefulWidget {
   const AbsenceFollowUpScreen({
     super.key,
@@ -84,7 +93,11 @@ class AbsenceFollowUpScreen extends StatefulWidget {
     this.allClasses = false,
     this.initialScope,
     this.openOnAbsent = false,
+    this.initialKind = FollowKind.all,
   });
+
+  /// Which list to open on (the tile that is picked).
+  final FollowKind initialKind;
 
   /// Opened from «يلا نفتقدهم»: start on the list that holds the children it
   /// named (mine, then those nobody follows), not an empty list of mine.
@@ -113,6 +126,7 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
         ? {...widget.initialClassIds}
         : context.read<SessionController>().defaultClassFilter;
     _scope = widget.initialScope;
+    _kind = widget.initialKind;
   }
 
   static const _reports = ReportRepository();
@@ -128,6 +142,10 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
   bool _scopePicked = false;
   bool _showDone = false;
   bool _showPresent = false;
+  FollowKind _kind = FollowKind.all;
+
+  /// Under «بيانات ناقصة»: the field looked for (null: any); the birthday first.
+  MissingField? _field = MissingField.birthDate;
 
   Future<_Data> _load() async {
     final session = context.read<SessionController>();
@@ -144,7 +162,9 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
     if (mounted && !_scopePicked) {
       _scopePicked = true;
       final me = session.profile?.id;
-      if (widget.initialScope == null &&
+      final absentFirst = _kind == FollowKind.all || _kind == FollowKind.absent;
+      if (absentFirst &&
+          widget.initialScope == null &&
           !widget.allClasses &&
           me != null &&
           children.any((c) => c.followServantId == me)) {
@@ -160,7 +180,7 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
         );
       }
     }
-    // Names are extra: offline or refused, the card just leaves them out.
+    // The rest is extra: offline or refused, the cards just leave it out.
     var by = const <String, String>{};
     try {
       by = await _children.lastRecorders([
@@ -168,11 +188,21 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
           if (lastVisitOf(c) != null) c.id,
       ]);
     } catch (_) {}
+    var declining = const <ChildTrend>[];
+    try {
+      declining = await _reports.decliningChildren(yearId: yearId);
+    } catch (_) {}
+    var asked = const <String, DateTime>{};
+    try {
+      asked = await AskedLog.instance.all();
+    } catch (_) {}
     return _Data(
       streaks.where((s) => s.absentStreak >= 1).toList(),
       {for (final c in children) c.id: c},
       servants,
       by,
+      declining: declining,
+      asked: asked,
     );
   }
 
@@ -200,25 +230,32 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
     await _reload();
   }
 
+  /// Fill the gaps in: the form for whoever may edit, else the profile.
+  Future<void> _fill(Child child) async {
+    final session = context.read<SessionController>();
+    final Widget screen = session.canEditChildren(child.classId)
+        ? ChildFormScreen(child: child)
+        : ChildProfileScreen(childId: child.id);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+    await _reload();
+  }
+
+  void _pickKind(FollowKind kind) => setState(() {
+        _kind = _kind == kind ? FollowKind.all : kind;
+        // Only absences are split between servants.
+        if (_kind == FollowKind.declining || _kind == FollowKind.missing) {
+          _scope = null;
+        }
+      });
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
     final classes = session.visibleClasses;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppStrings.followThisWeek),
-        actions: [
-          IconButton(
-            tooltip: AppStrings.decliningAttendance,
-            icon: const Icon(Icons.trending_down_rounded),
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const DecliningAttendanceScreen(),
-              ),
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text(AppStrings.followKidsTitle)),
       body: SafeArea(
         child: AsyncSection<_Data>(
           key: _sectionKey,
@@ -246,38 +283,60 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
         if (inClasses(s.classId)) s,
     ];
     final absentIds = {for (final s in data.streaks) s.childId};
-    final present = [
+    // The class's children on this screen, by name.
+    final active = [
       for (final c in data.children.values)
-        if (names.containsKey(c.classId) &&
-            inClasses(c.classId) &&
-            !absentIds.contains(c.id))
-          c,
+        if (names.containsKey(c.classId) && inClasses(c.classId)) c,
     ]..sort((a, b) => a.fullName.compareTo(b.fullName));
+    final present = [
+      for (final c in active)
+        if (!absentIds.contains(c.id)) c,
+    ];
     // A list that no longer exists (another class picked) is dropped.
     final scope = (_scope == followUnassignedScope && servants.isNotEmpty) ||
             servants.any((f) => f.id == _scope)
         ? _scope
         : null;
     bool inScope(Child? c) => inFollowScope(c, data.servants, scope);
+    // Only absences are split; the rest shows under «الفصل كله».
+    final everyone = scope == null;
 
     final groups = followSections(
       absent.where((s) => inScope(data.children[s.childId])),
       data.children,
     );
-    final presentHere = present.where(inScope).toList();
     final toDo = groups.long.length + groups.lastWeek.length;
     final total = toDo + groups.done.length;
+    final todoIds = {
+      for (final s in [...groups.long, ...groups.lastWeek]) s.childId,
+    };
+    final trends = <String, ChildTrend>{
+      for (final t in data.declining)
+        if (inClasses(t.classId) && data.children.containsKey(t.childId))
+          t.childId: t,
+    };
+    final declining = [
+      for (final c in active)
+        if (trends.containsKey(c.id)) c,
+    ]..sort((a, b) => trends[b.id]!.drop.compareTo(trends[a.id]!.drop));
+    final missingAny = MissingInfo.filter(active, null);
+    final counts = MissingInfo.counts(active);
     final several =
         _classIds.length > 1 || (_classIds.isEmpty && names.length > 1);
+    final showAbsent =
+        _kind == FollowKind.all || _kind == FollowKind.absent;
+    final me = session.profile?.id;
 
     Widget card({
       required String childId,
       required String name,
       required String classId,
       ChildStreak? streak,
+      bool fill = false,
     }) {
       final child = data.children[childId];
       final hasServants = data.servants.any((f) => f.classId == classId);
+      final gaps = child == null ? const <MissingField>[] : MissingInfo.of(child);
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         child: FollowCard(
@@ -288,23 +347,40 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
           recordedBy: data.recorders[childId],
           details: [
             if (several) names[classId] ?? streak?.className ?? '',
-            if (scope == null && hasServants)
-              followerOf(child, data.servants)?.name ?? AppStrings.followNone,
           ],
+          trend: trends[childId],
+          missing: gaps,
+          askedAt: data.asked[childId],
+          // Who follows an absent child this week, on the whole class's list.
+          follower: streak != null && scope == null && hasServants
+              ? (followerOf(child, data.servants)?.name ??
+                  AppStrings.followNone)
+              : null,
           // Only whoever may log a visit for this child.
-          onFollowedUp: session.canEditChildren(classId)
+          onFollowedUp: !fill && session.canEditChildren(classId)
               ? () => _markFollowedUp(
                   childId, name, streak?.absentStreak ?? 0, child)
               : null,
-          onMove:
-              child != null && hasServants && canAssignFollow(session, classId)
-                  ? () async {
-                      if (await changeFollowServant(context,
-                          child: child, servants: data.servants)) {
-                        await _reload();
-                      }
-                    }
-                  : null,
+          onFill: fill && child != null ? () => _fill(child) : null,
+          onAskFamily: child != null && gaps.isNotEmpty
+              ? () async {
+                  final opened = await askFamilyOnWhatsApp(context, child,
+                      servantName: session.displayName);
+                  if (opened) await _reload();
+                }
+              : null,
+          // This week's split is of the absentees only.
+          onMove: child != null &&
+                  streak != null &&
+                  hasServants &&
+                  canAssignFollow(session, classId)
+              ? () async {
+                  if (await changeFollowServant(context,
+                      child: child, servants: data.servants)) {
+                    await _reload();
+                  }
+                }
+              : null,
           onOpen: () => _open(childId),
         ),
       );
@@ -312,6 +388,8 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
 
     Widget absentCard(ChildStreak s) => card(
         childId: s.childId, name: s.childName, classId: s.classId, streak: s);
+    Widget childCard(Child c, {bool fill = false}) =>
+        card(childId: c.id, name: c.fullName, classId: c.classId, fill: fill);
 
     Widget title(String text, {Color? color}) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
@@ -332,16 +410,50 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
           onTap: toggle,
         );
 
+    // What each list holds below the absences; in «الكل» a child shows once.
+    final decliningShown = switch (_kind) {
+      FollowKind.declining => declining,
+      FollowKind.all when everyone => [
+          for (final c in declining)
+            if (!todoIds.contains(c.id)) c,
+        ],
+      _ => const <Child>[],
+    };
+    final missingShown = switch (_kind) {
+      FollowKind.missing => MissingInfo.filter(active, _field),
+      FollowKind.all when everyone => [
+          for (final c in missingAny)
+            if (!todoIds.contains(c.id) && !trends.containsKey(c.id)) c,
+        ],
+      _ => const <Child>[],
+    };
+    final presentHere =
+        _kind == FollowKind.absent && everyone ? present : const <Child>[];
+    final nothing = (!showAbsent || total == 0) &&
+        decliningShown.isEmpty &&
+        missingShown.isEmpty &&
+        presentHere.isEmpty;
+
     final items = <Widget>[
-      if (servants.isNotEmpty)
+      FollowKindTiles(
+        absent: absent
+            .where((s) =>
+                inScope(data.children[s.childId]) &&
+                needsFollowUp(s, data.children[s.childId]))
+            .length,
+        declining: declining.length,
+        missing: missingAny.length,
+        selected: _kind,
+        onSelected: _pickKind,
+      ),
+      if (servants.isNotEmpty && showAbsent)
         FollowScopeChips(
           chips: followChips(
             servants: servants,
             children: [
               for (final s in absent) data.children[s.childId],
-              ...present,
             ],
-            me: session.profile?.id,
+            me: me,
           ),
           selected: scope,
           onSelected: (v) => setState(() => _scope = v),
@@ -358,42 +470,75 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
             onChanged: (ids) => setState(() => _classIds = ids),
           ),
         ),
-      if (total > 0)
-        FollowUpProgressStrip(done: groups.done.length, total: total),
-      if (total == 0 && presentHere.isEmpty)
+      if (_kind == FollowKind.missing) ...[
         Padding(
-          padding: const EdgeInsets.only(top: 32),
-          child: absent.isNotEmpty || present.isNotEmpty
-              ? const EmptyState(
-                  icon: Icons.volunteer_activism_outlined,
-                  title: AppStrings.followEmptyHere,
-                  body: AppStrings.followEmptyHereBody,
-                )
-              : const EmptyState(
-                  icon: Icons.volunteer_activism_outlined,
-                  title: AppStrings.noAbsences,
-                  body: AppStrings.noAbsencesBody,
-                ),
-        )
-      else if (total == 0)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 16),
-          child: EmptyState(
-            icon: Icons.volunteer_activism_outlined,
-            title: AppStrings.noAbsences,
-            body: AppStrings.noAbsencesBody,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: MissingProgress(
+            field: _field,
+            total: active.length,
+            missing: _field == null ? missingAny.length : counts[_field]!,
           ),
         ),
-      if (groups.long.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: MissingFieldChips(
+            counts: counts,
+            anyMissing: missingAny.length,
+            selected: _field,
+            onSelected: (f) => setState(() => _field = f),
+          ),
+        ),
+      ],
+      if (showAbsent && total > 0)
+        FollowUpProgressStrip(done: groups.done.length, total: total),
+      if (nothing)
+        Padding(
+          padding: const EdgeInsets.only(top: 32),
+          child: switch (_kind) {
+            FollowKind.missing => EmptyState(
+                icon: Icons.check_circle_outline_rounded,
+                title: AppStrings.missingNone,
+                body: _field == null
+                    ? AppStrings.missingNoneAny
+                    : AppStrings.missingNoneField(_field!.label),
+              ),
+            FollowKind.declining => const EmptyState(
+                icon: Icons.trending_up_rounded,
+                title: AppStrings.decliningEmpty,
+                body: AppStrings.decliningEmptyBody,
+              ),
+            _ when !everyone => const EmptyState(
+                icon: Icons.volunteer_activism_outlined,
+                title: AppStrings.followEmptyHere,
+                body: AppStrings.followEmptyHereBody,
+              ),
+            _ => const EmptyState(
+                icon: Icons.volunteer_activism_outlined,
+                title: AppStrings.noAbsences,
+                body: AppStrings.noAbsencesBody,
+              ),
+          },
+        ),
+      if (showAbsent && groups.long.isNotEmpty) ...[
         title('${AppStrings.followLongAbsent} (${groups.long.length})',
             color: AppColors.danger),
         for (final s in groups.long) absentCard(s),
       ],
-      if (groups.lastWeek.isNotEmpty) ...[
+      if (showAbsent && groups.lastWeek.isNotEmpty) ...[
         title('${AppStrings.followLastSaturday} (${groups.lastWeek.length})'),
         for (final s in groups.lastWeek) absentCard(s),
       ],
-      if (groups.done.isNotEmpty) ...[
+      if (decliningShown.isNotEmpty) ...[
+        title('${AppStrings.followDecliningTitle} (${decliningShown.length})',
+            color: AppColors.goldText),
+        for (final c in decliningShown) childCard(c),
+      ],
+      if (missingShown.isNotEmpty) ...[
+        title('${AppStrings.followMissingTitle} (${missingShown.length})',
+            color: AppColors.navy),
+        for (final c in missingShown) childCard(c, fill: true),
+      ],
+      if (showAbsent && groups.done.isNotEmpty) ...[
         fold('${AppStrings.followDone} (${groups.done.length})', _showDone,
             () => setState(() => _showDone = !_showDone)),
         if (_showDone)
@@ -403,8 +548,7 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
         fold('${AppStrings.followPresent} (${presentHere.length})',
             _showPresent, () => setState(() => _showPresent = !_showPresent)),
         if (_showPresent)
-          for (final c in presentHere)
-            card(childId: c.id, name: c.fullName, classId: c.classId),
+          for (final c in presentHere) childCard(c),
       ],
     ];
 
@@ -412,6 +556,95 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
       padding: const EdgeInsets.only(top: 4, bottom: 24),
       itemCount: items.length,
       itemBuilder: (_, i) => items[i],
+    );
+  }
+}
+
+/// The three counts on top of «متابعة المخدومين», each a filter; tapping the
+/// picked one again shows everything.
+class FollowKindTiles extends StatelessWidget {
+  const FollowKindTiles({
+    super.key,
+    required this.absent,
+    required this.declining,
+    required this.missing,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final int absent;
+  final int declining;
+  final int missing;
+  final FollowKind selected;
+  final ValueChanged<FollowKind> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tile(FollowKind kind, int count, String label, Color color) {
+      final on = selected == kind;
+      final fg = AppColors.readable(color);
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: color.withValues(alpha: 0.13),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: on ? fg : Colors.transparent, width: 2),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => onSelected(kind),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('$count',
+                          style: TextStyle(
+                              fontSize: 22,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800,
+                              color: fg)),
+                      FittedBox(
+                        child: Text(label,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: fg)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              tile(FollowKind.absent, absent, AppStrings.kindAbsent,
+                  AppColors.coral),
+              const SizedBox(width: 8),
+              tile(FollowKind.declining, declining, AppStrings.kindDeclining,
+                  AppColors.gold),
+              const SizedBox(width: 8),
+              tile(FollowKind.missing, missing, AppStrings.missingInfoTitle,
+                  AppColors.navy),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -486,7 +719,14 @@ class FollowUpProgressStrip extends StatelessWidget {
 }
 
 class _Data {
-  const _Data(this.streaks, this.children, this.servants, this.recorders);
+  const _Data(this.streaks, this.children, this.servants, this.recorders,
+      {this.declining = const [], this.asked = const {}});
+
+  /// Children whose attendance is going down.
+  final List<ChildTrend> declining;
+
+  /// When each family was asked for missing info, on this phone.
+  final Map<String, DateTime> asked;
 
   /// Child id → who recorded the newest call or visit.
   final Map<String, String> recorders;
@@ -509,7 +749,31 @@ class FollowCard extends StatelessWidget {
     this.recordedBy,
     this.details = const [],
     this.onMove,
+    this.trend,
+    this.missing = const [],
+    this.askedAt,
+    this.follower,
+    this.onFill,
+    this.onAskFamily,
   });
+
+  /// Attendance going down, when it is.
+  final ChildTrend? trend;
+
+  /// What the record is missing.
+  final List<MissingField> missing;
+
+  /// When the family was asked for it (on this phone).
+  final DateTime? askedAt;
+
+  /// Who follows this absent child this week («من غير خادم» when nobody).
+  final String? follower;
+
+  /// «كمّل البيانات» in place of «تم الافتقاد».
+  final VoidCallback? onFill;
+
+  /// WhatsApp asks the family for what is missing (when not absent).
+  final VoidCallback? onAskFamily;
 
   final String name;
   final Child? child;
@@ -543,6 +807,24 @@ class FollowCard extends StatelessWidget {
     final phone = callNumberFor(child);
     final whatsapp = WhatsApp.numberFor(child);
     final badge = run >= 4 ? AppColors.danger : AppColors.coral;
+    final chips = <Widget>[
+      if (trend != null)
+        _InfoChip(
+            AppStrings.decliningChip(trend!.previousRate, trend!.recentRate),
+            AppColors.gold),
+      for (final f in missing)
+        _InfoChip(AppStrings.missingChip(f.label),
+            f == MissingField.birthDate ? AppColors.danger : AppColors.muted,
+            strong: f == MissingField.birthDate),
+      if (follower != null)
+        _InfoChip(
+            follower == AppStrings.followNone
+                ? AppStrings.followNone
+                : AppStrings.followByChip(follower!),
+            follower == AppStrings.followNone
+                ? AppColors.danger
+                : AppColors.navy),
+    ];
     final line = [
       ...details,
       if (lastPresent != null)
@@ -600,6 +882,23 @@ class FollowCard extends StatelessWidget {
                                       : AppColors.muted,
                             ),
                           ),
+                        if (chips.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Wrap(
+                                spacing: 5, runSpacing: 5, children: chips),
+                          ),
+                        if (askedAt != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '✓ ${AppStrings.askedAlready(AskedLog.daysAgo(askedAt, DateTime.now())!)}',
+                              style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.success),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -628,12 +927,27 @@ class FollowCard extends StatelessWidget {
               ),
               // Recording is the big button; calling sits right beside it.
               if (onFollowedUp != null ||
+                  onFill != null ||
                   phone != null ||
                   whatsapp != null) ...[
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    if (onFollowedUp != null && followed)
+                    if (onFill != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.standard,
+                          ),
+                          icon: const Icon(Icons.edit_note_rounded, size: 18),
+                          label: const FittedBox(
+                              child: Text(AppStrings.fillInfo)),
+                          onPressed: onFill,
+                        ),
+                      )
+                    else if (onFollowedUp != null && followed)
                       // Done: a quiet button, so it does not look still to do.
                       Expanded(
                         child: OutlinedButton.icon(
@@ -660,8 +974,11 @@ class FollowCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                           ),
                           icon: const Icon(Icons.task_alt_rounded, size: 18),
-                          label: const FittedBox(
-                              child: Text(AppStrings.markFollowedUp)),
+                          // Not absent: a check-in call, not a افتقاد.
+                          label: FittedBox(
+                              child: Text(run > 0
+                                  ? AppStrings.markFollowedUp
+                                  : AppStrings.checkedOn)),
                           onPressed: onFollowedUp,
                         ),
                       )
@@ -683,7 +1000,9 @@ class FollowCard extends StatelessWidget {
                         tooltip: AppStrings.whatsapp,
                         style: _small,
                         icon: const WhatsAppIcon(size: 19),
-                        onPressed: () => launchUrl(
+                        onPressed: run == 0 && onAskFamily != null
+                            ? onAskFamily
+                            : () => launchUrl(
                           WhatsApp.link(
                             whatsapp,
                             // The absence message only fits an absent child.
@@ -715,4 +1034,30 @@ class FollowCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small label on a card: attendance going down, a missing field, who follows.
+class _InfoChip extends StatelessWidget {
+  const _InfoChip(this.text, this.color, {this.strong = false});
+
+  final String text;
+  final Color color;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: strong ? FontWeight.w800 : FontWeight.w700,
+            color: AppColors.readable(color),
+          ),
+        ),
+      );
 }

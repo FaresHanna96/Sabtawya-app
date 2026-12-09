@@ -59,76 +59,88 @@ List<PrepStep> prepSteps(
   final free = event.cost <= 0;
   final onTheDay = event.needsBuses &&
       isTripDayWindow(event.eventDate, until: event.endDate, today: today);
-  final raw = <(
-    PrepStepKind,
-    String,
-    bool?,
-    String?,
-    EventHubTab?,
-    double?,
-    double,
-    String?
-  )>[
-    // (kind, label, done? (null = not needed), note, tab, progress, partial,
-    // hint)
-    (
+  // done: null when the item is not needed.
+  PrepStep step(
+    PrepStepKind kind,
+    String label, {
+    required bool? done,
+    String? note,
+    EventHubTab? tab,
+    double? progress,
+    double partial = 0,
+    String? hint,
+  }) =>
+      (
+        kind: kind,
+        label: label,
+        state: done == null
+            ? PrepStepState.skipped
+            : done
+                ? PrepStepState.done
+                : (progress ?? 0) > 0 || partial > 0
+                    ? PrepStepState.started
+                    : PrepStepState.todo,
+        note: note,
+        tab: tab,
+        progress: progress,
+        partial: partial,
+        hint: hint,
+      );
+  return [
+    step(
       PrepStepKind.leader,
       AppStrings.eventStepLeader,
-      s?.leaderId != null,
-      s?.leaderName,
-      EventHubTab.overview,
-      null,
-      0,
-      AppStrings.eventNoLeader,
+      done: s?.leaderId != null,
+      note: s?.leaderName,
+      tab: EventHubTab.overview,
+      hint: AppStrings.eventNoLeader,
     ),
-    (
+    step(
       PrepStepKind.jobs,
       AppStrings.eventStepJobs,
       // No jobs is «مش مطلوب», as preps: readiness can still reach 100%.
-      !hasJobs
+      done: !hasJobs
           ? null
           : hub.jobsUnassigned == 0 && hub.jobsDone == hub.jobsTotal,
-      !hasJobs
+      note: !hasJobs
           ? AppStrings.eventStepNotNeeded
           : AppStrings.eventStepCount(hub.jobsDone, hub.jobsTotal),
-      EventHubTab.responsibilities,
-      !hasJobs ? null : hub.jobsDone / hub.jobsTotal,
-      0,
-      !hasJobs
+      tab: EventHubTab.responsibilities,
+      progress: !hasJobs ? null : hub.jobsDone / hub.jobsTotal,
+      hint: !hasJobs
           ? null
           : hub.jobsUnassigned > 0
               ? AppStrings.jobsUnassigned(hub.jobsUnassigned)
               : AppStrings.eventHintJobsLeft(hub.jobsTotal - hub.jobsDone),
     ),
-    (
+    step(
       PrepStepKind.preps,
       AppStrings.eventStepPreps,
-      !hasPreps ? null : hub.prepsAccepted == hub.prepsTotal,
-      !hasPreps
+      done: !hasPreps ? null : hub.prepsAccepted == hub.prepsTotal,
+      note: !hasPreps
           ? AppStrings.eventStepNotNeeded
           : AppStrings.eventStepCount(hub.prepsAccepted, hub.prepsTotal),
-      EventHubTab.preps,
-      !hasPreps ? null : hub.prepsAccepted / hub.prepsTotal,
-      0,
-      !hasPreps
+      tab: EventHubTab.preps,
+      progress: !hasPreps ? null : hub.prepsAccepted / hub.prepsTotal,
+      hint: !hasPreps
           ? null
           : AppStrings.eventHintPrepsLeft(hub.prepsTotal - hub.prepsAccepted),
     ),
-    (
+    step(
       PrepStepKind.money,
       AppStrings.eventStepMoney,
       // A free activity has nothing to collect: «مش مطلوب».
-      free ? null : (!hasMoney ? false : money.allPaid),
-      free
+      done: free ? null : (!hasMoney ? false : money.allPaid),
+      note: free
           ? AppStrings.eventStepNotNeeded
           : !hasMoney
               ? null
               // As the money ring: paid in full or started.
               : AppStrings.eventStepCount(money.paidSomething, money.booked),
-      EventHubTab.payments,
-      free || !hasMoney ? null : money.paidInFull / money.booked,
-      free || !hasMoney ? 0 : money.started / money.booked,
-      free
+      tab: EventHubTab.payments,
+      progress: free || !hasMoney ? null : money.paidInFull / money.booked,
+      partial: free || !hasMoney ? 0 : money.started / money.booked,
+      hint: free
           ? null
           : !hasMoney
               ? AppStrings.eventHintNoBookings
@@ -142,21 +154,19 @@ List<PrepStep> prepSteps(
     ),
     // Only when the activity needs buses («هيحتاج أتوبيسات»).
     if (event.needsBuses)
-      (
+      step(
         PrepStepKind.buses,
         AppStrings.eventStepDay,
-        hub.busesReady || days < 0,
+        done: hub.busesReady || days < 0,
         // On the day itself: who is on; before it, the buses and the day.
-        onTheDay
+        note: onTheDay
             ? AppStrings.tripDayCount(hub.checkedIn, hub.booked ?? money.booked)
             : hub.busesTotal == 0
                 // The countdown is in the readiness header; here, the day.
                 ? eventDateText(event)
                 : '${AppStrings.busesSummary(hub.busesTotal)} • ${eventDateText(event)}',
-        null,
-        null,
-        hub.busesTotal > 0 ? 1 : 0,
-        hub.busesTotal == 0
+        partial: hub.busesTotal > 0 ? 1 : 0,
+        hint: hub.busesTotal == 0
             ? AppStrings.busesNone
             : hub.classesNoBus > 0
                 ? AppStrings.busesClassesLeft(hub.classesNoBus)
@@ -165,30 +175,6 @@ List<PrepStep> prepSteps(
                     : null,
       ),
   ];
-  final steps = <PrepStep>[];
-  for (final (kind, label, done, note, tab, progress, partial, hint) in raw) {
-    final PrepStepState state;
-    if (done == null) {
-      state = PrepStepState.skipped;
-    } else if (done) {
-      state = PrepStepState.done;
-    } else if ((progress ?? 0) > 0 || partial > 0) {
-      state = PrepStepState.started;
-    } else {
-      state = PrepStepState.todo;
-    }
-    steps.add((
-      kind: kind,
-      label: label,
-      state: state,
-      note: note,
-      tab: tab,
-      progress: progress,
-      partial: partial,
-      hint: hint,
-    ));
-  }
-  return steps;
 }
 
 /// The first tab: what waits for me, the trip facts, how ready it is, and
@@ -239,7 +225,7 @@ class EventOverviewTab extends StatelessWidget {
   /// Opens the bus list; shown around the day for those who may tick it.
   final VoidCallback? onTripDay;
 
-  /// «توزيع الأتوبيسات»: opens the bus list; null opens the «المهام» tab.
+  /// «الأتوبيسات»: opens the bus screen; null leaves the step untappable.
   final VoidCallback? onBuses;
   final DateTime? today;
 
@@ -1173,7 +1159,7 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
         canTick: (s?.canCheckIn ?? false) || session.isAdmin,
         canPickHelpers: session.isAdmin || (s?.iLead ?? false),
         initialTab: tab,
-        myId: session.profile?.id,
+        myBus: s?.myBus,
       ),
     ));
     widget.onChanged?.call();
@@ -1197,9 +1183,8 @@ class _LiveEventOverviewState extends State<LiveEventOverview> {
       isAdmin: session.isAdmin,
       onPickLeader: _pickLeader,
       onTripDay: showTripDay ? () => _openBuses(tab: BusTab.boarding) : null,
-      onBuses: canTick || (s?.canEditBuses ?? false) || (s?.seesBuses ?? false)
-          ? _openBuses
-          : null,
+      // sees_buses already covers editing and leading a bus.
+      onBuses: (s?.seesBuses ?? false) || session.isAdmin ? _openBuses : null,
       today: widget.today,
       rsvp: EventRsvpCard.of(
         widget.event.id,

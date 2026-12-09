@@ -16,7 +16,6 @@ import 'package:sabtawya/data/repositories/report_repository.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/children/absence_followup_screen.dart';
 import 'package:sabtawya/features/children/birthday_screen.dart';
-import 'package:sabtawya/features/children/missing_info_screen.dart';
 import 'package:sabtawya/features/home/more_counts.dart';
 import 'package:sabtawya/features/home/more_entries.dart';
 import 'package:sabtawya/features/notifications/notification_router.dart';
@@ -148,7 +147,9 @@ void main() {
 
   for (final (name, screen) in <(String, Widget Function(bool))>[
     ('absence', (all) => AbsenceFollowUpScreen(allClasses: all)),
-    ('missing data', (all) => MissingInfoScreen(allClasses: all)),
+    ('missing data',
+        (all) => AbsenceFollowUpScreen(
+            allClasses: all, initialKind: FollowKind.missing)),
     ('birthdays', (all) => BirthdayScreen(allClasses: all)),
   ]) {
     testWidgets('$name opens on the own class', (tester) async {
@@ -188,7 +189,7 @@ void main() {
       isTrue,
     );
     expect(
-      (await route('missing_info') as MissingInfoScreen).allClasses,
+      (await route('missing_info') as AbsenceFollowUpScreen).allClasses,
       isTrue,
     );
     expect((await route('birthdays') as BirthdayScreen).allClasses, isTrue);

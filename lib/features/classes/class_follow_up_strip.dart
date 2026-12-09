@@ -3,90 +3,99 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../dashboard/needs_attention_strip.dart';
+import '../home/more_entries.dart';
 
-/// «متابعة الفصل»: one card, one row per thing that needs a look in this
-/// class (this week's follow-up with who follows whom under it, birthdays this
-/// month, missing details): what it is, a line on who, and the count. The committed children («أبطال
-/// الالتزام») are in the ranking card. A row at zero is left out; with all
-/// three at zero nothing shows. A tap opens the matching screen for this
-/// class.
+/// «متابعة الفصل»: the same three tiles as the home's «محتاج متابعة»
+/// (محتاجين افتقاد، حضوره في تراجع، بيانات ناقصة) for this class, then who
+/// follows whom this week under them, then this month's birthdays as a row.
+/// A tile at zero is left out (the absence one stays while the team shows);
+/// with nothing at all, nothing shows. A tap opens the matching screen for
+/// this class.
 class ClassFollowUpStrip extends StatelessWidget {
   const ClassFollowUpStrip({
     super.key,
     required this.absent,
+    this.declining = 0,
     required this.birthdays,
     required this.missing,
     required this.onAbsent,
+    this.onDeclining,
     required this.onBirthdays,
     required this.onMissing,
     this.team,
+    this.footer,
   });
 
-  /// Who follows whom, under the follow-up row. With it the row stays even at
-  /// zero.
+  /// At the foot of the card, under a line (the class's leaderboards). With
+  /// it the card always shows.
+  final Widget? footer;
+
+  /// Who follows whom, under the tiles. With it the absence tile stays even
+  /// at zero.
   final Widget? team;
 
   final int absent;
+  final int declining;
   final int birthdays;
   final int missing;
   final VoidCallback onAbsent;
+  final VoidCallback? onDeclining;
   final VoidCallback onBirthdays;
   final VoidCallback onMissing;
 
   bool get isEmpty =>
-      team == null && absent <= 0 && birthdays <= 0 && missing <= 0;
+      footer == null &&
+      team == null &&
+      absent <= 0 &&
+      declining <= 0 &&
+      birthdays <= 0 &&
+      missing <= 0;
 
   @override
   Widget build(BuildContext context) {
     if (isEmpty) return const SizedBox.shrink();
-    final rows = <Widget>[
+    final tiles = [
       if (absent > 0 || team != null)
-        _Row(
-          icon: Icons.phone_in_talk_rounded,
-          count: absent,
-          label: AppStrings.followThisWeek,
-          hint: AppStrings.followThisWeekHint,
-          color: AppColors.coral,
-          onTap: onAbsent,
-        ),
-      if (team != null) team!,
-      if (birthdays > 0)
-        _Row(
-          icon: Icons.cake_rounded,
-          count: birthdays,
-          label: AppStrings.followBirthdays,
-          hint: AppStrings.followBirthdaysHint,
-          color: AppColors.gold,
-          onTap: onBirthdays,
-        ),
+        (AttentionTiles.of(MoreCount.absence), absent, onAbsent),
+      if (declining > 0 && onDeclining != null)
+        (AttentionTiles.of(MoreCount.declining), declining, onDeclining!),
       if (missing > 0)
-        _Row(
-          icon: Icons.edit_note_rounded,
-          count: missing,
-          label: AppStrings.followMissing,
-          hint: AppStrings.followMissingHint,
-          color: AppColors.sky,
-          onTap: onMissing,
-        ),
+        (AttentionTiles.of(MoreCount.missingInfo), missing, onMissing),
     ];
     return SectionCard(
       title: AppStrings.classFollowUp,
       icon: Icons.notifications_active_outlined,
       accent: AppColors.coral,
-      // Same inset as the header, so the title badge, the row icons and the
-      // counts all line up on one edge.
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            // The team belongs to the follow-up row above it: no line between.
-            if (i > 0 && !identical(rows[i], team))
+          if (tiles.isNotEmpty) AttentionTiles(tiles: tiles),
+          if (team != null) team!,
+          if (birthdays > 0) ...[
+            if (tiles.isNotEmpty || team != null)
               Divider(
-                height: 1,
-                indent: 48,
+                height: 12,
                 color: AppColors.navy.withValues(alpha: 0.07),
               ),
-            rows[i],
+            _Row(
+              icon: Icons.cake_rounded,
+              count: birthdays,
+              label: AppStrings.followBirthdays,
+              hint: AppStrings.followBirthdaysHint,
+              color: AppColors.gold,
+              onTap: onBirthdays,
+            ),
+          ],
+          if (footer != null) ...[
+            if (tiles.isNotEmpty || team != null || birthdays > 0)
+              Divider(
+                height: 20,
+                color: AppColors.navy.withValues(alpha: 0.07),
+              ),
+            footer!,
+            const SizedBox(height: 4),
           ],
         ],
       ),
@@ -176,6 +185,75 @@ class _Row extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// «ابطال الطايو» and «أبطال الالتزام» for this class: two buttons side by
+/// side, in the style of the follow-up tiles.
+class ClassChampionsLinks extends StatelessWidget {
+  const ClassChampionsLinks({
+    super.key,
+    required this.onPoints,
+    required this.onCommitted,
+  });
+
+  final VoidCallback onPoints;
+  final VoidCallback onCommitted;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget link(IconData icon, String label, Color color, VoidCallback onTap) {
+      final fg = AppColors.readable(color);
+      return Expanded(
+        child: Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: Material(
+            color: color.withValues(alpha: 0.11),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 18, color: fg),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: fg),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        link(Icons.insert_chart_rounded, AppStrings.reportsTitle, AppColors.sky,
+            onPoints),
+        const SizedBox(width: 8),
+        link(Icons.local_fire_department_rounded, AppStrings.committedStreak,
+            AppColors.success, onCommitted),
+      ],
     );
   }
 }

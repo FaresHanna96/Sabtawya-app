@@ -32,7 +32,9 @@ void main() {
       MoreCount.missingInfo: 0,
       MoreCount.pendingPreps: 3,
     });
-    expect(find.text('${AppStrings.attnAbsence} · 77'), findsOneWidget);
+    // The children to follow are tiles: the number, then what it counts.
+    expect(find.text('77'), findsOneWidget);
+    expect(find.text(AppStrings.attnAbsence), findsOneWidget);
     expect(find.text('${AppStrings.attnPreps} · 3'), findsOneWidget);
     expect(find.textContaining(AppStrings.attnMissing), findsNothing);
     expect(find.textContaining(AppStrings.attnInvites), findsNothing);
@@ -47,8 +49,16 @@ void main() {
   testWidgets('a tap opens that entry', (tester) async {
     String? opened;
     await _pump(tester, {MoreCount.missingInfo: 5}, onOpen: (id) => opened = id);
-    await tester.tap(find.text('${AppStrings.attnMissing} · 5'));
+    await tester.tap(find.text(AppStrings.attnMissing));
     expect(opened, 'missingInfo');
+  });
+
+  testWidgets('attendance going down has its own number', (tester) async {
+    String? opened;
+    await _pump(tester, {MoreCount.declining: 6}, onOpen: (id) => opened = id);
+    expect(find.text('6'), findsOneWidget);
+    await tester.tap(find.text(AppStrings.attnDeclining));
+    expect(opened, 'declining');
   });
 
   test('every item points to a real المزيد entry', () {
@@ -58,16 +68,32 @@ void main() {
     }
   });
 
-  testWidgets('fits a narrow phone with all four', (tester) async {
+  testWidgets('fits a narrow phone with all five', (tester) async {
     await _pump(
       tester,
       {
         MoreCount.absence: 77,
+        MoreCount.declining: 12,
         MoreCount.missingInfo: 80,
         MoreCount.pendingPreps: 3,
         MoreCount.invites: 1,
       },
       width: 288,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fits a narrow phone at text size 1.5', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(
+      tester,
+      {
+        MoreCount.absence: 177,
+        MoreCount.declining: 12,
+        MoreCount.missingInfo: 80,
+      },
+      width: 320,
     );
     expect(tester.takeException(), isNull);
   });

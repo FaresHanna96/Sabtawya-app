@@ -30,7 +30,6 @@ import '../../data/services/caller_id_service.dart';
 import '../../state/session_controller.dart';
 import '../auth/passkey_offer.dart';
 import '../attendance/attendance_screen.dart';
-import '../children/child_form_screen.dart';
 import '../sync/sync_screen.dart';
 import '../classes/classes_screen.dart';
 import '../dashboard/admin_dashboard_screen.dart';
@@ -46,7 +45,6 @@ import '../search/app_search.dart';
 import 'app_nav_bar.dart';
 import 'launch_actions.dart';
 import 'more_entries.dart';
-import 'quick_actions.dart';
 import 'more_screen.dart';
 import 'shell_frame.dart';
 import 'web_cards.dart';
@@ -68,56 +66,6 @@ class _HomeShellState extends State<HomeShell>
 
   /// Whether the last tab change went on to a later tab.
   bool _forward = true;
-
-  /// A tab's shortcut sheet; choosing one switches to the tab first.
-  Future<void> _shortcuts(
-    _Tab tab,
-    ValueChanged<int> select,
-    int index,
-  ) async {
-    final session = context.read<SessionController>();
-    final actions = quickActionsFor(
-      tab.id,
-      _roleOf(session),
-      canAddChildren: session.canAddChildren,
-    );
-    final home = _homeKey.currentContext;
-    if (actions.isEmpty || home == null) return;
-    final chosen =
-        await showQuickActions(home, title: tab.label, actions: actions);
-    if (chosen == null || !mounted) return;
-    // Closes the open pages (asking about unsaved changes) and shows the tab.
-    select(index);
-    await WidgetsBinding.instance.endOfFrame;
-    final page = _homeKey.currentContext;
-    if (page == null || !page.mounted) return;
-    // Still on a page that would not close: leave the person there.
-    if (_pages.currentState?.canPop() ?? false) return;
-    switch (chosen.id) {
-      case QuickAction.searchId:
-        await showSearch<void>(
-          context: page,
-          delegate: AppSearchDelegate(
-            classes: session.visibleClasses,
-            isAdmin: session.isAdmin,
-            childScope: session.homeClassScope,
-          ),
-        );
-      case QuickAction.notificationsId:
-        await Navigator.of(page).push<void>(
-          MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
-        );
-      case QuickAction.addChildId:
-        await Navigator.of(page).push<void>(
-          MaterialPageRoute<void>(builder: (_) => const ChildFormScreen()),
-        );
-        session.markChanged();
-      default:
-        await Navigator.of(page).push<void>(
-          MaterialPageRoute<void>(builder: (_) => chosen.open!()),
-        );
-    }
-  }
 
   /// The navigator every page opens in, above the bottom bar.
   final _pages = GlobalKey<NavigatorState>();
@@ -321,9 +269,6 @@ class _HomeShellState extends State<HomeShell>
     }
     if (mounted) await _callerName();
     if (mounted) await offerPasskey(context);
-    if (mounted && await const QuickActionsHint().take() && mounted) {
-      Ui.info(context, AppStrings.quickActionsHint);
-    }
   }
 
   /// "Caller name" is on by default on Android: keeps its list current, and
@@ -532,14 +477,8 @@ class _HomeShellState extends State<HomeShell>
           destinations: [
             for (var i = 0; i < tabs.length; i++)
               NavigationRailDestination(
-                icon: GestureDetector(
-                  onLongPress: () => _shortcuts(tabs[i], select, i),
-                  child: tabIcon(i),
-                ),
-                selectedIcon: GestureDetector(
-                  onLongPress: () => _shortcuts(tabs[i], select, i),
-                  child: selectedTabIcon(i),
-                ),
+                icon: tabIcon(i),
+                selectedIcon: selectedTabIcon(i),
                 label: Text(tabs[i].label),
               ),
           ],
@@ -548,7 +487,6 @@ class _HomeShellState extends State<HomeShell>
     Widget bottomBar(ValueChanged<int> select) => AppNavBar(
           selectedIndex: _index,
           onSelected: select,
-          onLongPress: (i) => _shortcuts(tabs[i], select, i),
           items: [
             for (var i = 0; i < tabs.length; i++)
               AppNavItem(

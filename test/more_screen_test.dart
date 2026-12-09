@@ -54,11 +54,11 @@ void main() {
 
   testWidgets('counts show as badges, and nothing at zero', (tester) async {
     await _pump(tester, counts: {
-      MoreCount.absence: 7,
+      MoreCount.birthdays: 7,
       MoreCount.missingInfo: 0,
       MoreCount.failedSync: 2,
     });
-    expect(find.text('7'), findsOneWidget); // absence, in the grid
+    expect(find.text('7'), findsOneWidget); // birthdays, in the grid
     expect(find.text('0'), findsNothing);
     await tester.scrollUntilVisible(
       find.text(AppStrings.syncTitle),
@@ -71,9 +71,9 @@ void main() {
 
   testWidgets('a tile opens its entry', (tester) async {
     final opened = await _pump(tester);
-    await tester.tap(find.text(AppStrings.absenceFollowUp));
+    await tester.tap(find.text(AppStrings.birthdaysTitle));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(opened.single.id, 'absence');
+    expect(opened.single.id, 'birthdays');
   });
 
   testWidgets('typing hides the grid and lists the matches', (tester) async {

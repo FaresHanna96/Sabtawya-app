@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
@@ -12,12 +11,9 @@ import '../../data/models/reports.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
-import '../children/child_form_screen.dart';
-import '../calendar/calendar_screen.dart';
 import 'home_status_card.dart';
 import 'needs_attention_strip.dart';
 import 'next_saturday_prep_card.dart';
-import 'quick_action_grid.dart';
 import 'weekly_attendance_chart.dart';
 import 'today_birthdays_section.dart';
 
@@ -59,9 +55,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return _AdminDashboard(stats: stats, weeks: weeks);
   }
 
-  Future<void> _reload() =>
-      _sectionKey.currentState?.reload() ?? Future.value();
-
   /// A class that did not record, from the weekly chart: its attendance for
   /// that Saturday, then every card reloads.
   Future<void> _record(String classId, DateTime date) async {
@@ -89,13 +82,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
       if (mounted) context.read<SessionController>().markChanged();
     };
-  }
-
-  Future<void> _push(Widget screen) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => screen),
-    );
-    await _reload();
   }
 
   @override
@@ -129,8 +115,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           // On a phone one column in this order; on a wide window what to
           // act on stays at the start (the right) and the chart and the
           // activity feed move beside it.
-          // The chart sits above the shortcuts on a phone, and beside everything
-          // on a wide window.
           child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 840;
             return TwoColumns(
@@ -138,7 +122,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 // The week at a glance in one card (who, how the last Saturday
                 // went, the totals), then what needs doing (محتاج متابعة,
                 // today's birthdays on one line), the Saturday ahead (lesson and
-                // prep in one card) and the shortcuts. The chart is the detail.
+                // prep in one card). The chart is the detail.
                 FadeSlideIn(
                   index: 0,
                   child: HomeStatusCard(
@@ -189,7 +173,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 if (!wide) chart,
-                FadeSlideIn(index: 4, child: _quickActions()),
                 const SizedBox(height: 16),
               ],
               side: [
@@ -212,31 +195,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             : AppDateUtils.formatDayDate(stats.lastSessionDate!),
         icon: Icons.event_available_outlined,
       );
-
-  Widget _quickActions() {
-    // خادم عام sees everything but does not add or import children.
-    final canEditChildren = !context.read<SessionController>().isGeneralServant;
-    return QuickActionGrid(
-      compact: true,
-      actions: [
-        // Attendance is a bottom tab and the import is in Children and
-        // المزيد, so they are not repeated here.
-        if (canEditChildren)
-          DashboardShortcut(
-            Icons.person_add_alt_1_rounded,
-            AppStrings.addChild,
-            AppColors.navy,
-            () => _push(const ChildFormScreen()),
-          ),
-        DashboardShortcut(
-          Icons.calendar_month_rounded,
-          AppStrings.calendarTitle,
-          AppColors.gold,
-          () => _push(const CalendarScreen()),
-        ),
-      ],
-    );
-  }
 }
 
 class _AdminDashboard {

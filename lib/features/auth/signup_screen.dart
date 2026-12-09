@@ -15,6 +15,7 @@ import '../../data/models/profile.dart';
 import '../../state/session_controller.dart';
 import 'login_screen.dart';
 import '../../core/widgets/date_picker.dart';
+import '../../core/widgets/password_field.dart';
 
 /// What a person signs up as. خادم and خادمة are the same role with a different
 /// gender (only the wording differs); خادم عام is its own role.
@@ -51,7 +52,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   _SignUpType _type = _SignUpType.servant;
   DateTime? _birthDate;
-  bool _obscure = true;
   bool _busy = false;
 
   @override
@@ -253,44 +253,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
+                    PasswordField(
                       controller: _passwordController,
-                      obscureText: _obscure,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: AppStrings.password,
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _obscure
-                              ? AppStrings.showPassword
-                              : AppStrings.hidePassword,
-                          icon: Icon(
-                            _obscure ? Icons.visibility_off : Icons.visibility,
-                          ),
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
+                      label: AppStrings.password,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) {
                           return AppStrings.passwordRequired;
                         }
-                        if (value.length < 8) {
-                          return AppStrings.passwordTooShort;
-                        }
+                        if (v.length < 8) return AppStrings.passwordTooShort;
                         return null;
                       },
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
+                    PasswordField(
                       controller: _confirmController,
-                      obscureText: _obscure,
+                      label: AppStrings.confirmPassword,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
-                      decoration: const InputDecoration(
-                        labelText: AppStrings.confirmPassword,
-                        prefixIcon: Icon(Icons.lock_outline),
-                      ),
-                      validator: (value) => value != _passwordController.text
+                      validator: (v) => v != _passwordController.text
                           ? AppStrings.passwordsDoNotMatch
                           : null,
                     ),

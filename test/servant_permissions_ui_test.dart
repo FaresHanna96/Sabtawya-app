@@ -152,7 +152,7 @@ void main() {
         classRepository: const _Classes(),
       ),
     );
-    expect(find.text(AppStrings.extraPermissions), findsNothing);
+    expect(find.text('صلاحيات إضافية'), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
   });
 

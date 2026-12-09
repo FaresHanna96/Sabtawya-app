@@ -67,17 +67,16 @@ ClassServant _servant(String id, String name) => ClassServant(
 
 void main() {
   group('ClassFollowUpStrip', () {
-    testWidgets('one row per thing to look at, with who and how many',
+    testWidgets('the same tiles as the home for this class, then birthdays',
         (tester) async {
       await tester.pumpWidget(_rtl(_strip(absent: 3, birthdays: 2)));
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.classFollowUp), findsOneWidget);
-      expect(find.text(AppStrings.followThisWeek), findsOneWidget);
-      expect(find.text(AppStrings.followThisWeekHint), findsOneWidget);
+      expect(find.text(AppStrings.attnAbsence), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text(AppStrings.followBirthdays), findsOneWidget);
-      expect(find.text(AppStrings.followMissing), findsNothing);
-      expect(find.text(AppStrings.followMissingHint), findsNothing);
+      expect(find.text(AppStrings.attnMissing), findsNothing);
+      expect(find.text(AppStrings.attnDeclining), findsNothing);
     });
 
     testWidgets('everything at zero shows nothing at all', (tester) async {
@@ -100,7 +99,7 @@ void main() {
             label: 'مارك', children: 9, due: 3, onTap: () => opened = true),
       )));
       expect(find.text(AppStrings.classFollowUp), findsOneWidget);
-      expect(find.text(AppStrings.followThisWeek), findsOneWidget);
+      expect(find.text(AppStrings.attnAbsence), findsOneWidget);
       expect(find.text(AppStrings.followDue(3)), findsOneWidget);
       await tester.tap(find.text('مارك'));
       expect(opened, isTrue);
@@ -108,17 +107,72 @@ void main() {
 
     testWidgets('each tile calls its own handler', (tester) async {
       final taps = <String>[];
-      await tester.pumpWidget(_rtl(_strip(
+      await tester.pumpWidget(_rtl(ClassFollowUpStrip(
         absent: 1,
+        declining: 4,
         birthdays: 2,
         missing: 3,
-        taps: taps,
+        onAbsent: () => taps.add('absent'),
+        onDeclining: () => taps.add('declining'),
+        onBirthdays: () => taps.add('birthdays'),
+        onMissing: () => taps.add('missing'),
       )));
-      await tester.tap(find.text(AppStrings.followThisWeek));
+      await tester.tap(find.text(AppStrings.attnAbsence));
+      await tester.tap(find.text(AppStrings.attnDeclining));
       await tester.tap(find.text(AppStrings.followBirthdays));
-      await tester.tap(find.text(AppStrings.followMissing));
-      expect(taps, ['absent', 'birthdays', 'missing']);
+      await tester.tap(find.text(AppStrings.attnMissing));
+      expect(taps, ['absent', 'declining', 'birthdays', 'missing']);
     });
+
+    testWidgets('fits a small phone at text size 1.5', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_rtl(Center(
+        child: SizedBox(
+          width: 320,
+          child: _strip(absent: 12, birthdays: 2, missing: 30),
+        ),
+      )));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('one card: the leaderboards sit at its foot', (tester) async {
+    await tester.pumpWidget(_rtl(ClassFollowUpStrip(
+      absent: 0,
+      birthdays: 0,
+      missing: 0,
+      onAbsent: () {},
+      onBirthdays: () {},
+      onMissing: () {},
+      footer: ClassChampionsLinks(onPoints: () {}, onCommitted: () {}),
+    )));
+    expect(find.text(AppStrings.classFollowUp), findsOneWidget);
+    expect(find.text(AppStrings.reportsTitle), findsOneWidget);
+  });
+
+  testWidgets('توزيع الافتقاد: progress, who has whom, nobody yet',
+      (tester) async {
+    await tester.pumpWidget(_rtl(const Column(children: [
+      FollowTeamHeader(done: 1, total: 4),
+      FollowTeamRow(label: 'مارك', children: 4, due: 0),
+      FollowTeamRow(label: 'بيتر', children: 0, due: 0),
+    ])));
+    expect(find.text(AppStrings.followProgress(1, 4)), findsOneWidget);
+    expect(find.text('4 مخدومين'), findsOneWidget);
+    expect(find.text('✓ ${AppStrings.followAllDone}'), findsOneWidget);
+    expect(find.text(AppStrings.followNobodyYet), findsOneWidget);
+  });
+
+  testWidgets('the class page opens its two leaderboards', (tester) async {
+    final taps = <String>[];
+    await tester.pumpWidget(_rtl(ClassChampionsLinks(
+      onPoints: () => taps.add('points'),
+      onCommitted: () => taps.add('committed'),
+    )));
+    await tester.tap(find.text(AppStrings.reportsTitle));
+    await tester.tap(find.text(AppStrings.committedStreak));
+    expect(taps, ['points', 'committed']);
   });
 
   group('ChildTile', () {

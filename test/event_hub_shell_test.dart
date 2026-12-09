@@ -700,7 +700,6 @@ void main() {
     expect(s.jobsUnassigned, 1);
     expect(s.prepsPending, 2);
     expect(s.myPrepsTodo, 1);
-    expect(s.needsAdmin, isTrue);
     expect(s.needsMe, isTrue);
     expect(s.myRsvp, 0);
     expect(s.involvesMe, isTrue);

@@ -31,19 +31,19 @@ void main() {
       );
     });
 
-    test('التحضيرات is for the admin, in the grid, with its badge', () {
-      final top = _ids(MoreCatalog.topFor(MoreRole.admin));
-      expect(top, contains('preps'));
+    test('التحضيرات: kept for its links, not listed in المزيد', () {
+      expect(_ids(MoreCatalog.entriesFor(MoreRole.admin)), contains('preps'));
+      expect(_ids(MoreCatalog.listedFor(MoreRole.admin)),
+          isNot(contains('preps')));
       for (final role in [MoreRole.servant, MoreRole.generalServant]) {
         expect(_ids(MoreCatalog.entriesFor(role)), isNot(contains('preps')));
       }
       final preps = MoreCatalog.all.firstWhere((e) => e.id == 'preps');
       expect(preps.count, MoreCount.pendingPreps);
-      // The activities it replaced in the grid are still a row below.
       final below = [
         for (final (_, rows) in MoreCatalog.groupsFor(MoreRole.admin)) ...rows
       ];
-      expect(_ids(below), contains('events'));
+      expect(_ids(below), contains('export'));
     });
 
     test('everyone can check for updates, under التطبيق', () {
@@ -78,7 +78,7 @@ void main() {
         // Grid plus groups is every entry the role sees, once each.
         expect(
           top.length + below.length,
-          MoreCatalog.entriesFor(role).length,
+          MoreCatalog.listedFor(role).length,
         );
       });
     }
@@ -89,6 +89,17 @@ void main() {
         expect(groups, isNot(contains(MoreGroup.admin)));
       }
     });
+  });
+
+  test('absence and missing info are not listed, but still open from home',
+      () {
+    for (final role in MoreRole.values) {
+      final shown = _ids(MoreCatalog.listedFor(role));
+      expect(shown, isNot(contains('absence')), reason: '$role');
+      expect(shown, isNot(contains('missingInfo')), reason: '$role');
+      expect(_ids(MoreCatalog.entriesFor(role)),
+          containsAll(['absence', 'missingInfo']));
+    }
   });
 
   group('search', () {
@@ -122,5 +133,18 @@ void main() {
       );
       expect(MoreCatalog.search(all, 'شيء مش موجود'), isEmpty);
     });
+  });
+
+  test('a servant finds the leaderboards on the class page, not in المزيد',
+      () {
+    final servant = {
+      for (final e in MoreCatalog.entriesFor(MoreRole.servant)) e.id,
+    };
+    expect(servant, isNot(contains('reports')));
+    expect(servant, isNot(contains('committed')));
+    final admin = {
+      for (final e in MoreCatalog.listedFor(MoreRole.admin)) e.id,
+    };
+    expect(admin, containsAll(['reports', 'committed']));
   });
 }

@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../events/event_hub_badges.dart';
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
@@ -14,15 +13,10 @@ import '../../data/models/school_class.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
-import '../children/child_form_screen.dart';
-import '../competitions/competitions_screen.dart';
 import '../duty/duty_card.dart';
-import '../events/events_screen.dart';
-import '../calendar/calendar_screen.dart';
 import 'home_status_card.dart';
 import 'needs_attention_strip.dart';
 import 'next_saturday_prep_card.dart';
-import 'quick_action_grid.dart';
 import 'today_birthdays_section.dart';
 import 'weekly_attendance_chart.dart';
 
@@ -131,14 +125,12 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           // One column on a phone; beside each other on a wide window (the
           // chart next to the rest), as on the admin home.
-          // The chart sits above the shortcuts on a phone, and beside everything
-          // on a wide window.
           child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 840;
             return TwoColumns(
               main: [
                 // Same shape as the admin home: the week at a glance, what needs
-                // doing, the Saturday ahead, then the shortcuts.
+                // doing, the Saturday ahead.
                 FadeSlideIn(
                   index: 0,
                   child: HomeStatusCard(
@@ -176,41 +168,6 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                   ),
                 ),
                 if (!wide) ...chart,
-                FadeSlideIn(
-                  index: 4,
-                  child: QuickActionGrid(
-                    compact: true,
-                    actions: [
-                      // Attendance and «تحضيراتي» are bottom tabs already.
-                      DashboardShortcut(
-                        Icons.person_add_alt_1_rounded,
-                        AppStrings.addChild,
-                        AppColors.olive,
-                        () => _push(const ChildFormScreen()),
-                      ),
-                      // Competitions are not for every servant of a class.
-                      if (session.canManageCompetitions)
-                        DashboardShortcut(
-                          Icons.emoji_events_rounded,
-                          AppStrings.weeklyCompetition,
-                          AppColors.gold,
-                          () => _push(const CompetitionsScreen()),
-                        ),
-                      DashboardShortcut(
-                        Icons.event_rounded,
-                        AppStrings.events,
-                        AppColors.coral,
-                        () => _push(const EventsScreen()),
-                      ),
-                      DashboardShortcut(
-                        Icons.calendar_month_rounded,
-                        AppStrings.calendarTitle,
-                        AppColors.sky,
-                        () => _push(const CalendarScreen()),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 16),
               ],
               side: [if (wide) ...chart],

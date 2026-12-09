@@ -111,8 +111,7 @@ void main() {
     await settle(tester);
     expect(find.byType(LoadingCard), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.tune_rounded));
-    await tester.pump(const Duration(milliseconds: 400));
+    // The class picker is on screen from the start (more than one class).
     final chips =
         tester.widget<ClassFilterChips>(find.byType(ClassFilterChips));
 
@@ -125,9 +124,10 @@ void main() {
     await settle(tester);
     expect(find.byType(LoadingCard), findsNothing);
 
-    // Clearing the filters (the row's X) reloads too.
+    // Clearing the class (the picker's X) reloads too.
     hold = Completer<void>();
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.tap(find.descendant(
+        of: find.byType(ClassFilterChips), matching: find.byIcon(Icons.close)));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(LoadingCard), findsOneWidget);
 
