@@ -172,7 +172,7 @@ void main() {
         heights.add(tester.getSize(box).height);
       }
       expect(heights, hasLength(1));
-      expect(find.text('🪙 سجّل صرف طايو'), findsOneWidget);
+      expect(find.text('🪙 سجّل استخدام طايو'), findsOneWidget);
 
       double y(String name) => tester.getTopLeft(find.text(name)).dy;
       expect(y('مارك') < y('مينا') && y('مينا') < y('بيتر'), isTrue);
@@ -250,7 +250,7 @@ void main() {
       expect(find.text(AppStrings.fairCloseNow), findsNothing);
     });
 
-    testWidgets('«سجل الصرف»: cancel on own entries only, all for managers',
+    testWidgets('«سجل الاستخدام»: cancel on own entries only, all for managers',
         (tester) async {
       await open(tester, PermissionSession(permissions: const {}));
       await tester.tap(find.text(AppStrings.fairSpendLog(2)));

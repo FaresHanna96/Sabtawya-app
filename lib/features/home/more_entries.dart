@@ -154,7 +154,7 @@ class MoreCatalog {
       color: AppColors.gold,
       group: MoreGroup.reports,
       open: () => const FairsScreen(),
-      keywords: const ['معرض', 'معارض', 'طايو', 'هدايا', 'صرف', 'شرا'],
+      keywords: const ['معرض', 'معارض', 'طايو', 'هدايا', 'استخدام', 'صرف', 'شرا'],
       count: MoreCount.openFair,
     ),
     // Every class's ranking and reports; a servant opens their class's from

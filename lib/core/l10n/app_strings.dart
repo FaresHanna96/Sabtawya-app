@@ -325,7 +325,7 @@ class AppStrings {
   static String fairCame(int came, int total) => '✓ حضروا $came من $total';
   static const fairsEmpty = 'لسه مفيش معارض السنة دي';
   static const fairsEmptyHint =
-      'المعرض بيتعمل لفترة، والمخدومين بيصرفوا فيه الطايو بتاعهم';
+      'المعرض بيتعمل لفترة، والمخدومين بيستخدموا فيه الطايو بتاعهم';
   static const fairName = 'اسم المعرض';
   static const fairFrom = 'الطايو من';
   static const fairTo = 'لحد';
@@ -337,23 +337,23 @@ class AppStrings {
   static const fairBoxCame = 'حضروا المعرض';
   static const fairBoxNotYet = 'لسه ما حضروش';
   static const fairBoxDidntCome = 'ما حضروش';
-  static String fairSpentTotal(int n) => '🪙 اتصرف $n طايو';
-  static String fairSpendLog(int n) => 'سجل الصرف ($n) ›';
+  static String fairSpentTotal(int n) => '🪙 استخدموا $n طايو';
+  static String fairSpendLog(int n) => 'سجل الاستخدام ($n) ›';
   static String fairAvailable(int n) => '🪙 معاه $n';
   static const fairRangeTayio = 'كسبهم في الفترة';
-  static String fairSpent(int n) => '✓ صرف $n';
+  static String fairSpent(int n) => '✓ استخدم $n';
   static const fairRecord = 'سجّل';
   static const fairDidntCome = 'ما حضرش';
   static String fairOpensOn(String date) => 'التسجيل بيفتح يوم $date';
-  static const fairRecordSpend = '🪙 سجّل صرف طايو';
+  static const fairRecordSpend = '🪙 سجّل استخدام طايو';
   static const fairCloseNow = 'قفل المعرض دلوقتي';
   static const fairReopen = 'افتح المعرض تاني';
   static const fairReopenUntil = 'مفتوح لحد';
   static const fairCloseConfirm =
       'تقفل المعرض دلوقتي؟ التسجيل هيقف لحد ما تفتحه تاني.';
   static const fairSearch = 'دوّر باسم المخدوم';
-  static const fairNoSpends = 'لسه ما حدّش صرف في المعرض ده';
-  static const fairCancelSpend = 'تلغي الصرف ده؟ الطايو هيرجع للمخدوم.';
+  static const fairNoSpends = 'لسه ما حدّش استخدم طايو في المعرض ده';
+  static const fairCancelSpend = 'تلغي الاستخدام ده؟ الطايو هيرجع للمخدوم.';
   static const fairPickChild = 'اختار المخدوم';
   static const fairChildNotHere = 'المخدوم ده مش في قايمة المعرض';
   static String fairCameOnlyCount(int n) => '✓ حضروا $n';
@@ -364,7 +364,7 @@ class AppStrings {
   static const fairConfirmEmpty = 'اكتب كام طايو الأول';
   static String fairLeft(int n) => 'هيفضل معاه $n';
   static String fairOnlyHas(int n) => 'معاه $n بس';
-  static String fairDoneSpent(String name, int n) => '$name صرف $n طايو';
+  static String fairDoneSpent(String name, int n) => '$name استخدم $n طايو';
   static String fairDoneLeft(int n) => 'معاه دلوقتي $n — بيترحّل للمعرض الجاي';
   static const fairRankKept = 'ترتيبه ومستواه ما اتغيروش';
   static const fairAnotherChild = 'مخدوم تاني';
@@ -372,13 +372,13 @@ class AppStrings {
   static const fairDoneClose = 'تمام';
   static const fairAmountLabel = 'كام طايو؟';
   static const fairAmountHint = 'اكتب الرقم هنا';
-  static const homeFairRecord = 'سجّل صرف ←';
+  static const homeFairRecord = 'سجّل استخدام ←';
   static String homeFairRecorded(int n) => 'اتسجّل $n لحد دلوقتي';
   static const walletTitle = 'محفظة الطايو';
   static const walletEarned = 'كسبهم السنة دي';
-  static const walletSpent = 'صرفهم';
-  static const walletAvailable = 'يقدر يصرف دلوقتي';
-  static String walletRecordIn(String fair) => 'سجّل صرف في «$fair»';
+  static const walletSpent = 'استخدمهم';
+  static const walletAvailable = 'يقدر يستخدم دلوقتي';
+  static String walletRecordIn(String fair) => 'سجّل استخدام في «$fair»';
   static const fairFormNote =
       'المعرض بيحسب الطايو اللي كل مخدوم جمعه في الفترة دي، والتسجيل مفتوح طول الفترة. '
       'الفترات ما تدخلش في بعض. اللي بيفضل مع المخدوم بيترحّل للمعرض الجاي، '
