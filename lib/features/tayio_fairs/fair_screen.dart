@@ -6,10 +6,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/async_section.dart';
-import '../../core/widgets/date_picker.dart';
 import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
+import 'fair_days.dart';
 import 'fair_form_screen.dart';
 import 'fairs_screen.dart';
 import 'record_spend_sheet.dart';
@@ -32,8 +32,8 @@ class _FairData {
 
 enum _Show { all, came, notYet }
 
-/// One معرض: its range, who came and who didn't, what was spent, and a way
-/// to record. No date filter: the طايو shown is earned in the معرض's range.
+/// One معرض: its day, who came and who didn't, what was spent, and a way
+/// to record. No date filter: the طايو shown is earned in the معرض's period.
 class FairScreen extends StatefulWidget {
   const FairScreen({
     super.key,
@@ -81,7 +81,8 @@ class _FairScreenState extends State<FairScreen> {
     switch (action) {
       case 'edit':
         final saved = await Navigator.of(context).push<TayioFair>(
-          MaterialPageRoute(builder: (_) => FairFormScreen(fair: fair)),
+          MaterialPageRoute(
+              builder: (_) => FairFormScreen(fair: fair, today: _today)),
         );
         if (saved != null) await _reload();
       case 'close':
@@ -93,24 +94,12 @@ class _FairScreenState extends State<FairScreen> {
           await _reload();
         }
       case 'reopen':
-        DateTime? endsOn;
-        final day = DateTime(_today.year, _today.month, _today.day);
-        if (day.isAfter(fair.endsOn)) {
-          final year = context.read<SessionController>().currentYear;
-          final last = year?.endDate ?? day.add(const Duration(days: 365));
-          endsOn = await pickDate(
-            context: context,
-            initialDate:
-                last.isAfter(day) ? day.add(const Duration(days: 1)) : day,
-            firstDate: day,
-            lastDate: last.isAfter(day) ? last : day,
-            helpText: AppStrings.fairReopenUntil,
-          );
-          if (endsOn == null) return;
-        }
-        if (!mounted) return;
+        // On the Saturday picked: today's again after an early close, or another.
+        final day = await pickFairSaturday(context,
+            today: _today, year: context.read<SessionController>().currentYear);
+        if (day == null || !mounted) return;
         if (await Ui.runGuarded(
-            context, () => _repo.reopenFair(fair.id, endsOn: endsOn))) {
+            context, () => _repo.reopenFair(fair, day, today: _today))) {
           await _reload();
         }
     }
@@ -203,21 +192,18 @@ class _FairScreenState extends State<FairScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                AppStrings.fairRangeLine(AppDateUtils.formatDate(fair.startsOn),
-                    AppDateUtils.formatDate(fair.endsOn)),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                fairDayText(fair, _today),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
         ),
-        if (status == FairStatus.upcoming)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              AppStrings.fairOpensOn(AppDateUtils.formatDate(fair.startsOn)),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
+        const SizedBox(height: 6),
+        Text(
+          AppStrings.fairRangeLine(AppDateUtils.formatDate(fair.startsOn),
+              AppDateUtils.formatDate(fair.endsOn)),
+          style: const TextStyle(fontSize: 13, color: AppColors.muted),
+        ),
         if (!past && session.ownsFair(fair.createdBy)) ...[
           const SizedBox(height: 10),
           Row(

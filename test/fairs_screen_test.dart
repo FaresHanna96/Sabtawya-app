@@ -20,10 +20,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/permission_session.dart';
 
-final _today = DateTime(2026, 12, 9);
+final _today = DateTime(2026, 12, 12); // a Saturday
 
-TayioFair _fair(String id, DateTime from, DateTime to) => TayioFair(
-    id: id, yearId: 'y', name: 'معرض $id', startsOn: from, endsOn: to);
+TayioFair _fair(String id, DateTime from, List<DateTime> days) => TayioFair(
+    id: id,
+    yearId: 'y',
+    name: 'معرض $id',
+    startsOn: from,
+    endsOn: days.first,
+    openDays: days);
 
 Widget _app(SessionController session, Widget child) =>
     ChangeNotifierProvider<SessionController>.value(
@@ -37,9 +42,10 @@ Widget _app(SessionController session, Widget child) =>
 void main() {
   final overview = FairsOverview(
     fairs: [
-      _fair('old', DateTime(2026, 10, 1), DateTime(2026, 10, 31)),
-      _fair('now', DateTime(2026, 11, 1), DateTime(2026, 12, 12)),
-      _fair('next', DateTime(2027, 1, 10), DateTime(2027, 1, 20)),
+      _fair('old', DateTime(2026, 10, 1),
+          [DateTime(2026, 10, 24), DateTime(2026, 10, 31)]),
+      _fair('now', DateTime(2026, 11, 1), [DateTime(2026, 12, 12)]),
+      _fair('next', DateTime(2026, 12, 13), [DateTime(2026, 12, 26)]),
     ],
     came: const {'now': 4, 'old': 9},
     total: 12,
@@ -57,7 +63,11 @@ void main() {
         tester.getTopLeft(find.byKey(ValueKey('fair-$id'))).dy,
     ];
     expect(ys[0] < ys[1] && ys[1] < ys[2], isTrue);
-    expect(find.textContaining(AppStrings.fairDaysLeft(3)), findsOneWidget);
+    expect(find.text(AppStrings.fairOpenToday), findsOneWidget);
+    expect(find.text('السبت، 26 ديسمبر 2026 · باقي 14 يوم'), findsOneWidget);
+    // Opened twice: both Saturdays.
+    expect(find.text('كان السبت، 24 أكتوبر 2026 والسبت، 31 أكتوبر 2026'),
+        findsOneWidget);
     expect(find.text(AppStrings.fairStatusOpen), findsOneWidget);
     expect(find.text(AppStrings.fairCame(4, 12)), findsOneWidget);
     expect(find.text(AppStrings.fairCame(9, 12)), findsOneWidget);
@@ -93,7 +103,9 @@ void main() {
           past: [
             (
               '2025 - 2026',
-              [_fair('before', DateTime(2025, 12, 1), DateTime(2025, 12, 9))]
+              [
+                _fair('before', DateTime(2025, 12, 1), [DateTime(2025, 12, 6)])
+              ]
             ),
           ],
         ),
@@ -146,6 +158,81 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.fairNameRequired), findsOneWidget);
       expect(sent, isEmpty);
+    });
+
+    testWidgets('the creator picks its Saturday, and only a Saturday',
+        (tester) async {
+      answer = (r) => http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'id': 'new',
+            'year_id': 'y',
+            'name': 'معرض الصيف',
+            'starts_on': '2026-11-21',
+            'ends_on': '2026-12-19',
+            'open_days': ['2026-12-19'],
+          })),
+          201,
+          request: r,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+      await tester.pumpWidget(_app(
+          PermissionSession(role: AppRole.admin),
+          FairFormScreen(
+              today: DateTime(2026, 12, 9), after: DateTime(2026, 11, 20))));
+      // Next Saturday, counting since the last معرض.
+      expect(find.text('السبت، 12 ديسمبر 2026'), findsOneWidget);
+      expect(find.text('21 نوفمبر 2026'), findsOneWidget);
+      expect(find.text('12 ديسمبر 2026'), findsOneWidget);
+
+      await tester.tap(find.text('السبت، 12 ديسمبر 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('16')); // a Wednesday
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarDatePicker), findsOneWidget);
+      await tester.tap(find.text('19'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarDatePicker), findsNothing);
+      expect(find.text('السبت، 19 ديسمبر 2026'), findsOneWidget);
+      // The period ran to the معرض's day, so it follows it.
+      expect(find.text('19 ديسمبر 2026'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).first, 'معرض الصيف');
+      await tester.tap(find.text(AppStrings.save));
+      await tester.pumpAndSettle();
+      final body = jsonDecode(sent.single.body) as Map;
+      expect(body['open_days'], ['2026-12-19']);
+      expect(body['starts_on'], '2026-11-21');
+      expect(body['ends_on'], '2026-12-19');
+    });
+
+    testWidgets('after a معرض counting past next Saturday: the one after it',
+        (tester) async {
+      await tester.pumpWidget(_app(
+          PermissionSession(role: AppRole.admin),
+          FairFormScreen(
+              today: DateTime(2026, 12, 10), after: DateTime(2026, 12, 16))));
+      expect(find.text('السبت، 19 ديسمبر 2026'), findsOneWidget);
+      expect(find.text('17 ديسمبر 2026'), findsOneWidget);
+    });
+
+    testWidgets('editing one opened again keeps the Saturday it was held on',
+        (tester) async {
+      answer = (r) => http.Response('{}', 400, request: r);
+      await tester.pumpWidget(_app(
+          PermissionSession(role: AppRole.admin),
+          FairFormScreen(
+            today: DateTime(2026, 12, 14),
+            fair: _fair('a', DateTime(2026, 11, 1),
+                [DateTime(2026, 12, 12), DateTime(2026, 12, 19)]),
+          )));
+      await tester.tap(find.text('السبت، 19 ديسمبر 2026'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('26'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.save));
+      await tester.pumpAndSettle();
+      final body = jsonDecode(sent.single.body) as Map;
+      expect(body['open_days'], ['2026-12-12', '2026-12-26']);
+      expect(body['ends_on'], '2026-12-12');
     });
 
     testWidgets('the server\'s overlap message is shown', (tester) async {

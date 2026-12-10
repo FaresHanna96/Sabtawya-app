@@ -11,8 +11,8 @@ import 'fair_screen.dart';
 /// The open معرض (if any) and how many came so far.
 typedef OpenFairInfo = (TayioFair?, int);
 
-/// On the home, while a معرض is open: its name, days left, how many were
-/// recorded, and a way in. Nothing otherwise, and nothing when it can't load.
+/// On the home, while a معرض is open: its name, that it is today only, how
+/// many were recorded, and a way in. Nothing otherwise, and nothing when it can't load.
 class OpenFairCard extends StatefulWidget {
   const OpenFairCard({super.key, this.load, this.today, this.reloadToken});
 
@@ -99,9 +99,11 @@ class _OpenFairCardState extends State<OpenFairCard> {
                     children: [
                       Text(fair.name,
                           style: const TextStyle(
-                              fontSize: 14.5, height: 1.4, fontWeight: FontWeight.w800)),
+                              fontSize: 14.5,
+                              height: 1.4,
+                              fontWeight: FontWeight.w800)),
                       Text(
-                        '${AppStrings.fairDaysLeft(fair.daysLeft(_today))} · '
+                        '${AppStrings.fairOpenToday} · '
                         '${AppStrings.homeFairRecorded(came)}',
                         style: const TextStyle(
                             fontSize: 12, height: 1.4, color: AppColors.muted),

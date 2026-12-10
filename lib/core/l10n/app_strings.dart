@@ -314,21 +314,24 @@ class AppStrings {
   static const fairStatusFinished = 'خلص';
   static const fairOpenPill = 'المعرض مفتوح';
   static String fairDaysLeft(int n) => n <= 0
-      ? 'آخر يوم النهارده'
+      ? 'النهارده'
       : n == 1
-          ? 'باقي يوم'
+          ? 'بكرة'
           : n == 2
               ? 'باقي يومين'
-              : 'باقي $n أيام';
-  static String fairStartsOn(String date) => 'بيبدأ $date';
-  static String fairUntil(String date) => 'لحد $date';
+              : 'باقي $n ${n <= 10 ? 'أيام' : 'يوم'}';
+  static const fairOpenToday = 'مفتوح النهارده بس';
+  static String fairHeldOn(String days) => 'كان $days';
+  static const fairDay = 'يوم المعرض (سبت)';
+  static const fairNoSaturdayLeft = 'مفيش سبت باقي في السنة دي';
   static String fairCame(int came, int total) => '✓ حضروا $came من $total';
   static const fairsEmpty = 'لسه مفيش معارض السنة دي';
   static const fairsEmptyHint =
-      'المعرض بيتعمل لفترة، والمخدومين بيستخدموا فيه الطايو بتاعهم';
+      'المعرض بيتعمل يوم سبت، والمخدومين بيستخدموا فيه الطايو بتاعهم';
   static const fairName = 'اسم المعرض';
-  static const fairFrom = 'الطايو من';
-  static const fairTo = 'لحد';
+  static const fairPeriod = 'الطايو اللي يتحسب في المعرض';
+  static const fairFrom = 'من يوم';
+  static const fairTo = 'لحد يوم';
   static const fairNameRequired = 'اكتب اسم المعرض';
   static const fairRangeReversed = '«من» لازم تكون قبل «لحد»';
   static String fairRangeLine(String from, String to) =>
@@ -344,11 +347,9 @@ class AppStrings {
   static String fairSpent(int n) => '✓ استخدم $n';
   static const fairRecord = 'سجّل';
   static const fairDidntCome = 'ما حضرش';
-  static String fairOpensOn(String date) => 'التسجيل بيفتح يوم $date';
   static const fairRecordSpend = '🪙 سجّل استخدام طايو';
   static const fairCloseNow = 'قفل المعرض دلوقتي';
   static const fairReopen = 'افتح المعرض تاني';
-  static const fairReopenUntil = 'مفتوح لحد';
   static const fairCloseConfirm =
       'تقفل المعرض دلوقتي؟ التسجيل هيقف لحد ما تفتحه تاني.';
   static const fairSearch = 'دوّر باسم المخدوم';
@@ -375,14 +376,14 @@ class AppStrings {
   static const homeFairRecord = 'سجّل استخدام ←';
   static String homeFairRecorded(int n) => 'اتسجّل $n';
   static const walletTitle = 'محفظة الطايو';
-  static const walletEarned = 'كسبهم السنة دي';
+  static const walletEarned = 'كسبهم للمعرض';
   static const walletSpent = 'استخدمهم';
   static const walletAvailable = 'يقدر يستخدم دلوقتي';
   static String walletRecordIn(String fair) => 'سجّل استخدام في «$fair»';
   static const fairFormNote =
-      'المعرض بيحسب الطايو اللي كل مخدوم جمعه في الفترة دي، والتسجيل مفتوح طول الفترة. '
-      'الفترات ما تدخلش في بعض. اللي بيفضل مع المخدوم بيترحّل للمعرض الجاي، '
-      'وبيتصفّر في «قفل السنة».';
+      'التسجيل بيفتح يوم السبت اللي اخترته بس. ولو احتجته سبت تاني، دوس «افتح المعرض تاني». '
+      'وبيتحسب الطايو اللي كل مخدوم جمعه في الفترة دي بس، والفترات ما تدخلش في بعض. '
+      'اللي بيفضل معاه بيترحّل للمعرض الجاي، وبيتصفّر في «قفل السنة».';
   static const permissionOpensViewAll = 'بتفتح «كل الفصول» معاها';
   static const permissionsGroupClasses = 'الفصول والمخدومين';
   static const permissionsGroupService = 'الخدمة';

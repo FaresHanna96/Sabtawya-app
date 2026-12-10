@@ -5,6 +5,15 @@ Drafted 2026-12-09 from the clickable prototype
 for every screen named here. "My call" marks a choice made while writing
 that the user has not confirmed.
 
+> **Changed 2026-12-10 (1.0.80), at the user's request.** A معرض is no longer
+> open for a range of days: its creator picks the **one Saturday** it is held
+> on, and may open it again on another Saturday («افتح المعرض تاني»). The من /
+> لحد range is only the **period whose طايو counts**: طايو from outside the
+> معارض periods can't be spent. What's left still carries to the next معرض and
+> resets at «قفل السنة». In a year with no معرض there is no «معاه» and no
+> «محفظة الطايو». See `20261225001_tayio_fair_saturday.sql`. Where the text
+> below says otherwise, this wins.
+
 ## 1. Intent
 
 Children collect طايو all year (attendance points + 10 per وسام). Today

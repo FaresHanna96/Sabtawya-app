@@ -12,13 +12,14 @@ import 'package:sabtawya/state/session_controller.dart';
 
 import 'support/permission_session.dart';
 
-final _today = DateTime(2026, 12, 9);
+final _today = DateTime(2026, 12, 12);
 final _open = TayioFair(
   id: 'f1',
   yearId: 'y',
   name: 'معرض عيد الميلاد',
   startsOn: DateTime(2026, 12, 1),
-  endsOn: DateTime(2026, 12, 12),
+  endsOn: DateTime(2026, 12, 10),
+  openDays: [DateTime(2026, 12, 12)],
 );
 
 Widget _app(SessionController s, Widget child) =>
@@ -41,14 +42,14 @@ void main() {
       expect(find.text(AppStrings.homeFairRecord), findsNothing);
     });
 
-    testWidgets('an open معرض: name, days left, record', (tester) async {
+    testWidgets('an open معرض: name, today only, record', (tester) async {
       await tester.pumpWidget(_app(
         PermissionSession(role: AppRole.admin),
         OpenFairCard(load: () async => (_open, 7), today: _today),
       ));
       await tester.pumpAndSettle();
       expect(find.text('معرض عيد الميلاد'), findsOneWidget);
-      expect(find.textContaining(AppStrings.fairDaysLeft(3)), findsOneWidget);
+      expect(find.textContaining(AppStrings.fairOpenToday), findsOneWidget);
       expect(
           find.textContaining(AppStrings.homeFairRecorded(7)), findsOneWidget);
       expect(find.text(AppStrings.homeFairRecord), findsOneWidget);
@@ -71,7 +72,7 @@ void main() {
     ];
 
     Future<void> pump(WidgetTester tester, SessionController s,
-        {required Wallet wallet,
+        {required Wallet? wallet,
         TayioFair? open,
         String classId = 'c1',
         bool active = true}) async {
@@ -99,6 +100,11 @@ void main() {
       expect(find.textContaining('معرض عيد الميلاد'), findsWidgets);
       expect(find.text(AppStrings.walletRecordIn('معرض عيد الميلاد')),
           findsOneWidget);
+    });
+
+    testWidgets('a year with no معرض: no wallet', (tester) async {
+      await pump(tester, PermissionSession(role: AppRole.admin), wallet: null);
+      expect(find.textContaining(AppStrings.walletTitle), findsNothing);
     });
 
     testWidgets('spent more than earned shows 0', (tester) async {

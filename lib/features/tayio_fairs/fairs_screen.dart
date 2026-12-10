@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../data/models/tayio_fair.dart';
@@ -11,6 +10,7 @@ import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
+import 'fair_days.dart';
 import 'fair_form_screen.dart';
 import 'fair_screen.dart';
 
@@ -57,7 +57,7 @@ class FairsOverview {
 }
 
 /// «معارض الطايو»: open first, then upcoming, then finished. No date filter:
-/// each معرض has its own range.
+/// each معرض has its own day.
 class FairsScreen extends StatefulWidget {
   const FairsScreen({super.key, this.load, this.today});
 
@@ -72,7 +72,23 @@ class FairsScreen extends StatefulWidget {
 class _FairsScreenState extends State<FairsScreen> {
   final _section = GlobalKey<AsyncSectionState<FairsOverview>>();
 
-  Future<FairsOverview> _load() {
+  DateTime get _today => widget.today ?? DateTime.now();
+
+  /// The last day a معرض of this year already counts; a new one starts after it.
+  DateTime? _lastCounted;
+
+  Future<FairsOverview> _load() async {
+    final data = await _fetch();
+    _lastCounted = null;
+    for (final f in data.fairs) {
+      if (_lastCounted == null || f.endsOn.isAfter(_lastCounted!)) {
+        _lastCounted = f.endsOn;
+      }
+    }
+    return data;
+  }
+
+  Future<FairsOverview> _fetch() {
     if (widget.load != null) return widget.load!();
     final yearId = context.read<SessionController>().currentYear?.id;
     if (yearId == null) {
@@ -83,7 +99,8 @@ class _FairsScreenState extends State<FairsScreen> {
 
   Future<void> _create() async {
     final saved = await Navigator.of(context).push<TayioFair>(
-      MaterialPageRoute(builder: (_) => const FairFormScreen()),
+      MaterialPageRoute(
+          builder: (_) => FairFormScreen(after: _lastCounted, today: _today)),
     );
     if (saved != null) await _section.currentState?.reload();
   }
@@ -91,7 +108,7 @@ class _FairsScreenState extends State<FairsScreen> {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    final today = widget.today ?? DateTime.now();
+    final today = _today;
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.fairsTitle)),
       floatingActionButton: session.canManageFairs
@@ -172,13 +189,6 @@ class FairRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = fair.statusOn(today);
     final (label, color) = fairStatusLook(status);
-    final when = switch (status) {
-      FairStatus.open => '${AppStrings.fairDaysLeft(fair.daysLeft(today))} · '
-          '${AppStrings.fairUntil(AppDateUtils.formatDate(fair.endsOn))}',
-      FairStatus.upcoming =>
-        AppStrings.fairStartsOn(AppDateUtils.formatDate(fair.startsOn)),
-      FairStatus.finished => fairRange(fair),
-    };
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -210,7 +220,7 @@ class FairRow extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(when,
+              Text(fairDayText(fair, today),
                   style:
                       const TextStyle(fontSize: 12.5, color: AppColors.muted)),
               if (total == 0 && came > 0) ...[
@@ -219,7 +229,7 @@ class FairRow extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w700)),
               ],
-              if (status != FairStatus.upcoming && total > 0) ...[
+              if ((status != FairStatus.upcoming || came > 0) && total > 0) ...[
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -250,10 +260,6 @@ class FairRow extends StatelessWidget {
     );
   }
 }
-
-/// «من ← لحد» for a معرض.
-String fairRange(TayioFair f) =>
-    '${AppDateUtils.formatDate(f.startsOn)} ← ${AppDateUtils.formatDate(f.endsOn)}';
 
 /// The status words and colour.
 (String, Color) fairStatusLook(FairStatus s) => switch (s) {
