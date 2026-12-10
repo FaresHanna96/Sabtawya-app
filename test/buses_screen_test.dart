@@ -8,6 +8,7 @@ import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/data/models/event_hub.dart';
 import 'package:sabtawya/data/repositories/event_hub_repository.dart';
 import 'package:sabtawya/data/repositories/event_repository.dart';
+import 'package:sabtawya/features/events/bus_boarding_view.dart';
 import 'package:sabtawya/features/events/buses_screen.dart';
 import 'package:sabtawya/features/events/event_buses_card.dart';
 
@@ -138,6 +139,34 @@ void main() {
       await t.tap(find.text(AppStrings.busesTabPlan));
       await t.pumpAndSettle();
       expect(find.byType(EventBusesCard), findsOneWidget);
+    });
+  });
+
+  group('who the list is for', () {
+    Future<bool> classOnly(WidgetTester t,
+        {bool canEdit = false, int? myBus}) async {
+      await _pump(
+        t,
+        BusesScreen(
+          key: UniqueKey(),
+          event: _trip(DateTime(2027, 1, 10)),
+          canEdit: canEdit,
+          canTick: true,
+          canPickHelpers: false,
+          myBus: myBus,
+          hubRepo: _Hub(_plan),
+          repo: _Trips(),
+          today: DateTime(2027, 1, 10),
+        ),
+      );
+      expect(find.text('كيرلس'), findsOneWidget);
+      return t.widget<BusBoardingView>(find.byType(BusBoardingView)).classOnly;
+    }
+
+    testWidgets('a class servant records their class; others, more', (t) async {
+      expect(await classOnly(t), isTrue);
+      expect(await classOnly(t, myBus: 1), isFalse);
+      expect(await classOnly(t, canEdit: true), isFalse);
     });
   });
 

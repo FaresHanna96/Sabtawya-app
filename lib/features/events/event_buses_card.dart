@@ -70,7 +70,8 @@ class _EventBusesCardState extends State<EventBusesCard> {
   Future<void> _leader(EventBus bus) async {
     final picked = await pickServants(
       context,
-      title: '${AppStrings.busesPickLeader} — ${AppStrings.busName(bus.number)}',
+      title:
+          '${AppStrings.busesPickLeader} — ${AppStrings.busName(bus.number)}',
       hint: AppStrings.busesPickLeaderHint,
       servants: widget.repo.servants(),
       current: {if (bus.leaderId != null) bus.leaderId!},
@@ -121,7 +122,8 @@ class _EventBusesCardState extends State<EventBusesCard> {
                 children: [
                   _helpersRow(plan),
                   const Divider(height: 20),
-                  _countRow(plan),
+                  // A reader gets only their own bus, so a count would be wrong.
+                  if (widget.canEdit) _countRow(plan),
                   ..._warnings(plan),
                   for (final bus in plan.buses) _busTile(bus, plan),
                 ],
@@ -130,7 +132,7 @@ class _EventBusesCardState extends State<EventBusesCard> {
     );
   }
 
-  /// «عدد الأتوبيسات  [−] n [+]» for whoever edits; «n أتوبيسات» otherwise.
+  /// «عدد الأتوبيسات  [−] n [+]», for whoever edits.
   Widget _countRow(EventBusPlan plan) {
     final n = plan.buses.length;
     return Row(
@@ -144,42 +146,37 @@ class _EventBusesCardState extends State<EventBusesCard> {
                   fontWeight: FontWeight.w800,
                   color: AppColors.navy)),
         ),
-        if (widget.canEdit)
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.navyTint,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: const Key('bus-remove'),
-                  tooltip: AppStrings.busesCount,
-                  onPressed: _busy || n == 0 ? null : () => _count(n - 1),
-                  icon: const Icon(Icons.remove_rounded),
-                ),
-                SizedBox(
-                  width: 28,
-                  child: Text('$n',
-                      key: const ValueKey('bus-count'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w800)),
-                ),
-                IconButton(
-                  key: const Key('bus-add'),
-                  tooltip: AppStrings.busesCount,
-                  onPressed: _busy || n >= 50 ? null : () => _count(n + 1),
-                  icon: const Icon(Icons.add_rounded),
-                ),
-              ],
-            ),
-          )
-        else
-          Text(n == 0 ? '' : AppStrings.busesSummary(n),
-              style: const TextStyle(
-                  fontWeight: FontWeight.w700, color: AppColors.muted)),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.navyTint,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: const Key('bus-remove'),
+                tooltip: AppStrings.busesCount,
+                onPressed: _busy || n == 0 ? null : () => _count(n - 1),
+                icon: const Icon(Icons.remove_rounded),
+              ),
+              SizedBox(
+                width: 28,
+                child: Text('$n',
+                    key: const ValueKey('bus-count'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+              IconButton(
+                key: const Key('bus-add'),
+                tooltip: AppStrings.busesCount,
+                onPressed: _busy || n >= 50 ? null : () => _count(n + 1),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -188,10 +185,11 @@ class _EventBusesCardState extends State<EventBusesCard> {
   List<Widget> _warnings(EventBusPlan plan) {
     if (plan.buses.isEmpty) {
       return [
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text(AppStrings.busesNone,
-              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+              widget.canEdit ? AppStrings.busesNone : AppStrings.busesNotMine,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted)),
         ),
       ];
     }

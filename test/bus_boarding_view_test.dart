@@ -47,7 +47,8 @@ class _Repo extends EventRepository {
   }
 }
 
-Future<void> _pump(WidgetTester t, _Repo repo, {int? myBus}) async {
+Future<void> _pump(WidgetTester t, _Repo repo,
+    {int? myBus, bool classOnly = false}) async {
   t.view.physicalSize = const Size(400, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -58,7 +59,8 @@ Future<void> _pump(WidgetTester t, _Repo repo, {int? myBus}) async {
       child: Directionality(textDirection: TextDirection.rtl, child: app!),
     ),
     home: Scaffold(
-        body: BusBoardingView(event: _event, repo: repo, myBus: myBus)),
+        body: BusBoardingView(
+            event: _event, repo: repo, myBus: myBus, classOnly: classOnly)),
   ));
   await t.pumpAndSettle();
 }
@@ -104,6 +106,15 @@ void main() {
     expect(repo.calls, hasLength(1));
     expect(repo.calls.single.$1.toSet(), {'c1', 'c2'});
     expect(find.text(AppStrings.tripDayAllOn), findsWidgets);
+  });
+
+  testWidgets('a class servant hears about their class, not everyone',
+      (t) async {
+    await _pump(t, _Repo([_r('c1', 'مينا', 'a')]), classOnly: true);
+    await t.tap(find.text('مينا'));
+    await t.pumpAndSettle();
+    expect(find.text(AppStrings.tripDayMyClassOn), findsWidgets);
+    expect(find.text(AppStrings.tripDayAllOn), findsNothing);
   });
 
   testWidgets('a refused save puts the tick back', (t) async {
@@ -209,7 +220,6 @@ void main() {
         await t.pumpWidget(const SizedBox());
       }
     });
-
   });
 
   testWidgets('one bus only: no bus chips', (t) async {

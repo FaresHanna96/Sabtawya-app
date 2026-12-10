@@ -1467,6 +1467,10 @@ class AppStrings {
   static String busesOnOther(int n) => 'على أتوبيس $n';
   static String busesClassesMissing(List<String> names) =>
       'فصول لسه من غير أتوبيس: ${names.join('، ')}';
+  static const busesOfMyClass =
+      'شوف أتوبيس فصلك، ويوم الرحلة سجّل ركوب أطفالك';
+  static String busesMine(int n) => 'إنت مسؤول ${busName(n)}';
+  static const busesNotMine = 'فصلك لسه ما اتحطش على أتوبيس';
   static const busReady = 'جاهز';
   static const busNeedsLeader = 'ناقص مسؤول';
   static const busNeedsClasses = 'مفيش فصول';
@@ -1516,6 +1520,7 @@ class AppStrings {
   static const tripDayEmpty = 'محدش حاجز في الرحلة دي';
   static const tripDayEmptyBody = 'احجز للأطفال الأول من تبويب الدفع.';
   static const tripDayAllOn = 'الكل ركب! على بركة الله 🚌';
+  static const tripDayMyClassOn = 'كل أطفال فصلك ركبوا 👏';
   static const tripDayAllClass = 'كلهم ركبوا';
   static const tripDayHint = 'دوس على الطفل لما يركب';
   static const waitingOnYou = 'مستني منك';

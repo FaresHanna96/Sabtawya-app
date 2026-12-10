@@ -45,7 +45,8 @@ class BusesScreen extends StatefulWidget {
   /// The admin, the trip's leader or a helper: changes the buses.
   final bool canEdit;
 
-  /// Ticks children on: whoever edits, or a bus leader (their own bus).
+  /// Ticks children on: whoever edits, a bus leader (their own bus), or a
+  /// class servant (their own class).
   final bool canTick;
 
   /// The admin or the trip's leader: chooses the helpers.
@@ -97,7 +98,10 @@ class _BusesScreenState extends State<BusesScreen>
             ],
           ),
         BusTab.boarding => BusBoardingView(
-            event: widget.event, repo: widget.repo, myBus: widget.myBus),
+            event: widget.event,
+            repo: widget.repo,
+            myBus: widget.myBus,
+            classOnly: !widget.canEdit && widget.myBus == null),
       };
 
   @override
