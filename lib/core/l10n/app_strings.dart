@@ -488,6 +488,10 @@ class AppStrings {
   // ---------------------------------------------------------------- children
   static const childrenTitle = 'المخدومين';
   static const addChild = 'إضافة مخدوم';
+  // Under it on the servant home.
+  static String homeAddChildTo(String className) =>
+      'طفل جديد في $className؟ سجّله من هنا';
+  static const homeAddChildHint = 'طفل جديد؟ سجّله في فصله من هنا';
 
   // «+ طفل جديد» on the attendance sheet.
   static const sheetNewChild = 'طفل جديد';
@@ -799,9 +803,8 @@ class AppStrings {
   // The same three as the tiles on «متابعة المخدومين».
   static const attnAbsence = 'محتاجين افتقاد';
   static const attnDeclining = 'حضوره في تراجع';
-  static const attnTapHint = 'اضغط على أي رقم';
   static const attnMissing = 'بيانات ناقصة';
-  static const attnPreps = 'تحضيرات مستنية';
+  static const attnPreps = 'تحضيرات مستنية مراجعتك';
   static const attnInvites = 'طلبات انضمام';
   static const swipeAllPresent = 'حاضر في الكل';
   static const swipeClear = 'مسح العلامات';
@@ -975,11 +978,11 @@ class AppStrings {
       'تقدر تسجّل الحضور لأي فصل: اضغط على الممارسة تحت اسم الطفل، أو اسحب السطر شمال يبقى حاضر في الكل. وفي الآخر «حفظ الحضور».';
   static const tourFollowUpTitle = 'محدش يفوتك';
   static const tourFollowUpServantBody =
-      'في «المزيد» هتلاقي اللي محتاج متابعة: الغايبين والبيانات الناقصة وأعياد الميلاد، وعدد كل واحدة جنبها. اضغط على أي طفل تكلّم أهله أو تبعتلهم واتساب.';
+      'في صفحة فصلك هتلاقي «متابعة الفصل»: الغايبين والبيانات الناقصة وأعياد الميلاد، وعدد كل واحدة جنبها. اضغط على أي طفل تكلّم أهله أو تبعتلهم واتساب.';
   static const tourFollowUpGeneralBody =
-      'في «المزيد» هتلاقي «افتقاد الغايبين» و«بيانات ناقصة» لكل الفصول، وعدد كل واحدة جنبها. اضغط على أي واحدة تفتحلك القايمة.';
+      'افتح أي فصل هتلاقي «متابعة الفصل»: الغايبين والبيانات الناقصة، وعدد كل واحدة جنبها. اضغط على أي واحدة تفتحلك القايمة.';
   static const tourFollowUpAdminBody =
-      'في «المزيد»: الغايبين، البيانات الناقصة، التحضيرات اللي مستنية مراجعة وطلبات الانضمام، كل واحدة بعددها.';
+      '«محتاج متابعة» في الرئيسية: الغايبين، البيانات الناقصة، التحضيرات اللي مستنية مراجعة وطلبات الانضمام، كل واحدة بعددها.';
   static const tourPrepTitle = 'ارفع تحضيرك';
   static const tourPrepBody =
       'من «تحضيراتي» ارفع تحضير الدرس قبل السبت، وتحت كل درس هتلاقي وسائل إيضاح وأفكار من خدام تانيين.';

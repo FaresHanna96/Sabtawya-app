@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
@@ -35,7 +37,9 @@ void main() {
     // The children to follow are tiles: the number, then what it counts.
     expect(find.text('77'), findsOneWidget);
     expect(find.text(AppStrings.attnAbsence), findsOneWidget);
-    expect(find.text('${AppStrings.attnPreps} · 3'), findsOneWidget);
+    // What waits for the admin's answer is a row with its own number.
+    expect(find.text(AppStrings.attnPreps), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
     expect(find.textContaining(AppStrings.attnMissing), findsNothing);
     expect(find.textContaining(AppStrings.attnInvites), findsNothing);
     expect(find.text(AppStrings.needsAttention), findsOneWidget);
@@ -51,6 +55,38 @@ void main() {
     await _pump(tester, {MoreCount.missingInfo: 5}, onOpen: (id) => opened = id);
     await tester.tap(find.text(AppStrings.attnMissing));
     expect(opened, 'missingInfo');
+  });
+
+  testWidgets('the waiting rows open their own screens', (tester) async {
+    final opened = <String>[];
+    await _pump(
+      tester,
+      {MoreCount.pendingPreps: 2, MoreCount.invites: 1},
+      onOpen: opened.add,
+    );
+    await tester.tap(find.text(AppStrings.attnPreps));
+    await tester.tap(find.text(AppStrings.attnInvites));
+    expect(opened, ['preps', 'servants']);
+  });
+
+  testWidgets('every number is big enough to tap', (tester) async {
+    await _pump(tester, {MoreCount.absence: 102, MoreCount.pendingPreps: 2});
+    for (final label in [AppStrings.attnAbsence, AppStrings.attnPreps]) {
+      final box = find.ancestor(
+          of: find.text(label), matching: find.byType(InkWell));
+      expect(tester.getSize(box.first).height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  // «محتاج متابعة» is the admin's: a servant has the same numbers on the
+  // class page («متابعة الفصل»).
+  test('only the admin home shows it', () {
+    String home(String name) =>
+        File('lib/features/dashboard/$name').readAsStringSync();
+    expect(home('admin_dashboard_screen.dart'),
+        contains('NeedsAttentionSection('));
+    expect(home('servant_dashboard_screen.dart'),
+        isNot(contains('NeedsAttentionSection(')));
   });
 
   testWidgets('attendance going down has its own number', (tester) async {

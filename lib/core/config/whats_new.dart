@@ -12,6 +12,14 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  80: [
+    WhatsNewItem(Icons.person_add_alt_1_rounded, 'إضافة مخدوم من الرئيسية',
+        'طفل جديد في فصلك؟ دوس «إضافة مخدوم» في أول صفحة وسجّله على طول.'),
+    WhatsNewItem(Icons.support_agent_rounded, 'متابعة فصلك في صفحة الفصل',
+        'الغايبين واللي حضورهم في تراجع والبيانات الناقصة مكانهم «متابعة الفصل» في صفحة فصلك.'),
+    WhatsNewItem(Icons.notifications_active_rounded, '«محتاج متابعة» أوضح للأمين',
+        'الأرقام أكبر وكل رقم بيفتح قايمته، والتحضيرات وطلبات الانضمام المستنية كل واحدة في سطر بعددها.'),
+  ],
   79: [
     WhatsNewItem(Icons.redeem_rounded, 'معارض الطايو',
         'المخدوم يستخدم الطايو اللي كسبه في المعرض: اختار اسمه، اكتب استخدم كام، والباقي يترحّل للمعرض الجاي لحد «قفل السنة». وتشوفوا مين حضر ومين لسه. افتحها من «المزيد» أو من الكارت في الرئيسية.'),
