@@ -314,7 +314,10 @@ class GamePointsPanel extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: soft),
           ),
           const SizedBox(height: 12),
-          Row(
+          IntrinsicHeight(
+              child: Row(
+            // The same height, also when a long text shrank in one.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (attendancePct != null) ...[
                 Expanded(
@@ -346,7 +349,7 @@ class GamePointsPanel extends StatelessWidget {
                 ),
               ],
             ],
-          ),
+          )),
         ],
       ),
     );
@@ -375,31 +378,38 @@ class _Chip extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: const Color(0xFFF2C46D)),
-              const SizedBox(width: 8),
+              Icon(icon, size: 18, color: const Color(0xFFF2C46D)),
+              const SizedBox(width: 6),
               Flexible(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                    // Three of these share a phone's width: a long one
+                    // shrinks a little, never ends in "…".
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFFDCE4F2)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: const TextStyle(
+                            fontSize: 11, color: Color(0xFFDCE4F2)),
+                      ),
                     ),
                   ],
                 ),

@@ -909,7 +909,12 @@ class AppStrings {
   static String toNextLevel(int n, String level) =>
       'باقي $n طايو وتبقى «$level»';
   static const topLevelReached = 'وصلت لأعلى مستوى';
-  static String saturdaysInARow(int n) => '$n سبوت';
+  static String saturdaysInARow(int n) => switch (n) {
+        1 => 'سبت واحد',
+        2 => 'سبتين',
+        > 10 => '$n سبت',
+        _ => '$n سبوت',
+      };
   static const inARow = 'ورا بعض';
 
   /// «الأول» for a boy, «الأولى» for a girl.
