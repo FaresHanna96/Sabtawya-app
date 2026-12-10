@@ -157,8 +157,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 OpenFairCard(reloadToken: _loads),
                 FadeSlideIn(
                   index: 1,
-                  child:
-                      NeedsAttentionSection(reloadToken: _loads, compact: true),
+                  child: NeedsAttentionSection(reloadToken: _loads),
                 ),
                 FadeSlideIn(
                   index: 2,

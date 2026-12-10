@@ -6,7 +6,7 @@ import '../../core/widgets/app_widgets.dart';
 import '../dashboard/needs_attention_strip.dart';
 import '../home/more_entries.dart';
 
-/// «متابعة الفصل»: the same three tiles as the home's «محتاج متابعة»
+/// «متابعة الفصل»: the same three numbers as the admin home's «محتاج متابعة»
 /// (محتاجين افتقاد، حضوره في تراجع، بيانات ناقصة) for this class, then who
 /// follows whom this week under them, then this month's birthdays as a row.
 /// A tile at zero is left out (the absence one stays while the team shows);

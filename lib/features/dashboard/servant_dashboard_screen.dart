@@ -15,8 +15,8 @@ import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
 import '../duty/duty_card.dart';
+import 'add_child_card.dart';
 import 'home_status_card.dart';
-import 'needs_attention_strip.dart';
 import 'next_saturday_prep_card.dart';
 import 'today_birthdays_section.dart';
 import 'weekly_attendance_chart.dart';
@@ -130,8 +130,10 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
             final wide = box.maxWidth >= 840;
             return TwoColumns(
               main: [
-                // Same shape as the admin home: the week at a glance, what needs
-                // doing, the Saturday ahead.
+                // The week at a glance, adding a child, today's birthdays,
+                // the Saturday ahead.
+                // Who to follow is on the class page, not here («محتاج متابعة»
+                // is the admin's).
                 FadeSlideIn(
                   index: 0,
                   child: HomeStatusCard(
@@ -152,10 +154,7 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                 OpenFairCard(reloadToken: _loads),
                 DutyCardSection(reloadToken: _loads),
                 LiveEventDuties(reloadToken: _loads),
-                FadeSlideIn(
-                  index: 1,
-                  child: NeedsAttentionSection(reloadToken: _loads),
-                ),
+                const FadeSlideIn(index: 1, child: AddChildCard()),
                 FadeSlideIn(
                   index: 2,
                   child: TodayBirthdaysSection(
