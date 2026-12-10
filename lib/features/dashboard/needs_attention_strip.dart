@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_widgets.dart';
 import '../../state/session_controller.dart';
 import '../home/more_counts.dart';
 import '../home/more_entries.dart';
@@ -70,16 +69,27 @@ class NeedsAttentionStrip extends StatelessWidget {
       for (final i in shown)
         if (!_followCounts.contains(i.count)) i,
     ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: SectionCard(
-        title: AppStrings.needsAttention,
-        icon: Icons.notifications_active_rounded,
-        accent: AppColors.coral,
-        padding: EdgeInsets.fromLTRB(12, 12, 12, rows.isEmpty ? 12 : 6),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(10, 8, 10, rows.isEmpty ? 10 : 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Row(
+              children: [
+                Icon(Icons.notifications_active_rounded,
+                    size: 18, color: AppColors.coral),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    AppStrings.needsAttention,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
             if (tiles.isNotEmpty)
               // One height for all: a long label shrinks on a narrow phone.
               IntrinsicHeight(
@@ -99,7 +109,7 @@ class NeedsAttentionStrip extends StatelessWidget {
                   ],
                 ),
               ),
-            if (tiles.isNotEmpty && rows.isNotEmpty) const SizedBox(height: 6),
+            if (tiles.isNotEmpty && rows.isNotEmpty) const SizedBox(height: 2),
             for (final (n, i) in rows.indexed) ...[
               if (n > 0)
                 Divider(
@@ -146,7 +156,7 @@ class _HomeTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 6, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 6, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -159,8 +169,8 @@ class _HomeTile extends StatelessWidget {
                         child: Text(
                           '$count',
                           style: TextStyle(
-                            fontSize: 24,
-                            height: 1.25,
+                            fontSize: 20,
+                            height: 1.3,
                             fontWeight: FontWeight.w800,
                             color: fg,
                           ),
@@ -171,7 +181,6 @@ class _HomeTile extends StatelessWidget {
                         size: 18, color: fg.withValues(alpha: 0.7)),
                   ],
                 ),
-                const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
@@ -180,7 +189,8 @@ class _HomeTile extends StatelessWidget {
                     maxLines: 1,
                     softWrap: false,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
+                      height: 1.4,
                       fontWeight: FontWeight.w700,
                       color: fg,
                     ),
@@ -218,7 +228,7 @@ class _WaitingRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
             child: Row(

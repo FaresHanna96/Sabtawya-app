@@ -84,34 +84,35 @@ class _OpenFairCardState extends State<OpenFairCard> {
             await _fetch();
           },
           child: Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.gold, width: 1.5),
             ),
             child: Row(
               children: [
-                const Text('🎁', style: TextStyle(fontSize: 30)),
-                const SizedBox(width: 12),
+                const Text('🎁', style: TextStyle(fontSize: 24)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(fair.name,
                           style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 2),
+                              fontSize: 14.5, height: 1.4, fontWeight: FontWeight.w800)),
                       Text(
                         '${AppStrings.fairDaysLeft(fair.daysLeft(_today))} · '
                         '${AppStrings.homeFairRecorded(came)}',
                         style: const TextStyle(
-                            fontSize: 12.5, color: AppColors.muted),
+                            fontSize: 12, height: 1.4, color: AppColors.muted),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(AppStrings.homeFairRecord,
                     style: TextStyle(
+                        fontSize: 13,
                         fontWeight: FontWeight.w800,
                         color: AppColors.readable(AppColors.gold))),
               ],

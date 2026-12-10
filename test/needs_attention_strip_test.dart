@@ -74,7 +74,7 @@ void main() {
     for (final label in [AppStrings.attnAbsence, AppStrings.attnPreps]) {
       final box = find.ancestor(
           of: find.text(label), matching: find.byType(InkWell));
-      expect(tester.getSize(box.first).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(box.first).height, greaterThanOrEqualTo(44));
     }
   });
 
