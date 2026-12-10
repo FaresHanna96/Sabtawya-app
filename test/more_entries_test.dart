@@ -83,6 +83,12 @@ void main() {
       });
     }
 
+    test('المعارض is in the grid for everyone, first', () {
+      for (final role in MoreRole.values) {
+        expect(MoreCatalog.topFor(role).first.id, 'tayioFairs');
+      }
+    });
+
     test('the admin group is only for the admin', () {
       for (final role in [MoreRole.servant, MoreRole.generalServant]) {
         final groups = [for (final (g, _) in MoreCatalog.groupsFor(role)) g];
@@ -91,8 +97,7 @@ void main() {
     });
   });
 
-  test('absence and missing info are not listed, but still open from home',
-      () {
+  test('absence and missing info are not listed, but still open from home', () {
     for (final role in MoreRole.values) {
       final shown = _ids(MoreCatalog.listedFor(role));
       expect(shown, isNot(contains('absence')), reason: '$role');
@@ -135,8 +140,7 @@ void main() {
     });
   });
 
-  test('a servant finds the leaderboards on the class page, not in المزيد',
-      () {
+  test('a servant finds the leaderboards on the class page, not in المزيد', () {
     final servant = {
       for (final e in MoreCatalog.entriesFor(MoreRole.servant)) e.id,
     };
