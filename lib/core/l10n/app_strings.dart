@@ -348,6 +348,8 @@ class AppStrings {
   static const fairHas = 'معاه';
   static String fairRangeTayio(int n) => 'كسبهم في الفترة $n';
   static const fairOver = 'المعرض خلص';
+  static String fairOpensOn(String day) => 'التسجيل هيفتح يوم $day';
+  static const fairChildPage = 'صفحة المخدوم';
   static String fairAlsoOn(String days) => 'واتعمل كمان يوم $days';
   static String fairSpent(int n) => '✓ استخدم $n';
   static const fairRecord = 'سجّل';

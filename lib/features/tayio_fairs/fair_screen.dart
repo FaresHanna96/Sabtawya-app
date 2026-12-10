@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/async_section.dart';
@@ -87,6 +88,42 @@ class _FairScreenState extends State<FairScreen> {
   Future<void> _record(TayioFair fair, {FairChild? child}) async {
     await showRecordSpend(context, fair, child: child);
     await _reload();
+  }
+
+  void _openChild(FairChild c) => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => ChildProfileScreen(childId: c.childId),
+        ),
+      );
+
+  /// «السبت 12 ديسمبر»: when recording opens.
+  String _opensOn(TayioFair fair) {
+    final day = fair.dayToShow(_today);
+    return AppStrings.fairOpensOn('${AppDateUtils.weekdayName(day)} '
+        '${day.day} ${AppDateUtils.monthName(day.month)}');
+  }
+
+  /// A name tapped before the معرض opens: when it does, and a way to the
+  /// child's page.
+  void _notYet(TayioFair fair, FairChild c) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.navy,
+          duration: const Duration(seconds: 5),
+          persist: false,
+          actionOverflowThreshold: 1,
+          content: Text(_opensOn(fair)),
+          action: SnackBarAction(
+            label: AppStrings.fairChildPage,
+            textColor: const Color(0xFFFFD27A),
+            onPressed: () {
+              if (mounted) _openChild(c);
+            },
+          ),
+        ),
+      );
   }
 
   Future<void> _manage(String action, TayioFair fair) async {
@@ -176,6 +213,8 @@ class _FairScreenState extends State<FairScreen> {
     final classes = <String, String>{
       for (final c in data.children) c.classId: c.className,
     };
+    // Whoever will record once it opens is told when that is.
+    final records = session.canManageFairs || session.myClasses.isNotEmpty;
     final manages = !past && session.ownsFair(fair.createdBy);
     final showClass = {for (final c in inClass) c.classId}.length > 1;
 
@@ -209,6 +248,11 @@ class _FairScreenState extends State<FairScreen> {
             ),
           ),
         ),
+        if (status == FairStatus.upcoming && !past && records)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            sliver: SliverToBoxAdapter(child: _OpensNote(_opensOn(fair))),
+          ),
         // Stays on screen: finding a child is what this page is for.
         PinnedHeaderSliver(
           child: ColoredBox(
@@ -276,8 +320,8 @@ class _FairScreenState extends State<FairScreen> {
             itemCount: shown.length,
             itemBuilder: (context, i) {
               final c = shown[i];
-              final canRecord =
-                  status == FairStatus.open && session.canRecordFair(c.classId);
+              final mine = !past && session.canRecordFair(c.classId);
+              final canRecord = status == FairStatus.open && mine;
               return _ChildRow(
                 child: c,
                 showClass: showClass,
@@ -285,17 +329,50 @@ class _FairScreenState extends State<FairScreen> {
                 canRecord: canRecord,
                 onTap: canRecord
                     ? () => _record(fair, child: c)
-                    : () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ChildProfileScreen(childId: c.childId),
-                          ),
-                        ),
+                    : status == FairStatus.upcoming && mine
+                        ? () => _notYet(fair, c)
+                        : () => _openChild(c),
               );
             },
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Why there is no recording button yet.
+class _OpensNote extends StatelessWidget {
+  const _OpensNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.goldTint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_clock_rounded,
+              size: 20, color: AppColors.goldText),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.goldText,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
