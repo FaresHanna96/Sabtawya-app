@@ -204,6 +204,16 @@ void main() {
       expect(body['ends_on'], '2026-12-19');
     });
 
+    testWidgets('after a معرض counting past next Saturday: the one after it',
+        (tester) async {
+      await tester.pumpWidget(_app(
+          PermissionSession(role: AppRole.admin),
+          FairFormScreen(
+              today: DateTime(2026, 12, 10), after: DateTime(2026, 12, 16))));
+      expect(find.text('السبت، 19 ديسمبر 2026'), findsOneWidget);
+      expect(find.text('17 ديسمبر 2026'), findsOneWidget);
+    });
+
     testWidgets('editing one opened again keeps the Saturday it was held on',
         (tester) async {
       answer = (r) => http.Response('{}', 400, request: r);

@@ -41,8 +41,9 @@ class _FairFormScreenState extends State<FairFormScreen> {
 
   DateTime get _today => widget.today ?? DateTime.now();
 
-  /// A new معرض: next Saturday, counting from the last counted day (or the
-  /// year's first) up to that Saturday.
+  /// A new معرض: the period starts after the last counted day (or with the
+  /// year), and it is held on the first Saturday from then on, today at the
+  /// earliest.
   @override
   void initState() {
     super.initState();
@@ -53,13 +54,13 @@ class _FairFormScreenState extends State<FairFormScreen> {
       _to = fair.endsOn;
       return;
     }
-    _day = AppDateUtils.nextSaturday(_today);
     final after = widget.after;
     final from = after != null
         ? DateTime(after.year, after.month, after.day + 1)
         : context.read<SessionController>().currentYear?.startDate ??
             DateTime(_today.year, _today.month, _today.day);
-    _from = from.isAfter(_day) ? _day : from;
+    _from = from;
+    _day = AppDateUtils.nextSaturday(from.isAfter(_today) ? from : _today);
     _to = _day;
   }
 
@@ -152,7 +153,11 @@ class _FairFormScreenState extends State<FairFormScreen> {
             labelText: label,
             prefixIcon: Icon(icon),
           ),
-          child: Text(value, style: const TextStyle(fontSize: 15)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(value, style: const TextStyle(fontSize: 15)),
+          ),
         ),
       );
 
