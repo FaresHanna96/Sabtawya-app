@@ -30,12 +30,12 @@ ChildYearReport _report(String id, int points, int attended) => ChildYearReport(
       childIsActive: true,
     );
 
-/// The rank column of the first sheet, by the name in [nameColumn].
-Map<String, String> _ranks(List<int> bytes, int nameColumn) => {
-      for (final r in Excel.decodeBytes(bytes)
-          .tables
-          .values
-          .first
+/// The rank column of [sheet] (the first otherwise), by the name in [nameColumn].
+Map<String, String> _ranks(List<int> bytes, int nameColumn, {String? sheet}) =>
+    {
+      for (final r in (sheet == null
+              ? Excel.decodeBytes(bytes).tables.values.first
+              : Excel.decodeBytes(bytes).tables[sheet]!)
           .rows
           .skipWhile((r) => r[0]?.value?.toString() != AppStrings.rank)
           .skip(1))
@@ -94,7 +94,7 @@ void main() {
   });
 
   group('exports share places the same way', () {
-    test('the reports screen children tab, restarting in each class', () {
+    test('the reports screen children tab: together, then by class', () {
       ChildScoreRow row(String cls, String name, int attended) => ChildScoreRow(
             className: cls,
             childName: name,
@@ -108,7 +108,8 @@ void main() {
         row('1 ولاد', 'ج', 1),
         row('2 ولاد', 'د', 1),
       ]);
-      expect(_ranks(bytes, 2), {'أ': '1', 'ب': '1', 'ج': '3', 'د': '1'});
+      expect(_ranks(bytes, 2), {'أ': '1', 'ب': '1', 'ج': '3', 'د': '3'});
+      expect(_ranks(bytes, 2, sheet: '2 ولاد'), {'د': '1'});
     });
 
     test('the yearly export', () {

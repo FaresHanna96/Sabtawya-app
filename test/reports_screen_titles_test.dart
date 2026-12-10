@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/widgets/class_filter_chips.dart';
+import 'package:sabtawya/core/widgets/class_group_header.dart';
 import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/supabase/db.dart';
@@ -39,12 +40,14 @@ class _Session extends PermissionSession {
       );
 }
 
-Map<String, dynamic> _year(String id, String name, int points) => {
+Map<String, dynamic> _year(String id, String name, int points,
+        {String classId = 'c1'}) =>
+    {
       'child_id': id,
       'child_name': name,
       'gender': 'boy',
-      'class_id': 'c1',
-      'class_name': 'فصل c1',
+      'class_id': classId,
+      'class_name': 'فصل $classId',
       'year_id': 'y',
       'sessions_total': 10,
       'sessions_attended': 8,
@@ -54,7 +57,10 @@ Map<String, dynamic> _year(String id, String name, int points) => {
     };
 
 void main() {
+  late List<Map<String, dynamic>> report;
+
   setUp(() {
+    report = [_year('k1', 'مينا', 50), _year('k2', 'مارك', 40)];
     Db.testClient = SupabaseClient(
       'https://example.supabase.co',
       'key',
@@ -62,7 +68,7 @@ void main() {
         final path = r.url.path;
         Object body = <Object>[];
         if (path.endsWith('/v_child_year_report')) {
-          body = [_year('k1', 'مينا', 50), _year('k2', 'مارك', 40)];
+          body = report;
         } else if (path.endsWith('/rpc/fair_wallets')) {
           // «معاه» is the server's number, whatever this reader can count:
           // مينا spent most of theirs and stays first; مارك earned some in
@@ -111,6 +117,37 @@ void main() {
     ]) {
       expect(find.text(t), findsOneWidget);
     }
+  });
+
+  testWidgets('several classes: one ranking, a class chip beside each name',
+      (tester) async {
+    report = [
+      _year('k1', 'مينا', 50),
+      _year('k2', 'مارك', 40),
+      _year('k3', 'بيتر', 45, classId: 'c2'),
+      _year('k4', 'كيرلس', 10, classId: 'c2'),
+    ];
+    tester.view.physicalSize = const Size(1080, 3200);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await open(
+        tester, _Session(role: AppRole.admin, served: const {'c1', 'c2'}));
+    expect(find.byType(ClassFilterChips), findsOneWidget);
+    expect(find.byType(ClassGroupHeader), findsNothing);
+    // By طايو across the classes, not class by class.
+    final ys = [
+      for (final name in ['مينا', 'بيتر', 'مارك', 'كيرلس'])
+        tester.getTopLeft(find.text(name)).dy,
+    ];
+    expect(ys, [...ys]..sort());
+    // One numbering: three cups, then 4.
+    expect(find.byIcon(Icons.emoji_events_rounded), findsNWidgets(3));
+    expect(find.text('4'), findsOneWidget);
+    // The class sits on the name's line.
+    final peter =
+        find.ancestor(of: find.text('بيتر'), matching: find.byType(Row));
+    expect(find.descendant(of: peter.first, matching: find.text('فصل c2')),
+        findsOneWidget);
   });
 
   testWidgets('one class: «أبطال فصل …»', (tester) async {

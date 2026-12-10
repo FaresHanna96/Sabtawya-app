@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/class_colors.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ranking.dart';
 import '../../core/utils/ui.dart';
@@ -567,8 +568,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           )
           .toList()
-        ..sort((a, b) =>
-            compareStanding(a.points, a.percentage, b.points, b.percentage));
+        ..sort(_byStanding);
     } else {
       scores = _aggregateChildren(data);
     }
@@ -761,31 +761,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return _classIds.length > 1 || (_classIds.isEmpty && mine.length > 1);
   }
 
-  /// A children ranking: totals, search and sort, a podium for the top three,
-  /// then a card per child. The rank always comes from the whole ranking, so
-  /// searching never renumbers anyone.
+  /// A children ranking: a search, then a card per child, best first. Several
+  /// classes make one list with one order, each card wearing its class. The
+  /// rank comes from the whole list, so searching never renumbers anyone.
   Widget _standings(List<_ChildScore> all, {required double topPadding}) {
-    final grouped = _severalClasses;
-    final sorted = [...all]..sort(
-        (a, b) =>
-            compareStanding(a.points, a.percentage, b.points, b.percentage),
-      );
-
-    // Places restart in each class when several are on screen.
-    final byClass = <String, List<_ChildScore>>{};
-    for (final r in sorted) {
-      (byClass[grouped ? r.classId : ''] ??= []).add(r);
-    }
-    final rankOf = <String, int>{};
-    for (final list in byClass.values) {
-      final places = sharedPlaces<_ChildScore>(
-        list,
-        (a, b) => a.points == b.points && a.percentage == b.percentage,
-      );
-      for (var i = 0; i < list.length; i++) {
-        rankOf[list[i].childId] = places[i];
-      }
-    }
+    final showClass = _severalClasses;
+    final sorted = [...all]..sort(_byStanding);
+    final places = sharedPlaces<_ChildScore>(
+      sorted,
+      (a, b) => a.points == b.points && a.percentage == b.percentage,
+    );
+    final rankOf = {
+      for (var i = 0; i < sorted.length; i++) sorted[i].childId: places[i],
+    };
 
     _scrollToHighlight(sorted);
     final q = _query.trim();
@@ -794,47 +782,40 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ? sorted.where((r) => r.childName.contains(q)).toList()
         : sorted;
 
-    final classes = context.read<SessionController>().visibleClasses;
-    return ClassGroupedList<_ChildScore>(
-      items: shown,
-      grouped: grouped,
-      classOf: (r) => r.classId,
-      classOrder: [for (final c in classes) c.classId],
-      classNameOf: (id) {
-        for (final c in classes) {
-          if (c.classId == id) return c.className;
-        }
-        return '';
-      },
-      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 32),
-      animate: false,
+    return ListView.builder(
       controller: _listScroll,
-      leading: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SearchField(
-            controller: _searchCtrl,
-            hint: AppStrings.search,
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          const SizedBox(height: 8),
-          if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(
-                child: Text(
-                  AppStrings.noResults,
-                  style: TextStyle(color: AppColors.muted),
+      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 32),
+      itemCount: shown.length + 1,
+      itemBuilder: (context, i) {
+        if (i > 0) {
+          final r = shown[i - 1];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _scoreCard(r, rankOf[r.childId] ?? 0, showClass: showClass),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SearchField(
+              controller: _searchCtrl,
+              hint: AppStrings.search,
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            const SizedBox(height: 8),
+            if (shown.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: Text(
+                    AppStrings.noResults,
+                    style: TextStyle(color: AppColors.muted),
+                  ),
                 ),
               ),
-            ),
-        ],
-      ),
-      itemBuilder: (context, r, _) => _scoreCard(
-        r,
-        rankOf[r.childId] ?? 0,
-        showClass: !grouped,
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -871,17 +852,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      r.childName,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            r.childName,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (showClass) ...[
+                          const SizedBox(width: 8),
+                          _ClassChip(id: r.classId, name: r.className),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
                       [
-                        if (showClass) r.className,
                         '${r.sessionsAttended}/${r.sessionsTotal} '
                             '${AppStrings.attendedSessions}',
                         if (available != null)
@@ -1055,8 +1045,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         sessionsTotal: held,
       );
     }).toList()
-      ..sort((a, b) =>
-          compareStanding(a.points, a.percentage, b.points, b.percentage));
+      ..sort(_byStanding);
   }
 
   /// Classes' standings over the Saturdays inside the chosen range.
@@ -1225,6 +1214,42 @@ class _RankBadge extends StatelessWidget {
             ),
     );
   }
+}
+
+/// A child's class beside their name, in the class's colour.
+class _ClassChip extends StatelessWidget {
+  const _ClassChip({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = classAccent(id);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        name,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppColors.readable(color),
+        ),
+      ),
+    );
+  }
+}
+
+/// Best first; children equal in طايو and attendance by name, so the list
+/// doesn't shuffle.
+int _byStanding(_ChildScore a, _ChildScore b) {
+  final c = compareStanding(a.points, a.percentage, b.points, b.percentage);
+  return c != 0 ? c : a.childName.compareTo(b.childName);
 }
 
 /// Attendance colour: green from 75 %, amber from 50 %, red below.
