@@ -40,7 +40,7 @@ class TayioFairRepository {
   }
 
   /// «معاه» for each child the reader sees, in [classId] or every class: the
-  /// same number the child's wallet shows.
+  /// same number the child's wallet shows. Empty in a year with no معرض.
   Future<Map<String, int>> availableByChild(
           {required String yearId, String? classId}) =>
       _guard(() async {
@@ -91,6 +91,7 @@ class TayioFairRepository {
     required String name,
     required DateTime startsOn,
     required DateTime endsOn,
+    required List<DateTime> openDays,
   }) =>
       _guard(() async {
         final values = {
@@ -98,6 +99,7 @@ class TayioFairRepository {
           'name': name.trim(),
           'starts_on': _day(startsOn),
           'ends_on': _day(endsOn),
+          'open_days': [for (final d in openDays) _day(d)],
         };
         final data = id == null
             ? await Db.client
@@ -119,13 +121,18 @@ class TayioFairRepository {
       .update({'closed_at': DateTime.now().toUtc().toIso8601String()}).eq(
           'id', id));
 
-  /// Clears an early close; a fair whose last day passed reopens by moving
-  /// [endsOn] later.
-  Future<void> reopenFair(String id, {DateTime? endsOn}) =>
-      _guard(() => Db.client.from(Db.tTayioFairs).update({
+  /// Opens [fair] again on [day], keeping the days it was held on. An early
+  /// close is cleared only when that day is today.
+  Future<void> reopenFair(TayioFair fair, DateTime day,
+      {required DateTime today}) {
+    final d = _day(day);
+    return _guard(() => Db.client.from(Db.tTayioFairs).update({
+          'open_days': {for (final o in fair.openDays) _day(o), d}.toList()
+            ..sort(),
+          if (d == _day(DateTime(today.year, today.month, today.day)))
             'closed_at': null,
-            if (endsOn != null) 'ends_on': _day(endsOn),
-          }).eq('id', id));
+        }).eq('id', fair.id));
+  }
 
   Future<List<FairChild>> fairChildren(String fairId, {String? classId}) =>
       _guard(() async {
@@ -159,12 +166,13 @@ class TayioFairRepository {
         return rows(data).map(FairSpend.fromMap).toList();
       });
 
-  Future<Wallet> wallet({required String yearId, required String childId}) =>
+  /// Null in a year with no معرض: nothing counts yet.
+  Future<Wallet?> wallet({required String yearId, required String childId}) =>
       _guard(() async {
         final data = await Db.client.rpc('child_wallet',
             params: {'p_year': yearId, 'p_child': childId});
         final list = rows(data);
-        return list.isEmpty ? Wallet.empty : Wallet.fromMap(list.first);
+        return list.isEmpty ? null : Wallet.fromMap(list.first);
       });
 
   /// [id] is made once per recording and sent again on a retry, so a reply

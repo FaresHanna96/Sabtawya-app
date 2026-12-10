@@ -1181,7 +1181,8 @@ class _ReportsData {
   /// The badges' +10 each, by child and day (for the period filter).
   final BadgeBonus bonus;
 
-  /// «معاه»: this year's طايو less what was spent at معارض, never below 0.
+  /// «معاه»: what each child can spend at the معرض, as their wallet shows.
+  /// Empty in a year with no معرض.
   final Map<String, int> available;
 }
 

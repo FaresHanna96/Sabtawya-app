@@ -6,45 +6,56 @@ import 'package:sabtawya/data/models/tayio_fair.dart';
 
 import 'support/permission_session.dart';
 
-TayioFair _fair(String id, DateTime from, DateTime to, {DateTime? closedAt}) =>
+/// Held on [days]; its period is the month before the first.
+TayioFair _fair(String id, List<DateTime> days, {DateTime? closedAt}) =>
     TayioFair(
       id: id,
       yearId: 'y',
       name: 'معرض $id',
-      startsOn: from,
-      endsOn: to,
+      startsOn: days.first.subtract(const Duration(days: 30)),
+      endsOn: days.first,
+      openDays: days,
       closedAt: closedAt,
     );
 
 void main() {
-  final from = DateTime(2026, 12, 1);
-  final to = DateTime(2026, 12, 12);
+  final sat = DateTime(2026, 12, 12);
+  final nextSat = DateTime(2026, 12, 19);
 
-  test('statusOn on the boundary days', () {
-    final f = _fair('a', from, to);
-    expect(f.statusOn(DateTime(2026, 11, 30)), FairStatus.upcoming);
-    expect(f.statusOn(DateTime(2026, 12, 1)), FairStatus.open);
+  test('open on its Saturday only', () {
+    final f = _fair('a', [sat]);
+    expect(f.statusOn(DateTime(2026, 12, 11)), FairStatus.upcoming);
     expect(f.statusOn(DateTime(2026, 12, 12, 23, 59)), FairStatus.open);
     expect(f.statusOn(DateTime(2026, 12, 13)), FairStatus.finished);
+    expect(f.daysToOpen(DateTime(2026, 12, 9, 18)), 3);
   });
 
-  test('closed early is finished', () {
-    final f = _fair('a', from, to, closedAt: DateTime(2026, 12, 5));
-    expect(f.statusOn(DateTime(2026, 12, 6)), FairStatus.finished);
+  test('opened again: both Saturdays, not the days between', () {
+    final f = _fair('a', [sat, nextSat]);
+    expect(f.statusOn(sat), FairStatus.open);
+    expect(f.statusOn(DateTime(2026, 12, 15)), FairStatus.upcoming);
+    expect(f.dayToShow(DateTime(2026, 12, 15)), nextSat);
+    expect(f.statusOn(nextSat), FairStatus.open);
+    expect(f.statusOn(DateTime(2026, 12, 20)), FairStatus.finished);
+    expect(f.dayToShow(DateTime(2026, 12, 20)), nextSat);
   });
 
-  test('daysLeft for 9 → 12 Dec is 3', () {
-    expect(_fair('a', from, to).daysLeft(DateTime(2026, 12, 9, 18)), 3);
+  test('closed early: finished that day, a later Saturday still opens', () {
+    final closed = DateTime(2026, 12, 12, 13);
+    expect(
+        _fair('a', [sat], closedAt: closed).statusOn(sat), FairStatus.finished);
+    final again = _fair('a', [sat, nextSat], closedAt: closed);
+    expect(again.statusOn(sat), FairStatus.upcoming);
+    expect(again.statusOn(nextSat), FairStatus.open);
   });
 
   test('sortFairs: open, then upcoming, then finished, newest first', () {
-    final today = DateTime(2026, 12, 9);
     final sorted = sortFairs([
-      _fair('old', DateTime(2026, 9, 1), DateTime(2026, 9, 10)),
-      _fair('next', DateTime(2027, 1, 1), DateTime(2027, 1, 5)),
-      _fair('older', DateTime(2026, 8, 1), DateTime(2026, 8, 10)),
-      _fair('now', from, to),
-    ], today);
+      _fair('old', [DateTime(2026, 9, 12)]),
+      _fair('next', [DateTime(2027, 1, 2)]),
+      _fair('older', [DateTime(2026, 8, 8)]),
+      _fair('now', [sat]),
+    ], sat);
     expect(sorted.map((f) => f.id), ['now', 'next', 'old', 'older']);
   });
 
@@ -55,10 +66,12 @@ void main() {
       'name': 'معرض عيد الميلاد',
       'starts_on': '2026-11-01',
       'ends_on': '2026-12-12',
+      'open_days': ['2026-12-26', '2026-12-19'],
       'closed_at': null,
     });
     expect(f.name, 'معرض عيد الميلاد');
     expect(f.startsOn, DateTime(2026, 11, 1));
+    expect(f.openDays, [DateTime(2026, 12, 19), DateTime(2026, 12, 26)]);
     expect(f.closedAt, isNull);
   });
 
@@ -131,14 +144,7 @@ void main() {
   });
 
   test('days left ignore the clock change', () {
-    final fair = TayioFair(
-      id: 'f',
-      yearId: 'y',
-      name: 'معرض',
-      startsOn: DateTime(2027, 4, 20),
-      endsOn: DateTime(2027, 5, 2),
-    );
-    expect(fair.daysLeft(DateTime(2027, 4, 29)), 3);
-    expect(fair.daysToStart(DateTime(2027, 4, 10)), 10);
+    final fair = _fair('f', [DateTime(2027, 5, 1)]);
+    expect(fair.daysToOpen(DateTime(2027, 4, 28)), 3);
   });
 }

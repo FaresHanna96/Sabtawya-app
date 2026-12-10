@@ -10,13 +10,19 @@ import '../../core/widgets/unsaved_changes_guard.dart';
 import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
+import 'fair_days.dart';
 
-/// A new معرض, or editing one: a name and its range. The server refuses a
-/// range that overlaps another معرض or leaves a recorded spend outside.
+/// A new معرض, or editing one: its name, the Saturday it is held on, and the
+/// period whose طايو counts. The server refuses a Saturday another معرض has and
+/// a period that overlaps another's.
 class FairFormScreen extends StatefulWidget {
-  const FairFormScreen({super.key, this.fair});
+  const FairFormScreen({super.key, this.fair, this.after, this.today});
 
   final TayioFair? fair;
+
+  /// The last day another معرض counts: a new one's period starts after it.
+  final DateTime? after;
+  final DateTime? today;
 
   @override
   State<FairFormScreen> createState() => _FairFormScreenState();
@@ -27,18 +33,57 @@ class _FairFormScreenState extends State<FairFormScreen> {
 
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.fair?.name ?? '');
-  late DateTime _from = widget.fair?.startsOn ?? _dayOf(DateTime.now());
-  late DateTime _to = widget.fair?.endsOn ??
-      _dayOf(DateTime.now()).add(const Duration(days: 7));
+  late DateTime _day;
+  late DateTime _from;
+  late DateTime _to;
   bool _dirty = false;
   bool _reversed = false;
 
-  static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+  DateTime get _today => widget.today ?? DateTime.now();
+
+  /// A new معرض: next Saturday, counting from the last counted day (or the
+  /// year's first) up to that Saturday.
+  @override
+  void initState() {
+    super.initState();
+    final fair = widget.fair;
+    if (fair != null) {
+      _day = fair.dayToShow(_today);
+      _from = fair.startsOn;
+      _to = fair.endsOn;
+      return;
+    }
+    _day = AppDateUtils.nextSaturday(_today);
+    final after = widget.after;
+    final from = after != null
+        ? DateTime(after.year, after.month, after.day + 1)
+        : context.read<SessionController>().currentYear?.startDate ??
+            DateTime(_today.year, _today.month, _today.day);
+    _from = from.isAfter(_day) ? _day : from;
+    _to = _day;
+  }
 
   @override
   void dispose() {
     _name.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDay() async {
+    final picked = await pickFairSaturday(
+      context,
+      today: _today,
+      year: context.read<SessionController>().currentYear,
+      initial: _day,
+    );
+    if (picked == null) return;
+    setState(() {
+      _dirty = true;
+      // A period that ended on the معرض's day follows it.
+      if (_to == _day) _to = picked;
+      _day = picked;
+      _reversed = false;
+    });
   }
 
   Future<void> _pick({required bool from}) async {
@@ -86,21 +131,28 @@ class _FairFormScreenState extends State<FairFormScreen> {
         name: _name.text,
         startsOn: _from,
         endsOn: _to,
+        openDays: [
+          // The days it was already held on stay.
+          for (final d in widget.fair?.openDays ?? const <DateTime>[])
+            if (d != widget.fair!.dayToShow(_today)) d,
+          _day,
+        ],
       );
     });
     if (ok && mounted) Navigator.of(context).pop(saved);
   }
 
-  Widget _date(String label, DateTime value, VoidCallback onTap) => InkWell(
+  Widget _date(String label, String value, VoidCallback onTap,
+          {IconData icon = Icons.calendar_today_outlined}) =>
+      InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: label,
-            prefixIcon: const Icon(Icons.calendar_today_outlined),
+            prefixIcon: Icon(icon),
           ),
-          child: Text(AppDateUtils.formatDate(value),
-              style: const TextStyle(fontSize: 15)),
+          child: Text(value, style: const TextStyle(fontSize: 15)),
         ),
       );
 
@@ -133,16 +185,28 @@ class _FairFormScreenState extends State<FairFormScreen> {
                       : null,
                 ),
                 const SizedBox(height: 16),
+                _date(AppStrings.fairDay, AppDateUtils.formatDayDate(_day),
+                    _pickDay,
+                    icon: Icons.event_available_rounded),
+                const SizedBox(height: 20),
+                const Text(AppStrings.fairPeriod,
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
                       child: _date(
-                          AppStrings.fairFrom, _from, () => _pick(from: true)),
+                          AppStrings.fairFrom,
+                          AppDateUtils.formatDate(_from),
+                          () => _pick(from: true)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _date(
-                          AppStrings.fairTo, _to, () => _pick(from: false)),
+                          AppStrings.fairTo,
+                          AppDateUtils.formatDate(_to),
+                          () => _pick(from: false)),
                     ),
                   ],
                 ),

@@ -18,16 +18,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/permission_session.dart';
 
-final _today = DateTime(2026, 12, 9);
+final _today = DateTime(2026, 12, 12); // a Saturday
 
 Map<String, dynamic> _fairRow(
-        {String? ends, String? closedAt, String by = 'other'}) =>
+        {List<String> days = const ['2026-12-12'],
+        String? closedAt,
+        String by = 'other'}) =>
     {
       'id': 'f1',
       'year_id': 'y',
       'name': 'معرض عيد الميلاد',
       'starts_on': '2026-12-01',
-      'ends_on': ends ?? '2026-12-12',
+      'ends_on': '2026-12-10',
+      'open_days': days,
       'closed_at': closedAt,
       'created_by': by,
     };
@@ -193,7 +196,7 @@ void main() {
 
     testWidgets('finished: «ما حضرش», no recording, reopen for managers',
         (tester) async {
-      fair = _fairRow(ends: '2026-12-05');
+      fair = _fairRow(days: ['2026-12-05']);
       await open(tester, PermissionSession(role: AppRole.admin));
       expect(find.text(AppStrings.fairBoxDidntCome), findsOneWidget);
       expect(find.text(AppStrings.fairDidntCome), findsOneWidget);
@@ -201,6 +204,31 @@ void main() {
       expect(find.text(AppStrings.fairReopen), findsOneWidget);
       expect(find.text(AppStrings.fairCloseNow), findsNothing);
       expect(find.text(AppStrings.fairEdit), findsNothing);
+    });
+
+    testWidgets('opened again on a Saturday that is picked', (tester) async {
+      fair = _fairRow(days: ['2026-12-05']);
+      await open(tester, PermissionSession(role: AppRole.admin));
+      await tester.tap(find.text(AppStrings.fairReopen));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('17')); // a Thursday: can't be picked
+      await tester.pumpAndSettle();
+      expect(sent.where((r) => r.method == 'PATCH'), isEmpty);
+      await tester.tap(find.text('19'));
+      await tester.pumpAndSettle();
+      final patch = sent.singleWhere((r) => r.method == 'PATCH');
+      expect(jsonDecode(patch.body), {
+        'open_days': ['2026-12-05', '2026-12-19'],
+      });
+    });
+
+    testWidgets('before its Saturday: no recording', (tester) async {
+      fair = _fairRow(days: ['2026-12-19']);
+      await open(tester, PermissionSession(role: AppRole.admin));
+      expect(find.text('السبت، 19 ديسمبر 2026 · باقي 7 أيام'), findsOneWidget);
+      expect(find.text(AppStrings.fairRecord), findsNothing);
+      expect(find.text(AppStrings.fairRecordSpend), findsNothing);
+      expect(find.text(AppStrings.fairEdit), findsOneWidget);
     });
 
     testWidgets('edit and close sit on the page, for admin or who created it',

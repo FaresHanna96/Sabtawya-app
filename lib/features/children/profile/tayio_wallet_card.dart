@@ -9,11 +9,13 @@ import '../../../data/repositories/tayio_fair_repository.dart';
 import '../../../state/session_controller.dart';
 import '../../tayio_fairs/record_spend_sheet.dart';
 
-/// A child's wallet, its spends, and the open معرض (if any).
-typedef WalletInfo = (Wallet, List<FairSpend>, TayioFair?);
+/// A child's wallet (null in a year with no معرض), its spends, and the open
+/// معرض (if any).
+typedef WalletInfo = (Wallet?, List<FairSpend>, TayioFair?);
 
-/// «محفظة الطايو» on a child's page: earned this year, spent, what they can
-/// spend now, each spend, and recording one while a معرض is open.
+/// «محفظة الطايو» on a child's page: earned in the معارض periods, spent,
+/// what they can spend now, each spend, and recording one while a معرض is open.
+/// Nothing in a year with no معرض.
 class TayioWalletCard extends StatefulWidget {
   const TayioWalletCard({
     super.key,
@@ -49,7 +51,7 @@ class _TayioWalletCardState extends State<TayioWalletCard> {
 
   Future<WalletInfo> _default() async {
     final yearId = context.read<SessionController>().currentYear?.id;
-    if (yearId == null) return (Wallet.empty, const <FairSpend>[], null);
+    if (yearId == null) return (null, const <FairSpend>[], null);
     const repo = TayioFairRepository();
     final (wallet, spends, fairs) = await (
       repo.wallet(yearId: yearId, childId: widget.childId),
@@ -92,6 +94,7 @@ class _TayioWalletCardState extends State<TayioWalletCard> {
     final info = _info;
     if (info == null) return const SizedBox.shrink();
     final (wallet, spends, open) = info;
+    if (wallet == null) return const SizedBox.shrink();
     final session = context.watch<SessionController>();
     return Card(
       margin: const EdgeInsets.only(top: 12),

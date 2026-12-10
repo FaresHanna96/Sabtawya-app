@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/utils/app_failure.dart';
+import 'package:sabtawya/data/models/tayio_fair.dart';
 import 'package:sabtawya/data/repositories/tayio_fair_repository.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -108,7 +109,43 @@ void main() {
         request: r,
         headers: {'content-type': 'application/json'});
     final w = await repo.wallet(yearId: 'y', childId: 'k1');
-    expect(w.available, 30);
+    expect(w?.available, 30);
     expect(jsonDecode(sent.single.body), {'p_year': 'y', 'p_child': 'k1'});
+  });
+
+  test('a year with no معرض has no wallet', () async {
+    answer = (r) => http.Response('[]', 200,
+        request: r, headers: {'content-type': 'application/json'});
+    expect(await repo.wallet(yearId: 'y', childId: 'k1'), isNull);
+  });
+
+  group('opened again', () {
+    final fair = TayioFair(
+      id: 'f1',
+      yearId: 'y',
+      name: 'معرض',
+      startsOn: DateTime(2026, 10, 1),
+      endsOn: DateTime(2026, 12, 12),
+      openDays: [DateTime(2026, 12, 12)],
+    );
+
+    Future<Map> reopen(DateTime day, DateTime today) async {
+      answer = (r) => http.Response('', 204, request: r);
+      await repo.reopenFair(fair, day, today: today);
+      return jsonDecode(sent.single.body) as Map;
+    }
+
+    test('on another Saturday: the day is added, the period stays', () async {
+      expect(await reopen(DateTime(2026, 12, 26), DateTime(2026, 12, 14)), {
+        'open_days': ['2026-12-12', '2026-12-26'],
+      });
+    });
+
+    test('the same day after an early close: the close is cleared', () async {
+      expect(await reopen(DateTime(2026, 12, 12), DateTime(2026, 12, 12, 15)), {
+        'open_days': ['2026-12-12'],
+        'closed_at': null,
+      });
+    });
   });
 }

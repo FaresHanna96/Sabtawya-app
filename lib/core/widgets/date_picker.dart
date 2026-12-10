@@ -13,6 +13,7 @@ import '../utils/haptics.dart';
 /// «النهارده» picks today, and is off when today is outside the allowed dates.
 ///
 /// The same named parameters as [showDatePicker], so it is a drop-in.
+/// [selectable] leaves out the days it refuses; [initialDate] must be one it allows.
 Future<DateTime?> pickDate({
   required BuildContext context,
   required DateTime initialDate,
@@ -20,6 +21,7 @@ Future<DateTime?> pickDate({
   required DateTime lastDate,
   String? helpText,
   DatePickerMode initialDatePickerMode = DatePickerMode.day,
+  bool Function(DateTime)? selectable,
 }) {
   return showGeneralDialog<DateTime>(
     context: context,
@@ -48,6 +50,7 @@ Future<DateTime?> pickDate({
       lastDate: lastDate,
       title: helpText ?? AppStrings.pickDateTitle,
       mode: initialDatePickerMode,
+      selectable: selectable,
     ),
   );
 }
@@ -59,6 +62,7 @@ class _PickDateDialog extends StatefulWidget {
     required this.lastDate,
     required this.title,
     required this.mode,
+    this.selectable,
   });
 
   final DateTime initialDate;
@@ -66,6 +70,7 @@ class _PickDateDialog extends StatefulWidget {
   final DateTime lastDate;
   final String title;
   final DatePickerMode mode;
+  final bool Function(DateTime)? selectable;
 
   @override
   State<_PickDateDialog> createState() => _PickDateDialogState();
@@ -129,7 +134,8 @@ class _PickDateDialogState extends State<_PickDateDialog> {
     final today = DateUtils.dateOnly(DateTime.now());
     final todayAllowed =
         !today.isBefore(DateUtils.dateOnly(widget.firstDate)) &&
-            !today.isAfter(DateUtils.dateOnly(widget.lastDate));
+            !today.isAfter(DateUtils.dateOnly(widget.lastDate)) &&
+            (widget.selectable?.call(today) ?? true);
     return Dialog(
       clipBehavior: Clip.antiAlias,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -201,6 +207,7 @@ class _PickDateDialogState extends State<_PickDateDialog> {
                     initialDate: _jumpedTo ?? widget.initialDate,
                     firstDate: widget.firstDate,
                     lastDate: widget.lastDate,
+                    selectableDayPredicate: widget.selectable,
                     initialCalendarMode:
                         _jumpedTo == null ? widget.mode : DatePickerMode.day,
                     onDisplayedMonthChanged: (_) {

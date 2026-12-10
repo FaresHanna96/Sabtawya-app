@@ -13,6 +13,8 @@ class WhatsNewItem {
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
   80: [
+    WhatsNewItem(Icons.redeem_rounded, 'المعرض يوم سبت تختاره',
+        'وإنت بتعمل المعرض اختار السبت اللي هيتعمل فيه، والتسجيل بيفتح اليوم ده بس. احتجته سبت تاني؟ دوس «افتح المعرض تاني». والطايو اللي بيتحسب هو اللي اتجمع في الفترة اللي تحددها.'),
     WhatsNewItem(Icons.person_add_alt_1_rounded, 'إضافة مخدوم من الرئيسية',
         'طفل جديد في فصلك؟ دوس «إضافة مخدوم» في أول صفحة وسجّله على طول.'),
     WhatsNewItem(Icons.support_agent_rounded, 'متابعة فصلك في صفحة الفصل',

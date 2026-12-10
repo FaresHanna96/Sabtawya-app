@@ -4,7 +4,8 @@ import 'parsers.dart';
 /// Where a معرض stands on a given day.
 enum FairStatus { upcoming, open, finished }
 
-/// A «معرض الطايو»: a range of days in one year where children spend طايو.
+/// A «معرض الطايو»: held on one Saturday (or opened again on others), where
+/// children spend the طايو they earned in its period.
 class TayioFair {
   const TayioFair({
     required this.id,
@@ -12,6 +13,7 @@ class TayioFair {
     required this.name,
     required this.startsOn,
     required this.endsOn,
+    required this.openDays,
     this.closedAt,
     this.createdBy,
   });
@@ -19,10 +21,16 @@ class TayioFair {
   final String id;
   final String yearId;
   final String name;
+
+  /// The period whose طايو counts here; not the days it is open.
   final DateTime startsOn;
   final DateTime endsOn;
 
-  /// Closed early by a manager; null while it runs (or after reopening).
+  /// The Saturdays it is held on, in order.
+  final List<DateTime> openDays;
+
+  /// When a manager closed it: no more recording that day, a later day still
+  /// opens.
   final DateTime? closedAt;
 
   /// Who created it; they and the admin may edit, close and reopen it.
@@ -34,27 +42,44 @@ class TayioFair {
         name: asText(map['name']),
         startsOn: asDate(map['starts_on']),
         endsOn: asDate(map['ends_on']),
+        openDays: [
+          for (final d in (map['open_days'] as List?) ?? [map['ends_on']])
+            asDate(d),
+        ]..sort(),
         closedAt: asDateOrNull(map['closed_at']),
         createdBy: asTextOrNull(map['created_by']),
       );
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  FairStatus statusOn(DateTime today) {
+  /// The day it is open on, from [today] on: today when it is open now, null
+  /// when no day is left.
+  DateTime? nextDay(DateTime today) {
     final d = _day(today);
-    if (closedAt != null || d.isAfter(_day(endsOn))) return FairStatus.finished;
-    if (d.isBefore(_day(startsOn))) return FairStatus.upcoming;
-    return FairStatus.open;
+    final closed = closedAt == null ? null : _day(closedAt!.toLocal());
+    for (final day in openDays) {
+      if (!day.isBefore(d) && (closed == null || day.isAfter(closed))) {
+        return day;
+      }
+    }
+    return null;
   }
 
-  /// Whole days from [today] to the last day.
-  int daysLeft(DateTime today) => AppDateUtils.daysBetween(today, endsOn);
+  /// The day to show for it: the one ahead, or the last it was held on.
+  DateTime dayToShow(DateTime today) => nextDay(today) ?? openDays.last;
 
-  /// Whole days from [today] to the first day.
-  int daysToStart(DateTime today) => AppDateUtils.daysBetween(today, startsOn);
+  FairStatus statusOn(DateTime today) {
+    final next = nextDay(today);
+    if (next == null) return FairStatus.finished;
+    return next.isAfter(_day(today)) ? FairStatus.upcoming : FairStatus.open;
+  }
+
+  /// Whole days from [today] to the day it opens.
+  int daysToOpen(DateTime today) =>
+      AppDateUtils.daysBetween(today, dayToShow(today));
 }
 
-/// Open first, then upcoming, then finished; newest start first in each.
+/// Open first, then upcoming, then finished; newest day first in each.
 List<TayioFair> sortFairs(List<TayioFair> fairs, DateTime today) {
   int rank(TayioFair f) => switch (f.statusOn(today)) {
         FairStatus.open => 0,
@@ -63,7 +88,7 @@ List<TayioFair> sortFairs(List<TayioFair> fairs, DateTime today) {
       };
   return [...fairs]..sort((a, b) {
       final r = rank(a).compareTo(rank(b));
-      return r != 0 ? r : b.startsOn.compareTo(a.startsOn);
+      return r != 0 ? r : b.dayToShow(today).compareTo(a.dayToShow(today));
     });
 }
 
@@ -84,10 +109,11 @@ class FairChild {
   final String classId;
   final String className;
 
-  /// طايو earned in the معرض's range; null for an earlier year's معرض.
+  /// طايو earned in the معرض's period; null for an earlier year's معرض.
   final int? rangeEarned;
 
-  /// What they can spend now («معاه»), never below 0.
+  /// What they can spend here («معاه»): the period's طايو and what was left
+  /// from earlier معارض, never below 0.
   final int available;
   final int spentHere;
 
@@ -149,7 +175,8 @@ class FairSpend {
       value is Map ? asText(value[key]) : '';
 }
 
-/// A child's طايو this year: earned, spent, and what they can spend now.
+/// A child's طايو for the معارض: earned in their periods this year, spent, and
+/// what they can spend now.
 class Wallet {
   const Wallet({
     required this.earned,
