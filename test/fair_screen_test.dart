@@ -8,6 +8,8 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/widgets/class_filter_chips.dart';
+import 'package:sabtawya/core/widgets/class_tag.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/models/tayio_fair.dart';
 import 'package:sabtawya/data/supabase/db.dart';
@@ -153,25 +155,30 @@ void main() {
   tearDown(() => Db.testClient = null);
 
   Future<void> open(WidgetTester tester, SessionController s) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(s, FairScreen(fairId: 'f1', today: _today)));
     await tester.pumpAndSettle();
   }
 
   group('the page', () {
-    testWidgets('boxes count and filter; the list is by طايو الفترة',
+    testWidgets('the bar counts and filters; the list is by طايو الفترة',
         (tester) async {
       await open(tester, PermissionSession(role: AppRole.admin));
-      // Each box: a number over its name, all three the same height.
+      // On the card: who came out of all, and what they used.
+      expect(find.text(AppStrings.fairCameOf(2, 3)), findsOneWidget);
+      expect(find.text(AppStrings.fairUsedTotal(35)), findsOneWidget);
+      // On the bar: a name and its number, all three the same height.
       final heights = <double>{};
       for (final (name, n) in [
-        ('كل المخدومين', '3'),
-        ('حضروا المعرض', '2'),
-        ('لسه ما حضروش', '1'),
+        ('الكل', '3'),
+        ('حضروا', '2'),
+        ('لسه', '1'),
       ]) {
-        final box =
-            find.ancestor(of: find.text(name), matching: find.byType(InkWell));
-        expect(
-            find.descendant(of: box, matching: find.text(n)), findsOneWidget);
+        final box = find.ancestor(
+            of: find.text(n), matching: find.widgetWithText(InkWell, name));
+        expect(box, findsOneWidget);
         heights.add(tester.getSize(box).height);
       }
       expect(heights, hasLength(1));
@@ -189,10 +196,61 @@ void main() {
       expect(find.text('مينا'), findsNothing);
       expect(find.text('مارك'), findsOneWidget);
 
-      await tester.tap(find.text(AppStrings.fairBoxNotYet));
+      await tester.tap(find.text(AppStrings.fairBoxAll));
       await tester.pumpAndSettle();
       expect(find.text('مينا'), findsOneWidget);
     });
+
+    testWidgets('admin: a class chip on each row, and the class filter',
+        (tester) async {
+      await open(tester, PermissionSession(role: AppRole.admin));
+      expect(find.byType(ClassTag), findsNWidgets(3));
+      tester
+          .widget<ClassFilterChips>(find.byType(ClassFilterChips))
+          .onChanged({'c2'});
+      await tester.pumpAndSettle();
+      expect(find.text('بيتر'), findsOneWidget);
+      expect(find.text('مينا'), findsNothing);
+      // One class: the chip would say the same on every row.
+      expect(find.byType(ClassTag), findsNothing);
+      expect(find.text(AppStrings.fairCameOf(1, 1)), findsOneWidget);
+    });
+
+    testWidgets('the search finds a child, and says when there is none',
+        (tester) async {
+      await open(tester, PermissionSession(role: AppRole.admin));
+      await tester.enterText(find.byType(TextField), 'مار');
+      await tester.pumpAndSettle();
+      expect(find.text('مارك'), findsOneWidget);
+      expect(find.text('مينا'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'xyz');
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.noResults), findsOneWidget);
+    });
+
+    for (final (state, days) in [
+      ('open', ['2026-12-12']),
+      ('coming', ['2026-12-19']),
+      ('finished', ['2026-11-28', '2026-12-05']),
+    ]) {
+      testWidgets('$state: fits a small phone with large text', (tester) async {
+        fair = _fairRow(days: days);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_app(PermissionSession(role: AppRole.admin),
+            FairScreen(fairId: 'f1', today: _today)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        // The search stays on screen.
+        expect(find.byType(TextField).hitTestable(), findsOneWidget);
+      });
+    }
 
     testWidgets('finished: «ما حضرش», no recording, reopen for managers',
         (tester) async {
@@ -225,7 +283,8 @@ void main() {
     testWidgets('before its Saturday: no recording', (tester) async {
       fair = _fairRow(days: ['2026-12-19']);
       await open(tester, PermissionSession(role: AppRole.admin));
-      expect(find.text('السبت، 19 ديسمبر 2026 · باقي 7 أيام'), findsOneWidget);
+      expect(find.text('باقي 7 أيام'), findsOneWidget);
+      expect(find.text('19'), findsOneWidget);
       expect(find.text(AppStrings.fairRecord), findsNothing);
       expect(find.text(AppStrings.fairRecordSpend), findsNothing);
       expect(find.text(AppStrings.fairEdit), findsOneWidget);
@@ -267,18 +326,20 @@ void main() {
       expect((jsonDecode(patch.body) as Map)['closed_at'], isNotNull);
     });
 
-    testWidgets('a plain servant: their class only, no chips, no actions',
+    testWidgets('a plain servant: their class only, no filter, no actions',
         (tester) async {
       await open(tester, PermissionSession(permissions: const {}));
       final asked =
           sent.firstWhere((r) => r.url.path.endsWith('/rpc/fair_children'));
       expect((jsonDecode(asked.body) as Map)['p_class'], 'c1');
       expect(find.text('بيتر'), findsNothing);
-      expect(find.text(AppStrings.allClasses), findsNothing);
+      expect(find.byType(ClassFilterChips), findsNothing);
+      expect(find.byType(ClassTag), findsNothing);
       expect(find.text(AppStrings.fairCloseNow), findsNothing);
     });
 
-    testWidgets('«سجل الاستخدام»: cancel on own entries only, all for managers',
+    testWidgets(
+        '«مين استخدم كام»: cancel on own entries only, all for managers',
         (tester) async {
       await open(tester, PermissionSession(permissions: const {}));
       await tester.tap(find.text(AppStrings.fairSpendLog(2)));

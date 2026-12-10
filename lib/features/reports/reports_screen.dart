@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/class_colors.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ranking.dart';
 import '../../core/utils/ui.dart';
@@ -13,6 +12,7 @@ import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
+import '../../core/widgets/class_tag.dart';
 import '../../core/widgets/period_range.dart';
 import '../../core/utils/percent.dart';
 import '../../data/models/reports.dart';
@@ -865,7 +865,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         ),
                         if (showClass) ...[
                           const SizedBox(width: 8),
-                          _ClassChip(id: r.classId, name: r.className),
+                          ClassTag(id: r.classId, name: r.className),
                         ],
                       ],
                     ),
@@ -1212,35 +1212,6 @@ class _RankBadge extends StatelessWidget {
                 color: AppColors.readable(_color),
               ),
             ),
-    );
-  }
-}
-
-/// A child's class beside their name, in the class's colour.
-class _ClassChip extends StatelessWidget {
-  const _ClassChip({required this.id, required this.name});
-
-  final String id;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = classAccent(id);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        name,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.readable(color),
-        ),
-      ),
     );
   }
 }
