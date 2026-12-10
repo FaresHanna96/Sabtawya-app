@@ -1271,6 +1271,7 @@ class AppStrings {
   static const submitLessonPrep = 'رفع تحضير الدرس';
   static const noSessionForLesson = 'مفيش جلسة للفصل ده في السبت ده.';
   static const prepPending = 'قيد المراجعة';
+  static const prepsReview = 'راجعها';
   static const olderUpdates = 'تحديثات قبل كده فاتتك';
   static const prepAccepted = 'مقبول';
   static const prepCommented = 'يوجد تعليق';

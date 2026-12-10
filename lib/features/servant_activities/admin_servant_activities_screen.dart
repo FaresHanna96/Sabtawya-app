@@ -28,6 +28,7 @@ import 'prep_review_sheet.dart';
 import 'preps_inbox_screen.dart';
 import 'servant_activity_detail_screen.dart';
 import 'servant_marks.dart';
+import 'servant_stats_header.dart';
 import 'servant_day_widgets.dart';
 import 'servant_year.dart';
 import '../attendance/attendance_swipe.dart';
@@ -367,7 +368,7 @@ class _SummaryTabState extends State<_SummaryTab>
             if (index == 0) {
               return Column(children: [
                 FadeSlideIn(
-                  child: _StatsHeader(
+                  child: ServantStatsHeader(
                     totalServants: data.summaries.length,
                     totalSessions: data.totalSessions,
                     totalPending: totalPending,
@@ -1175,110 +1176,6 @@ class _ScreenData {
     }
     return people[servantId]?.fullName ?? '';
   }
-}
-
-// ================================================================ stats header
-
-class _StatsHeader extends StatelessWidget {
-  const _StatsHeader({
-    required this.totalServants,
-    required this.totalSessions,
-    required this.totalPending,
-    this.onPendingTap,
-  });
-
-  final int totalServants;
-  final int totalSessions;
-  final int totalPending;
-  final VoidCallback? onPendingTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          _HeaderStat(
-              icon: Icons.people_outline,
-              value: '$totalServants',
-              label: AppStrings.statServants),
-          const _Divider(),
-          _HeaderStat(
-              icon: Icons.calendar_month_outlined,
-              value: '$totalSessions',
-              label: AppStrings.statSaturdays),
-          const _Divider(),
-          _HeaderStat(
-            icon: Icons.hourglass_empty_outlined,
-            value: '$totalPending',
-            label: AppStrings.prepPending,
-            accent: totalPending > 0 ? AppColors.warning : Colors.white70,
-            onTap: onPendingTap,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeaderStat extends StatelessWidget {
-  const _HeaderStat({
-    required this.icon,
-    required this.value,
-    required this.label,
-    this.accent,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color? accent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = accent ?? Colors.white;
-    final stat = Column(
-      children: [
-        Icon(icon, size: 18, color: color.withValues(alpha: 0.85)),
-        const SizedBox(height: 4),
-        Text(value,
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.readable(color))),
-        Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                color: AppColors.readable(color).withValues(alpha: 0.7))),
-      ],
-    );
-    return Expanded(
-      child: onTap == null
-          ? stat
-          : InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(12),
-              child: stat,
-            ),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 1,
-        height: 48,
-        color: Colors.white.withValues(alpha: 0.2),
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-      );
 }
 
 // ============================================================== servant card
