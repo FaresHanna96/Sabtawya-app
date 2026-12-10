@@ -44,7 +44,8 @@ void main() {
     expect(list.physics, isA<AlwaysScrollableScrollPhysics>());
   });
 
-  testWidgets('the header shows the name, the first letter and role', (tester) async {
+  testWidgets('the header shows the name, the first letter and role',
+      (tester) async {
     await _pump(tester);
     expect(find.text('مينا فايز'), findsOneWidget);
     expect(find.text('م'), findsOneWidget);
@@ -67,6 +68,43 @@ void main() {
     );
     expect(find.text('2'), findsOneWidget); // failed sync, on its row
     expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets('an open معرض reads «مفتوح» on its tile, not a number',
+      (tester) async {
+    await _pump(tester, counts: {MoreCount.openFair: 1});
+    expect(find.text(AppStrings.fairStatusOpen), findsOneWidget);
+    expect(find.text('1'), findsNothing);
+    await _pump(tester);
+    expect(find.text(AppStrings.fairStatusOpen), findsNothing);
+  });
+
+  for (final role in MoreRole.values) {
+    testWidgets('$role: fits a small phone with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, role: role, counts: {MoreCount.openFair: 1});
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(AppStrings.settingsTitle),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a group puts its entries two beside each other', (tester) async {
+    await _pump(tester);
+    await tester.scrollUntilVisible(
+      find.text(AppStrings.settingsTitle),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.getCenter(find.text(AppStrings.settingsTitle)).dy,
+        tester.getCenter(find.text(AppStrings.tourMenu)).dy);
   });
 
   testWidgets('a tile opens its entry', (tester) async {

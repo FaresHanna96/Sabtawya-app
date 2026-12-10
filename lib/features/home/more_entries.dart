@@ -391,24 +391,24 @@ class MoreCatalog {
   /// The six each role reaches for most, shown as the grid at the top.
   static const _top = <MoreRole, List<String>>{
     MoreRole.admin: [
+      'tayioFairs',
       'reports',
       'birthdays',
       'servants',
       'events',
       'calendar',
-      'committed',
     ],
     MoreRole.generalServant: [
+      'tayioFairs',
       'reports',
       'birthdays',
       'competitions',
       'events',
       'calendar',
-      'lessonSchedule',
     ],
     MoreRole.servant: [
+      'tayioFairs',
       'birthdays',
-      'attendanceHistory',
       'lessonSchedule',
       'events',
       'calendar',
