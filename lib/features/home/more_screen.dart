@@ -520,11 +520,10 @@ class _Tile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // Never cut: a long name makes its whole row taller.
                 Text(
                   entry.title,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -566,99 +565,12 @@ class _GroupCard extends StatelessWidget {
       title: MoreCatalog.groupTitle(group),
       icon: icon,
       accent: accent,
-      padding: const EdgeInsets.all(12),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // Two beside each other, one on a very narrow phone or with large
-          // text, where half the width would cut the names.
-          final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
-          final perRow = box.maxWidth / scale < 260 ? 1 : 2;
-          return Column(
-            children: [
-              for (var r = 0; r < rows.length; r += perRow) ...[
-                if (r > 0) const SizedBox(height: 8),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // The last one alone takes the whole line.
-                      for (var i = r;
-                          i < r + perRow && i < rows.length;
-                          i++) ...[
-                        if (i > r) const SizedBox(width: 8),
-                        Expanded(
-                          child: _Cell(
-                            entry: rows[i],
-                            count: countOf(rows[i]),
-                            onOpen: onOpen,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// An entry in a group: its icon beside its name, in its soft colour.
-class _Cell extends StatelessWidget {
-  const _Cell({required this.entry, required this.count, required this.onOpen});
-
-  final MoreEntry entry;
-  final int count;
-  final void Function(MoreEntry) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = entry.color;
-    return Semantics(
-      button: true,
-      child: Material(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => onOpen(entry),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 60),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              children: [
-                _CountBadge(
-                  count: count,
-                  color: color,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(entry.icon, color: color, size: 20),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    entry.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      child: Column(
+        children: [
+          for (final e in rows)
+            _Row(entry: e, count: countOf(e), onOpen: onOpen),
+        ],
       ),
     );
   }
