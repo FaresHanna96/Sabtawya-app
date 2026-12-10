@@ -908,7 +908,8 @@ class ExcelService {
       {String? scope}) {
     final (book, sheet) = _book(AppStrings.overallReport);
     double pctOf(ChildScoreRow r) => percentOf(r.attended, r.total);
-    // [rows] come best first: rank restarts at 1 in each class.
+    // [rows] come best first. The first sheet ranks everyone together, as the
+    // screen does; each class's own sheet ranks that class.
     _overallByClass<ChildScoreRow>(
       book,
       sheet,
@@ -918,6 +919,7 @@ class ExcelService {
       childName: (r) => r.childName,
       pctOf: pctOf,
       tied: (a, b) => a.points == b.points && pctOf(a) == pctOf(b),
+      rankTogether: true,
       header: <CellValue?>[
         _text(AppStrings.xlsAttended),
         _text(AppStrings.xlsHeld),
@@ -929,7 +931,10 @@ class ExcelService {
         IntCellValue(row.points),
       ],
     );
-    _addLegend(book, _childLegend);
+    _addLegend(book, [
+      for (final line in _childLegend)
+        line == AppStrings.xlsLegendRank ? AppStrings.xlsLegendRankAll : line,
+    ]);
     return _encode(book);
   }
 
@@ -1642,8 +1647,18 @@ class ExcelService {
     required bool Function(T, T) tied,
     required List<CellValue?> header,
     required List<CellValue?> Function(T) cells,
+    bool rankTogether = false,
   }) {
     final places = _placesByClass<T>(rows, classOf: className, tied: tied);
+    List<CellValue?> line(T row, int place) => <CellValue?>[
+          IntCellValue(place),
+          _text(className(row)),
+          _text(childName(row)),
+          ...cells(row),
+          _pct(pctOf(row)),
+          _text(levelOf(pctOf(row))),
+        ];
+    final together = rankTogether ? sharedPlaces<T>(rows, tied) : null;
     _writeByClass<T>(
       book,
       sheet,
@@ -1666,17 +1681,15 @@ class ExcelService {
       ],
       rows: rows,
       classOf: className,
-      cells: (row, _) => <CellValue?>[
-        IntCellValue(places[row]!),
-        _text(className(row)),
-        _text(childName(row)),
-        ...cells(row),
-        _pct(pctOf(row)),
-        _text(levelOf(pctOf(row))),
-      ],
+      cells: (row, _) => line(row, places[row]!),
+      mainLines: together == null
+          ? null
+          : [for (var i = 0; i < rows.length; i++) line(rows[i], together[i])],
     );
   }
 
+  /// The whole list on [main] (class by class, or [mainLines] as they are),
+  /// then a sheet per class when there are several.
   static void _writeByClass<T>(
     Excel book,
     Sheet main, {
@@ -1685,6 +1698,7 @@ class ExcelService {
     required String Function(T row) classOf,
     required List<CellValue?> Function(T row, int indexInClass) cells,
     void Function(Sheet sheet, List<T> rows, String? className)? banner,
+    List<List<CellValue?>>? mainLines,
   }) {
     final groups = <String, List<T>>{};
     for (final row in rows) {
@@ -1694,10 +1708,14 @@ class ExcelService {
 
     banner?.call(main, rows, null);
     main.appendRow(header);
-    for (final name in names) {
-      final group = groups[name]!;
-      for (var i = 0; i < group.length; i++) {
-        main.appendRow(cells(group[i], i));
+    if (mainLines != null) {
+      mainLines.forEach(main.appendRow);
+    } else {
+      for (final name in names) {
+        final group = groups[name]!;
+        for (var i = 0; i < group.length; i++) {
+          main.appendRow(cells(group[i], i));
+        }
       }
     }
     if (names.length < 2) return;
