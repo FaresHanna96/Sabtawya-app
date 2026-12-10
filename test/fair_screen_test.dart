@@ -13,6 +13,7 @@ import 'package:sabtawya/core/widgets/class_tag.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/models/tayio_fair.dart';
 import 'package:sabtawya/data/supabase/db.dart';
+import 'package:sabtawya/features/children/child_profile_screen.dart';
 import 'package:sabtawya/features/tayio_fairs/fair_screen.dart';
 import 'package:sabtawya/features/tayio_fairs/record_spend_sheet.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -288,6 +289,26 @@ void main() {
       expect(find.text(AppStrings.fairRecord), findsNothing);
       expect(find.text(AppStrings.fairRecordSpend), findsNothing);
       expect(find.text(AppStrings.fairEdit), findsOneWidget);
+      // Says when, and again when a name is tapped, with the child's page.
+      const when = 'التسجيل هيفتح يوم السبت 19 ديسمبر';
+      expect(find.text(when), findsOneWidget);
+      await tester.tap(find.text('مارك'));
+      await tester.pumpAndSettle();
+      expect(find.text(when), findsNWidgets(2));
+      expect(find.byType(ChildProfileScreen), findsNothing);
+      await tester.tap(find.text(AppStrings.fairChildPage));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ChildProfileScreen), findsOneWidget);
+    });
+
+    testWidgets('open or finished: no note about opening', (tester) async {
+      for (final day in ['2026-12-12', '2026-12-05']) {
+        fair = _fairRow(days: [day]);
+        await tester.pumpWidget(const SizedBox());
+        await open(tester, PermissionSession(role: AppRole.admin));
+        expect(find.textContaining('التسجيل هيفتح'), findsNothing);
+      }
     });
 
     testWidgets('edit and close sit on the page, for admin or who created it',
