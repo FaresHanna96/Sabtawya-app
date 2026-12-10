@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/models/badges.dart';
@@ -204,6 +205,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.inClassLink), findsNothing);
       expect(find.text(AppStrings.levelSeed), findsOneWidget);
+    });
+
+    testWidgets('three chips on a phone: no text is cut', (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final run in [1, 2, 8, 12]) {
+        await tester.pumpWidget(_app(GamePointsPanel(
+          points: 245,
+          run: run,
+          rank: 12,
+          attendancePct: 100,
+        )));
+        await tester.pumpAndSettle();
+        for (final text in [
+          AppStrings.saturdaysInARow(run),
+          AppStrings.inARow,
+          AppStrings.attendanceChip,
+          AppStrings.inClassLink,
+          AppStrings.rankInClass(12),
+        ]) {
+          final p = tester.renderObject<RenderParagraph>(find.descendant(
+              of: find.text(text), matching: find.byType(RichText)));
+          expect(p.didExceedMaxLines, isFalse, reason: text);
+        }
+        final heights = {
+          for (final label in [AppStrings.inARow, AppStrings.inClassLink])
+            tester
+                .getSize(find
+                    .ancestor(
+                        of: find.text(label), matching: find.byType(InkWell))
+                    .first)
+                .height,
+        };
+        expect(heights, hasLength(1));
+      }
+      expect(AppStrings.saturdaysInARow(1), 'سبت واحد');
+      expect(AppStrings.saturdaysInARow(12), '12 سبت');
     });
 
     testWidgets('fits a 320 px phone at 1.5x text', (tester) async {
