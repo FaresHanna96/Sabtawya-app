@@ -43,8 +43,9 @@ begin
      and v_year is not null and v_kb is not null,
      'needs an admin, two servants, a year and two classes with children';
 
-  -- The outsider serves no class here (rolled back at the end).
-  delete from public.class_servants where servant_id = v_s2;
+  -- Neither serves a class here: a servant also ticks their own class
+  -- (20261227001). Rolled back at the end.
+  delete from public.class_servants where servant_id in (v_s1, v_s2);
 
   -- The trip is today, so boarding is open.
   insert into public.events (title, event_date, cost, year_id, created_by)

@@ -58,8 +58,9 @@ class EventHubSummary {
   /// have not answered.
   final int? myRsvp;
 
-  /// I may tick children onto the bus on the trip day (admin, leader, or
-  /// going). Only filled for one activity.
+  /// I may tick children onto the bus on the trip day: whoever edits the
+  /// buses, a bus leader, or a servant with a booked child in their class.
+  /// Only filled for one activity.
   final bool canCheckIn;
 
   /// Children ticked onto the bus.

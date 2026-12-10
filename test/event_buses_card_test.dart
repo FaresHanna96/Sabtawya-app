@@ -131,6 +131,12 @@ void main() {
     expect(find.text(AppStrings.busNoClassesShort), findsOneWidget);
   });
 
+  testWidgets('a reader with no bus is told about their class', (t) async {
+    await _pump(t, _Repo(const EventBusPlan()), canEdit: false);
+    expect(find.text(AppStrings.busesNotMine), findsOneWidget);
+    expect(find.text(AppStrings.busesNone), findsNothing);
+  });
+
   test('the bus step is done once every class rides a led bus', () {
     final event = Event(
       id: 'e1',

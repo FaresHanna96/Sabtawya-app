@@ -19,13 +19,15 @@ enum _Show { all, on, notYet }
 
 /// «الركوب», the boarding tab of «الأتوبيسات»: every booked child by bus and
 /// class, one tap when they get on, and a live «28 من 32 ركبوا». For whoever
-/// edits the buses (everyone) and a bus leader (their own bus).
+/// edits the buses (everyone), a bus leader (their own bus) and a class
+/// servant (their own class); the server sends only those children.
 class BusBoardingView extends StatefulWidget {
   const BusBoardingView({
     super.key,
     required this.event,
     this.repo = const EventRepository(),
     this.myBus,
+    this.classOnly = false,
   });
 
   final Event event;
@@ -34,6 +36,9 @@ class BusBoardingView extends StatefulWidget {
   /// The number of the bus I lead, if any: the list opens on it. Null or
   /// not among the riders' buses opens on every bus.
   final int? myBus;
+
+  /// The list is my class alone, so «الكل ركب» would be about others too.
+  final bool classOnly;
 
   @override
   State<BusBoardingView> createState() => _BusBoardingViewState();
@@ -52,6 +57,9 @@ class _BusBoardingViewState extends State<BusBoardingView>
   /// The list as ticked on this phone (updated at once, saved behind).
   List<TripRider> _riders = const [];
   bool _cheered = false;
+
+  String get _allOn =>
+      widget.classOnly ? AppStrings.tripDayMyClassOn : AppStrings.tripDayAllOn;
 
   /// The bus picked in the chip row; null shows every bus. A rider with no
   /// bus is the key [_noBus].
@@ -125,8 +133,8 @@ class _BusBoardingViewState extends State<BusBoardingView>
     if (all && !_cheered) {
       _cheered = true;
       Celebration.show(context);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text(AppStrings.tripDayAllOn)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(_allOn)));
     } else if (!all) {
       _cheered = false;
     }
@@ -297,9 +305,7 @@ class _BusBoardingViewState extends State<BusBoardingView>
               value: on,
               peak: 1.08,
               child: Text(
-                done
-                    ? AppStrings.tripDayAllOn
-                    : AppStrings.tripDayCount(on, total),
+                done ? _allOn : AppStrings.tripDayCount(on, total),
                 key: const ValueKey('trip-count'),
                 style: TextStyle(
                   fontSize: 18,

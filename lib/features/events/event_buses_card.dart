@@ -185,10 +185,11 @@ class _EventBusesCardState extends State<EventBusesCard> {
   List<Widget> _warnings(EventBusPlan plan) {
     if (plan.buses.isEmpty) {
       return [
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text(AppStrings.busesNone,
-              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+              widget.canEdit ? AppStrings.busesNone : AppStrings.busesNotMine,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted)),
         ),
       ];
     }
