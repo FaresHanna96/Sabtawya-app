@@ -7,19 +7,24 @@ import '../../data/models/badges.dart';
 import '../../data/models/child.dart';
 import '../../data/models/reports.dart';
 import '../badges/badge_look.dart';
+import 'child_filter_sheet.dart';
 import 'missing_info.dart';
 import '../../core/widgets/search_field.dart';
 
 enum ChildSort {
-  name(AppStrings.sortByName),
-  age(AppStrings.sortByAge);
+  name(AppStrings.sortNameUp, AppStrings.sortNameDown),
+  age(AppStrings.sortAgeUp, AppStrings.sortAgeDown);
 
-  const ChildSort(this.label);
+  const ChildSort(this._up, this._down);
 
-  final String label;
+  final String _up;
+  final String _down;
+
+  /// The order in words, its direction included.
+  String describe({required bool ascending}) => ascending ? _up : _down;
 }
 
-/// The quick chips under the search box (one at a time).
+/// «اعرض مين؟» in the filter sheet (one at a time).
 enum QuickFilter {
   absent(AppStrings.quickAbsent),
   birthdayMonth(AppStrings.quickBirthdayMonth),
@@ -66,6 +71,18 @@ class ChildFilter {
       inactiveOnly ||
       badge != null ||
       quick != null;
+
+  /// In another order than the usual one, names from أ to ي.
+  bool get isSorted => sort != ChildSort.name || !ascending;
+
+  /// How many things differ from the plain list, the search aside.
+  int get changes => [
+        gender != null,
+        inactiveOnly,
+        badge != null,
+        quick != null,
+        isSorted,
+      ].where((on) => on).length;
 
   ChildFilter copyWith({
     String? query,
@@ -140,11 +157,14 @@ class ChildFilter {
     }).toList();
 
     result.sort((a, b) {
+      // Children with no birth date sort last either way.
+      if (sort == ChildSort.age && (a.ageYears == null || b.ageYears == null)) {
+        return _compareNullableInt(a.ageYears, b.ageYears);
+      }
       final comparison = switch (sort) {
         // In Arabic alphabet order, letter variants together.
         ChildSort.name => ArabicSort.compare(a.fullName, b.fullName),
-        // Children with no birth date sort last either way.
-        ChildSort.age => _compareNullableInt(a.ageYears, b.ageYears),
+        ChildSort.age => a.ageYears!.compareTo(b.ageYears!),
       };
       return ascending ? comparison : -comparison;
     });
@@ -160,7 +180,8 @@ class ChildFilter {
   }
 }
 
-/// Search field, gender chips, inactive toggle, and sort control.
+/// The search, one «فلتر» button beside it that opens every filter in a sheet,
+/// and under them what is on now: a chip each, tapped to take it off.
 class ChildFilterBar extends StatelessWidget {
   const ChildFilterBar({
     super.key,
@@ -176,7 +197,7 @@ class ChildFilterBar extends StatelessWidget {
   /// Offers the badge filter (admin and general servant only).
   final bool showBadges;
 
-  /// Off for a class of only boys or only girls, where the chips do nothing.
+  /// Off for a class of only boys or only girls, where it does nothing.
   final bool showGender;
 
   final ChildFilter filter;
@@ -185,104 +206,93 @@ class ChildFilterBar extends StatelessWidget {
   final int? resultCount;
   final int? totalCount;
 
+  Future<void> _open(BuildContext context) async {
+    final next = await showChildFilterSheet(
+      context,
+      filter: filter,
+      showGender: showGender,
+      showBadges: showBadges,
+    );
+    if (next != null) onChanged(next);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final f = filter;
+    final on = <(String, ChildFilter)>[
+      if (f.quick != null) (f.quick!.label, f.copyWith(clearQuick: true)),
+      if (f.gender != null)
+        (
+          f.gender == Gender.boy ? AppStrings.boys : AppStrings.girls,
+          f.copyWith(clearGender: true)
+        ),
+      if (f.badge != null) (f.badge!.title, f.copyWith(clearBadge: true)),
+      if (f.inactiveOnly)
+        (AppStrings.inactiveChip, f.copyWith(inactiveOnly: false)),
+      if (f.isSorted)
+        (
+          f.sort.describe(ascending: f.ascending),
+          f.copyWith(sort: ChildSort.name, ascending: true)
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SearchField(
-            controller: searchController,
-            hint: AppStrings.searchChildHint,
-            dense: false,
-            onChanged: (value) => onChanged(filter.copyWith(query: value)),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              // Gender, then the inactive switch as a labelled chip (an eye
-              // icon alone did not say what it does).
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      if (showGender) ...[
-                        _genderChip(null, AppStrings.all),
-                        _genderChip(Gender.boy, AppStrings.boys),
-                        _genderChip(Gender.girl, AppStrings.girls),
-                      ],
-                      if (showBadges) _badgeChip(),
-                      for (final q in QuickFilter.values) _quickChip(q),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: FilterChip(
-                          label: const Text(AppStrings.inactiveChip),
-                          tooltip: AppStrings.showInactive,
-                          selected: filter.inactiveOnly,
-                          onSelected: (on) => onChanged(
-                            filter.copyWith(inactiveOnly: on),
-                          ),
-                        ),
-                      ),
-                    ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SearchField(
+                    controller: searchController,
+                    hint: AppStrings.searchChildHint,
+                    dense: false,
+                    onChanged: (value) =>
+                        onChanged(filter.copyWith(query: value)),
                   ),
                 ),
-              ),
-              PopupMenuButton<ChildSort>(
-                tooltip: AppStrings.sortBy,
-                icon: const Icon(Icons.sort),
-                initialValue: filter.sort,
-                onSelected: (sort) => onChanged(
-                  // Tapping the active option flips the direction.
-                  sort == filter.sort
-                      ? filter.copyWith(ascending: !filter.ascending)
-                      : filter.copyWith(sort: sort, ascending: true),
-                ),
-                itemBuilder: (context) => ChildSort.values
-                    .map(
-                      (sort) => PopupMenuItem<ChildSort>(
-                        value: sort,
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(sort.label)),
-                            if (sort == filter.sort)
-                              Icon(
-                                filter.ascending
-                                    ? Icons.arrow_upward
-                                    : Icons.arrow_downward,
-                                size: 16,
-                                color: AppColors.navy,
-                              ),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
+                const SizedBox(width: 8),
+                _FilterButton(count: on.length, onTap: () => _open(context)),
+              ],
+            ),
           ),
+          if (on.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (label, without) in on)
+                  _OnChip(label: label, onRemove: () => onChanged(without)),
+              ],
+            ),
+          ],
           if (resultCount != null && filter.isNarrowing) ...[
             const SizedBox(height: 4),
             Row(
               children: [
-                Text(
-                  totalCount == null
-                      ? '$resultCount ${AppStrings.resultsCount}'
-                      : '${AppStrings.showingOf} $resultCount / $totalCount',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                Expanded(
+                  child: Text(
+                    totalCount == null
+                        ? '$resultCount ${AppStrings.resultsCount}'
+                        : AppStrings.filterShowing(resultCount!, totalCount!),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.muted,
+                    ),
+                  ),
                 ),
-                const Spacer(),
-                TextButton.icon(
+                TextButton(
                   onPressed: () {
                     searchController.clear();
                     onChanged(const ChildFilter());
                   },
-                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                  label: const Text(
+                  child: const Text(
                     AppStrings.clearFilters,
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: 13),
                   ),
                 ),
               ],
@@ -292,76 +302,97 @@ class ChildFilterBar extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _badgeChip() {
-    final picked = filter.badge;
-    return Padding(
-      padding: const EdgeInsets.only(left: 8),
-      // Ids, not a nullable value: a menu never reports a null choice, so
-      // «كل الشارات» could not be picked.
-      child: PopupMenuButton<String>(
-        tooltip: AppStrings.badgeFilter,
-        initialValue: picked?.id ?? '',
-        onSelected: (id) {
-          final b = KidBadge.fromId(id);
-          onChanged(b == null
-              ? filter.copyWith(clearBadge: true)
-              : filter.copyWith(badge: b));
-        },
-        itemBuilder: (context) => [
-          const PopupMenuItem<String>(
-            value: '',
-            child: Text(AppStrings.allBadges),
-          ),
-          for (final b in KidBadge.values)
-            PopupMenuItem<String>(
-              value: b.id,
-              child: Row(
-                children: [
-                  Icon(b.icon, size: 20, color: b.color),
-                  const SizedBox(width: 10),
-                  Text(b.title),
-                ],
-              ),
+/// «فلتر», with how many are on.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = count > 0;
+    final color = on ? Colors.white : AppColors.navy;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: on ? AppColors.navy : AppColors.navy.withValues(alpha: 0.05),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+              color: AppColors.navy.withValues(alpha: on ? 1 : 0.15)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Icon(Icons.tune_rounded, size: 20, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  on
+                      ? '${AppStrings.filterButton} ($count)'
+                      : AppStrings.filterButton,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
-        ],
-        child: Chip(
-          avatar: Icon(
-            picked?.icon ?? Icons.military_tech_outlined,
-            size: 18,
-            color: picked?.color ?? AppColors.muted,
           ),
-          label: Text(picked?.title ?? AppStrings.badgeFilter),
-          backgroundColor: picked?.color.withValues(alpha: 0.14),
         ),
       ),
     );
   }
+}
 
-  Widget _quickChip(QuickFilter q) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: FilterChip(
-        label: Text(q.label),
-        selected: filter.quick == q,
-        onSelected: (on) => onChanged(
-          on ? filter.copyWith(quick: q) : filter.copyWith(clearQuick: true),
-        ),
-      ),
-    );
-  }
+/// A filter that is on; tapping it takes it off.
+class _OnChip extends StatelessWidget {
+  const _OnChip({required this.label, required this.onRemove});
 
-  Widget _genderChip(Gender? value, String label) {
-    final selected = filter.gender == value;
-    return Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onChanged(
-          value == null
-              ? filter.copyWith(clearGender: true)
-              : filter.copyWith(gender: value),
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: AppStrings.filterRemove(label),
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.navyTint,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onRemove,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 38),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.close_rounded,
+                    size: 16, color: AppColors.navy),
+              ],
+            ),
+          ),
         ),
       ),
     );
