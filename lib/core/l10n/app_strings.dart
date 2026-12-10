@@ -35,11 +35,18 @@ class AppStrings {
   static const loading = 'بيتحمّل…';
   static const noData = 'مفيش بيانات';
   static const all = 'الكل';
-  static const badgeFilter = 'وسام';
+  static const filterButton = 'فلتر';
+  static const filterShowOnly = 'اعرض مين؟';
+  static const filterGender = 'أولاد ولا بنات؟';
+  static const filterBadge = 'كسبوا وسام';
+  static const filterStatus = 'حالة المخدوم';
+  static const filterActive = 'النشطين';
+  static String filterRemove(String label) => 'شيل فلتر $label';
+  static String filterShowing(int shown, int total) =>
+      'ظاهر $shown من $total';
   static const quickAbsent = 'محتاج افتقاد';
   static const quickBirthdayMonth = 'عيد ميلاده الشهر ده';
   static const quickMissingInfo = 'بيانات ناقصة';
-  static const allBadges = 'كل الأوسمة';
   static const badgeFilterLoadFailed =
       'مقدرناش نحمّل الأوسمة دلوقتي. جرّب تاني.';
   static const active = 'نشط';
@@ -567,7 +574,6 @@ class AppStrings {
       'تكمّل؟';
   static const childDeactivated = 'المخدوم اتوقّف';
   static const childActivated = 'المخدوم اتفعّل';
-  static const showInactive = 'غير النشطين فقط';
   static const inactiveChip = 'غير النشطين';
   static const createdAt = 'تاريخ الإضافة';
   static const updatedAt = 'آخر تحديث';
@@ -718,10 +724,12 @@ class AppStrings {
 
   // ----------------------------------------------------------------- filters
   static const filters = 'تصفية';
-  static const clearFilters = 'إلغاء التصفية';
+  static const clearFilters = 'شيل الفلاتر';
   static const sortBy = 'ترتيب حسب';
-  static const sortByName = 'الاسم';
-  static const sortByAge = 'السن';
+  static const sortNameUp = 'الاسم: من أ إلى ي';
+  static const sortNameDown = 'الاسم: من ي إلى أ';
+  static const sortAgeUp = 'الأصغر سنًا الأول';
+  static const sortAgeDown = 'الأكبر سنًا الأول';
   static const allMonths = 'كل الشهور';
 
   // A child's attendance log (profile), one month at a time.

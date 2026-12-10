@@ -88,7 +88,7 @@ void main() {
         ascending: false,
       ).apply(ages);
 
-      expect(result.first.fullName, 'كيرلس');
+      expect(result.map((child) => child.fullName), ['مريم', 'مينا', 'كيرلس']);
     });
 
     test('isNarrowing only reports an actual narrowing', () {
@@ -149,7 +149,11 @@ void main() {
   });
 
   group('badge filter', () {
-    final kids = [_child(name: 'مينا'), _child(name: 'مارك'), _child(name: 'بيتر')];
+    final kids = [
+      _child(name: 'مينا'),
+      _child(name: 'مارك'),
+      _child(name: 'بيتر')
+    ];
 
     test('keeps only the holders of the picked badge', () {
       const filter = ChildFilter(badge: KidBadge.vespersMonth);
@@ -230,8 +234,7 @@ void main() {
       _child(name: 'مريم', gender: Gender.girl, code: 'C003'),
     ];
 
-    test('the follow-up chip takes one Saturday missed or more',
-        () {
+    test('the follow-up chip takes one Saturday missed or more', () {
       ChildStreak streak(String id, int absent) => ChildStreak(
             childId: id,
             childName: id,
