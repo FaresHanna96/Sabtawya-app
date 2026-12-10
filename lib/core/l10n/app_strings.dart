@@ -373,7 +373,7 @@ class AppStrings {
   static const fairAmountLabel = 'كام طايو؟';
   static const fairAmountHint = 'اكتب الرقم هنا';
   static const homeFairRecord = 'سجّل استخدام ←';
-  static String homeFairRecorded(int n) => 'اتسجّل $n لحد دلوقتي';
+  static String homeFairRecorded(int n) => 'اتسجّل $n';
   static const walletTitle = 'محفظة الطايو';
   static const walletEarned = 'كسبهم السنة دي';
   static const walletSpent = 'استخدمهم';
