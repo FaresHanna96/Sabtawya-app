@@ -114,7 +114,8 @@ void main() {
   testWidgets('read only: the same facts, no buttons', (t) async {
     await _pump(t, _Repo(ready), canEdit: false);
     expect(find.text('أبونا مينا'), findsOneWidget);
-    expect(find.text(AppStrings.busesSummary(1)), findsOneWidget);
+    // A reader gets their own bus only, so no count of the trip's buses.
+    expect(find.text(AppStrings.busesCount), findsNothing);
     expect(find.byKey(const Key('bus-add')), findsNothing);
     expect(find.text(AppStrings.busEditClasses), findsNothing);
 
@@ -148,8 +149,8 @@ void main() {
     final half = last(const EventHubSummary(busesTotal: 2, classesNoBus: 1));
     expect(half.state, PrepStepState.started);
     expect(half.hint, AppStrings.busesClassesLeft(1));
-    expect(last(const EventHubSummary(busesTotal: 2)).state,
-        PrepStepState.done);
+    expect(
+        last(const EventHubSummary(busesTotal: 2)).state, PrepStepState.done);
     expect(last(const EventHubSummary()).label, 'الأتوبيسات');
 
     // «هيحتاج أتوبيسات» off: no boarding step at all.
@@ -164,8 +165,7 @@ void main() {
       busesNeeded: false,
     );
     expect(
-        prepSteps(noBuses, const EventHubSummary(), null)
-            .map((s) => s.label),
+        prepSteps(noBuses, const EventHubSummary(), null).map((s) => s.label),
         isNot(contains(AppStrings.eventStepDay)));
   });
 }

@@ -225,7 +225,8 @@ class EventOverviewTab extends StatelessWidget {
   /// Opens the bus list; shown around the day for those who may tick it.
   final VoidCallback? onTripDay;
 
-  /// «الأتوبيسات»: opens the bus screen; null leaves the step untappable.
+  /// «الأتوبيسات»: opens the bus screen; null leaves the step untappable and
+  /// a servant without the row.
   final VoidCallback? onBuses;
   final DateTime? today;
 
@@ -245,6 +246,9 @@ class EventOverviewTab extends StatelessWidget {
         if (onTripDay != null) _tripDayButton(),
         if (waiting.isNotEmpty) _waitingBanner(waiting),
         if (runs) _steps(context, s, p) else ...rsvpCard,
+        // Without the steps card, the buses get a row of their own.
+        if (!runs && event.needsBuses && onBuses != null && s != null)
+          _busesRow(s),
         _headCard(s),
         if (runs) ...rsvpCard,
         if ((event.description ?? '').trim().isNotEmpty) _about(),
@@ -416,6 +420,39 @@ class EventOverviewTab extends StatelessWidget {
           ],
         ),
       );
+
+  /// «الأتوبيسات» for a servant: what is left to set up for a helper, their
+  /// bus for a bus leader, the bus of their class for anyone else.
+  Widget _busesRow(EventHubSummary s) {
+    final mine = s.myBus;
+    final text = s.canEditBuses
+        ? s.busesTotal == 0
+            ? AppStrings.busesNone
+            : s.classesNoBus > 0
+                ? AppStrings.busesClassesLeft(s.classesNoBus)
+                : s.busesNoLeader > 0
+                    ? AppStrings.busesLeadersLeft(s.busesNoLeader)
+                    : AppStrings.busesSummary(s.busesTotal)
+        : mine != null
+            ? AppStrings.busesMine(mine)
+            : AppStrings.busesOfMyClass;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        key: const ValueKey('servant-buses'),
+        onTap: onBuses,
+        leading:
+            const Icon(Icons.directions_bus_rounded, color: AppColors.navy),
+        title: const Text(AppStrings.busesScreenTitle,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        subtitle: Text(text,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+        trailing:
+            const Icon(Icons.chevron_left_rounded, color: AppColors.muted),
+      ),
+    );
+  }
 
   static IconData _tabIcon(EventHubTab tab) => switch (tab) {
         EventHubTab.overview => Icons.dashboard_rounded,

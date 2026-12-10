@@ -1467,6 +1467,8 @@ class AppStrings {
   static String busesOnOther(int n) => 'على أتوبيس $n';
   static String busesClassesMissing(List<String> names) =>
       'فصول لسه من غير أتوبيس: ${names.join('، ')}';
+  static const busesOfMyClass = 'شوف أتوبيس فصلك ومين المسؤول عنه';
+  static String busesMine(int n) => 'إنت مسؤول ${busName(n)}';
   static const busReady = 'جاهز';
   static const busNeedsLeader = 'ناقص مسؤول';
   static const busNeedsClasses = 'مفيش فصول';

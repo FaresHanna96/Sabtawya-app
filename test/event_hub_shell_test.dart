@@ -646,6 +646,74 @@ void main() {
       await t.tap(find.text('الأتوبيسات'), warnIfMissed: false);
       expect(opened, 1);
     });
+
+    // A servant has no steps card: the buses get a row of their own.
+    Widget servant(EventHubSummary s, {Event? event, VoidCallback? onBuses}) =>
+        Scaffold(
+          body: EventOverviewTab(
+            event: event ?? trip,
+            summary: s,
+            payment: null,
+            onOpen: (_) {},
+            onBuses: onBuses,
+            today: before,
+          ),
+        );
+    final row = find.byKey(const ValueKey('servant-buses'));
+
+    testWidgets('a class servant opens the bus of their class', (t) async {
+      var opened = 0;
+      await _pump(
+          t,
+          servant(const EventHubSummary(busesTotal: 2, seesBuses: true),
+              onBuses: () => opened++));
+      expect(find.text(AppStrings.busesOfMyClass), findsOneWidget);
+      await t.tap(row);
+      expect(opened, 1);
+    });
+
+    testWidgets('a helper sees what is left to set up', (t) async {
+      const helper = EventHubSummary(canEditBuses: true, seesBuses: true);
+      await _pump(t, servant(helper, onBuses: () {}));
+      expect(find.text(AppStrings.busesNone), findsOneWidget);
+      await _pump(
+          t,
+          servant(
+              const EventHubSummary(
+                  canEditBuses: true,
+                  seesBuses: true,
+                  busesTotal: 2,
+                  classesNoBus: 1),
+              onBuses: () {}));
+      expect(find.text(AppStrings.busesClassesLeft(1)), findsOneWidget);
+    });
+
+    testWidgets('a bus leader sees which bus is theirs', (t) async {
+      await _pump(
+          t,
+          servant(
+              const EventHubSummary(busesTotal: 2, seesBuses: true, myBus: 2),
+              onBuses: () {}));
+      expect(find.text(AppStrings.busesMine(2)), findsOneWidget);
+    });
+
+    testWidgets(
+        'no row without a bus to see, without buses, or beside the '
+        'steps', (t) async {
+      await _pump(t, servant(const EventHubSummary(busesTotal: 2)));
+      expect(row, findsNothing);
+      await _pump(
+          t,
+          servant(const EventHubSummary(seesBuses: true),
+              event: _event, onBuses: () {}));
+      expect(row, findsNothing);
+      await _pump(
+          t,
+          servant(const EventHubSummary(iLead: true, seesBuses: true),
+              onBuses: () {}));
+      expect(row, findsNothing);
+      expect(find.text('الأتوبيسات'), findsOneWidget);
+    });
   });
 
   group('countdown and readiness', () {
