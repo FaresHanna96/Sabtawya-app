@@ -3,15 +3,20 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/haptics.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/async_section.dart';
+import '../../core/widgets/class_filter_chips.dart';
+import '../../core/widgets/class_tag.dart';
+import '../../core/widgets/search_field.dart';
 import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
+import '../children/child_profile_screen.dart';
+import 'child_initial.dart';
 import 'fair_days.dart';
 import 'fair_form_screen.dart';
-import 'fairs_screen.dart';
+import 'fair_header.dart';
 import 'record_spend_sheet.dart';
 import 'spends_sheet.dart';
 
@@ -38,12 +43,10 @@ class FairScreen extends StatefulWidget {
   const FairScreen({
     super.key,
     required this.fairId,
-    this.initialClassId,
     this.today,
   });
 
   final String fairId;
-  final String? initialClassId;
   final DateTime? today;
 
   @override
@@ -54,11 +57,20 @@ class _FairScreenState extends State<FairScreen> {
   static const _repo = TayioFairRepository();
 
   final _section = GlobalKey<AsyncSectionState<_FairData>>();
-  late String? _classId = widget.initialClassId;
+
+  /// The classes chosen; empty is all of them.
+  Set<String> _classIds = const {};
   _Show _show = _Show.all;
+  final _search = TextEditingController();
   String _query = '';
 
   DateTime get _today => widget.today ?? DateTime.now();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<_FairData> _load() async {
     final scope = fairClassScope(context.read<SessionController>());
@@ -124,6 +136,7 @@ class _FairScreenState extends State<FairScreen> {
               ? FloatingActionButton.extended(
                   onPressed: () => _record(fair),
                   backgroundColor: AppColors.gold,
+                  foregroundColor: AppColors.navyDark,
                   label: const Text(AppStrings.fairRecordSpend),
                 )
               : null,
@@ -136,33 +149,16 @@ class _FairScreenState extends State<FairScreen> {
     );
   }
 
-  Widget _action(
-      IconData icon, String label, Color color, VoidCallback onPressed) {
-    final fg = AppColors.readable(color);
-    return Expanded(
-        child: OutlinedButton.icon(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 42),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        foregroundColor: fg,
-        side: BorderSide(color: fg.withValues(alpha: 0.5)),
-      ),
-      icon: Icon(icon, size: 18),
-      // One line on a narrow phone too.
-      label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
-    ));
-  }
-
   Widget _body(BuildContext context, SessionController session, _FairData data,
       FairStatus status) {
     final fair = data.fair;
     // An earlier year's معرض: only who came is known, and nothing changes.
     final thisYear = session.currentYear?.id;
     final past = thisYear != null && fair.yearId != thisYear;
+    bool inClasses(String id) => _classIds.isEmpty || _classIds.contains(id);
     final inClass = [
       for (final c in data.children)
-        if (_classId == null || c.classId == _classId) c,
+        if (inClasses(c.classId)) c,
     ];
     final came = inClass.where((c) => c.came).length;
     final q = _query.trim();
@@ -173,280 +169,331 @@ class _FairScreenState extends State<FairScreen> {
           c,
     ]..sort((a, b) =>
         (b.rangeEarned ?? b.spentHere).compareTo(a.rangeEarned ?? a.spentHere));
-    final spentTotal = data.spends
-        .where((s) => _classId == null || s.classId == _classId)
-        .fold<int>(0, (sum, s) => sum + s.amount);
+    final used = [
+      for (final s in data.spends)
+        if (inClasses(s.classId)) s.amount,
+    ].fold<int>(0, (sum, n) => sum + n);
     final classes = <String, String>{
       for (final c in data.children) c.classId: c.className,
     };
-    final (label, color) = fairStatusLook(status);
+    final manages = !past && session.ownsFair(fair.createdBy);
+    final showClass = {for (final c in inClass) c.classId}.length > 1;
 
-    void toggle(_Show s) => setState(() => _show = _show == s ? _Show.all : s);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      children: [
-        Row(
-          children: [
-            FairStatusPill(label: label, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                fairDayText(fair, _today),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          AppStrings.fairRangeLine(AppDateUtils.formatDate(fair.startsOn),
-              AppDateUtils.formatDate(fair.endsOn)),
-          style: const TextStyle(fontSize: 13, color: AppColors.muted),
-        ),
-        if (!past && session.ownsFair(fair.createdBy)) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              if (status == FairStatus.finished)
-                _action(Icons.lock_open_rounded, AppStrings.fairReopen,
-                    AppColors.success, () => _manage('reopen', fair))
-              else ...[
-                _action(Icons.edit_rounded, AppStrings.fairEdit,
-                    AppColors.navyLight, () => _manage('edit', fair)),
-                if (status == FairStatus.open) ...[
-                  const SizedBox(width: 8),
-                  _action(Icons.lock_rounded, AppStrings.fairCloseNow,
-                      AppColors.danger, () => _manage('close', fair)),
-                ],
-              ],
-            ],
-          ),
-        ],
-        const SizedBox(height: 12),
-        if (!past)
-          Row(
-            children: [
-              _Box(
-                count: inClass.length,
-                label: AppStrings.fairBoxAll,
-                selected: _show == _Show.all,
-                color: AppColors.navyLight,
-                onTap: () => setState(() => _show = _Show.all),
-              ),
-              const SizedBox(width: 8),
-              _Box(
-                count: came,
-                label: AppStrings.fairBoxCame,
-                selected: _show == _Show.came,
-                color: AppColors.success,
-                onTap: () => toggle(_Show.came),
-              ),
-              const SizedBox(width: 8),
-              _Box(
-                count: inClass.length - came,
-                label: status == FairStatus.finished
-                    ? AppStrings.fairBoxDidntCome
-                    : AppStrings.fairBoxNotYet,
-                selected: _show == _Show.notYet,
-                color: AppColors.danger,
-                onTap: () => toggle(_Show.notYet),
-              ),
-            ],
-          ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(AppStrings.fairSpentTotal(spentTotal),
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-            ),
-            TextButton(
-              onPressed: () async {
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          sliver: SliverToBoxAdapter(
+            child: FairHeader(
+              fair: fair,
+              today: _today,
+              came: came,
+              total: past ? null : inClass.length,
+              used: used,
+              spends: data.spends.length,
+              onLog: () async {
                 await showSpendsSheet(context, fair, data.spends,
                     today: _today);
                 await _reload();
               },
-              child: Text(AppStrings.fairSpendLog(data.spends.length)),
+              onEdit: manages && status != FairStatus.finished
+                  ? () => _manage('edit', fair)
+                  : null,
+              onClose: manages && status == FairStatus.open
+                  ? () => _manage('close', fair)
+                  : null,
+              onReopen: manages && status == FairStatus.finished
+                  ? () => _manage('reopen', fair)
+                  : null,
             ),
-          ],
+          ),
         ),
-        if (session.seesAllForFairs && classes.length > 1)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: const Text(AppStrings.allClasses),
-                  selected: _classId == null,
-                  onSelected: (_) => setState(() => _classId = null),
-                ),
-                for (final e in classes.entries) ...[
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text(e.value),
-                    selected: _classId == e.key,
-                    onSelected: (_) => setState(() => _classId = e.key),
+        // Stays on screen: finding a child is what this page is for.
+        PinnedHeaderSliver(
+          child: ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SearchField(
+                          controller: _search,
+                          hint: AppStrings.fairSearch,
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                      if (session.seesAllForFairs && classes.length > 1) ...[
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 118,
+                          child: ClassFilterChips(
+                            minHeight: 48,
+                            showIcon: false,
+                            classes: [
+                              for (final e in classes.entries)
+                                ClassFilterOption(id: e.key, name: e.value),
+                            ],
+                            selectedIds: _classIds,
+                            onChanged: (ids) => setState(() => _classIds = ids),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
+                  if (!past) ...[
+                    const SizedBox(height: 8),
+                    _ShowBar(
+                      show: _show,
+                      all: inClass.length,
+                      came: came,
+                      finished: status == FairStatus.finished,
+                      onChanged: (s) => setState(() => _show = s),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        const SizedBox(height: 8),
-        TextField(
-          decoration: const InputDecoration(
-            hintText: AppStrings.fairSearch,
-            prefixIcon: Icon(Icons.search_rounded),
-            isDense: true,
-          ),
-          onChanged: (v) => setState(() => _query = v),
         ),
-        const SizedBox(height: 8),
-        for (final c in shown)
-          _ChildRow(
-            child: c,
-            status: status,
-            canRecord:
-                status == FairStatus.open && session.canRecordFair(c.classId),
-            onRecord: () => _record(fair, child: c),
+        if (shown.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: Text(AppStrings.noResults,
+                    style: TextStyle(color: AppColors.muted)),
+              ),
+            ),
           ),
+        SliverPadding(
+          // Clear of the recording button.
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          sliver: SliverList.builder(
+            itemCount: shown.length,
+            itemBuilder: (context, i) {
+              final c = shown[i];
+              final canRecord =
+                  status == FairStatus.open && session.canRecordFair(c.classId);
+              return _ChildRow(
+                child: c,
+                showClass: showClass,
+                finished: status == FairStatus.finished,
+                canRecord: canRecord,
+                onTap: canRecord
+                    ? () => _record(fair, child: c)
+                    : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ChildProfileScreen(childId: c.childId),
+                          ),
+                        ),
+              );
+            },
+          ),
+        ),
       ],
     );
   }
 }
 
-class _Box extends StatelessWidget {
-  const _Box({
-    required this.count,
-    required this.label,
-    required this.selected,
-    required this.color,
-    required this.onTap,
+/// «الكل / حضروا / لسه» with how many in each; one is always on.
+class _ShowBar extends StatelessWidget {
+  const _ShowBar({
+    required this.show,
+    required this.all,
+    required this.came,
+    required this.finished,
+    required this.onChanged,
   });
 
-  final int count;
-  final String label;
-  final bool selected;
-  final Color color;
-  final VoidCallback onTap;
+  final _Show show;
+  final int all;
+  final int came;
+  final bool finished;
+  final ValueChanged<_Show> onChanged;
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _part(_Show value, int count, String label, Color color) {
+    final on = show == value;
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: selected ? 0.18 : 0.07),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-                color: selected ? color : Colors.transparent, width: 1.5),
-          ),
-          child: Column(
-            children: [
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 19,
-                  color: AppColors.readable(color),
-                ),
-              ),
-              // One line always, so the three boxes stay the same height.
-              FittedBox(
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+          color: on ? color : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(11),
+            onTap: () {
+              Haptics.select();
+              onChanged(value);
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 40),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                    color: AppColors.readable(color),
-                  ),
+                child: Row(
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: on ? Colors.white : AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: on ? Colors.white : color,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class _ChildRow extends StatelessWidget {
-  const _ChildRow({
-    required this.child,
-    required this.status,
-    required this.canRecord,
-    required this.onRecord,
-  });
-
-  final FairChild child;
-  final FairStatus status;
-  final bool canRecord;
-  final VoidCallback onRecord;
 
   @override
   Widget build(BuildContext context) {
-    final Widget trailing;
-    if (child.spentHere > 0) {
-      trailing = Text(AppStrings.fairSpent(child.spentHere),
-          style: const TextStyle(
-              color: AppColors.success, fontWeight: FontWeight.w800));
-    } else if (canRecord) {
-      trailing = OutlinedButton(
-          onPressed: onRecord,
-          // The theme stretches buttons to the full width.
-          style: OutlinedButton.styleFrom(minimumSize: const Size(64, 36)),
-          child: const Text(AppStrings.fairRecord));
-    } else if (status == FairStatus.finished) {
-      trailing = const Text(AppStrings.fairDidntCome,
-          style: TextStyle(color: AppColors.muted));
-    } else {
-      trailing = const SizedBox.shrink();
-    }
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: AppColors.navy.withValues(alpha: 0.10)),
+      ),
+      child: Row(
+        children: [
+          _part(_Show.all, all, AppStrings.fairBoxAll, AppColors.navy),
+          _part(_Show.came, came, AppStrings.fairBoxCame, AppColors.success),
+          _part(
+              _Show.notYet,
+              all - came,
+              finished ? AppStrings.fairBoxDidntCome : AppStrings.fairBoxNotYet,
+              AppColors.danger),
+        ],
+      ),
+    );
+  }
+}
+
+/// A child: who they are, what they earned and used here, and what they have
+/// («معاه»). While the معرض is open the whole row records for them.
+class _ChildRow extends StatelessWidget {
+  const _ChildRow({
+    required this.child,
+    required this.showClass,
+    required this.finished,
+    required this.canRecord,
+    required this.onTap,
+  });
+
+  final FairChild child;
+  final bool showClass;
+  final bool finished;
+  final bool canRecord;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final earned = child.rangeEarned;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(child.childName,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(
-                    child.rangeEarned == null
-                        ? child.className
-                        : '${child.className} · '
-                            '${AppStrings.fairAvailable(child.available)}',
-                    style:
-                        const TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
-            if (child.rangeEarned != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              ChildInitial(name: child.childName, size: 42, came: child.came),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${child.rangeEarned}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                            color: AppColors.gold)),
-                    const Text(AppStrings.fairRangeTayio,
-                        style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(child.childName,
+                            style: const TextStyle(
+                                fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        if (showClass)
+                          ClassTag(id: child.classId, name: child.className),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        if (child.came)
+                          Text(AppStrings.fairSpent(child.spentHere),
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.success))
+                        else if (finished)
+                          const Text(AppStrings.fairDidntCome,
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.danger)),
+                        if (earned != null)
+                          Text(AppStrings.fairRangeTayio(earned),
+                              style: const TextStyle(
+                                  fontSize: 12.5, color: AppColors.muted)),
+                      ],
+                    ),
                   ],
                 ),
               ),
-            trailing,
-          ],
+              if (earned != null) ...[
+                const SizedBox(width: 8),
+                Column(
+                  children: [
+                    Text('${child.available}',
+                        style: const TextStyle(
+                            fontSize: 19,
+                            height: 1.3,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.goldText)),
+                    const Text(AppStrings.fairHas,
+                        style:
+                            TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                  ],
+                ),
+              ],
+              if (canRecord && !child.came) ...[
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed: onTap,
+                  // The theme stretches buttons to the full width.
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    backgroundColor: AppColors.gold,
+                    foregroundColor: AppColors.navyDark,
+                  ),
+                  child: const Text(AppStrings.fairRecord),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

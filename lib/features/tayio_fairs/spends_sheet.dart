@@ -9,7 +9,7 @@ import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
 
-/// «سجل الاستخدام»: every spend at [fair], with «إلغاء» on the ones the reader may
+/// «مين استخدم كام»: every spend at [fair], with «إلغاء» on the ones the reader may
 /// cancel (their own, or all for a manager) while the معرض is open.
 Future<void> showSpendsSheet(
   BuildContext context,
@@ -72,7 +72,7 @@ class _SpendsSheetState extends State<_SpendsSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
-                AppStrings.fairSpendLog(_spends.length).replaceAll(' ›', ''),
+                '${AppStrings.fairSpendLogTitle} (${_spends.length})',
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),

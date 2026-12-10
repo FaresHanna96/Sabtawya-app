@@ -336,14 +336,19 @@ class AppStrings {
   static const fairRangeReversed = '«من» لازم تكون قبل «لحد»';
   static String fairRangeLine(String from, String to) =>
       'الطايو من $from ← $to';
-  static const fairBoxAll = 'كل المخدومين';
-  static const fairBoxCame = 'حضروا المعرض';
-  static const fairBoxNotYet = 'لسه ما حضروش';
+  static const fairBoxAll = 'الكل';
+  static const fairBoxCame = 'حضروا';
+  static const fairBoxNotYet = 'لسه';
   static const fairBoxDidntCome = 'ما حضروش';
-  static String fairSpentTotal(int n) => '🪙 استخدموا $n طايو';
-  static String fairSpendLog(int n) => 'سجل الاستخدام ($n) ›';
+  static String fairCameOf(int came, int total) => '$came من $total';
+  static String fairUsedTotal(int n) => '🪙 $n طايو';
+  static const fairSpendLogTitle = 'مين استخدم كام';
+  static String fairSpendLog(int n) => '$fairSpendLogTitle ($n) ›';
   static String fairAvailable(int n) => '🪙 معاه $n';
-  static const fairRangeTayio = 'كسبهم في الفترة';
+  static const fairHas = 'معاه';
+  static String fairRangeTayio(int n) => 'كسبهم في الفترة $n';
+  static const fairOver = 'المعرض خلص';
+  static String fairAlsoOn(String days) => 'واتعمل كمان يوم $days';
   static String fairSpent(int n) => '✓ استخدم $n';
   static const fairRecord = 'سجّل';
   static const fairDidntCome = 'ما حضرش';

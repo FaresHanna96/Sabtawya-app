@@ -11,6 +11,7 @@ import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
 import '../children/child_profile_screen.dart';
+import 'child_initial.dart';
 import 'fair_screen.dart';
 
 /// Records at [fair] in a sheet over the page: the child (skipped with [child]
@@ -219,7 +220,7 @@ class _RecordSpendSheetState extends State<RecordSpendSheet> {
                   itemBuilder: (context, i) {
                     final k = shown[i];
                     return ListTile(
-                      leading: _Initial(name: k.childName, size: 40),
+                      leading: ChildInitial(name: k.childName, size: 40),
                       title: Text(k.childName,
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(k.className),
@@ -287,7 +288,7 @@ class _RecordSpendSheetState extends State<RecordSpendSheet> {
         children: [
           Row(
             children: [
-              _Initial(name: c.childName, size: 48),
+              ChildInitial(name: c.childName, size: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -563,40 +564,6 @@ class _RecordSpendSheetState extends State<RecordSpendSheet> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// The child's first letter in a gold circle.
-class _Initial extends StatelessWidget {
-  const _Initial({required this.name, required this.size});
-
-  final String name;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final letter = name.trim();
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.goldTint,
-          border: Border.all(color: AppColors.gold, width: 1.5),
-        ),
-        child: Text(
-          letter.isEmpty ? '' : letter.characters.first,
-          style: TextStyle(
-            fontSize: size * 0.42,
-            height: 1.2,
-            fontWeight: FontWeight.w900,
-            color: AppColors.goldText,
-          ),
-        ),
       ),
     );
   }
