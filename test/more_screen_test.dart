@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/features/home/more_entries.dart';
 import 'package:sabtawya/features/home/more_screen.dart';
 
@@ -9,6 +14,7 @@ Future<List<MoreEntry>> _pump(
   MoreRole role = MoreRole.admin,
   Map<MoreCount, int> counts = const {},
   VoidCallback? onWhatsNew,
+  ThemeData? theme,
 }) async {
   final opened = <MoreEntry>[];
   tester.view.physicalSize = const Size(1080, 2400);
@@ -16,6 +22,7 @@ Future<List<MoreEntry>> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
@@ -96,7 +103,33 @@ void main() {
     });
   }
 
-  testWidgets('a group puts its entries two beside each other', (tester) async {
+  // With the app's own font: the test font's letters are another width.
+  for (final width in [320.0, 360.0, 412.0]) {
+    testWidgets('no name is cut on a phone $width wide', (tester) async {
+      await tester.runAsync(() async {
+        final font = await File('assets/fonts/Cairo.ttf').readAsBytes();
+        await (FontLoader(AppTheme.fontFamily)
+              ..addFont(Future.value(ByteData.view(font.buffer))))
+            .load();
+      });
+      for (final role in MoreRole.values) {
+        await _pump(tester, role: role, theme: AppTheme.light());
+        // Tall enough to build every card at once.
+        tester.view.physicalSize = Size(width, 4000);
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpAndSettle();
+        for (final e in MoreCatalog.listedFor(role)) {
+          final name = find.text(e.title);
+          expect(name, findsOneWidget, reason: e.title);
+          final text = tester.renderObject<RenderParagraph>(
+              find.descendant(of: name, matching: find.byType(RichText)));
+          expect(text.didExceedMaxLines, isFalse, reason: '$role ${e.title}');
+        }
+      }
+    });
+  }
+
+  testWidgets('a group lists its entries one under the other', (tester) async {
     await _pump(tester);
     await tester.scrollUntilVisible(
       find.text(AppStrings.settingsTitle),
@@ -104,7 +137,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(tester.getCenter(find.text(AppStrings.settingsTitle)).dy,
-        tester.getCenter(find.text(AppStrings.tourMenu)).dy);
+        greaterThan(tester.getBottomLeft(find.text(AppStrings.tourMenu)).dy));
   });
 
   testWidgets('a tile opens its entry', (tester) async {
