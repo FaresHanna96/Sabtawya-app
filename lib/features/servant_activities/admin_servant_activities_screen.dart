@@ -843,35 +843,43 @@ class _AttendanceTabState extends State<_AttendanceTab>
     final type = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      // Scrolls rather than overflow on a short screen or with large text.
       builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                AppStrings.markAllWhich,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  AppStrings.markAllWhich,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-            for (final (t, icon, label) in const [
-              ('sunday_school', AppIcons.sundaySchool, AppStrings.chipService),
-              (
-                'servant_meeting',
-                AppIcons.servantMeeting,
-                AppStrings.chipMeeting
-              ),
-              ('visit', AppIcons.visit, AppStrings.visitShort),
-              ('confession', AppIcons.confession, AppStrings.confessionShort),
-            ])
-              ListTile(
-                leading: Icon(icon, color: AppColors.navy),
-                title: Text(label),
-                onTap: () => Navigator.of(sheet).pop(t),
-              ),
-            const SizedBox(height: 8),
-          ],
+              for (final (t, icon, label) in const [
+                (
+                  'sunday_school',
+                  AppIcons.sundaySchool,
+                  AppStrings.chipService
+                ),
+                (
+                  'servant_meeting',
+                  AppIcons.servantMeeting,
+                  AppStrings.chipMeeting
+                ),
+                ('visit', AppIcons.visit, AppStrings.visitShort),
+                ('confession', AppIcons.confession, AppStrings.confessionShort),
+              ])
+                ListTile(
+                  dense: true,
+                  leading: Icon(icon, color: AppColors.navy),
+                  title: Text(label, style: const TextStyle(fontSize: 15)),
+                  onTap: () => Navigator.of(sheet).pop(t),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
