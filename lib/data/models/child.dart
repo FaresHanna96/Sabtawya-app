@@ -376,13 +376,24 @@ class ChildVisitLog {
   /// The servant who wrote the entry (null when that account was removed).
   final String? recordedBy;
 
-  /// Either 'phone' or 'home'.
+  static const phone = 'phone';
+  static const whatsapp = 'whatsapp';
+  static const home = 'home';
+
+  /// [phone], [whatsapp] or [home].
   final String visitType;
   final DateTime visitDate;
   final String? notes;
   final DateTime createdAt;
 
-  bool get isPhone => visitType == 'phone';
+  bool get isPhone => visitType == phone;
+  bool get isWhatsApp => visitType == whatsapp;
+
+  /// A call or a WhatsApp message: both are kept on the child as the last
+  /// "phone" follow-up, which only a home visit does not touch.
+  bool get isRemote => isRemoteType(visitType);
+
+  static bool isRemoteType(String type) => type != home;
 
   factory ChildVisitLog.fromMap(Map<String, dynamic> map) => ChildVisitLog(
         id: asText(map['id']),

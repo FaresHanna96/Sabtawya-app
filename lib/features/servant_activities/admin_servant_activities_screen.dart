@@ -13,8 +13,10 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/celebration.dart';
 import '../../core/widgets/class_filter_chips.dart';
+import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../data/models/profile.dart';
+import '../../data/models/school_class.dart';
 import '../../data/models/servant_activity.dart';
 import '../../data/repositories/class_repository.dart';
 import '../../data/repositories/lesson_repository.dart';
@@ -246,6 +248,10 @@ class _SummaryTabState extends State<_SummaryTab>
 
   ServantSort _sort = ServantSort.name;
 
+  /// The servants under a header per class (in the classes' order), the
+  /// general servants last.
+  bool _byClass = true;
+
   Future<_ScreenData> _load() async {
     final year = context.read<SessionController>().currentYear;
     final yearId = year?.id;
@@ -264,6 +270,7 @@ class _SummaryTabState extends State<_SummaryTab>
     var activityHeld = 0;
     var people = const <String, Profile>{};
     var classOf = const <String, String>{};
+    var classIdOf = const <String, String>{};
     if (year != null && yearId != null) {
       try {
         final extra = await Future.wait([
@@ -297,6 +304,10 @@ class _SummaryTabState extends State<_SummaryTab>
           for (final a in extra[4] as List<ClassServant>)
             a.servantId: a.className,
         };
+        classIdOf = {
+          for (final a in extra[4] as List<ClassServant>)
+            a.servantId: a.classId,
+        };
       } catch (_) {
         servantYear = null;
       }
@@ -308,6 +319,7 @@ class _SummaryTabState extends State<_SummaryTab>
       year: servantYear,
       people: people,
       classOf: classOf,
+      classIdOf: classIdOf,
     );
   }
 
@@ -361,56 +373,71 @@ class _SummaryTabState extends State<_SummaryTab>
           prepHeld: data.prepSessions,
         );
 
-        return ListView.builder(
+        final header = Column(children: [
+          FadeSlideIn(
+            child: ServantStatsHeader(
+              totalServants: data.summaries.length,
+              totalSessions: data.totalSessions,
+              totalPending: totalPending,
+              onPendingTap: _openPreps,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _SearchBox(onChanged: (q) => setState(() => _query = q)),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                if (data.classIdOf.isNotEmpty) ...[
+                  FilterChip(
+                    avatar: const Icon(Icons.class_rounded, size: 18),
+                    label: const Text(AppStrings.groupServantsByClass),
+                    selected: _byClass,
+                    showCheckmark: false,
+                    onSelected: (on) => setState(() => _byClass = on),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 24,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    color: AppColors.muted.withValues(alpha: 0.3),
+                  ),
+                ],
+                for (final s in ServantSort.values)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: ChoiceChip(
+                      label: Text(s.label),
+                      selected: _sort == s,
+                      onSelected: (_) => setState(() => _sort = s),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+        ]);
+
+        final classes = context.read<SessionController>().myClasses;
+        return ClassGroupedList<ServantActivitySummary>(
+          items: shown,
+          grouped: _byClass && data.classIdOf.isNotEmpty,
+          classOf: (s) => data.classIdOf[s.servantId] ?? '',
+          // The general servants (no class) come after every class.
+          classOrder: [for (final c in classes) c.classId],
+          classNameOf: (id) => id.isEmpty
+              ? AppStrings.generalServantsGroup
+              : classes.nameOf(id) ?? data.classOfId(id),
+          leading: header,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          itemCount: shown.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Column(children: [
-                FadeSlideIn(
-                  child: ServantStatsHeader(
-                    totalServants: data.summaries.length,
-                    totalSessions: data.totalSessions,
-                    totalPending: totalPending,
-                    onPendingTap: _openPreps,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _SearchBox(onChanged: (q) => setState(() => _query = q)),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final s in ServantSort.values)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 6),
-                          child: ChoiceChip(
-                            label: Text(s.label),
-                            selected: _sort == s,
-                            onSelected: (_) => setState(() => _sort = s),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ]);
-            }
-            final s = shown[index - 1];
-            final card = Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ServantActivityRow(
-                summary: s,
-                held: data.totalSessions,
-                prepHeld: data.prepSessions,
-                trend: data.year?.trend(s.servantId),
-                onTap: () => _openDetail(s),
-              ),
-            );
-            // Only the first screenful slides in.
-            return index <= 12 ? FadeSlideIn(index: index, child: card) : card;
-          },
+          itemBuilder: (context, s, _) => ServantActivityRow(
+            summary: s,
+            held: data.totalSessions,
+            prepHeld: data.prepSessions,
+            trend: data.year?.trend(s.servantId),
+            onTap: () => _openDetail(s),
+          ),
         );
       },
     );
@@ -545,6 +572,11 @@ class _AttendanceTabState extends State<_AttendanceTab>
     final iso = AppDateUtils.toIsoDate(_selectedDate!);
     return _sessionDates.indexWhere((d) => AppDateUtils.toIsoDate(d) == iso);
   }
+
+  /// Under a header per class once the servants shown span several classes
+  /// (the general servants last, as their own group).
+  bool get _grouped =>
+      _shownServants.map((s) => _classIdOf[s.id] ?? '').toSet().length > 1;
 
   List<Profile> get _shownServants {
     final order = {
@@ -934,17 +966,21 @@ class _AttendanceTabState extends State<_AttendanceTab>
                               color: AppColors.navy,
                             ),
                             const SizedBox(width: 6),
+                            // Shrinks to fit rather than cut the year.
                             Flexible(
-                              child: Text(
-                                _selectedDate == null
-                                    ? AppStrings.selectSaturday
-                                    : AppDateUtils.formatDayDate(
-                                        _selectedDate!,
-                                      ),
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  _selectedDate == null
+                                      ? AppStrings.selectSaturday
+                                      : AppDateUtils.formatDayDate(
+                                          _selectedDate!,
+                                        ),
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1038,12 +1074,24 @@ class _AttendanceTabState extends State<_AttendanceTab>
                         body: AppStrings.noLessonPrepsBody,
                       ),
                     ])
-                  : ListView.separated(
+                  : ClassGroupedList<Profile>(
+                      items: _shownServants,
+                      grouped: _grouped,
+                      classOf: (s) => _classIdOf[s.id] ?? '',
+                      classOrder: [
+                        for (final c
+                            in context.read<SessionController>().myClasses)
+                          c.classId,
+                      ],
+                      classNameOf: (id) => id.isEmpty
+                          ? AppStrings.generalServantsGroup
+                          : context
+                                  .read<SessionController>()
+                                  .myClasses
+                                  .nameOf(id) ??
+                              '',
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                      itemCount: _shownServants.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final servant = _shownServants[index];
+                      itemBuilder: (context, servant, _) {
                         final ss = _find(servant.id, 'sunday_school');
                         final sm = _find(servant.id, 'servant_meeting');
                         final visit = _find(servant.id, 'visit');
@@ -1074,6 +1122,9 @@ class _AttendanceTabState extends State<_AttendanceTab>
                           child: ServantDayRow(
                             name: servant.fullName,
                             className: _classOf[servant.id],
+                            // Under its class header the class is not
+                            // repeated on the row.
+                            showClass: !_grouped,
                             onOpen: () => _openDetail(servant),
                             slots: [
                               ServantSlot(
@@ -1155,6 +1206,7 @@ class _ScreenData {
     this.year,
     this.people = const {},
     this.classOf = const {},
+    this.classIdOf = const {},
   });
   final List<ServantActivitySummary> summaries;
   final int totalSessions;
@@ -1169,6 +1221,17 @@ class _ScreenData {
   final ServantYear? year;
   final Map<String, Profile> people;
   final Map<String, String> classOf;
+
+  /// Each class servant's class id; a general servant has none.
+  final Map<String, String> classIdOf;
+
+  /// A class's name from the assignments, for a class not in the session.
+  String classOfId(String classId) {
+    for (final e in classIdOf.entries) {
+      if (e.value == classId) return classOf[e.key] ?? '';
+    }
+    return '';
+  }
 
   String nameOf(String servantId) {
     for (final s in summaries) {

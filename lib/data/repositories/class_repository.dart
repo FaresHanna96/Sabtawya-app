@@ -15,8 +15,10 @@ class ClassRepository {
     try {
       final query = Db.from(Db.vClassOverview).select();
       final data = includeInactive
-          ? await query.order('sort_order')
-          : await query.eq('is_active', true).order('sort_order');
+          ? await query.order('sort_order', ascending: true)
+          : await query
+              .eq('is_active', true)
+              .order('sort_order', ascending: true);
       return rows(data).map(ClassOverview.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);
@@ -39,8 +41,10 @@ class ClassRepository {
     try {
       final query = Db.from(Db.tClasses).select();
       final data = includeInactive
-          ? await query.order('sort_order')
-          : await query.eq('is_active', true).order('sort_order');
+          ? await query.order('sort_order', ascending: true)
+          : await query
+              .eq('is_active', true)
+              .order('sort_order', ascending: true);
       return rows(data).map(SchoolClass.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);
@@ -141,7 +145,7 @@ class ClassRepository {
     try {
       final data = await Db.from(Db.vClassServants)
           .select()
-          .order('class_name')
+          .order('class_name', ascending: true)
           .order('servant_name');
       return rows(data).map(ClassServant.fromMap).toList();
     } catch (e) {
@@ -154,7 +158,7 @@ class ClassRepository {
       final data = await Db.from(Db.vClassServants)
           .select()
           .eq('servant_id', servantId)
-          .order('class_name');
+          .order('class_name', ascending: true);
       return rows(data).map(ClassServant.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);

@@ -24,7 +24,7 @@ class ReportRepository {
       final data = await Db.from(Db.vClassYearScores)
           .select()
           .eq('year_id', yearId)
-          .order('class_name');
+          .order('class_name', ascending: true);
       return rows(data).map(ClassYearScore.fromMap).toList();
     } catch (e) {
       throw AppFailure.from(e);

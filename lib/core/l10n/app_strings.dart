@@ -579,6 +579,7 @@ class AppStrings {
   static const updatedAt = 'آخر تحديث';
   static const visitsSection = 'تسجيل افتقاد';
   static const visitByPhone = 'تليفون';
+  static const visitByWhatsApp = 'واتساب';
   static const visitAtHome = 'زيارة منزلية';
   static const visitWhen = 'إمتى اتعمل؟';
   static const yesterday = 'إمبارح';
@@ -664,6 +665,7 @@ class AppStrings {
   static const firstVisitNote = 'افتقاد بعد أول مرة حضور';
   static const absenceAlertSettings = 'تنبيهات الغياب';
   static const followUpPhone = 'مكالمة تليفون';
+  static const followUpWhatsApp = 'رسالة واتساب';
   static const followUpHome = 'زيارة منزلية';
   static String followUpNote(int n) => 'افتقاد بعد غياب $n سبوت ورا بعض';
   static const lastPresent = 'آخر حضور';
@@ -1288,6 +1290,8 @@ class AppStrings {
   static const sortServantLowest = 'الأقل حضوراً';
   static const sortServantLeastPrep = 'الأقل تحضيراً';
   static const sortServantPending = 'قيد المراجعة';
+  static const groupServantsByClass = 'حسب الفصل';
+  static const generalServantsGroup = 'خدام عامين';
   static const allServantsCame = 'الكل حضروا';
   static String prepRate(int sent, int held) => 'تحضير $sent/$held';
   static String prepCount(int sent) => 'تحضير $sent';

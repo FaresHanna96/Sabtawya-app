@@ -98,6 +98,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 60));
   });
+
+  testWidgets('a WhatsApp follow-up is logged as WhatsApp', (tester) async {
+    await tester.pumpWidget(ChangeNotifierProvider<SessionController>(
+      create: (_) => SessionController(auth: const _NoAuth()),
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        builder: (context, app) =>
+            Directionality(textDirection: TextDirection.rtl, child: app!),
+        home: const NotificationsScreen(),
+      ),
+    ));
+    await _settle(tester);
+
+    await tester.tap(find.text(AppStrings.logCall));
+    await _settle(tester);
+    await tester.tap(find.text(AppStrings.followUpWhatsApp));
+    await _settle(tester);
+    expect(logs.single['child_id'], 'k1');
+    expect(logs.single['visit_type'], 'whatsapp');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 60));
+  });
 }
 
 Future<void> _settle(WidgetTester tester) async {

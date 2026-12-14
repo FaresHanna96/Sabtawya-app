@@ -418,10 +418,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     _classIds = widget.initialClassIds != null
         ? {...widget.initialClassIds!}
         : widget.initialClassId != null
-        ? {widget.initialClassId!}
-        : (_classes.isEmpty || (_isAdmin && _classes.length > 1))
-            ? <String>{}
-            : {own!.classId};
+            ? {widget.initialClassId!}
+            : (_classes.isEmpty || (_isAdmin && _classes.length > 1))
+                ? <String>{}
+                : {own!.classId};
     _date = widget.initialDate;
     _load();
     _scroll.addListener(_onScroll);
@@ -1877,7 +1877,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       builder: (context, box) {
         // Side by side on a normal phone; on a very narrow one the date
         // would be squeezed, so it goes under the class.
-        if (box.maxWidth < 300) {
+        if (box.maxWidth < 240) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [classes, const SizedBox(height: 8), _dateNavigator()],

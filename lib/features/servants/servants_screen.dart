@@ -638,15 +638,20 @@ class _ServantCard extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 12),
                   child: Row(
                     children: [
-                      if (onPermissions != null)
-                        Flexible(
-                          child: _PermissionsButton(
-                            key: ValueKey('permissions-${servant.id}'),
-                            count: servant.permissions.length,
-                            onPressed: onPermissions!,
-                          ),
-                        ),
-                      const Spacer(),
+                      // All the room the call buttons leave, so its label
+                      // is never cut.
+                      Expanded(
+                        child: onPermissions == null
+                            ? const SizedBox.shrink()
+                            : Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: _PermissionsButton(
+                                  key: ValueKey('permissions-${servant.id}'),
+                                  count: servant.permissions.length,
+                                  onPressed: onPermissions!,
+                                ),
+                              ),
+                      ),
                       if (canCall)
                         _RoundAction(
                           tooltip: AppStrings.call,
@@ -845,10 +850,10 @@ class _PermissionsButton extends StatelessWidget {
       ),
       icon: Icon(on ? Icons.verified_user_rounded : Icons.add_moderator_rounded,
           size: 18),
-      label: Text(
-        AppStrings.permissionsButton(count),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      // Shrinks a little rather than cut on a very narrow card.
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(AppStrings.permissionsButton(count), maxLines: 1),
       ),
     );
   }

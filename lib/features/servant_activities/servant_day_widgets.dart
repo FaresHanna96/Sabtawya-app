@@ -268,12 +268,16 @@ class ServantDayRow extends StatelessWidget {
     required this.className,
     required this.slots,
     required this.onOpen,
+    this.showClass = true,
   });
 
   final String name;
 
   /// The class they serve; null for a general servant.
   final String? className;
+
+  /// False under a class header, where the class is already said.
+  final bool showClass;
 
   /// Five [ServantSlot]s: تحضير, خدمة, اجتماع, افتقاد, اعتراف.
   final List<Widget> slots;
@@ -306,15 +310,16 @@ class ServantDayRow extends StatelessWidget {
                             color: AppColors.navy,
                           ),
                           children: [
-                            TextSpan(
-                              text:
-                                  '  •  ${className ?? AppStrings.generalServantShort}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.muted,
+                            if (showClass)
+                              TextSpan(
+                                text:
+                                    '  •  ${className ?? AppStrings.generalServantShort}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.muted,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                         maxLines: 1,

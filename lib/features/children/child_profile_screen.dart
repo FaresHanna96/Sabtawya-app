@@ -10,6 +10,7 @@ import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/app_failure.dart';
 import '../../core/utils/child_changes.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/whatsapp_icon.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/pill_tabs.dart';
@@ -928,7 +929,8 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
     );
     if (!yes || !mounted) return;
 
-    final sameType = data.visitLogs.where((l) => l.visitType == log.visitType);
+    // Calls and WhatsApp messages share the child's "last phone" fields.
+    final sameType = data.visitLogs.where((l) => l.isRemote == log.isRemote);
     final wasNewest = sameType.isNotEmpty && sameType.first.id == log.id;
     final remaining = sameType.where((l) => l.id != log.id);
 
@@ -942,10 +944,10 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
         await _children.update(
           c.withVisits(
             phoneVisitDate:
-                log.isPhone ? next?.visitDate : c.lastPhoneVisitDate,
-            phoneVisitNotes: log.isPhone ? next?.notes : c.lastPhoneVisitNotes,
-            homeVisitDate: log.isPhone ? c.lastHomeVisitDate : next?.visitDate,
-            homeVisitNotes: log.isPhone ? c.lastHomeVisitNotes : next?.notes,
+                log.isRemote ? next?.visitDate : c.lastPhoneVisitDate,
+            phoneVisitNotes: log.isRemote ? next?.notes : c.lastPhoneVisitNotes,
+            homeVisitDate: log.isRemote ? c.lastHomeVisitDate : next?.visitDate,
+            homeVisitNotes: log.isRemote ? c.lastHomeVisitNotes : next?.notes,
           ),
         );
       },
@@ -979,8 +981,16 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
   }
 
   Widget _visitLogRow(ChildVisitLog log, _ProfileData? deletable) {
-    final isPhone = log.isPhone;
-    final tint = isPhone ? AppColors.navy : AppColors.success;
+    final tint = log.isPhone
+        ? AppColors.navy
+        : log.isWhatsApp
+            ? WhatsAppIcon.green
+            : AppColors.success;
+    final label = log.isPhone
+        ? AppStrings.followUpPhone
+        : log.isWhatsApp
+            ? AppStrings.followUpWhatsApp
+            : AppStrings.followUpHome;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
@@ -995,11 +1005,15 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
               color: tint.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              isPhone ? Icons.phone_callback_rounded : Icons.home_rounded,
-              size: 15,
-              color: tint,
-            ),
+            child: log.isWhatsApp
+                ? const Center(child: WhatsAppIcon(size: 15))
+                : Icon(
+                    log.isPhone
+                        ? Icons.phone_callback_rounded
+                        : Icons.home_rounded,
+                    size: 15,
+                    color: tint,
+                  ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1050,17 +1064,16 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: (isPhone ? AppColors.navy : AppColors.success)
-                  .withValues(alpha: 0.1),
+              color: tint.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               // Each row's own type; "آخر" belongs only to the card's last
               // visit, not to every entry in the history.
-              isPhone ? AppStrings.followUpPhone : AppStrings.followUpHome,
+              label,
               style: TextStyle(
                 fontSize: 12,
-                color: isPhone ? AppColors.navy : AppColors.success,
+                color: tint,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1149,12 +1162,102 @@ class _VisitSection extends StatefulWidget {
   State<_VisitSection> createState() => _VisitSectionState();
 }
 
+/// One way of following up in the «تسجيل افتقاد» picker: its icon over its
+/// name, on one line.
+class _VisitWay extends StatelessWidget {
+  const _VisitWay(this.icon, this.label);
+
+  final Widget icon;
+  final String label;
+
+  @override
+  // Icon beside the word, one short line; shrinks a little rather than
+  // wrap or cut «زيارة منزلية» on a narrow phone.
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            icon,
+            const SizedBox(width: 4),
+            Text(label, maxLines: 1, softWrap: false),
+          ],
+        ),
+      );
+}
+
 /// A form for recording a new follow-up. It never shows the last visit — the
 /// history card below already lists them all.
 class _VisitSectionState extends State<_VisitSection> {
   static const _children = ChildRepository();
 
-  bool _isPhone = true;
+  /// One of the three «إمتى اتعمل؟» choices: a full-width box, tinted and
+  /// ticked when chosen, big enough to hit with a thumb.
+  Widget _whenOption({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
+    final color = selected ? AppColors.navy : AppColors.muted;
+    return Material(
+      color: selected
+          ? AppColors.navy.withValues(alpha: 0.08)
+          : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected
+              ? AppColors.navy
+              : AppColors.muted.withValues(alpha: 0.35),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (selected)
+                        Icon(Icons.check_rounded, size: 16, color: color)
+                      else if (icon != null)
+                        Icon(icon, size: 15, color: color),
+                      if (selected || icon != null) const SizedBox(width: 4),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _type = ChildVisitLog.phone;
+
+  bool get _isRemote => ChildVisitLog.isRemoteType(_type);
   late DateTime _date;
   final TextEditingController _notes = TextEditingController();
   bool _saving = false;
@@ -1200,14 +1303,14 @@ class _VisitSectionState extends State<_VisitSection> {
 
     // The child's "last visit" fields stay the newest one, so recording an
     // older visit from the past never moves them backwards.
-    final lastDate = _isPhone ? c.lastPhoneVisitDate : c.lastHomeVisitDate;
+    final lastDate = _isRemote ? c.lastPhoneVisitDate : c.lastHomeVisitDate;
     final isNewest = lastDate == null || !date.isBefore(lastDate);
     final updated = isNewest
         ? c.withVisits(
-            phoneVisitDate: _isPhone ? date : c.lastPhoneVisitDate,
-            phoneVisitNotes: _isPhone ? notes : c.lastPhoneVisitNotes,
-            homeVisitDate: _isPhone ? c.lastHomeVisitDate : date,
-            homeVisitNotes: _isPhone ? c.lastHomeVisitNotes : notes,
+            phoneVisitDate: _isRemote ? date : c.lastPhoneVisitDate,
+            phoneVisitNotes: _isRemote ? notes : c.lastPhoneVisitNotes,
+            homeVisitDate: _isRemote ? c.lastHomeVisitDate : date,
+            homeVisitNotes: _isRemote ? c.lastHomeVisitNotes : notes,
           )
         : null;
 
@@ -1217,7 +1320,7 @@ class _VisitSectionState extends State<_VisitSection> {
         if (updated != null) await _children.update(updated);
         await _children.recordVisitLog(
           childId: c.id,
-          visitType: _isPhone ? 'phone' : 'home',
+          visitType: _type,
           visitDate: date,
           notes: notes,
         );
@@ -1246,67 +1349,90 @@ class _VisitSectionState extends State<_VisitSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SegmentedButton<bool>(
+          // Three ways side by side in one slim bar.
+          SegmentedButton<String>(
             showSelectedIcon: false,
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              padding:
+                  WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
+              textStyle: WidgetStatePropertyAll(
+                  TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
             segments: const [
               ButtonSegment(
-                value: true,
-                icon: Icon(Icons.phone_outlined),
-                label: Text(AppStrings.visitByPhone),
+                value: ChildVisitLog.phone,
+                label: _VisitWay(Icon(Icons.phone_outlined, size: 18),
+                    AppStrings.visitByPhone),
               ),
               ButtonSegment(
-                value: false,
-                icon: Icon(Icons.home_outlined),
-                label: Text(AppStrings.visitAtHome),
+                value: ChildVisitLog.whatsapp,
+                label: _VisitWay(
+                    WhatsAppIcon(size: 18), AppStrings.visitByWhatsApp),
+              ),
+              ButtonSegment(
+                value: ChildVisitLog.home,
+                label: _VisitWay(Icon(Icons.home_outlined, size: 18),
+                    AppStrings.visitAtHome),
               ),
             ],
-            selected: {_isPhone},
-            onSelectionChanged: (s) => setState(() => _isPhone = s.first),
+            selected: {_type},
+            onSelectionChanged: (s) => setState(() => _type = s.first),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
+          // «إمتى اتعمل؟» over three equal boxes in one row: اليوم,
+          // إمبارح, or a date from the calendar (it then shows that date;
+          // tap it again to pick another).
           const Text(
             AppStrings.visitWhen,
-            style: TextStyle(fontSize: 13, color: AppColors.muted),
+            style: TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 6),
+          Row(
             children: [
-              ChoiceChip(
-                label: const Text(AppStrings.today),
-                selected: AppDateUtils.isSameDay(_date, _today),
-                onSelected: (_) => setState(() => _date = _today),
+              Expanded(
+                child: _whenOption(
+                  label: AppStrings.today,
+                  selected: AppDateUtils.isSameDay(_date, _today),
+                  onTap: () => setState(() => _date = _today),
+                ),
               ),
-              ChoiceChip(
-                label: const Text(AppStrings.yesterday),
-                selected: AppDateUtils.isSameDay(_date, _yesterday),
-                onSelected: (_) => setState(() => _date = _yesterday),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _whenOption(
+                  label: AppStrings.yesterday,
+                  selected: AppDateUtils.isSameDay(_date, _yesterday),
+                  onTap: () => setState(() => _date = _yesterday),
+                ),
               ),
-              ChoiceChip(
-                avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-                label: Text(_isCustomDate
-                    ? AppDateUtils.formatDate(_date)
-                    : AppStrings.otherDate),
-                selected: _isCustomDate,
-                onSelected: (_) => _pickDate(),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _whenOption(
+                  icon: Icons.calendar_month_outlined,
+                  label: _isCustomDate
+                      ? AppDateUtils.formatDate(_date)
+                      : AppStrings.otherDate,
+                  selected: _isCustomDate,
+                  onTap: _pickDate,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           TextField(
             controller: _notes,
-            minLines: 2,
+            minLines: 1,
             maxLines: 4,
             textInputAction: TextInputAction.newline,
             decoration: const InputDecoration(
               labelText: AppStrings.visitNotesOptional,
               hintText: AppStrings.visitNotesHint,
-              alignLabelWithHint: true,
+              isDense: true,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
             onPressed: _saving ? null : _save,
             icon: _saving
                 ? const SizedBox(

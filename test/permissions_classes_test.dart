@@ -38,7 +38,7 @@ void main() {
       await tester.pumpWidget(_app(Scaffold(
         body: Center(
           child: SizedBox(
-            width: 200,
+            width: 340,
             child: ClassCard(
               overview: ClassOverview.fromMap(
                   const {'class_id': 'c2', 'class_name': 'x', 'is_active': true}),

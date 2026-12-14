@@ -199,50 +199,52 @@ class _PrepProgressState extends State<PrepProgress> {
     final foldable = classes.length > PrepProgress.openByDefaultUpTo;
     final color = done == classes.length ? AppColors.success : AppColors.gold;
     final ink = AppColors.readable(color);
-    final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            done == classes.length
-                ? Icons.fact_check_rounded
-                : Icons.pending_actions_rounded,
-            size: 16,
-            color: ink,
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
+    // Scales down a little on a narrow phone rather than cutting its label.
+    final chip = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              done == classes.length
+                  ? Icons.fact_check_rounded
+                  : Icons.pending_actions_rounded,
+              size: 16,
+              color: ink,
+            ),
+            const SizedBox(width: 6),
+            Text(
               widget.duty == null
                   ? AppStrings.prepProgressTitle
                   : AppStrings.prepShort,
-              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
               style: TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
             ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            widget.duty == null
-                ? AppStrings.prepDoneOf(done, classes.length)
-                : '$done/${classes.length}',
-            style: TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w900, color: ink),
-          ),
-          if (foldable) ...[
-            const SizedBox(width: 2),
-            Icon(
-              _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-              size: 18,
-              color: ink,
+            const SizedBox(width: 6),
+            Text(
+              widget.duty == null
+                  ? AppStrings.prepDoneOf(done, classes.length)
+                  : '$done/${classes.length}',
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w900, color: ink),
             ),
+            if (foldable) ...[
+              const SizedBox(width: 2),
+              Icon(
+                _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                size: 18,
+                color: ink,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
     final duty = widget.duty;
@@ -250,26 +252,32 @@ class _PrepProgressState extends State<PrepProgress> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        // One row on a phone too: each chip scales down a little instead of
+        // the second one dropping under the first or a label being cut.
+        Row(
           children: [
-            foldable
-                ? Semantics(
-                    button: true,
-                    label:
-                        _open ? AppStrings.hideClasses : AppStrings.showClasses,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => setState(() => _open = !_open),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: Center(widthFactor: 1, child: chip),
+            Flexible(
+              child: foldable
+                  ? Semantics(
+                      button: true,
+                      label: _open
+                          ? AppStrings.hideClasses
+                          : AppStrings.showClasses,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => setState(() => _open = !_open),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: Center(widthFactor: 1, child: chip),
+                        ),
                       ),
-                    ),
-                  )
-                : chip,
-            if (jobs.isNotEmpty) _dutyChip(jobs),
+                    )
+                  : chip,
+            ),
+            if (jobs.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(child: _dutyChip(jobs)),
+            ],
           ],
         ),
         AnimatedSize(
@@ -314,31 +322,37 @@ class _PrepProgressState extends State<PrepProgress> {
         constraints: const BoxConstraints(minHeight: 44),
         child: Center(
           widthFactor: 1,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: ink.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.assignment_ind_rounded, size: 16, color: ink),
-                const SizedBox(width: 6),
-                Text(
-                  '${AppStrings.dutyShort} $filled/${jobs.length}',
-                  style: TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
-                ),
-                const SizedBox(width: 2),
-                Icon(
-                  _dutyOpen
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                  size: 18,
-                  color: ink,
-                ),
-              ],
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.assignment_ind_rounded, size: 16, color: ink),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${AppStrings.dutyShort} $filled/${jobs.length}',
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: ink),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    _dutyOpen
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 18,
+                    color: ink,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
