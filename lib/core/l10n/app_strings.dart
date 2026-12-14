@@ -1677,8 +1677,8 @@ class AppStrings {
   static const reservedSaved = 'اتحجز';
   static const reservationCancelled = 'الحجز اتلغى';
   static const reservedUnpaidStatus = 'حاجز (لسه ما دفعش)';
-  static const bookShort = 'احجز مكان';
-  static const bookedShort = 'محجوز';
+  static const bookShort = 'احجزله';
+  static const bookedShort = 'محجوز ✓';
   static const bookedPaidShort = 'دفع';
   static const pickEvent = 'اختر النشاط';
   static String updateRequiredWeb(String v) =>

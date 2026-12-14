@@ -23,7 +23,7 @@ extension EntryBookingLook on EntryBooking {
   Color get color =>
       this == EntryBooking.paid ? AppColors.success : AppColors.sky;
 
-  /// «احجز مكان» / «محجوز» / «دفع»: fits a trip or any other outing.
+  /// «احجزله» / «محجوز ✓» / «دفع»: fits a trip or any other outing.
   String get label => switch (this) {
         EntryBooking.none => AppStrings.bookShort,
         EntryBooking.reserved => AppStrings.bookedShort,
