@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/widgets/motion.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/features/home/more_entries.dart';
@@ -128,6 +129,28 @@ void main() {
       }
     });
   }
+
+  // With the app's own font: a one-line name and a two-line one make tiles
+  // of one size, in every row.
+  testWidgets('every tile has the same size', (tester) async {
+    await tester.runAsync(() async {
+      final font = await File('assets/fonts/Cairo.ttf').readAsBytes();
+      await (FontLoader(AppTheme.fontFamily)
+            ..addFont(Future.value(ByteData.view(font.buffer))))
+          .load();
+    });
+    for (final role in MoreRole.values) {
+      await _pump(tester, role: role, theme: AppTheme.light());
+      tester.view.physicalSize = const Size(375, 4000);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      final sizes = {
+        for (final tile in find.byType(Bounce).evaluate())
+          tester.getSize(find.byWidget(tile.widget)),
+      };
+      expect(sizes, hasLength(1), reason: '$role: $sizes');
+    }
+  });
 
   testWidgets('a group lists its entries one under the other', (tester) async {
     await _pump(tester);

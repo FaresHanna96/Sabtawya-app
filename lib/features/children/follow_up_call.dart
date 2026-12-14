@@ -4,10 +4,11 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/whatsapp_icon.dart';
 import '../../data/models/child.dart';
 import '../../data/repositories/child_repository.dart';
 
-/// Asks how the child was followed up (phone or home) and writes it down the
+/// Asks how the child was followed up (phone, WhatsApp or home) and writes it down the
 /// same way the child's profile does: the last visit on the child, plus an
 /// entry in the visit history. Returns true when something was saved.
 ///
@@ -39,18 +40,24 @@ Future<bool> logFollowUp(
           ListTile(
             leading: const Icon(Icons.call_rounded, color: AppColors.success),
             title: const Text(AppStrings.followUpPhone),
-            onTap: () => Navigator.of(sheet).pop('phone'),
+            onTap: () => Navigator.of(sheet).pop(ChildVisitLog.phone),
+          ),
+          ListTile(
+            leading: const WhatsAppIcon(size: 24),
+            title: const Text(AppStrings.followUpWhatsApp),
+            onTap: () => Navigator.of(sheet).pop(ChildVisitLog.whatsapp),
           ),
           ListTile(
             leading: const Icon(Icons.home_rounded, color: AppColors.navy),
             title: const Text(AppStrings.followUpHome),
-            onTap: () => Navigator.of(sheet).pop('home'),
+            onTap: () => Navigator.of(sheet).pop(ChildVisitLog.home),
           ),
         ],
       ),
     ),
   );
   if (type == null || !context.mounted) return false;
+  final remote = ChildVisitLog.isRemoteType(type);
   final today = AppDateUtils.dateOnly(DateTime.now());
   final text = note ??
       (absentStreak == null
@@ -62,10 +69,10 @@ Future<bool> logFollowUp(
       final current = child ?? await children.byId(childId);
       if (current != null) {
         await children.update(current.withVisits(
-          phoneVisitDate: type == 'phone' ? today : current.lastPhoneVisitDate,
-          phoneVisitNotes: type == 'phone' ? text : current.lastPhoneVisitNotes,
-          homeVisitDate: type == 'home' ? today : current.lastHomeVisitDate,
-          homeVisitNotes: type == 'home' ? text : current.lastHomeVisitNotes,
+          phoneVisitDate: remote ? today : current.lastPhoneVisitDate,
+          phoneVisitNotes: remote ? text : current.lastPhoneVisitNotes,
+          homeVisitDate: remote ? current.lastHomeVisitDate : today,
+          homeVisitNotes: remote ? current.lastHomeVisitNotes : text,
         ));
       }
       await children.recordVisitLog(

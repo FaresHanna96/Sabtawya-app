@@ -477,6 +477,9 @@ class _Tile extends StatelessWidget {
   final int count;
   final void Function(MoreEntry) onOpen;
 
+  static const _titleSize = 12.5;
+  static const _titleHeight = 1.3;
+
   @override
   Widget build(BuildContext context) {
     final color = entry.color;
@@ -498,7 +501,7 @@ class _Tile extends StatelessWidget {
               color: color.withValues(alpha: 0.05),
             ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _CountBadge(
                   count: openNow ? 0 : count,
@@ -520,14 +523,26 @@ class _Tile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // Never cut: a long name makes its whole row taller.
-                Text(
-                  entry.title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
+                // Room for two lines on every tile, so a one-line name
+                // gives a tile (and its row) the same size as a two-line
+                // one. Never cut: a longer name still makes its row taller.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight:
+                        MediaQuery.textScalerOf(context).scale(_titleSize) *
+                            _titleHeight *
+                            2,
+                  ),
+                  child: Center(
+                    child: Text(
+                      entry.title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: _titleSize,
+                        fontWeight: FontWeight.w700,
+                        height: _titleHeight,
+                      ),
+                    ),
                   ),
                 ),
                 if (openNow) ...[

@@ -210,8 +210,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
       builder: (context, data, reload) {
         final session = context.watch<SessionController>();
         final classes = session.hasExtraView
-            ? ClassesScreen.ownFirst(data.classes,
-                {for (final c in session.myClasses) c.classId})
+            ? ClassesScreen.ownFirst(
+                data.classes, {for (final c in session.myClasses) c.classId})
             : data.classes;
         if (classes.isEmpty) {
           return ListView(
@@ -249,12 +249,12 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            // Two cards side by side on a phone, more on a wide screen.
-            final columns = constraints.maxWidth >= 900
-                ? 4
-                : constraints.maxWidth >= 600
-                    ? 3
-                    : 2;
+            // One class per row on a phone, a few side by side when wide.
+            final columns = constraints.maxWidth >= 1100
+                ? 3
+                : constraints.maxWidth >= 700
+                    ? 2
+                    : 1;
             final rows = <List<ClassOverview>>[
               for (var i = 0; i < classes.length; i += columns)
                 classes.sublist(i, math.min(i + columns, classes.length)),
@@ -272,31 +272,31 @@ class _ClassesScreenState extends State<ClassesScreen> {
                           .fold(0, (sum, c) => sum + c.activeChildren),
                       absent: data.facts.values
                           .fold(0, (sum, f) => sum + (f.absent ?? 0)),
-                      onTap: () =>
-                          _push(const ChildrenScreen(
-                              showAppBar: true, allClasses: true)),
+                      onTap: () => _push(const ChildrenScreen(
+                          showAppBar: true, allClasses: true)),
                     ),
                   ),
                   const SizedBox(height: 12),
                   for (final (r, row) in rows.indexed) ...[
-                    if (r > 0) const SizedBox(height: 10),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < columns; i++) ...[
-                            if (i > 0) const SizedBox(width: 10),
-                            Expanded(
-                              child: i < row.length
-                                  ? FadeSlideIn(
-                                      index: r * columns + i + 1,
-                                      child: card(row[i]),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
+                    if (r > 0) const SizedBox(height: 8),
+                    // Each card takes the height its tags need. Matching the
+                    // row's heights (IntrinsicHeight) guessed too short on a
+                    // phone once the tags wrapped, and the cards overflowed.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < columns; i++) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: i < row.length
+                                ? FadeSlideIn(
+                                    index: r * columns + i + 1,
+                                    child: card(row[i]),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ],
                 ],
@@ -446,8 +446,9 @@ class AllChildrenRow extends StatelessWidget {
   }
 }
 
-/// One class in the grid: its colour, patron, name and health, then only
-/// what needs a look (no servant, this Saturday not recorded, absences).
+/// One class as a list row: its patron in a ring of the class colour, the
+/// name and children count, the health ring, then only what needs a look
+/// (this Saturday not recorded, no servant, absences) on one short line.
 @visibleForTesting
 class ClassCard extends StatelessWidget {
   const ClassCard({
@@ -476,141 +477,134 @@ class ClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final week = facts.week;
     final active = overview.isActive;
-    final noServant =
-        active && servantsKnown && overview.servantsCount == 0;
+    final noServant = active && servantsKnown && overview.servantsCount == 0;
     final notRecorded = active && week != null && !week.recorded;
     final absent = facts.absent;
+    // «✓ تمام» only when nothing else on the row needs a look.
+    final allGood = active && absent == 0 && !notRecorded && !noServant;
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The colour band, with the patron sitting on its edge.
-            SizedBox(
-              height: 64,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned.fill(
-                    bottom: 20,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: AlignmentDirectional.topStart,
-                          end: AlignmentDirectional.bottomEnd,
-                          colors: [accent, accent.withValues(alpha: 0.7)],
-                        ),
-                      ),
-                    ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 10, 12),
+          child: Row(
+            children: [
+              // The patron in a ring of the class colour.
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [accent, accent.withValues(alpha: 0.6)],
                   ),
-                  PositionedDirectional(
-                    start: 10,
-                    bottom: 0,
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(3),
-                        // Flies into the class page when the card is opened.
-                        child: Hero(
-                          tag: patronHeroTag(overview.classId),
-                          child: PatronAvatar(
-                              photoPath: overview.patronPhotoPath, size: 40),
-                        ),
-                      ),
-                    ),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
                   ),
-                  if (active && facts.score != null && facts.level != null)
-                    PositionedDirectional(
-                      end: 8,
-                      top: 7,
-                      child: HealthRing(
-                        score: facts.score!,
-                        level: facts.level!,
-                      ),
-                    ),
-                ],
+                  // Flies into the class page when the card is opened.
+                  child: Hero(
+                    tag: patronHeroTag(overview.classId),
+                    child: PatronAvatar(
+                        photoPath: overview.patronPhotoPath, size: 44),
+                  ),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The name and its count side by side; when the row is
+                    // too narrow the count moves under the name instead of
+                    // either being cut.
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
                           overview.className,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 15,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ),
-                      if (!active) const StatusBadge(isActive: false),
-                    ],
-                  ),
-                  if (overview.patronName != null)
-                    Text(
-                      overview.patronName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.maroon,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: [
-                      _Tag(
-                        text: '${overview.activeChildren} '
-                            '${AppStrings.pillChildren}',
-                        color: AppColors.sky,
-                      ),
-                      if (noServant)
-                        const _Tag(
-                          text: AppStrings.classNeedsServant,
-                          color: AppColors.danger,
-                          icon: Icons.person_off_outlined,
-                        ),
-                      if (notRecorded)
                         _Tag(
-                          text: AppStrings.notRecordedShort,
-                          color: AppColors.gold,
-                          icon: Icons.how_to_reg_outlined,
-                          onTap: onRecord,
-                          tooltip: AppStrings.recordSaturday(
-                            '${saturday.day} '
-                            '${AppDateUtils.monthName(saturday.month)}',
-                          ),
+                          text: '${overview.activeChildren} '
+                              '${AppStrings.pillChildren}',
+                          color: AppColors.sky,
                         ),
-                      if (active && absent != null)
-                        absent > 0
-                            ? _Tag(
-                                text: AppStrings.absentCount(absent),
+                        if (!active) const StatusBadge(isActive: false),
+                      ],
+                    ),
+                    if (overview.patronName != null)
+                      Text(
+                        overview.patronName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    if (noServant ||
+                        notRecorded ||
+                        (active && (absent ?? 0) > 0) ||
+                        allGood)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (notRecorded)
+                              _Tag(
+                                text: AppStrings.notRecordedShort,
+                                color: AppColors.gold,
+                                icon: Icons.how_to_reg_outlined,
+                                onTap: onRecord,
+                                tooltip: AppStrings.recordSaturday(
+                                  '${saturday.day} '
+                                  '${AppDateUtils.monthName(saturday.month)}',
+                                ),
+                              ),
+                            if (noServant)
+                              const _Tag(
+                                text: AppStrings.classNeedsServant,
+                                color: AppColors.danger,
+                                icon: Icons.person_off_outlined,
+                              ),
+                            if (active && (absent ?? 0) > 0)
+                              _Tag(
+                                text: AppStrings.absentCount(absent!),
                                 color: AppColors.coral,
-                              )
-                            : const _Tag(
+                                icon: Icons.notifications_active_outlined,
+                              ),
+                            if (allGood)
+                              const _Tag(
                                 text: AppStrings.allGood,
                                 color: AppColors.success,
                               ),
-                    ],
-                  ),
-                ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (active && facts.score != null && facts.level != null) ...[
+                const SizedBox(width: 10),
+                HealthRing(score: facts.score!, level: facts.level!),
+              ],
+            ],
+          ),
         ),
       ),
     );

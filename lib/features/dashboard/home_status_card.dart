@@ -74,7 +74,7 @@ class HomeStatusCard extends StatelessWidget {
         children: [
           _who(greeting, emoji),
           if (onRecord != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: onRecord,
               icon: const Icon(Icons.edit_calendar_rounded, size: 18),
@@ -89,7 +89,7 @@ class HomeStatusCard extends StatelessWidget {
             ),
           ],
           if (totals.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             _totalsRow(),
           ],
         ],
@@ -97,144 +97,165 @@ class HomeStatusCard extends StatelessWidget {
     );
   }
 
-  /// Logo, the greeting over the name (both big enough to read at a glance:
-  /// the name is the first thing the card says), then the year as a pill.
+  /// Logo beside two lines: the greeting with the year as a small pill at the
+  /// end, then the name on a line of its own, so it is never cut by the pill
+  /// (a long name wraps to a second line).
   Widget _who(String greeting, String emoji) => Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(5),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.92),
+              color: Colors.white.withValues(alpha: 0.94),
               shape: BoxShape.circle,
             ),
-            child: const AppLogo(size: 30),
+            child: const AppLogo(size: 28),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '$greeting $emoji',
-                  style: const TextStyle(
-                    color: _soft,
-                    fontSize: 14,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$greeting $emoji',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _soft,
+                          fontSize: 12.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (yearName != null) _yearPill(),
+                  ],
                 ),
                 Text(
                   name,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 19,
-                    height: 1.25,
+                    fontSize: 17,
+                    height: 1.2,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ],
             ),
           ),
-          if (yearName != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                yearName!,
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                  color: _soft,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
         ],
       );
 
+  Widget _yearPill() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        child: Text(
+          yearName!,
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(
+            color: _soft,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+
+  /// The totals as one soft strip split by thin dividers, not separate boxes.
   Widget _totalsRow() {
     final cells = totals.take(3).toList();
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < cells.length; i++) ...[
-            if (i > 0) const SizedBox(width: 5),
-            Expanded(child: _cell(cells[i])),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cells.length; i++) ...[
+              if (i > 0)
+                Container(
+                  width: 1,
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  color: Colors.white.withValues(alpha: 0.14),
+                ),
+              Expanded(child: _cell(cells[i])),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
-  /// One total as a small soft tile: a tiny icon disc and the number on one
-  /// line, the label under it, and the small line («40 أولاد • 40 بنات»).
-  Widget _cell(HomeTotal t) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(12),
-        ),
+  /// One total: a big number, its label (with a tiny icon) under it, and the
+  /// small line («39 أولاد • 40 بنات») shrunk to fit instead of cut.
+  Widget _cell(HomeTotal t) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (t.icon != null) ...[
-                  Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(t.icon, size: 12, color: Colors.white),
-                  ),
-                  const SizedBox(width: 5),
-                ],
-                Flexible(
-                  child: Text(
-                    t.text ?? '${t.value}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              t.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11.5,
-                height: 1.25,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (t.sub != null)
-              Text(
-                t.sub!,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                t.text ?? '${t.value}',
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: _soft,
-                  fontSize: 10.5,
-                  height: 1.25,
+                  color: Colors.white,
+                  fontSize: 19,
+                  height: 1.1,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (t.icon != null) ...[
+                    Icon(t.icon, size: 13, color: _soft),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    t.label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: _soft,
+                      fontSize: 11.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (t.sub != null) ...[
+              const SizedBox(height: 1),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  t.sub!,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.62),
+                    fontSize: 10,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       );

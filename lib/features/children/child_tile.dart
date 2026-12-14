@@ -17,7 +17,8 @@ import 'contact_cards.dart';
 /// came. Null while the streaks are not loaded; «لسه ما حضرش» for none yet.
 String? lastSeenText(ChildStreak? s) {
   if (s == null) return null;
-  if (s.absentStreak == 0 && s.presentStreak > 0) return AppStrings.cameLastSaturday;
+  if (s.absentStreak == 0 && s.presentStreak > 0)
+    return AppStrings.cameLastSaturday;
   final last = s.lastPresentDate;
   if (last == null) return AppStrings.neverCame;
   return '${AppStrings.lastPresent} ${AppDateUtils.formatDate(last)}';
@@ -66,12 +67,126 @@ class ChildTile extends StatelessWidget {
 
     final card = Card(
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 4,
+      // The stripe is laid over the row's start edge rather than measured
+      // with IntrinsicHeight, which comes up short once the badges wrap
+      // under a long name and cuts the row's bottom.
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4),
+            child: ListTile(
+              onTap: onTap,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              leading: ChildAvatar(child: child, heroTag: 'child-${child.id}'),
+              // The name in full: the badges sit beside it while they
+              // fit, and drop under it on a narrow phone.
+              title: Wrap(
+                spacing: 6,
+                runSpacing: 3,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    child.fullName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  if (presentStreak >= 3)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        presentStreak >= 5
+                            ? const Pulse(
+                                child: Icon(Icons.local_fire_department_rounded,
+                                    size: 16, color: AppColors.coral),
+                              )
+                            : const Icon(Icons.local_fire_department_rounded,
+                                size: 16, color: AppColors.coral),
+                        Text(
+                          '$presentStreak',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.coralText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (absentStreak >= 1 && child.isActive)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.coral.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        AppStrings.absentFor(absentStreak),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.coralText,
+                        ),
+                      ),
+                    ),
+                  GenderBadge(gender: child.gender, compact: true),
+                ],
+              ),
+              subtitle: subtitle.isEmpty && lastSeen == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (subtitle.isNotEmpty)
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.muted),
+                            ),
+                          if (lastSeen != null && child.isActive)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                lastSeen!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: absentStreak >= 1
+                                      ? AppColors.coralText
+                                      : AppColors.success,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+              trailing: !child.isActive
+                  ? const StatusBadge(isActive: false)
+                  : onContact != null &&
+                          ContactPerson.forChild(child).isNotEmpty
+                      ? IconButton.filledTonal(
+                          tooltip: AppStrings.call,
+                          onPressed: onContact,
+                          icon: const Icon(Icons.call_rounded,
+                              color: AppColors.success),
+                        )
+                      : const Icon(AppIcons.forward, color: AppColors.muted),
+            ),
+          ),
+          PositionedDirectional(
+            start: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: child.isActive
                     ? LinearGradient(
@@ -92,122 +207,8 @@ class ChildTile extends StatelessWidget {
                       ),
               ),
             ),
-            Expanded(
-              child: ListTile(
-                onTap: onTap,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                leading: ChildAvatar(child: child, heroTag: 'child-${child.id}'),
-                title: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        child.fullName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15),
-                      ),
-                    ),
-                    if (presentStreak >= 3) ...[
-                      const SizedBox(width: 6),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          presentStreak >= 5
-                              ? const Pulse(
-                                  child: Icon(
-                                      Icons.local_fire_department_rounded,
-                                      size: 16,
-                                      color: AppColors.coral),
-                                )
-                              : const Icon(
-                                  Icons.local_fire_department_rounded,
-                                  size: 16,
-                                  color: AppColors.coral),
-                          Text(
-                            '$presentStreak',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.coralText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (absentStreak >= 1 && child.isActive) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.coral.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          AppStrings.absentFor(absentStreak),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.coralText,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 6),
-                    GenderBadge(gender: child.gender, compact: true),
-                  ],
-                ),
-                subtitle: subtitle.isEmpty && lastSeen == null
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (subtitle.isNotEmpty)
-                              Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 12, color: AppColors.muted),
-                              ),
-                            if (lastSeen != null && child.isActive)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  lastSeen!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: absentStreak >= 1
-                                        ? AppColors.coralText
-                                        : AppColors.success,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                trailing: !child.isActive
-                    ? const StatusBadge(isActive: false)
-                    : onContact != null &&
-                            ContactPerson.forChild(child).isNotEmpty
-                        ? IconButton.filledTonal(
-                            tooltip: AppStrings.call,
-                            onPressed: onContact,
-                            icon: const Icon(Icons.call_rounded,
-                                color: AppColors.success),
-                          )
-                        : const Icon(AppIcons.forward, color: AppColors.muted),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
 
@@ -247,4 +248,3 @@ class _SwipeBackground extends StatelessWidget {
     );
   }
 }
-

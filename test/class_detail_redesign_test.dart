@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/models/child.dart';
@@ -190,6 +191,36 @@ void main() {
       await tester.pumpWidget(_rtl(ChildTile(
           child: _child(active: false), onTap: () {}, absentStreak: 4)));
       expect(find.textContaining('غاب'), findsNothing);
+    });
+
+    testWidgets('a long name on a narrow phone is not cut', (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const name = 'إيلاريا مينا جرجس';
+      await tester.pumpWidget(_rtl(ChildTile(
+        child: Child(
+          id: 'k3',
+          classId: 'c',
+          fullName: name,
+          gender: Gender.girl,
+          isActive: true,
+          mobile: '01012345678',
+        ),
+        onTap: () {},
+        onContact: () {},
+        absentStreak: 10,
+      )));
+      final text = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text(name), matching: find.byType(RichText)));
+      expect(text.didExceedMaxLines, isFalse);
+      // The row grows with the name: nothing is cut at its bottom.
+      final card = tester.getRect(find.byType(Card));
+      final call = tester.getRect(find.byTooltip(AppStrings.call));
+      expect(call.bottom, lessThanOrEqualTo(card.bottom));
+      expect(tester.getRect(find.textContaining('غاب')).bottom,
+          lessThanOrEqualTo(card.bottom));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('onContact puts the call button on the row', (tester) async {

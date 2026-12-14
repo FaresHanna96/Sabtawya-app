@@ -140,6 +140,20 @@ void main() {
           find.textContaining(AppStrings.generalServantShort), findsOneWidget);
     });
 
+    testWidgets('under a class header the class is not repeated',
+        (tester) async {
+      await tester.pumpWidget(_app(ServantDayRow(
+        name: 'خادم تجريبي',
+        className: '6 بنات',
+        showClass: false,
+        onOpen: () {},
+        slots: [_slot(AppStrings.chipPrep)],
+      )));
+      expect(find.textContaining('6 بنات'), findsNothing);
+      expect(
+          find.textContaining(AppStrings.generalServantShort), findsNothing);
+    });
+
     testWidgets('taps: a slot toggles, the name opens the servant',
         (tester) async {
       var visit = 0;

@@ -60,9 +60,9 @@ Future<void> _pump(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           body: SingleChildScrollView(
-            // About the width of one card of two on a phone.
+            // About the width of one class row on a phone.
             child: SizedBox(
-              width: 170,
+              width: 340,
               child: ClassCard(
                 overview: overview,
                 accent: Colors.blue,
@@ -170,6 +170,17 @@ void main() {
       await _pump(tester, _class(), const ClassCardFacts(absent: 0));
       expect(find.text(AppStrings.allGood), findsOneWidget);
       await _pump(tester, _class(), const ClassCardFacts());
+      expect(find.text(AppStrings.allGood), findsNothing);
+    });
+
+    testWidgets('«✓ تمام» hides when something else needs a look',
+        (tester) async {
+      await _pump(
+        tester,
+        _class(servants: 0),
+        const ClassCardFacts(absent: 0),
+      );
+      expect(find.text(AppStrings.classNeedsServant), findsOneWidget);
       expect(find.text(AppStrings.allGood), findsNothing);
     });
 

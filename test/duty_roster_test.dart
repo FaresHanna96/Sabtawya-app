@@ -142,6 +142,31 @@ void main() {
     expect(find.text('ساندرا'), findsOneWidget);
   });
 
+  testWidgets('on a narrow phone the two chips stay side by side',
+      (tester) async {
+    await _pump(
+      tester,
+      Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 240,
+          child: PrepProgress(
+            classes: [
+              for (var i = 0; i < 8; i++) (id: '$i', name: 'فصل $i'),
+            ],
+            prepared: const {},
+            duty: _day,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final prep = tester.getCenter(find.text('0/8'));
+    final duty = tester.getCenter(find.textContaining(AppStrings.dutyShort));
+    expect(prep.dy, duty.dy);
+  });
+
   test('the reminder opens the roster', () async {
     final target = await notificationTarget(
       AppNotification.fromMap(const {
