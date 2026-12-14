@@ -328,6 +328,19 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a Saturday nobody marked yet says «لسه», not «ما حضرش»',
+      (tester) async {
+    await pumpSheet(tester);
+    expect(find.text('${AppStrings.notAttendedChip}  2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip(AppStrings.attendanceDate).first);
+    await _settle(tester);
+
+    expect(find.text('${AppStrings.notMarkedYetChip}  3'), findsOneWidget);
+    expect(find.textContaining(AppStrings.notAttendedChip), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('says when there is nobody left who did not come',
       (tester) async {
     saved['s-new'] = {

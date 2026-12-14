@@ -17,8 +17,9 @@ import 'contact_cards.dart';
 /// came. Null while the streaks are not loaded; «لسه ما حضرش» for none yet.
 String? lastSeenText(ChildStreak? s) {
   if (s == null) return null;
-  if (s.absentStreak == 0 && s.presentStreak > 0)
+  if (s.absentStreak == 0 && s.presentStreak > 0) {
     return AppStrings.cameLastSaturday;
+  }
   final last = s.lastPresentDate;
   if (last == null) return AppStrings.neverCame;
   return '${AppStrings.lastPresent} ${AppDateUtils.formatDate(last)}';

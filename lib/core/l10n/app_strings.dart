@@ -165,7 +165,9 @@ class AppStrings {
   static const classNeedsServant = 'محتاج خادم';
   static const allChildren = 'كل المخدومين';
   static const allChildrenHint = 'كل الفصول، بالفلاتر والبحث';
-  static String needFollowUpCount(int n) => '$n محتاجين افتقاد';
+  /// Children absent two Saturdays or more in a row. Not «محتاجين افتقاد»:
+  /// that name belongs to the follow-up list on the home, a different rule.
+  static String needFollowUpCount(int n) => '$n غابوا سبتين أو أكتر';
   static const notRecordedShort = 'ما اتسجلش';
   static String recordSaturday(String day) => 'سجّل حضور $day';
   static String absentCount(int n) => '$n غايب';
@@ -630,6 +632,8 @@ class AppStrings {
   static const saturdaysHeld = 'السبوت حتى الآن';
   static const weeklyAttendance = 'الحضور كل سبت';
   static String attendedOf(int came, int of) => '$came من $of مخدوم';
+  static String onlyRecordedClasses(int recorded, int of) =>
+      'في الفصول اللي سجّلت: $recorded من $of';
   static String notRecordedClasses(List<String> names) =>
       '${names.length == 1 ? 'فصل لم يسجّل' : names.length == 2 ? 'فصلين لم يسجّلوا' : '${names.length} فصول لم يسجّلوا'} الحضور: ${names.join('، ')}';
   static String saturdayDetail(String date, int came, int of, int pct) =>
@@ -802,6 +806,7 @@ class AppStrings {
   static const attendanceSearchHint = 'ابحث باسم المخدوم';
   static const attendedChip = 'حضر';
   static const notAttendedChip = 'ما حضرش';
+  static const notMarkedYetChip = 'لسه';
   static const nobodyAttended = 'لسه مفيش حد حضر';
   static const everyoneAttended = 'كله حضر، مفيش حد غايب';
   static const compactView = 'عرض مختصر';

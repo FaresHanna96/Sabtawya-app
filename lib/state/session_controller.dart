@@ -372,8 +372,12 @@ class SessionController extends ChangeNotifier {
   /// changes, without flipping the whole app back to a loading state.
   Future<void> refreshClasses() async {
     if (_status != SessionStatus.ready) return;
+    final token = _loadToken;
     try {
       final (classes, served) = await _readClasses(_profile);
+      // A sign-out (or another person's sign-in) while waiting wins: never
+      // show the previous person's classes.
+      if (token != _loadToken || _status != SessionStatus.ready) return;
       _classList = classes;
       _servedIds = served;
       CallerIdService.classScope = homeClassScope;

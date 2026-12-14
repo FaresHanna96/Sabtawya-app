@@ -173,6 +173,21 @@ void main() {
     expect(opened, [('g6', nov7)]);
   });
 
+  testWidgets('the headline says when only some classes recorded',
+      (tester) async {
+    await _pump(tester, [
+      _week(oct31, [_c('b3', 5, 10), _c('g3', 5, 10), _c('g6', 5, 10)]),
+      _week(nov7, [_c('b3', 6, 10), _none('g3', 10), _none('g6', 10)]),
+    ]);
+    expect(find.text(AppStrings.attendedOf(6, 10)), findsOneWidget);
+    expect(find.text(AppStrings.onlyRecordedClasses(1, 3)), findsOneWidget);
+
+    await _pump(tester, [
+      _week(nov7, [_c('b3', 6, 10), _c('g3', 5, 10), _c('g6', 5, 10)]),
+    ]);
+    expect(find.textContaining('في الفصول اللي سجّلت'), findsNothing);
+  });
+
   testWidgets('each class that Saturday, lowest first', (tester) async {
     await _pump(tester, [
       _week(oct31, [_c('b3', 5, 10)]),

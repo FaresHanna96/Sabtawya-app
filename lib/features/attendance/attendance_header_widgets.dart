@@ -155,11 +155,21 @@ class AttendancePresenceBar extends StatelessWidget {
     required this.value,
     required this.counts,
     required this.onChanged,
+    this.notStarted = false,
   });
 
   final AttendancePresence value;
   final Map<AttendancePresence, int> counts;
   final ValueChanged<AttendancePresence> onChanged;
+
+  /// Nothing saved or ticked on the sheet yet: the children are not absent,
+  /// just not marked, so the last segment says «لسه» instead of «ما حضرش».
+  final bool notStarted;
+
+  String _label(AttendancePresence p) =>
+      notStarted && p == AttendancePresence.absent
+          ? AppStrings.notMarkedYetChip
+          : p.label;
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +239,7 @@ class AttendancePresenceBar extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  '${p.label}  ${counts[p] ?? 0}',
+                  '${_label(p)}  ${counts[p] ?? 0}',
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 13,
