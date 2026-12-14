@@ -183,8 +183,9 @@ void main() {
     }
   }
 
-  Future<void> open(WidgetTester tester, Widget screen) async {
-    tester.view.physicalSize = const Size(500, 3000);
+  Future<void> open(WidgetTester tester, Widget screen,
+      {Size size = const Size(500, 3000), double textScale = 1}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ChangeNotifierProvider<SessionController>.value(
@@ -192,8 +193,11 @@ void main() {
       child: MaterialApp(
         theme: AppTheme.light(),
         home: MediaQuery(
-          data: const MediaQueryData(
-              size: Size(500, 3000), disableAnimations: true),
+          data: MediaQueryData(
+            size: size,
+            disableAnimations: true,
+            textScaler: TextScaler.linear(textScale),
+          ),
           child:
               Directionality(textDirection: TextDirection.rtl, child: screen),
         ),
@@ -215,6 +219,26 @@ void main() {
     expect(db.inserted.single['activity_type'], 'visit');
     expect(db.inserted.single['servant_id'], 's1');
     expect(db.inserted.single['date'], _iso(_lastSaturday));
+  });
+
+  testWidgets('«الكل حضروا» lists its four choices on a short phone',
+      (tester) async {
+    await open(tester, const AdminServantActivitiesScreen(),
+        size: const Size(360, 480), textScale: 1.6);
+    await tester.tap(find.byType(Tab).at(1));
+    await settle(tester);
+
+    await tester.tap(find.text(AppStrings.allServantsCame));
+    await settle(tester);
+    expect(find.text(AppStrings.markAllWhich), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // The last choice can be reached.
+    await tester.scrollUntilVisible(
+      find.text(AppStrings.confessionShort).last,
+      50,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(AppStrings.confessionShort).last, findsOneWidget);
   });
 
   testWidgets('the servant page shows the افتقاد count and the وسام',
