@@ -248,6 +248,8 @@ void main() {
       await pumpRow(tester, 9, () => opened++);
       expect(find.text('${AppStrings.allChildren} · 80'), findsOneWidget);
       expect(find.text(AppStrings.needFollowUpCount(9)), findsOneWidget);
+      // Not the home's «محتاجين افتقاد», which counts by another rule.
+      expect(find.textContaining(AppStrings.attnAbsence), findsNothing);
       await tester.tap(find.byType(AllChildrenRow));
       expect(opened, 1);
     });

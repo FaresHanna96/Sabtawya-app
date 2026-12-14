@@ -65,6 +65,19 @@ class _Classes extends ClassRepository {
       const [];
 }
 
+/// Answers the class list only when told to, with one class.
+class _SlowClasses extends ClassRepository {
+  _SlowClasses();
+  Completer<void>? gate;
+  @override
+  Future<List<ClassOverview>> overview({bool includeInactive = false}) async {
+    await gate?.future;
+    return [
+      ClassOverview.fromMap(const {'class_id': 'c1', 'class_name': 'A'}),
+    ];
+  }
+}
+
 class _Years extends AttendanceRepository {
   const _Years();
   @override
@@ -192,5 +205,28 @@ void main() {
     expect(session.status, SessionStatus.inactive);
     expect(session.myClasses, isEmpty);
     expect(_log, ['wipe']);
+  });
+
+  test('a class refresh that ends after a sign-out shows nothing', () async {
+    final classes = _SlowClasses();
+    final s = SessionController(
+      auth: auth,
+      classes: classes,
+      attendance: const _Years(),
+      cleanup: cleanup,
+    );
+    addTearDown(s.dispose);
+    await s.load();
+    expect(s.myClasses, hasLength(1));
+
+    classes.gate = Completer<void>();
+    final refresh = s.refreshClasses();
+    auth.events.add(const AuthState(AuthChangeEvent.signedOut, null));
+    await Future<void>.delayed(Duration.zero);
+    classes.gate!.complete();
+    await refresh;
+
+    expect(s.status, SessionStatus.signedOut);
+    expect(s.myClasses, isEmpty);
   });
 }

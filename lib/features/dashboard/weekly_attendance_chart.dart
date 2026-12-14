@@ -182,6 +182,16 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
+              // Some classes did not record: the numbers are theirs only,
+              // not the whole service.
+              if (w.missingClassIds.isNotEmpty && w.perClass.isNotEmpty)
+                Text(
+                  AppStrings.onlyRecordedClasses(
+                    w.perClass.where((c) => c.recorded).length,
+                    w.perClass.length,
+                  ),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
               if (bench != null)
                 Text(
                   AppStrings.serviceWide(bench.round()),

@@ -1720,6 +1720,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           ].length,
       },
       onChanged: _choosePresence,
+      notStarted: !_entries.any((e) => e.isRecorded || e.isPresent),
     );
   }
 
@@ -2389,13 +2390,17 @@ class AttendanceEntryCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // Not saved for this Saturday yet. Words, not the «NEW»
+                  // icon, which read as a new child, and in English.
                   if (!entry.isRecorded)
                     const Padding(
                       padding: EdgeInsetsDirectional.only(end: 6),
-                      child: Icon(
-                        Icons.fiber_new_outlined,
-                        size: 16,
-                        color: AppColors.muted,
+                      child: Text(
+                        AppStrings.notRecordedShort,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ),
                   score,

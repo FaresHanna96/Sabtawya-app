@@ -127,68 +127,80 @@ class WhatsNewPopup {
     BuildContext context,
     List<List<WhatsNewItem>> releases,
   ) async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('جديد في سبتاوية'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView(
-            shrinkWrap: true,
+    // Older releases wait behind their line until tapped, so the newest
+    // one is not buried under everything that was missed.
+    var showOlder = false;
+    Widget item(BuildContext ctx, WhatsNewItem i) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (r, release) in releases.indexed) ...[
-                // The newest first; the ones missed before it under a line.
-                if (r == 1)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      children: [
-                        const Expanded(child: Divider()),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            AppStrings.olderUpdates,
-                            style: Theme.of(ctx).textTheme.labelMedium,
-                          ),
-                        ),
-                        const Expanded(child: Divider()),
-                      ],
-                    ),
-                  ),
-                for (final i in release)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(i.icon,
-                            color: Theme.of(ctx).colorScheme.primary),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(i.title,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 2),
-                              Text(i.body),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+              Icon(i.icon, color: Theme.of(ctx).colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(i.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(i.body),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('تمام'),
+        );
+    final older = [for (final r in releases.skip(1)) ...r];
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('جديد في سبتاوية'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final i in releases.first) item(ctx, i),
+                if (older.isNotEmpty)
+                  InkWell(
+                    key: const ValueKey('olderUpdates'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() => showOlder = !showOlder),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12, top: 4),
+                      child: Row(
+                        children: [
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              AppStrings.olderUpdates,
+                              style: Theme.of(ctx).textTheme.labelMedium,
+                            ),
+                          ),
+                          Icon(
+                            showOlder ? Icons.expand_less : Icons.expand_more,
+                            size: 18,
+                          ),
+                          const Expanded(child: Divider()),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (showOlder)
+                  for (final i in older) item(ctx, i),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('تمام'),
+            ),
+          ],
+        ),
       ),
     );
   }

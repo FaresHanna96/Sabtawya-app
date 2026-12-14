@@ -106,9 +106,13 @@ void main() {
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
     expect(find.text('سابع'), findsOneWidget);
+    expect(find.text(AppStrings.olderUpdates), findsOneWidget);
+    // The missed ones wait behind their line until it is tapped.
+    expect(find.text('خامس'), findsNothing);
+    await t.tap(find.text(AppStrings.olderUpdates));
+    await t.pumpAndSettle();
     expect(find.text('خامس'), findsOneWidget);
     expect(find.text('تالت'), findsNothing);
-    expect(find.text(AppStrings.olderUpdates), findsOneWidget);
     expect(t.getTopLeft(find.text('سابع')).dy,
         lessThan(t.getTopLeft(find.text('خامس')).dy));
     expect(await store.seen(), 7);
