@@ -14,7 +14,8 @@ import 'package:sabtawya/features/servant_activities/prep_files.dart';
 import 'package:sabtawya/features/servant_activities/prep_review_sheet.dart';
 import 'package:sabtawya/features/servant_activities/servant_marks.dart';
 
-final _pdf = Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37]);
+final _pdf =
+    Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37]);
 final _jpg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]);
 final _png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0]);
 final _heic = Uint8List.fromList(
@@ -98,8 +99,7 @@ void main() {
       expect(sizeLabel(350 * 1024), '350 ك.ب');
     });
 
-    test('uploads run side by side; a failure keeps only that file',
-        () async {
+    test('uploads run side by side; a failure keeps only that file', () async {
       final files = [
         for (final n in ['1', '2', 'bad', '3', '4']) _file('$n.jpg', _jpg),
       ];
@@ -142,23 +142,27 @@ void main() {
   group('الخدام: sorting and the prep rate', () {
     final list = [
       _summary('بولا', ss: 8, meeting: 8, visit: 8, conf: 8, preps: 8),
-      _summary('أندرو', ss: 2, meeting: 2, visit: 2, conf: 2, preps: 3,
-          pending: 1),
-      _summary('ابانوب', ss: 5, meeting: 5, visit: 5, conf: 5, preps: 5,
-          pending: 2),
+      _summary('أندرو',
+          ss: 2, meeting: 2, visit: 2, conf: 2, preps: 3, pending: 1),
+      _summary('ابانوب',
+          ss: 5, meeting: 5, visit: 5, conf: 5, preps: 5, pending: 2),
       _summary('خادم عام', classes: 0, preps: 1),
     ];
 
     test('by name, Arabic order', () {
-      expect(sortServants(list, ServantSort.name, held: 8)
-          .map((s) => s.servantName)
-          .first, 'ابانوب');
+      expect(
+          sortServants(list, ServantSort.name, held: 8)
+              .map((s) => s.servantName)
+              .first,
+          'ابانوب');
     });
 
     test('lowest attendance first', () {
-      expect(sortServants(list, ServantSort.lowest, held: 8)
-          .map((s) => s.servantName)
-          .take(2), ['خادم عام', 'أندرو']);
+      expect(
+          sortServants(list, ServantSort.lowest, held: 8)
+              .map((s) => s.servantName)
+              .take(2),
+          ['خادم عام', 'أندرو']);
     });
 
     test('least prepared first, a خادم عام (no preps) last', () {
@@ -179,17 +183,78 @@ void main() {
               .map((s) => s.servantName)
               .take(2),
           ['ابانوب', 'أندرو']);
-      expect(
-          sortServants(list, ServantSort.name, held: 8, onlyPending: true),
+      expect(sortServants(list, ServantSort.name, held: 8, onlyPending: true),
           hasLength(2));
     });
 
-    test('a class servant prepares every Saturday; a خادم عام has no rate',
-        () {
+    test('a class servant prepares every Saturday; a خادم عام has no rate', () {
       expect(list.first.expectedPreps(8), 8);
       expect(list.last.expectedPreps(8), isNull);
       expect(list.first.averageRate(8), 1.0);
       expect(list.first.averageRate(0), isNull);
+    });
+  });
+
+  group('ServantActivityRow', () {
+    const summary = ServantActivitySummary(
+      servantId: 's',
+      servantName: 'خادم باسم طويل جدا علشان نتأكد إنه مش بيكسر السطر',
+      totalPreps: 5,
+      pendingPreps: 2,
+      sundaySchoolCount: 4,
+      servantMeetingCount: 1,
+      visitCount: 2,
+      confessionCount: 0,
+      classesCount: 1,
+    );
+
+    testWidgets('every number has its name, the month is said in words',
+        (tester) async {
+      await tester.pumpWidget(_rtl(ServantActivityRow(
+          summary: summary, held: 11, trend: -44, onTap: () {})));
+      for (final text in [
+        '36%', AppStrings.chipService, //
+        '9%', AppStrings.servantMeetingOneWord,
+        '18%', AppStrings.visitShort,
+        '0%', AppStrings.confessionShort,
+        '45%', AppStrings.prepOneWord,
+        AppStrings.trendDown(44),
+        AppStrings.prepsWaiting(2),
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
+    testWidgets('no preps expected: how many, not a percentage',
+        (tester) async {
+      await tester.pumpWidget(_rtl(ServantActivityRow(
+        summary: const ServantActivitySummary(
+          servantId: 's',
+          servantName: 'خادم عام',
+          totalPreps: 3,
+          pendingPreps: 0,
+          sundaySchoolCount: 11,
+          servantMeetingCount: 11,
+          visitCount: 11,
+          confessionCount: 11,
+          classesCount: 0,
+        ),
+        held: 11,
+        onTap: () {},
+      )));
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('100%'), findsNWidgets(4));
+    });
+
+    testWidgets('fits 320 px with the largest text', (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_rtl(ServantActivityRow(
+          summary: summary, held: 11, trend: 25, onTap: () {})));
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -1,4 +1,4 @@
-// The bar at the foot of the attendance sheet: «اختصارات» and the save.
+// The bar at the foot of the attendance sheet: «خيارات» and the save.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
@@ -12,6 +12,7 @@ void main() {
     WidgetTester tester, {
     bool showSave = true,
     bool canSaveNow = true,
+    SaveLabel save = const SaveLabel('احفظ'),
   }) {
     return tester.pumpWidget(MaterialApp(
       builder: (context, app) =>
@@ -20,6 +21,7 @@ void main() {
         bottomNavigationBar: AttendanceDock(
           showSave: showSave,
           onSave: canSaveNow ? () => log.add('save') : null,
+          save: save,
           note: 'ملاحظة',
           actions: [
             AttendanceAction(
@@ -45,14 +47,31 @@ void main() {
 
   testWidgets('one tap saves', (tester) async {
     await pump(tester);
-    await tester.tap(find.text(AppStrings.saveAttendance));
+    await tester.tap(find.byKey(const ValueKey('saveAttendance')));
     expect(log, ['save']);
   });
 
   testWidgets('nothing to save: the button waits', (tester) async {
     await pump(tester, canSaveNow: false);
-    await tester.tap(find.text(AppStrings.saveAttendance));
+    await tester.tap(find.byKey(const ValueKey('saveAttendance')));
     expect(log, isEmpty);
+  });
+
+  testWidgets('it says what it will write, then that it is written',
+      (tester) async {
+    await pump(tester,
+        save: SaveLabel(AppStrings.saveCounts(2, 7),
+            detail: AppStrings.saveRestAbsent));
+    expect(find.text('احفظ: 2 حضور، 7 غياب'), findsOneWidget);
+    expect(find.text(AppStrings.saveRestAbsent), findsOneWidget);
+    expect(find.byIcon(Icons.done_all_rounded), findsNothing);
+
+    await pump(tester,
+        canSaveNow: false,
+        save: const SaveLabel(AppStrings.savedShort,
+            detail: '2 حضور، 7 غياب', saved: true));
+    expect(find.text(AppStrings.savedShort), findsOneWidget);
+    expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
   });
 
   testWidgets('shortcuts open a sheet, and a choice closes it', (tester) async {
@@ -74,7 +93,7 @@ void main() {
 
   testWidgets('who cannot save gets the shortcuts by name', (tester) async {
     await pump(tester, showSave: false);
-    expect(find.text(AppStrings.saveAttendance), findsNothing);
+    expect(find.byKey(const ValueKey('saveAttendance')), findsNothing);
     expect(find.text(AppStrings.sheetActions), findsOneWidget);
     expect(shortcuts, findsOneWidget);
   });

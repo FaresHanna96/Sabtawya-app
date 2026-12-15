@@ -112,6 +112,27 @@ void main() {
     });
   });
 
+  testWidgets('the big card names the type of what is next', (t) async {
+    for (final (kind, text) in [
+      (EventKind.trip, 'أقرب رحلة'),
+      (EventKind.activity, 'أقرب نشاط'),
+      (EventKind.conference, 'أقرب مؤتمر'),
+      (EventKind.spiritual, 'أقرب يوم روحي'),
+    ]) {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: EventHeroCard(
+            event: _e('x', 'أي اسم', DateTime(2026, 12, 15), kind: kind),
+            today: _today,
+            onTap: () {},
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+    }
+  });
+
   testWidgets('the nearest coming one is the big card with its countdown',
       (t) async {
     await _pump(t);
@@ -226,8 +247,8 @@ void main() {
         reason: 'the big card has the menu too');
     await t.tap(find.byKey(const ValueKey('event-menu-far')));
     await t.pumpAndSettle();
-    expect(find.text(AppStrings.editEvent), findsWidgets);
-    expect(find.text(AppStrings.deleteEvent), findsOneWidget);
+    expect(find.text(AppStrings.editEvent('المؤتمر')), findsWidgets);
+    expect(find.text(AppStrings.deleteEvent('المؤتمر')), findsOneWidget);
   });
 
   testWidgets('the leader edits their activity only, and never deletes it',
@@ -239,8 +260,16 @@ void main() {
         reason: 'not their activity');
     await t.tap(find.byKey(const ValueKey('event-menu-far')));
     await t.pumpAndSettle();
-    expect(find.text(AppStrings.editEvent), findsWidgets);
-    expect(find.text(AppStrings.deleteEvent), findsNothing);
+    expect(find.text(AppStrings.editEvent('المؤتمر')), findsWidgets);
+    expect(find.text(AppStrings.deleteEvent('المؤتمر')), findsNothing);
+  });
+
+  test('the edit and delete texts name the type', () {
+    expect(
+        AppStrings.deleteEvent(EventKind.conference.theLabel), 'حذف المؤتمر');
+    expect(AppStrings.editEvent(EventKind.trip.theLabel), 'تعديل الرحلة');
+    expect(AppStrings.confirmDeleteEvent(EventKind.conference.theLabel),
+        startsWith('تحذف المؤتمر؟'));
   });
 
   testWidgets('a plain servant has no menu at all', (t) async {

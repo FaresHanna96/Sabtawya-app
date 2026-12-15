@@ -1,20 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sabtawya/core/l10n/app_strings.dart';
-import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
 
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
   double width = 300,
-  bool still = false,
 }) {
   return tester.pumpWidget(MaterialApp(
-    builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: still),
-      child: app!,
-    ),
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -24,87 +17,58 @@ Future<void> _pump(
   ));
 }
 
-double? _bar(WidgetTester tester) => tester
-    .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
-    .value;
+const _key = ValueKey<String>('x');
+
+List<String> _segments(WidgetTester tester) => [
+      for (final t in tester.widgetList<Text>(find.descendant(
+        of: find.byType(AttendancePresenceBar),
+        matching: find.byType(Text),
+      )))
+        t.data!,
+    ];
+
+Widget _counters(
+  Map<AttendancePresence, int> counts, {
+  AttendancePresence value = AttendancePresence.all,
+}) =>
+    AttendancePresenceBar(
+      key: _key,
+      value: value,
+      counts: counts,
+      onChanged: (_) {},
+    );
 
 void main() {
-  group('AttendanceSummary.status', () {
-    test('nothing recorded', () {
-      expect(AttendanceSummary.status(0, 10),
-          (AppStrings.notTakenYet, AppColors.warning));
-    });
-    test('some recorded', () {
-      expect(AttendanceSummary.status(4, 10),
-          (AppStrings.partlyTaken, AppColors.coral));
-    });
-    test('all recorded', () {
-      expect(AttendanceSummary.status(10, 10),
-          (AppStrings.takenDone, AppColors.success));
-    });
+  const all = AttendancePresence.all;
+  const came = AttendancePresence.attended;
+  const absent = AttendancePresence.absent;
+  const unmarked = AttendancePresence.unmarked;
+
+  testWidgets('nothing taken yet: no «غياب»', (tester) async {
+    await _pump(tester, _counters({all: 9, came: 2, absent: 0, unmarked: 7}));
+    expect(_segments(tester), ['الكل  9', 'حضور  2', 'لسه  7']);
   });
 
-  group('AttendanceSummary', () {
-    testWidgets('the count and the status over a thin bar', (tester) async {
-      await _pump(
-        tester,
-        const AttendanceSummary(present: 2, recorded: 80, total: 80),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('2'), findsOneWidget);
-      expect(find.textContaining('80'), findsOneWidget);
-      expect(find.text(AppStrings.takenDone), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(_bar(tester), closeTo(2 / 80, 0.001));
-    });
+  testWidgets('all taken: no «لسه»', (tester) async {
+    await _pump(tester, _counters({all: 9, came: 5, absent: 4, unmarked: 0}));
+    expect(_segments(tester), ['الكل  9', 'حضور  5', 'غياب  4']);
+  });
 
-    testWidgets('fits a narrow phone with the ⋮ menu, no overflow',
-        (tester) async {
-      // About the header's inner width on a 320 px phone.
-      await _pump(
-        tester,
-        AttendanceSummary(
-          present: 188,
-          recorded: 120,
-          total: 200,
-          trailing: IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.more_vert),
-          ),
-        ),
-        width: 276,
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.text(AppStrings.partlyTaken), findsOneWidget);
-      expect(find.byIcon(Icons.more_vert), findsOneWidget);
-    });
+  testWidgets('the one chosen stays, even when it is empty', (tester) async {
+    await _pump(
+      tester,
+      _counters({all: 9, came: 9, absent: 0, unmarked: 0}, value: absent),
+    );
+    expect(_segments(tester), ['الكل  9', 'حضور  9', 'غياب  0']);
+  });
 
-    testWidgets('an empty class shows an empty bar', (tester) async {
-      await _pump(
-        tester,
-        const AttendanceSummary(present: 0, recorded: 0, total: 0),
-      );
-      await tester.pumpAndSettle();
-      expect(_bar(tester), 0);
-      expect(find.text(AppStrings.notTakenYet), findsOneWidget);
-    });
-
-    testWidgets('jumps straight to a new count under reduced motion',
-        (tester) async {
-      await _pump(
-        tester,
-        const AttendanceSummary(present: 1, recorded: 4, total: 4),
-        still: true,
-      );
-      await _pump(
-        tester,
-        const AttendanceSummary(present: 3, recorded: 4, total: 4),
-        still: true,
-      );
-      await tester.pump();
-      expect(find.text('3'), findsOneWidget);
-      expect(_bar(tester), 0.75);
-    });
+  testWidgets('four fit a narrow phone', (tester) async {
+    await _pump(
+      tester,
+      _counters({all: 180, came: 90, absent: 40, unmarked: 50}),
+      width: 208,
+    );
+    expect(_segments(tester), hasLength(4));
+    expect(tester.takeException(), isNull);
   });
 }

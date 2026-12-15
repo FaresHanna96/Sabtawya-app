@@ -86,7 +86,7 @@ class EventHeroCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              '${event.kind.label} • ${AppStrings.eventNext}',
+                              AppStrings.eventNext(event.kind.label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

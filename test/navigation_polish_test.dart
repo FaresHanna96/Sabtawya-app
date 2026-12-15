@@ -140,8 +140,11 @@ void main() {
         ),
       )));
       await tester.pumpAndSettle();
-      // The round marks are the animated boxes of the card.
-      final marks = find.byType(AnimatedContainer);
+      // Each column of the card is pressed anywhere on it.
+      final marks = find.descendant(
+        of: find.byType(AttendanceEntryCard),
+        matching: find.byType(InkWell),
+      );
       expect(marks, findsNWidgets(4));
       for (var i = 0; i < 4; i++) {
         final size = tester.getSize(marks.at(i));

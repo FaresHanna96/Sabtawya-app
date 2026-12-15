@@ -281,7 +281,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           if (_canManage)
             IconButton(
               key: const Key('event-edit'),
-              tooltip: AppStrings.editEvent,
+              tooltip: AppStrings.editEvent(e.kind.theLabel),
               onPressed: _edit,
               icon: const Icon(Icons.edit_outlined),
             ),

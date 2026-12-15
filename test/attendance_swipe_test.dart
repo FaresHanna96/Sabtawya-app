@@ -60,7 +60,7 @@ Future<_Calls> _pump(WidgetTester tester, {bool enabled = true}) async {
             child: AttendanceSwipe(
               id: 'k',
               enabled: enabled,
-              onAllPresent: () => calls.all++,
+              onPresent: () => calls.all++,
               onClear: () => calls.clear++,
               onLongPress: () => calls.long++,
               child: Container(
@@ -78,21 +78,6 @@ Future<_Calls> _pump(WidgetTester tester, {bool enabled = true}) async {
 }
 
 void main() {
-  group('setEntryMarks', () {
-    test('present at everything', () {
-      final e = _entry('1000');
-      setEntryMarks(e, present: true);
-      expect([e.sundaySchool, e.vespers, e.mass, e.confession],
-          [true, true, true, true]);
-    });
-
-    test('every mark cleared', () {
-      final e = _entry('1011');
-      setEntryMarks(e, present: false);
-      expect(e.isPresent, isFalse);
-    });
-  });
-
   group('AttendanceSwipe (Arabic, right to left)', () {
     testWidgets('a swipe towards the left marks present at everything',
         (tester) async {
@@ -186,7 +171,7 @@ void main() {
               AttendanceSwipe(
                 id: 'k',
                 enabled: true,
-                onAllPresent: onAll ?? () {},
+                onPresent: onAll ?? () {},
                 onClear: () {},
                 child: line,
               ),
@@ -217,77 +202,104 @@ void main() {
       });
     }
 
-    Iterable<BoxDecoration> pills(WidgetTester tester) => tester
-        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .where((d) => d.border != null);
+    Color? ink(WidgetTester tester, String label) =>
+        tester.widget<Text>(find.text(label)).style!.color;
 
-    testWidgets('a mark looks like a slim button to press', (tester) async {
+    testWidgets('each activity is an icon over its name, big enough to press',
+        (tester) async {
       await pumpLine(tester, marks: '1000');
-      expect(pills(tester), hasLength(4));
-      expect(
-          pills(tester).every((d) => d.boxShadow?.isNotEmpty ?? false), isTrue);
-      // Given or not, each keeps its own icon.
       for (final a in AttendanceActivity.values) {
-        expect(find.byIcon(a.icon), findsOneWidget);
-      }
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
-      for (var i = 0; i < 4; i++) {
-        final size = tester.getSize(find.byType(AnimatedContainer).at(i));
-        expect(size.height, inInclusiveRange(44, 48));
+        final icon = tester.getCenter(find.byIcon(a.icon));
+        final name = tester.getCenter(find.text(a.label));
+        expect(icon.dy, lessThan(name.dy));
+        expect((icon.dx - name.dx).abs(), lessThan(1));
+        final cell = find
+            .ancestor(of: find.text(a.label), matching: find.byType(InkWell))
+            .first;
+        expect(tester.getSize(cell).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(cell).width, greaterThanOrEqualTo(48));
       }
     });
 
-    testWidgets('a mark that cannot be pressed is flat', (tester) async {
+    testWidgets('a given mark is green with a white icon', (tester) async {
+      await pumpLine(tester, marks: '1000');
+      Color? icon(AttendanceActivity a) =>
+          tester.widget<Icon>(find.byIcon(a.icon)).color;
+      expect(icon(AttendanceActivity.sundaySchool), Colors.white);
+      expect(icon(AttendanceActivity.mass), isNot(Colors.white));
+      expect(ink(tester, AppStrings.sundaySchoolShort),
+          isNot(ink(tester, AppStrings.massShort)));
+    });
+
+    Future<void> pumpCard(WidgetTester tester, AttendanceEntry entry,
+        {bool enabled = true,
+        EntryBooking? booking,
+        double width = 375,
+        double textScale = 1,
+        ValueChanged<AttendanceActivity>? onToggle}) async {
+      tester.view.physicalSize = Size(width, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
+        builder: (context, app) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: Directionality(textDirection: TextDirection.rtl, child: app!),
+        ),
         home: Scaffold(
-          body: AttendanceEntryCard(
-            entry: _entry('0000'),
-            enabled: false,
-            onToggle: (_) {},
-          ),
+          body: ListView(children: [
+            AttendanceEntryCard(
+              entry: entry,
+              enabled: enabled,
+              onToggle: onToggle ?? (_) {},
+              booking: booking,
+              onBook: booking == null ? null : () {},
+            ),
+          ]),
         ),
       ));
-      expect(pills(tester).every((d) => d.boxShadow?.isEmpty ?? true), isTrue);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('locked: a tap does nothing', (tester) async {
+      final tapped = <AttendanceActivity>[];
+      await pumpCard(tester, _entry('0000'),
+          enabled: false, onToggle: tapped.add);
+      await tester.tap(find.text(AppStrings.massShort));
+      expect(tapped, isEmpty);
     });
 
-    for (final still in [false, true]) {
-      testWidgets('green spreads over a given mark (reduced motion: $still)',
-          (tester) async {
-        Widget card(String marks) => MaterialApp(
-              builder: (context, app) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: still),
-                child: app!,
-              ),
-              home: Scaffold(
-                body: AttendanceEntryCard(
-                  entry: _entry(marks),
-                  enabled: true,
-                  onToggle: (_) {},
-                ),
-              ),
-            );
-        List<double> fills() => [
-              for (final p in tester
-                  .widgetList<CustomPaint>(find.byType(CustomPaint))
-                  .map((c) => c.painter)
-                  .whereType<AttendanceRipple>())
-                p.progress,
-            ];
+    testWidgets('طايو for who came, «غياب» once saved, nothing before',
+        (tester) async {
+      await pumpCard(tester, _entry('1010'));
+      expect(find.text(AppStrings.logPoints(10)), findsOneWidget);
+      expect(find.text(AppStrings.notAttendedChip), findsNothing);
 
-        await tester.pumpWidget(card('0000'));
-        expect(fills(), [0, 0, 0, 0]);
-        await tester.pumpWidget(card('1000'));
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(fills().first, still ? 1 : inExclusiveRange(0, 1));
+      await pumpCard(tester, _entry('0000'));
+      expect(find.text(AppStrings.notAttendedChip), findsOneWidget);
 
-        await tester.pumpAndSettle();
-        expect(fills(), [1, 0, 0, 0]);
-        final name =
-            tester.widget<Text>(find.text(AppStrings.sundaySchoolShort)).style!;
-        expect(name.color, Colors.white);
-      });
+      await pumpCard(tester, _entry('0000')..isRecorded = false);
+      expect(find.text(AppStrings.notAttendedChip), findsNothing);
+      expect(find.textContaining(AppStrings.points), findsNothing);
+    });
+
+    testWidgets('the columns sit at the same place, marked or not',
+        (tester) async {
+      await pumpCard(tester, _entry('0000'), booking: EntryBooking.none);
+      final before = tester.getCenter(find.text(AppStrings.massShort));
+      await pumpCard(tester, _entry('1111'), booking: EntryBooking.paid);
+      final after = tester.getCenter(find.text(AppStrings.massShort));
+      expect((before.dx - after.dx).abs(), lessThan(1));
+    });
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.6]) {
+        testWidgets('fits $width wide at text size $scale', (tester) async {
+          await pumpCard(tester, _entry('1111'),
+              booking: EntryBooking.reserved, width: width, textScale: scale);
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
 
     testWidgets('the compact line shows and swipes', (tester) async {

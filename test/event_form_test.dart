@@ -30,73 +30,63 @@ void main() {
     expect(find.byKey(const Key('event-place')), findsOneWidget);
     expect(find.byKey(const Key('event-meet')), findsOneWidget);
     expect(find.byKey(const Key('event-return')), findsOneWidget);
-    expect(find.text(AppStrings.eventSaveNew), findsOneWidget);
+    expect(find.text(AppStrings.eventSaveNew('الرحلة')), findsOneWidget);
   });
 
-  group('«تفاصيل أكتر» holds the extras', () {
-    const extras = [
+  testWidgets('the fields and the add button name the chosen type', (t) async {
+    await _pump(t);
+    for (final (kind, text) in [
+      ('مؤتمر', 'المؤتمر'),
+      ('نشاط', 'النشاط'),
+      ('يوم روحي', 'اليوم الروحي'),
+      ('رحلة', 'الرحلة'),
+    ]) {
+      await t.tap(find.text(kind));
+      await t.pumpAndSettle();
+      expect(find.text('ضيف $text'), findsOneWidget);
+      expect(find.text('اسم $text'), findsOneWidget);
+      expect(find.text('تاريخ $text'), findsOneWidget);
+    }
+  });
+
+  testWidgets('the extras are always open', (t) async {
+    await _pump(t);
+    for (final k in [
       'event-map',
       'event-capacity',
       'payment-deadline',
       'event-description'
-    ];
+    ]) {
+      expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+    }
+  });
 
-    testWidgets('a new one keeps them folded until asked', (t) async {
-      await _pump(t);
-      for (final k in extras) {
-        expect(find.byKey(Key(k)), findsNothing, reason: k);
-      }
-      expect(find.byKey(const Key('event-cost')), findsOneWidget);
-      await t.tap(find.byKey(const Key('event-more')));
-      await t.pumpAndSettle();
-      for (final k in extras) {
-        expect(find.byKey(Key(k)), findsOneWidget, reason: k);
-      }
-    });
-
-    testWidgets('one already filled in shows them open', (t) async {
-      await _pump(t,
-          event: Event(
-            id: 'e1',
-            title: 'رحلة',
-            eventDate: DateTime(2026, 12, 18),
-            cost: 100,
-            createdBy: 'a',
-            createdAt: DateTime(2026, 12, 1),
-            paymentDeadline: DateTime(2026, 12, 15),
-          ));
-      expect(find.byKey(const Key('payment-deadline')), findsOneWidget);
-    });
-
-    testWidgets('a bad value folded away opens them to show it', (t) async {
-      await _pump(t);
-      await t.enterText(
-          find.widgetWithText(TextFormField, AppStrings.eventTitleLabel),
-          'رحلة');
-      await t.enterText(find.byKey(const Key('event-cost')), '100');
-      await t.tap(find.byKey(const Key('event-more')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('event-map')), 'maps');
-      await t.tap(find.byKey(const Key('event-more')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('event-map')), findsNothing);
-      await t.tap(find.text(AppStrings.eventSaveNew));
-      await t.pumpAndSettle();
-      expect(find.text(AppStrings.eventMapInvalid), findsOneWidget);
-    });
+  testWidgets('on a short phone, saving from the bottom shows the empty name',
+      (t) async {
+    await _pump(t);
+    t.view.physicalSize = const Size(360, 560);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('event-cost')), '100');
+    final save = find.text(AppStrings.eventSaveNew('الرحلة'));
+    await t.ensureVisible(save);
+    await t.pumpAndSettle();
+    await t.tap(save);
+    await t.pumpAndSettle();
+    final wrong = find.text(AppStrings.eventTitleRequired('الرحلة'));
+    expect(wrong.hitTestable(), findsOneWidget);
   });
 
   testWidgets('a bad map link and zero seats are refused', (t) async {
     await _pump(t);
     await t.enterText(
-        find.widgetWithText(TextFormField, AppStrings.eventTitleLabel), 'رحلة');
+        find.widgetWithText(
+            TextFormField, AppStrings.eventTitleLabel('الرحلة')),
+        'رحلة');
     await t.enterText(
         find.widgetWithText(TextFormField, AppStrings.eventCost), '100');
-    await t.tap(find.byKey(const Key('event-more')));
-    await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('event-map')), 'maps');
     await t.enterText(find.byKey(const Key('event-capacity')), '0');
-    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.tap(find.text(AppStrings.eventSaveNew('الرحلة')));
     await t.pumpAndSettle();
     expect(find.text(AppStrings.eventMapInvalid), findsOneWidget);
     expect(find.text(AppStrings.eventCapacityInvalid), findsOneWidget);
@@ -107,19 +97,17 @@ void main() {
     await _pump(t);
     final cost = find.widgetWithText(TextFormField, AppStrings.eventCost);
     expect(find.text(AppStrings.eventCostFreeHint), findsOneWidget);
-    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.tap(find.text(AppStrings.eventSaveNew('الرحلة')));
     await t.pumpAndSettle();
     expect(find.text(AppStrings.eventCostRequired), findsOneWidget);
     await t.enterText(cost, '0');
-    await t.tap(find.text(AppStrings.eventSaveNew));
+    await t.tap(find.text(AppStrings.eventSaveNew('الرحلة')));
     await t.pumpAndSettle();
     expect(find.text(AppStrings.eventCostRequired), findsNothing);
   });
 
   testWidgets('a free activity asks for no payment deadline', (t) async {
     await _pump(t);
-    await t.tap(find.byKey(const Key('event-more')));
-    await t.pumpAndSettle();
     final cost = find.widgetWithText(TextFormField, AppStrings.eventCost);
     await t.enterText(cost, '0');
     await t.pump();

@@ -476,7 +476,7 @@ class _AttendanceSessionCard extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-/// One activity of a Saturday, to read: marking is done on «متابعة الخدام»,
+/// One activity of a Saturday, to read: marking is done on «تقييم الخدام»,
 /// so it neither looks nor acts like a button.
 class _ActivityMark extends StatelessWidget {
   const _ActivityMark({required this.label, required this.present});

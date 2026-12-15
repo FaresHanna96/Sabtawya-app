@@ -1,6 +1,7 @@
 // The key cards and rows at the largest text sizes the app follows.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/app.dart';
 import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/child.dart';
@@ -48,8 +49,25 @@ final widgets = <String, Widget Function()>{
       AttendanceEntryCard(entry: _entry(), enabled: true, onToggle: (_) {}),
   'entryRow': () =>
       AttendanceEntryRow(entry: _entry(), enabled: true, onToggle: (_) {}),
-  'progress': () => const AttendanceSummary(
-      present: 8, recorded: 80, total: 80, trailing: Icon(Icons.more_vert)),
+  'entryCard booked': () => AttendanceEntryCard(
+      entry: _entry(),
+      enabled: true,
+      onToggle: (_) {},
+      booking: EntryBooking.none,
+      onBook: () {}),
+  'saveBar': () => AttendanceDock(
+        showSave: true,
+        onSave: () {},
+        save: SaveLabel(AppStrings.saveCounts(52, 27),
+            detail: AppStrings.saveRestAbsent),
+        actions: [
+          AttendanceAction(
+              key: const ValueKey('a'),
+              icon: Icons.star,
+              label: 'أ',
+              onTap: () {}),
+        ],
+      ),
   'classCard': () => ClassCard(
       overview: const ClassOverview(
           classId: 'c',

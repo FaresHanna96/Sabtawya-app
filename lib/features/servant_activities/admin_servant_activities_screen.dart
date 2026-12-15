@@ -1124,7 +1124,7 @@ class _AttendanceTabState extends State<_AttendanceTab>
                         return AttendanceSwipe(
                           id: '${_selectedDate?.toIso8601String()}-${servant.id}',
                           enabled: _selectedDate != null,
-                          onAllPresent: () => _setAll(servant.id, true),
+                          onPresent: () => _setAll(servant.id, true),
                           onClear: () => _setAll(servant.id, false),
                           onLongPress: () => _openDetail(servant),
                           child: ServantDayRow(
@@ -1332,8 +1332,8 @@ List<Profile> orderServantsByClass(
     });
 }
 
-/// One servant on one compact row: the name, the preps ("تحضير 5/8" and
-/// what waits for review), and the four activities as percentages.
+/// One servant on one card: the name, how this month's attendance moved, then
+/// each activity and the preps as a percentage over its name.
 @visibleForTesting
 class ServantActivityRow extends StatelessWidget {
   const ServantActivityRow({
@@ -1362,9 +1362,30 @@ class ServantActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final expected = summary.expectedPreps(prepHeld ?? held);
-    final prepColor = expected == null || expected == 0
-        ? AppColors.navy
-        : _level(summary.totalPreps / expected);
+    final preps = summary.totalPreps;
+    double? share(int count) => held == 0 ? null : count / held;
+    // The short name under the number, the full one for the tooltip.
+    final cells = [
+      (
+        AppStrings.chipService,
+        AppStrings.chipService,
+        summary.sundaySchoolCount,
+        held
+      ),
+      (
+        AppStrings.servantMeetingOneWord,
+        AppStrings.servantMeetingShort,
+        summary.servantMeetingCount,
+        held
+      ),
+      (AppStrings.visitShort, AppStrings.visitShort, summary.visitCount, held),
+      (
+        AppStrings.confessionShort,
+        AppStrings.confessionShort,
+        summary.confessionCount,
+        held
+      ),
+    ];
     return Card(
       margin: EdgeInsets.zero,
       child: InkWell(
@@ -1383,82 +1404,50 @@ class ServantActivityRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
-                  if (trend != null && trend!.abs() >= 10)
-                    TrendArrow(points: trend!),
-                  _Pill(
-                    text: expected == null
-                        ? AppStrings.prepCount(summary.totalPreps)
-                        : AppStrings.prepRate(summary.totalPreps, expected),
-                    color: prepColor,
-                    icon: Icons.assignment_outlined,
-                  ),
-                  if (summary.pendingPreps > 0) ...[
-                    const SizedBox(width: 4),
-                    _Pill(
-                      text: '${summary.pendingPreps}',
-                      color: AppColors.warning,
-                      icon: Icons.hourglass_top_rounded,
-                    ),
-                  ],
                   const Icon(AppIcons.forward,
                       size: 18, color: AppColors.muted),
                 ],
               ),
+              if (trend != null && trend!.abs() >= 10)
+                TrendArrow(points: trend!),
+              if (summary.pendingPreps > 0)
+                _Line(
+                  icon: Icons.hourglass_top_rounded,
+                  text: AppStrings.prepsWaiting(summary.pendingPreps),
+                  color: AppColors.warning,
+                ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final (icon, label, count) in [
-                    (
-                      AppIcons.sundaySchool,
-                      AppStrings.chipService,
-                      summary.sundaySchoolCount
-                    ),
-                    (
-                      AppIcons.servantMeeting,
-                      AppStrings.servantMeetingShort,
-                      summary.servantMeetingCount
-                    ),
-                    (AppIcons.visit, AppStrings.visitShort, summary.visitCount),
-                    (
-                      AppIcons.confession,
-                      AppStrings.confessionShort,
-                      summary.confessionCount
-                    ),
-                  ])
-                    Expanded(
-                      child: Tooltip(
-                        message: '$label: $count/$held',
-                        child: Row(
-                          children: [
-                            Icon(icon,
-                                size: 15,
-                                color: held == 0
-                                    ? AppColors.muted
-                                    : _level(count / held)),
-                            const SizedBox(width: 3),
-                            Text(
-                              held == 0
-                                  ? '-'
-                                  : '${(count / held * 100).round()}%',
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: held == 0
-                                    ? AppColors.muted
-                                    : AppColors.readable(_level(count / held)),
-                              ),
-                            ),
-                          ],
-                        ),
+              // One height for all, whatever the text size.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (name, full, count, of) in cells) ...[
+                      _ActivityShare(
+                        name: name,
+                        tooltip: '$full: $count/$of',
+                        share: share(count),
                       ),
+                      const SizedBox(width: 4),
+                    ],
+                    _ActivityShare(
+                      name: AppStrings.prepOneWord,
+                      tooltip: expected == null
+                          ? AppStrings.prepCount(preps)
+                          : AppStrings.prepRate(preps, expected),
+                      // No number is expected of them: just how many.
+                      plain: expected == null ? '$preps' : null,
+                      share: expected == null || expected == 0
+                          ? null
+                          : preps / expected,
                     ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -1474,7 +1463,79 @@ class ServantActivityRow extends StatelessWidget {
           : AppColors.danger;
 }
 
-/// ↑ / ↓ with the points, against last month.
+/// One activity: its percentage, coloured by level, over its name.
+class _ActivityShare extends StatelessWidget {
+  const _ActivityShare({
+    required this.name,
+    required this.tooltip,
+    required this.share,
+    this.plain,
+  });
+
+  final String name;
+  final String tooltip;
+
+  /// Null when nothing has been held yet.
+  final double? share;
+
+  /// Shown instead of a percentage.
+  final String? plain;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = this.share;
+    return Expanded(
+      child: Tooltip(
+        message: tooltip,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.navy.withValues(alpha: 0.045),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  plain ?? (share == null ? '-' : '${(share * 100).round()}%'),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.3,
+                    fontWeight: FontWeight.w800,
+                    color: plain != null
+                        ? AppColors.navy
+                        : share == null
+                            ? AppColors.muted
+                            : AppColors.readable(
+                                ServantActivityRow._level(share)),
+                  ),
+                ),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «الحضور الشهر ده أقل بـ 44%»: this month against last month, in words.
 @visibleForTesting
 class TrendArrow extends StatelessWidget {
   const TrendArrow({super.key, required this.points});
@@ -1484,62 +1545,39 @@ class TrendArrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final up = points > 0;
-    final color = up ? AppColors.success : AppColors.danger;
     final n = points.abs().round();
-    return Tooltip(
-      message: up ? AppStrings.trendUp(n) : AppStrings.trendDown(n),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(end: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-              size: 16,
-              color: color,
-            ),
-            const SizedBox(width: 2),
-            Text(
-              '$n',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.readable(color),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return _Line(
+      icon: up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+      text: up ? AppStrings.trendUp(n) : AppStrings.trendDown(n),
+      color: up ? AppColors.success : AppColors.danger,
     );
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.color, required this.icon});
+/// An icon and a short sentence in one colour, under the servant's name.
+class _Line extends StatelessWidget {
+  const _Line({required this.icon, required this.text, required this.color});
 
+  final IconData icon;
   final String text;
   final Color color;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 3),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.readable(color),
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.readable(color),
+              ),
             ),
           ),
         ],

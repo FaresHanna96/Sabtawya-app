@@ -124,11 +124,11 @@ void main() {
   });
 
   testWidgets('TrendArrow says up or down', (tester) async {
-    await tester.pumpWidget(_app(const Row(children: [
+    await tester.pumpWidget(_app(const Column(children: [
       TrendArrow(points: 25),
       TrendArrow(points: -12),
     ])));
-    expect(find.byTooltip(AppStrings.trendUp(25)), findsOneWidget);
-    expect(find.byTooltip(AppStrings.trendDown(12)), findsOneWidget);
+    expect(find.text(AppStrings.trendUp(25)), findsOneWidget);
+    expect(find.text(AppStrings.trendDown(12)), findsOneWidget);
   });
 }
