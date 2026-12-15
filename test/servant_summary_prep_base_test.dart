@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/features/servant_activities/servant_summary_card.dart';
 
-Widget _card({int? prepSessions}) => MaterialApp(
+Widget _card({int? prepSessions, bool mine = false}) => MaterialApp(
       theme: AppTheme.light(),
       home: Directionality(
         textDirection: TextDirection.rtl,
@@ -18,6 +18,7 @@ Widget _card({int? prepSessions}) => MaterialApp(
               pendingPreps: 0,
               heldSessions: 8,
               prepSessions: prepSessions,
+              mine: mine,
             ),
           ),
         ),
@@ -38,5 +39,16 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_card());
     expect(find.text('1/8'), findsOneWidget);
+  });
+
+  testWidgets('the servant reads «تقييمي», the admin the report title',
+      (tester) async {
+    await tester.pumpWidget(_card(mine: true));
+    expect(find.text('تقييمي'), findsOneWidget);
+    expect(find.text('تقرير تقييم الخدام'), findsNothing);
+
+    await tester.pumpWidget(_card());
+    expect(find.text('تقرير تقييم الخدام'), findsOneWidget);
+    expect(find.text('تقييمي'), findsNothing);
   });
 }

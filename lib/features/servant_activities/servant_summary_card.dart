@@ -18,6 +18,7 @@ class ServantSummaryCard extends StatelessWidget {
     required this.pendingPreps,
     required this.heldSessions,
     this.prepSessions,
+    this.mine = false,
   });
 
   final int sundaySchool;
@@ -33,6 +34,9 @@ class ServantSummaryCard extends StatelessWidget {
   /// Of those, the Saturdays a prep is expected for (no نشاط ترفيهي);
   /// [heldSessions] when not given.
   final int? prepSessions;
+
+  /// On the servant's own page: titled «تقييمي».
+  final bool mine;
 
   int get _prepBase => prepSessions ?? heldSessions;
 
@@ -68,7 +72,8 @@ class ServantSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: AppStrings.servantActivityReport,
+      title:
+          mine ? AppStrings.myActivityReport : AppStrings.servantActivityReport,
       icon: Icons.insert_chart_rounded,
       accent: AppColors.navy,
       child: Column(

@@ -242,6 +242,7 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                 const SizedBox(height: 12),
                 FadeSlideIn(
                   child: ServantSummaryCard(
+                    mine: true,
                     sundaySchool: data.sundaySchool,
                     servantMeeting: data.servantMeeting,
                     visit: data.visit,

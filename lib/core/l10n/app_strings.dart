@@ -1306,6 +1306,9 @@ class AppStrings {
   static const exportServantYearly = 'تقرير سنوي - الخدام';
   static const servantActivities = 'تقييم الخدام';
   static const servantActivityReport = 'تقرير تقييم الخدام';
+
+  /// The same card on the servant's own page, where the numbers are theirs.
+  static const myActivityReport = 'تقييمي';
   static const lessonPrep = 'تحضير الدرس';
   static const servantMeetingShort = 'اجتماع الخدمة';
   static const servantMeetingOneWord = 'اجتماع';
