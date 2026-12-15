@@ -126,7 +126,7 @@ class _LessonPrepScreenState extends State<LessonPrepScreen> {
           bucket: Db.bucketServantSubmissions,
           ownerId: id,
           file: f.file,
-          baseName: prepFileBaseName(widget.sessionDate, session.displayName),
+          baseName: prepFileKey(widget.sessionDate),
         ),
         onProgress: (done, total) {
           if (mounted) setState(() => _progress = (done, total));
@@ -232,9 +232,16 @@ class _LessonPrepScreenState extends State<LessonPrepScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final p in stored)
+                    for (final (i, p) in stored.indexed)
                       _StoredFile(
                         photo: p,
+                        downloadName: prepDownloadName(
+                          servantName: prep?.servantName ?? '',
+                          day: widget.sessionDate,
+                          storagePath: p.storagePath,
+                          index: i,
+                          count: stored.length,
+                        ),
                         onRemove: editable && !_busy
                             ? () => _removeStored(p)
                             : null,
@@ -419,9 +426,14 @@ class _PickedFile extends StatelessWidget {
 /// it. A picture that cannot be drawn offers to open the file instead, and a
 /// link that cannot be made offers a retry instead of spinning forever.
 class _StoredFile extends StatefulWidget {
-  const _StoredFile({required this.photo, required this.onRemove});
+  const _StoredFile({
+    required this.photo,
+    required this.downloadName,
+    required this.onRemove,
+  });
 
   final LessonPrepPhoto photo;
+  final String downloadName;
   final VoidCallback? onRemove;
 
   @override
@@ -470,7 +482,7 @@ class _StoredFileState extends State<_StoredFile> {
     } else if (isPdf) {
       body = _FileCard(
         icon: Icons.picture_as_pdf_rounded,
-        label: prepFileLabel(widget.photo.storagePath, AppStrings.pdfFile),
+        label: AppStrings.pdfFile,
         onTap: () => launchUrl(
           Uri.parse(_url!),
           mode: LaunchMode.externalApplication,
@@ -495,15 +507,27 @@ class _StoredFileState extends State<_StoredFile> {
         ),
       );
     }
-    return _Removable(onRemove: widget.onRemove, child: body);
+    return _Removable(
+      onRemove: widget.onRemove,
+      // A picture is saved from its full-screen view, like any other.
+      onDownload: isPdf && _url != null
+          ? () => downloadPrepFile(_url!, widget.downloadName)
+          : null,
+      child: body,
+    );
   }
 }
 
 class _Removable extends StatelessWidget {
-  const _Removable({required this.child, required this.onRemove});
+  const _Removable({
+    required this.child,
+    required this.onRemove,
+    this.onDownload,
+  });
 
   final Widget child;
   final VoidCallback? onRemove;
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -513,6 +537,17 @@ class _Removable extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(child: child),
+          if (onDownload != null)
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              child: IconButton(
+                tooltip: AppStrings.downloadFile,
+                onPressed: onDownload,
+                icon: const Icon(Icons.download_rounded,
+                    color: AppColors.navy, size: 22),
+              ),
+            ),
           if (onRemove != null)
             PositionedDirectional(
               top: 2,

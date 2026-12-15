@@ -1351,6 +1351,10 @@ class AppStrings {
   static const pickPdf = 'اختيار PDF';
   static const pdfFile = 'ملف PDF';
   static const openFile = 'افتح الملف';
+  static const downloadFile = 'نزّل الملف';
+
+  /// The first word of a downloaded prep's name.
+  static const prepFileWord = 'تحضير';
   static const pickAPdfFile = 'اختر ملف بصيغة PDF';
   static const submittedSuccessfully = 'التحضير اترفع';
   static const reviewedSuccessfully = 'اتراجع';

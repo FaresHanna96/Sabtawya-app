@@ -321,6 +321,7 @@ class _PrepSheetState extends State<_PrepSheet> {
           bucket: Db.bucketServantSubmissions,
           ownerId: _prep.id,
           file: f.file,
+          baseName: prepFileKey(_prep.dueDate),
         ),
         onProgress: (done, total) {
           if (mounted) setState(() => _progress = (done, total));
@@ -699,7 +700,9 @@ class _PrepSheetState extends State<_PrepSheet> {
             color: f.storagePath.toLowerCase().endsWith('.pdf')
                 ? AppColors.danger
                 : AppColors.success,
-            title: f.storagePath.split('/').last,
+            title: f.storagePath.toLowerCase().endsWith('.pdf')
+                ? AppStrings.pdfFile
+                : AppStrings.picture,
             onRemove: _busy ? null : () => _removeStored(f),
           ),
         for (final f in _picked)

@@ -14,6 +14,7 @@ import '../../data/repositories/lesson_repository.dart';
 import '../../data/services/photo_service.dart';
 import '../../data/supabase/db.dart';
 import '../../state/session_controller.dart';
+import '../servant_activities/prep_files.dart';
 
 /// "وسائل الإيضاح" of one lesson: what أمين الخدمة attached (PDFs, pictures,
 /// links) and the preps he shared as examples. Opened from a lesson line.
@@ -70,6 +71,25 @@ class _LessonMaterialsSheetState extends State<LessonMaterialsSheet> {
     } else {
       await showZoomableImage(context, url);
     }
+  }
+
+  Future<void> _download(SharedPrep p, int i) async {
+    final url = await PhotoService.signedUrl(
+        bucket: Db.bucketServantSubmissions, path: p.storagePaths[i]);
+    if (url == null) {
+      if (mounted) Ui.info(context, AppStrings.materialUnavailable);
+      return;
+    }
+    await downloadPrepFile(
+      url,
+      prepDownloadName(
+        servantName: p.servantName,
+        day: p.sessionDate,
+        storagePath: p.storagePaths[i],
+        index: i,
+        count: p.storagePaths.length,
+      ),
+    );
   }
 
   Future<void> _open(LessonMaterial m) async {
@@ -225,7 +245,16 @@ class _LessonMaterialsSheetState extends State<LessonMaterialsSheet> {
                           runSpacing: 8,
                           children: [
                             for (final (i, path) in p.storagePaths.indexed)
-                              ActionChip(
+                              InputChip(
+                                // A PDF can also be saved, under the name of
+                                // whose prep it is.
+                                onDeleted: path.toLowerCase().endsWith('.pdf')
+                                    ? () => _download(p, i)
+                                    : null,
+                                deleteIcon:
+                                    const Icon(Icons.download_rounded, size: 18),
+                                deleteButtonTooltipMessage:
+                                    AppStrings.downloadFile,
                                 avatar: Icon(
                                   path.toLowerCase().endsWith('.pdf')
                                       ? Icons.picture_as_pdf_outlined
