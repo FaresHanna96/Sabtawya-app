@@ -903,8 +903,16 @@ class AppStrings {
   static const servantBadgeVisitRule = 'افتقاد كل شهر، 3 شهور ورا بعض';
   static const badgeEarnedShort = 'اتاخد ✓';
   static const monthReportTitle = 'تقرير الشهر';
-  static const monthReportHint =
-      'ملخّص حضور الشهر وتحضيراته، وابعته للخادم على واتساب';
+  static const sendMonthReport = 'ابعت تقرير الشهر';
+
+  // The admin's page of one servant.
+  static const thisYear = 'السنة دي';
+  static String outOfSaturdays(int n) =>
+      n >= 3 && n <= 10 ? 'من $n سبوت' : 'من $n سبت';
+  static const everySaturday = 'كل سبت';
+  static const markDone = 'تم';
+  static const markNotDone = 'لأ';
+  static const badgeTapHint = 'دوس على الوسام تعرف بيتاخد إزاي';
   static String reportHeader(String month, String name) =>
       'تقرير $month لـ $name:';
   static String reportPreps(int n) => 'تحضير $n';
@@ -1305,7 +1313,6 @@ class AppStrings {
   static const exportServantMonthly = 'تقرير شهري - الخدام';
   static const exportServantYearly = 'تقرير سنوي - الخدام';
   static const servantActivities = 'تقييم الخدام';
-  static const servantActivityReport = 'تقرير تقييم الخدام';
 
   /// The same card on the servant's own page, where the numbers are theirs.
   static const myActivityReport = 'تقييمي';

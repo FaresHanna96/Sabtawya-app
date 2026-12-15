@@ -5,8 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
 
 /// One servant's activity summary as tiles: attendance in each activity out of
-/// the sessions already held, plus lesson preps. Shown on the servant's own
-/// screen and on the admin's per-servant screen, so both read the same.
+/// the sessions already held, plus lesson preps. «تقييمي» on the servant's own
+/// page; the admin reads the same numbers in ServantYearCard.
 class ServantSummaryCard extends StatelessWidget {
   const ServantSummaryCard({
     super.key,
@@ -18,7 +18,6 @@ class ServantSummaryCard extends StatelessWidget {
     required this.pendingPreps,
     required this.heldSessions,
     this.prepSessions,
-    this.mine = false,
   });
 
   final int sundaySchool;
@@ -34,9 +33,6 @@ class ServantSummaryCard extends StatelessWidget {
   /// Of those, the Saturdays a prep is expected for (no نشاط ترفيهي);
   /// [heldSessions] when not given.
   final int? prepSessions;
-
-  /// On the servant's own page: titled «تقييمي».
-  final bool mine;
 
   int get _prepBase => prepSessions ?? heldSessions;
 
@@ -72,8 +68,7 @@ class ServantSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title:
-          mine ? AppStrings.myActivityReport : AppStrings.servantActivityReport,
+      title: AppStrings.myActivityReport,
       icon: Icons.insert_chart_rounded,
       accent: AppColors.navy,
       child: Column(

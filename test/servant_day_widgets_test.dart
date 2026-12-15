@@ -214,19 +214,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
-
-  group('the monthly report entry', () {
-    testWidgets('is a clear card that opens the report', (tester) async {
-      var opened = 0;
-      await tester.pumpWidget(_app(
-        ServantReportEntryCard(onTap: () => opened++),
-        scale: 1.6,
-      ));
-      expect(find.text(AppStrings.monthReportTitle), findsOneWidget);
-      expect(find.text(AppStrings.monthReportHint), findsOneWidget);
-      await tester.tap(find.text(AppStrings.monthReportTitle));
-      expect(opened, 1);
-      expect(tester.takeException(), isNull);
-    });
-  });
 }
