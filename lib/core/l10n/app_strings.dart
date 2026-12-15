@@ -905,13 +905,25 @@ class AppStrings {
   static const monthReportTitle = 'تقرير الشهر';
   static const sendMonthReport = 'ابعت تقرير الشهر';
 
-  // The admin's page of one servant.
+  // One servant's year: the admin's page of them and their own «خدمتي».
   static const thisYear = 'السنة دي';
   static String outOfSaturdays(int n) =>
       n >= 3 && n <= 10 ? 'من $n سبوت' : 'من $n سبت';
   static const everySaturday = 'كل سبت';
   static const markDone = 'تم';
   static const markNotDone = 'لأ';
+  static String prepsCommentedCount(int n) => n == 1
+      ? 'تحضير عليه تعليق'
+      : n == 2
+          ? 'تحضيرين عليهم تعليق'
+          : '$n ${n <= 10 ? 'تحضيرات' : 'تحضير'} عليهم تعليق';
+  static const openComment = 'افتح';
+  static String missingPrepsHint(int n) => n == 1
+      ? 'ناقصك تحضير واحد، دوس على السهم وارفعه'
+      : n == 2
+          ? 'ناقصك تحضيرين، دوس على السهم وارفعهم'
+          : 'ناقصك $n ${n <= 10 ? 'تحضيرات' : 'تحضير'}، '
+              'دوس على السهم وارفعهم';
   static const badgeTapHint = 'دوس على الوسام تعرف بيتاخد إزاي';
   static String reportHeader(String month, String name) =>
       'تقرير $month لـ $name:';
@@ -1174,9 +1186,7 @@ class AppStrings {
   static const recordedCount = 'تم تسجيلهم';
   static const presentOf = 'حضر';
   static String showMoreCount(int n) => 'عرض المزيد ($n)';
-  static const pastSaturdays = 'السبوت السابقة';
   static const upcomingSaturdays = 'باقي السنة';
-  static const prepMissing = 'التحضير ما اترفعش';
   static const searchServantHint = 'ابحث باسم الخادم';
   static const servantDirectory = 'دليل الخدام';
   static const noServantMobile = 'مفيش رقم';
@@ -1348,7 +1358,6 @@ class AppStrings {
   static String prepsWaiting(int n) =>
       n == 1 ? 'تحضير مستني مراجعة' : '$n تحضيرات مستنية مراجعة';
   static const prepNotSent = 'ما بعتش تحضير';
-  static const missedPrepsTitle = 'التحضيرات اللي ما اتبعتتش';
   static const prepMarkedByHand = 'تحضير اتسجّل يدوي';
   static const acceptPrep = 'قبول';
   static const noLessonPreps = 'مفيش تحضيرات مرفوعة';
@@ -1393,8 +1402,6 @@ class AppStrings {
   static const prepTodoTitle = 'تحضير السبت القادم';
   static const prepTodoNotSent = 'لسه ما اتبعتش';
   static const prepTodoUpload = 'ارفع التحضير';
-  static const myAttendanceTitle = 'حضوري';
-  static String myAttendanceOf(int came, int held) => 'حضرت $came من $held';
   static const removeFileTitle = 'حذف هذا الملف من التحضير؟';
   static const couldNotLoad = 'ما قدرناش نحمّل';
   static const uploadNeedsInternet =

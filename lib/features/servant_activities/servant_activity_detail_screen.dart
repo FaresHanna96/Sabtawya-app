@@ -205,7 +205,7 @@ class _ServantActivityDetailScreenState
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               children: [
                 if (waiting.isNotEmpty) ...[
-                  PrepWaitingStrip(
+                  PrepStrip.waiting(
                     count: waiting.length,
                     onTap: () => _reviewPrep(waiting.first),
                   ),

@@ -99,30 +99,6 @@ void main() {
     });
   });
 
-  group('ServantBadgesCard', () {
-    const states = [
-      ServantBadgeState(ServantBadge.faithful, earned: true, progress: 4),
-      ServantBadgeState(ServantBadge.greatPrep, earned: false, progress: 2),
-      ServantBadgeState(ServantBadge.meeting, earned: false),
-      ServantBadgeState(ServantBadge.confession, earned: false, progress: 1),
-    ];
-
-    testWidgets('shows the four with the earned count and progress',
-        (tester) async {
-      await tester.pumpWidget(_app(const ServantBadgesCard(badges: states)));
-      expect(find.text(AppStrings.badgesOf(1, 4)), findsOneWidget);
-      expect(find.text(AppStrings.servantBadgeFaithful), findsOneWidget);
-      expect(find.text(AppStrings.progressOf(2, 5)), findsOneWidget);
-      expect(find.byIcon(Icons.lock_rounded), findsNWidgets(3));
-    });
-
-    testWidgets('fits 320 px at 1.5× text', (tester) async {
-      await tester.pumpWidget(
-          _app(const ServantBadgesCard(badges: states), scale: 1.5));
-      expect(tester.takeException(), isNull);
-    });
-  });
-
   testWidgets('TrendArrow says up or down', (tester) async {
     await tester.pumpWidget(_app(const Column(children: [
       TrendArrow(points: 25),

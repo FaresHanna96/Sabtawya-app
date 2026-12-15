@@ -138,14 +138,14 @@ void main() {
         (tester) async {
       await tester.pumpWidget(
           _app(ServantSaturdaysCard(saturdays: many, onOpenPrep: (_) {})));
-      expect(find.byIcon(Icons.check_rounded), findsNWidgets(5));
+      expect(find.byIcon(AppIcons.visit), findsNWidgets(5));
       await tester.tap(find.text(AppStrings.showMoreCount(3)));
       await tester.pump();
-      expect(find.byIcon(Icons.check_rounded), findsNWidgets(8));
+      expect(find.byIcon(AppIcons.visit), findsNWidgets(8));
       await tester.ensureVisible(find.text(AppStrings.showLess));
       await tester.tap(find.text(AppStrings.showLess));
       await tester.pump();
-      expect(find.byIcon(Icons.check_rounded), findsNWidgets(5));
+      expect(find.byIcon(AppIcons.visit), findsNWidgets(5));
     });
 
     testWidgets('opens the prep from its cell; a hand tick only shows',
@@ -191,7 +191,32 @@ void main() {
       expect(find.text(AppStrings.activityDayTag), findsOneWidget);
       expect(find.text(AppStrings.notYet), findsOneWidget);
       // The four activities of the held Saturday only.
-      expect(find.byIcon(Icons.remove_rounded), findsNWidgets(4));
+      expect(find.byIcon(AppIcons.sundaySchool), findsOneWidget);
+      expect(find.byIcon(AppIcons.confession), findsOneWidget);
+      // No prep is asked for on either.
+      expect(find.byIcon(Icons.assignment_outlined), findsNothing);
+    });
+
+    testWidgets('the servant sends a missing prep from its cell; the admin '
+        'sees no button', (tester) async {
+      final days = ServantSaturday.listOf(
+        held: [_d5, _d12],
+        // The 5th was ticked by hand: nothing to send.
+        marks: [_mark('lesson_prep', _d5)],
+        preps: const [],
+        prepDays: [_d5, _d12],
+      );
+      final sent = <DateTime>[];
+      await tester.pumpWidget(_app(ServantSaturdaysCard(
+          saturdays: days, onOpenPrep: (_) {}, onUpload: sent.add)));
+      expect(find.text(AppStrings.missingPrepsHint(1)), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.upload_rounded));
+      expect(sent, [_d12]);
+
+      await tester.pumpWidget(
+          _app(ServantSaturdaysCard(saturdays: days, onOpenPrep: (_) {})));
+      expect(find.text(AppStrings.missingPrepsHint(1)), findsNothing);
+      expect(find.byIcon(Icons.upload_rounded), findsNothing);
     });
 
     testWidgets('no Saturday yet says so', (tester) async {
@@ -219,7 +244,7 @@ void main() {
   testWidgets('everything fits 320 px at 1.6× text', (tester) async {
     await tester.pumpWidget(_app(
       Column(children: [
-        PrepWaitingStrip(count: 3, onTap: () {}),
+        PrepStrip.waiting(count: 3, onTap: () {}),
         ServantYearCard(
           sundaySchool: 35,
           servantMeeting: 35,

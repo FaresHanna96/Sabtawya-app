@@ -310,26 +310,5 @@ void main() {
       expect(find.text(AppStrings.prepResend), findsOneWidget);
       expect(find.textContaining(AppStrings.prepCommented), findsOneWidget);
     });
-
-    testWidgets('«حضوري» counts the Saturdays I came', (tester) async {
-      final held = [DateTime(2026, 11, 7), DateTime(2026, 11, 14)];
-      await tester.pumpWidget(_rtl(MyAttendanceCard(
-        held: held,
-        marks: [
-          ServantAttendance(
-            id: 'm',
-            servantId: 's',
-            activityType: 'visit',
-            date: DateTime(2026, 11, 14),
-            recordedBy: 'a',
-          ),
-        ],
-      )));
-      // Folded at first: open it.
-      await tester.tap(find.text(AppStrings.myAttendanceTitle));
-      await tester.pumpAndSettle();
-      expect(find.text(AppStrings.myAttendanceOf(1, 2)), findsOneWidget);
-      expect(find.text('14 نوفمبر'), findsOneWidget);
-    });
   });
 }

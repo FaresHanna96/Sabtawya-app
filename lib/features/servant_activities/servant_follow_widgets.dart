@@ -11,20 +11,39 @@ import 'servant_badges.dart';
 import 'servant_day_widgets.dart' show ActivityDayTag;
 import 'servant_year.dart';
 
-// The admin's page of one servant: each fact once. The year's numbers, one
-// line per Saturday, and the badges.
+// One servant's year, for the admin and on the servant's own «خدمتي»: each
+// fact once. The year's numbers, one line per Saturday, and the badges.
 
-/// «تحضير مستني مراجعة — راجعها»: on top of the page, only while a prep waits.
-class PrepWaitingStrip extends StatelessWidget {
-  const PrepWaitingStrip({super.key, required this.count, required this.onTap});
+/// One thing to do about the preps, on top of the page only while there is
+/// one: for the admin a prep to review, for the servant a comment to read.
+class PrepStrip extends StatelessWidget {
+  /// «تحضير مستني مراجعة — راجعها».
+  PrepStrip.waiting({super.key, required int count, required this.onTap})
+      : icon = Icons.hourglass_top_rounded,
+        text = AppStrings.prepsWaitingReview(count),
+        action = AppStrings.prepsReview,
+        color = AppColors.warningText,
+        tint = AppColors.goldTint;
 
-  final int count;
+  /// «تحضير عليه تعليق — افتحه».
+  PrepStrip.commented({super.key, required int count, required this.onTap})
+      : icon = Icons.chat_bubble_rounded,
+        text = AppStrings.prepsCommentedCount(count),
+        action = AppStrings.openComment,
+        color = AppColors.skyText,
+        tint = AppColors.skyTint;
+
+  final IconData icon;
+  final String text;
+  final String action;
+  final Color color;
+  final Color tint;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.goldTint,
+      color: tint,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -33,30 +52,28 @@ class PrepWaitingStrip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              const Icon(Icons.hourglass_top_rounded,
-                  size: 20, color: AppColors.warningText),
+              Icon(icon, size: 20, color: color),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  AppStrings.prepsWaitingReview(count),
-                  style: const TextStyle(
+                  text,
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.warningText,
+                    color: color,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
-                AppStrings.prepsReview,
+              Text(
+                action,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.warningText,
+                  color: color,
                 ),
               ),
-              const Icon(AppIcons.forward,
-                  size: 18, color: AppColors.warningText),
+              Icon(AppIcons.forward, size: 18, color: color),
             ],
           ),
         ),
@@ -66,7 +83,7 @@ class PrepWaitingStrip extends StatelessWidget {
 }
 
 /// «السنة دي»: how many Saturdays the servant did each activity, as a bar and
-/// «5 من 11», then the month's report to send.
+/// «5 من 11», then (for the admin) the month's report to send.
 class ServantYearCard extends StatelessWidget {
   const ServantYearCard({
     super.key,
@@ -77,8 +94,11 @@ class ServantYearCard extends StatelessWidget {
     required this.preps,
     required this.heldSessions,
     required this.prepSessions,
-    required this.onReport,
+    this.title = AppStrings.thisYear,
+    this.onReport,
   });
+
+  final String title;
 
   final int sundaySchool;
   final int servantMeeting;
@@ -91,12 +111,14 @@ class ServantYearCard extends StatelessWidget {
 
   /// Of those, the ones a prep is expected for (no نشاط ترفيهي).
   final int prepSessions;
-  final VoidCallback onReport;
+
+  /// Null on the servant's own page: no report button.
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: AppStrings.thisYear,
+      title: title,
       trailing: Text(
         AppStrings.outOfSaturdays(heldSessions),
         style: const TextStyle(fontSize: 13, color: AppColors.muted),
@@ -114,12 +136,14 @@ class ServantYearCard extends StatelessWidget {
               AppIcons.visit, AppStrings.visitShort, visit, heldSessions),
           _CountRow(AppIcons.confession, AppStrings.confessionShort,
               confession, heldSessions),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: onReport,
-            icon: const WhatsAppIcon(size: 20),
-            label: const Text(AppStrings.sendMonthReport),
-          ),
+          if (onReport != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onReport,
+              icon: const WhatsAppIcon(size: 20),
+              label: const Text(AppStrings.sendMonthReport),
+            ),
+          ],
         ],
       ),
     );
@@ -192,6 +216,7 @@ class ServantSaturday {
     this.prep,
     this.activity = false,
     this.held = true,
+    this.prepMissing = false,
   });
 
   final DateTime date;
@@ -208,6 +233,9 @@ class ServantSaturday {
   /// False for a Saturday still to come that already has a prep.
   final bool held;
 
+  /// Gone by with a lesson and no prep, sent or ticked by hand.
+  final bool prepMissing;
+
   static String _key(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
   /// A prep waiting for review outranks one with a comment, then an accepted.
@@ -218,11 +246,13 @@ class ServantSaturday {
           : 2;
 
   /// The [held] Saturdays, and any other day in [preps], latest first.
+  /// [prepDays] are the ones a prep had to be sent for.
   static List<ServantSaturday> listOf({
     required Iterable<DateTime> held,
     required Iterable<ServantAttendance> marks,
     required Iterable<LessonPrep> preps,
     Iterable<DateTime> activityDays = const [],
+    Iterable<DateTime> prepDays = const [],
   }) {
     final days = <String, DateTime>{for (final d in held) _key(d): d};
     final heldKeys = days.keys.toSet();
@@ -238,6 +268,7 @@ class ServantSaturday {
       (markOf[_key(m.date)] ??= {}).add(m.activityType);
     }
     final activity = activityDays.map(_key).toSet();
+    final due = prepDays.map(_key).toSet();
     return [
       for (final MapEntry(key: k, value: date) in days.entries)
         ServantSaturday(
@@ -246,23 +277,31 @@ class ServantSaturday {
           prep: prepOf[k],
           activity: activity.contains(k),
           held: heldKeys.contains(k),
+          prepMissing: due.contains(k) &&
+              prepOf[k] == null &&
+              !(markOf[k]?.contains('lesson_prep') ?? false),
         ),
     ]..sort((a, b) => b.date.compareTo(a.date));
   }
 }
 
 /// «كل سبت»: one line per Saturday and a column per activity, so a gap shows
-/// by looking down its column. A prep opens from its own cell.
+/// by looking down its column: the activity's icon on green when done, pale
+/// when not. A prep opens from its own cell.
 class ServantSaturdaysCard extends StatefulWidget {
   const ServantSaturdaysCard({
     super.key,
     required this.saturdays,
     required this.onOpenPrep,
+    this.onUpload,
   });
 
   /// Latest first.
   final List<ServantSaturday> saturdays;
   final ValueChanged<LessonPrep> onOpenPrep;
+
+  /// The servant's own page: sends the prep of a Saturday that has none.
+  final ValueChanged<DateTime>? onUpload;
 
   static const firstShown = 5;
 
@@ -272,10 +311,10 @@ class ServantSaturdaysCard extends StatefulWidget {
 
 class _ServantSaturdaysCardState extends State<ServantSaturdaysCard> {
   static const _columns = [
-    ('sunday_school', AppStrings.chipService),
-    ('servant_meeting', AppStrings.chipMeeting),
-    ('visit', AppStrings.visitShort),
-    ('confession', AppStrings.confessionShort),
+    ('sunday_school', AppStrings.chipService, AppIcons.sundaySchool),
+    ('servant_meeting', AppStrings.chipMeeting, AppIcons.servantMeeting),
+    ('visit', AppStrings.visitShort, AppIcons.visit),
+    ('confession', AppStrings.confessionShort, AppIcons.confession),
   ];
 
   bool _all = false;
@@ -285,6 +324,9 @@ class _ServantSaturdaysCardState extends State<ServantSaturdaysCard> {
     final all = widget.saturdays;
     const first = ServantSaturdaysCard.firstShown;
     final shown = _all ? all : all.take(first).toList();
+    final missing = widget.onUpload == null
+        ? 0
+        : all.where((s) => s.prepMissing).length;
     return SectionCard(
       title: AppStrings.everySaturday,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -300,12 +342,24 @@ class _ServantSaturdaysCardState extends State<ServantSaturdaysCard> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (missing > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      AppStrings.missingPrepsHint(missing),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.coralText,
+                      ),
+                    ),
+                  ),
                 // Each mark below says its column to a screen reader.
                 ExcludeSemantics(
                   child: _line(
                     const SizedBox.shrink(),
                     [
-                      for (final (_, label) in _columns) _head(label),
+                      for (final (_, label, _) in _columns) _head(label),
                       _head(AppStrings.chipPrep),
                     ],
                   ),
@@ -379,67 +433,125 @@ class _ServantSaturdaysCardState extends State<ServantSaturdaysCard> {
           ),
         ),
         [
-          for (final (type, label) in _columns)
-            _mark(label, s.marks.contains(type), blank: !s.held),
+          for (final (type, label, icon) in _columns)
+            _mark(label, icon, s.marks.contains(type), blank: !s.held),
           _prep(s),
         ],
       );
 
   /// Done or not; nothing at all when [blank] (it could not be done yet).
-  Widget _mark(String label, bool done, {bool blank = false}) {
+  Widget _mark(String label, IconData icon, bool done, {bool blank = false}) {
     if (!done && blank) return const SizedBox(height: 44);
     return Semantics(
       label: '$label: ${done ? AppStrings.markDone : AppStrings.markNotDone}',
       child: SizedBox(
         height: 44,
-        child: Icon(
-          done ? Icons.check_rounded : Icons.remove_rounded,
-          size: done ? 22 : 16,
-          color: done
-              ? AppColors.success
-              : AppColors.muted.withValues(alpha: 0.6),
+        child: Center(
+          child: done
+              ? _disc(icon, AppColors.success)
+              : Icon(icon,
+                  size: 18, color: AppColors.muted.withValues(alpha: 0.35)),
         ),
       ),
     );
   }
 
+  /// An icon on its tint; [ring] marks the ones that open.
+  Widget _disc(IconData icon, Color color, {bool ring = false}) => Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: statusTint(color, 0.16),
+          shape: BoxShape.circle,
+          border: ring
+              ? Border.all(color: color.withValues(alpha: 0.6), width: 1.4)
+              : null,
+        ),
+        child: Icon(icon, size: 18, color: AppColors.readable(color)),
+      );
+
   Widget _prep(ServantSaturday s) {
     final prep = s.prep;
+    final upload = widget.onUpload;
     if (prep == null) {
-      return _mark(AppStrings.chipPrep, s.marks.contains('lesson_prep'),
+      if (s.prepMissing && upload != null) {
+        return _button(
+          label: AppStrings.submitLessonPrep,
+          onTap: () => upload(s.date),
+          child: _disc(Icons.upload_rounded, AppColors.coral, ring: true),
+        );
+      }
+      return _mark(AppStrings.chipPrep, Icons.assignment_outlined,
+          s.marks.contains('lesson_prep'),
           blank: s.activity || !s.held);
     }
-    final color = prepStatusColor(prep.status);
-    final label = '${AppStrings.lessonPrep}: ${prepStatusLabel(prep.status)}';
-    return Semantics(
-      container: true,
-      button: true,
-      label: label,
-      excludeSemantics: true,
+    final disc = _disc(prepStatusIcon(prep.status), prepStatusColor(prep.status),
+        ring: true);
+    // Only for the servant: an accepted prep can carry a comment to read, or
+    // be shared with the others as an example.
+    final (IconData, Color, String)? note = upload == null
+        ? null
+        : prep.isShared
+            ? (
+                Icons.star_rounded,
+                AppColors.gold,
+                AppStrings.prepSharedAsExample
+              )
+            : prep.isAccepted && (prep.adminComment ?? '').isNotEmpty
+                ? (
+                    Icons.chat_bubble_rounded,
+                    AppColors.sky,
+                    AppStrings.prepCommented
+                  )
+                : null;
+    return _button(
+      label: [
+        '${AppStrings.lessonPrep}: ${prepStatusLabel(prep.status)}',
+        if (note != null) note.$3,
+      ].join('، '),
       onTap: () => widget.onOpenPrep(prep),
-      child: InkWell(
-        onTap: () => widget.onOpenPrep(prep),
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 44,
-          width: double.infinity,
-          child: Center(
-            // On its tint, unlike the plain marks: this one opens.
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: statusTint(color, 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(prepStatusIcon(prep.status),
-                  size: 18, color: AppColors.readable(color)),
+      child: note == null
+          ? disc
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                disc,
+                PositionedDirectional(
+                  top: -4,
+                  end: -4,
+                  child: Container(
+                    padding: const EdgeInsets.all(1),
+                    decoration: const BoxDecoration(
+                        color: AppColors.card, shape: BoxShape.circle),
+                    child: Icon(note.$1, size: 13, color: note.$2),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ),
-      ),
     );
   }
+
+  Widget _button({
+    required String label,
+    required VoidCallback onTap,
+    required Widget child,
+  }) =>
+      Semantics(
+        container: true,
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 44,
+            width: double.infinity,
+            child: Center(child: child),
+          ),
+        ),
+      );
 }
 
 /// The badges side by side: gold when earned, how far along when not. A tap
