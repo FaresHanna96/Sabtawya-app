@@ -288,7 +288,7 @@ void main() {
     );
   });
 
-  group('تحضيراتي', () {
+  group('خدمتي', () {
     testWidgets('next Saturday not sent: a big upload button', (tester) async {
       var opened = 0;
       await tester.pumpWidget(_rtl(PrepTodoCard(

@@ -15,6 +15,7 @@ Future<List<MoreEntry>> _pump(
   MoreRole role = MoreRole.admin,
   Map<MoreCount, int> counts = const {},
   VoidCallback? onWhatsNew,
+  VoidCallback? onSearch,
   ThemeData? theme,
 }) async {
   final opened = <MoreEntry>[];
@@ -35,6 +36,7 @@ Future<List<MoreEntry>> _pump(
             counts: counts,
             version: AppStrings.versionLabel('1.0.50', 51),
             onOpen: opened.add,
+            onSearch: onSearch ?? () {},
             onWhatsNew: onWhatsNew,
           ),
         ),
@@ -170,18 +172,13 @@ void main() {
     expect(opened.single.id, 'birthdays');
   });
 
-  testWidgets('typing hides the grid and lists the matches', (tester) async {
-    await _pump(tester);
-    await tester.enterText(find.byType(TextField), 'اكسل');
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text(AppStrings.importChildren), findsOneWidget);
-    expect(find.text(AppStrings.excelReportsTitle), findsOneWidget);
-    expect(find.text(AppStrings.moreAdmin), findsNothing);
-    expect(find.text(AppStrings.absenceFollowUp), findsNothing);
-
-    await tester.enterText(find.byType(TextField), 'شيء مش موجود');
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text(AppStrings.moreNoMatches), findsOneWidget);
+  testWidgets('the box opens the one search, it does not filter here',
+      (tester) async {
+    var asked = 0;
+    await _pump(tester, onSearch: () => asked++);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text(AppStrings.searchEverything));
+    expect(asked, 1);
   });
 
   testWidgets('a class servant sees no admin card and no competitions',

@@ -138,13 +138,15 @@ void main() {
       await tester.tap(find.text(AppStrings.recentChildrenClear));
       await _settle(tester);
       expect(find.text('مينا عادل'), findsNothing);
-      expect(find.text(AppStrings.searchHint), findsOneWidget);
+      expect(find.text(AppStrings.recentChildren), findsNothing);
+      expect(find.text(AppStrings.searchQuickPages), findsOneWidget);
       expect(await recent.ids(), isEmpty);
     });
 
-    testWidgets('nothing opened yet shows the usual hint', (tester) async {
+    testWidgets('nothing opened yet shows the quick pages', (tester) async {
       await open(tester, RecentChildren.memory());
-      expect(find.text(AppStrings.searchHint), findsOneWidget);
+      expect(find.text(AppStrings.searchQuickPages), findsOneWidget);
+      expect(find.text(AppStrings.birthdaysTitle), findsOneWidget);
       expect(find.text(AppStrings.recentChildren), findsNothing);
     });
   });

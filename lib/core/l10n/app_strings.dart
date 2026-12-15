@@ -623,8 +623,14 @@ class AppStrings {
       'هنا بتظهر الحالات اللي حضورها قلّ بوضوح في آخر 4 سبوت عن الـ 4 اللي قبلهم';
   static String decliningLine(int recent, int previous) =>
       'كان $previous٪ وبقى $recent٪';
-  static const searchEverything = 'ابحث عن مخدوم أو فصل أو خادم';
+  static const searchEverything = 'ابحث عن مخدوم أو فصل أو صفحة';
   static const searchHint = 'اكتب حرفين على الأقل';
+  static const searchPages = 'صفحات';
+  static const searchQuickPages = 'صفحات سريعة';
+  static String searchNothing(String query) => 'مفيش نتايج لـ «$query»';
+  static const searchNothingHint =
+      'جرّب اسم مخدوم أو فصل، أو اسم صفحة زي «أعياد الميلاد» أو «الرحلات»';
+  static String searchShowAll(int n) => 'عرض الكل ($n)';
   static const recentChildren = 'آخر مخدومين فتحتهم';
   static const recentChildrenClear = 'مسح';
   static const activityReport = 'الممارسات الروحية';
@@ -1018,7 +1024,7 @@ class AppStrings {
       '«محتاج متابعة» في الرئيسية: الغايبين، البيانات الناقصة، التحضيرات اللي مستنية مراجعة وطلبات الانضمام، كل واحدة بعددها.';
   static const tourPrepTitle = 'ارفع تحضيرك';
   static const tourPrepBody =
-      'من «تحضيراتي» ارفع تحضير الدرس قبل السبت، وتحت كل درس هتلاقي وسائل إيضاح وأفكار من خدام تانيين.';
+      'من «خدمتي» ارفع تحضير الدرس قبل السبت، وتحت كل درس هتلاقي وسائل إيضاح وأفكار من خدام تانيين.';
   static const tourMoreTitle = 'التقارير والتقويم';
   static const tourMoreBody =
       'في «المزيد»: معارض الطايو، أعياد الميلاد، الرحلات والتقويم. وفيه بحث يوصلك لأي حاجة بسرعة.';
@@ -1294,7 +1300,7 @@ class AppStrings {
   static const exportDone = 'اتعمل الملف';
 
   // -------------------------------------------------------- servant activities
-  static const myActivities = 'تحضيراتي';
+  static const myActivities = 'خدمتي';
   static const activitiesNav = 'تقييم الخدام';
   static const exportServantMonthly = 'تقرير شهري - الخدام';
   static const exportServantYearly = 'تقرير سنوي - الخدام';
@@ -1858,8 +1864,6 @@ class AppStrings {
   static const moreService = 'الخدمة';
   static const moreAdmin = 'الإدارة';
   static const moreApp = 'التطبيق';
-  static const moreSearchHint = 'ابحث في المزيد…';
-  static const moreNoMatches = 'مفيش حاجة بالاسم ده';
   static const whatsNewTitle = 'جديد في سبتاوية';
   static String versionLabel(String version, int build) =>
       'الإصدار $version ($build)';

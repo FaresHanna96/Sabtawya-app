@@ -95,7 +95,7 @@ class ServantActivityRepository {
     }
   }
 
-  /// The servant's own preps for the list in «تحضيراتي»: the Saturday, the
+  /// The servant's own preps for the list in «خدمتي»: the Saturday, the
   /// status and whether it was shared, without the files (a prep's page
   /// loads those).
   Future<List<LessonPrep>> myPrepsSummary() async {
