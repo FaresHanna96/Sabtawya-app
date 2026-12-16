@@ -12,13 +12,14 @@ import '../../core/utils/ui.dart';
 import '../../data/services/passkey_service.dart';
 import '../../state/session_controller.dart';
 import '../lock/app_lock.dart';
-import 'settings_screen.dart' show SettingsIcon;
+import 'settings_row.dart';
 
 /// «أضف للشاشة الرئيسية»: the website, not yet opened from its own icon. Asks
 /// the browser to install it, or explains the steps where only the person can.
 class InstallTile extends StatelessWidget {
   const InstallTile({
     super.key,
+    this.title,
     this.web = kIsWeb,
     this.ios,
     this.installed,
@@ -26,6 +27,8 @@ class InstallTile extends StatelessWidget {
     this.install,
   });
 
+  /// The title over the row's own card, hidden with it.
+  final String? title;
   final bool web;
   final bool? ios;
   final bool? installed;
@@ -39,47 +42,50 @@ class InstallTile extends StatelessWidget {
     }
     return ValueListenableBuilder<bool>(
       valueListenable: available ?? installAvailable,
-      builder: (context, canPrompt, _) => ListTile(
-        leading: const Icon(Icons.add_to_home_screen_rounded,
-            color: AppColors.navy),
-        title: const Text(AppStrings.installRow),
-        onTap: () async {
-          if (canPrompt) {
-            await (install ?? promptInstall)();
-            return;
-          }
-          await showDialog<void>(
-            context: context,
-            builder: (dialog) => AlertDialog(
-              title: const Text(AppStrings.installRow),
-              content: Text((ios ?? isIosBrowser)
-                  ? AppStrings.installSteps
-                  : AppStrings.installStepsOther),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialog).pop(),
-                  child: const Text(AppStrings.close),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      builder: (context, canPrompt, _) =>
+          SettingsGroup(title: title, children: [
+        SettingsRow(
+          icon: Icons.add_to_home_screen_rounded,
+          color: AppColors.navy,
+          title: AppStrings.installRow,
+          help: AppStrings.installBody,
+          onTap: () async {
+            if (canPrompt) {
+              await (install ?? promptInstall)();
+              return;
+            }
+            await showDialog<void>(
+              context: context,
+              builder: (dialog) => AlertDialog(
+                title: const Text(AppStrings.installRow),
+                content: Text((ios ?? isIosBrowser)
+                    ? AppStrings.installSteps
+                    : AppStrings.installStepsOther),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialog).pop(),
+                    child: const Text(AppStrings.close),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ]),
     );
   }
 }
 
-/// «الأمان»: fingerprint sign-in and the screen lock together, under their
-/// own title. Nothing at all where the browser has no fingerprint to use.
+/// Fingerprint sign-in and the screen lock together, at the end of the
+/// «الدخول والأمان» card. Nothing at all where the browser has no fingerprint
+/// to use.
 class SecurityGroup extends StatefulWidget {
   const SecurityGroup({
     super.key,
-    required this.title,
     this.web = kIsWeb,
     this.passkeys,
   });
 
-  final Widget title;
   final bool web;
   final PasskeyService? passkeys;
 
@@ -109,23 +115,13 @@ class _SecurityGroupState extends State<SecurityGroup> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        widget.title,
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(
-              children: [
-                PasskeySignInTile(passkeys: _passkeys, divider: true),
-                AppLockTile(
-                  web: widget.web,
-                  store: _passkeys.lockStore,
-                  passkeys: _passkeys,
-                  supported: _passkeys.supported,
-                ),
-              ],
-            ),
-          ),
+        const SettingsDivider(),
+        PasskeySignInTile(passkeys: _passkeys, divider: true),
+        AppLockTile(
+          web: widget.web,
+          store: _passkeys.lockStore,
+          passkeys: _passkeys,
+          supported: _passkeys.supported,
         ),
       ],
     );
@@ -224,49 +220,28 @@ class _PasskeySignInTileState extends State<PasskeySignInTile> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SwitchListTile(
-          contentPadding: EdgeInsets.zero,
           secondary: SettingsIcon(look.icon, AppColors.navy),
           title: Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(look.login, style: const TextStyle(fontSize: 14.5)),
-              if (_on) const _OnChip(),
+              Text(look.login, style: settingsTitleStyle),
+              if (_on)
+                const SettingsPill(AppStrings.passkeyOn,
+                    color: AppColors.success),
             ],
           ),
           subtitle: const Text(
             AppStrings.passkeyHelp,
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
+            style: settingsHelpStyle,
           ),
           value: _on,
           onChanged: _busy ? null : _change,
         ),
-        if (widget.divider) const Divider(height: 1),
+        if (widget.divider) const SettingsDivider(),
       ],
     );
   }
-}
-
-/// «متفعّلة», beside a row that is on.
-class _OnChip extends StatelessWidget {
-  const _OnChip();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(
-          color: AppColors.successTint,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: const Text(
-          AppStrings.passkeyOn,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: AppColors.success,
-          ),
-        ),
-      );
 }
 
 /// «قفل التطبيق بالبصمة»: the website's screen lock, shown only where the
@@ -351,13 +326,11 @@ class _AppLockTileState extends State<AppLockTile> {
   Widget build(BuildContext context) {
     if (!widget.web || !_supported) return const SizedBox.shrink();
     return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
       secondary: const SettingsIcon(Icons.lock_rounded, AppColors.olive),
-      title: const Text(AppStrings.appLockRow,
-          style: TextStyle(fontSize: 14.5)),
+      title: const Text(AppStrings.appLockRow, style: settingsTitleStyle),
       subtitle: const Text(
         AppStrings.appLockHelp,
-        style: TextStyle(fontSize: 12, color: AppColors.muted),
+        style: settingsHelpStyle,
       ),
       value: _on,
       onChanged: _busy ? null : _change,

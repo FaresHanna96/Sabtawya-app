@@ -48,6 +48,25 @@ void main() {
     expect(find.text(AppStrings.callerIdScreenAllow), findsNothing);
   }, variant: android);
 
+  testWidgets('a tap on the row explains it and leaves the switch alone',
+      (tester) async {
+    final calls = await show(tester, on: false, onScreen: () => true);
+    await tester.tap(find.text(AppStrings.callerIdSwitch));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.callerIdBody), findsOneWidget);
+    expect(calls, isNot(contains('enable')));
+  }, variant: android);
+
+  testWidgets('the website has no switch, and says where it works',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: CallerIdTile())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text(AppStrings.callerIdAndroidOnly), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('allowed: no button', (tester) async {
     await show(tester, on: true, onScreen: () => true);
     expect(find.text(AppStrings.callerIdScreenAllow), findsNothing);

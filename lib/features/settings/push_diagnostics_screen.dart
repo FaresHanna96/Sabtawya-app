@@ -2,36 +2,40 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/services/push_diagnostics_stub.dart'
     if (dart.library.js_interop) '../../core/services/push_diagnostics_web.dart';
 import '../../core/services/push_service.dart';
 import '../../core/theme/app_theme.dart';
+import 'settings_row.dart';
 
 /// «تشخيص الإشعارات»: what this phone's browser says about notifications and
 /// what its service worker did with the last pushes. For when a notification
 /// does not show; the text can be copied and sent. Website only.
 class PushDiagnosticsTile extends StatelessWidget {
-  const PushDiagnosticsTile({super.key, this.web = kIsWeb});
+  const PushDiagnosticsTile({super.key, this.web = kIsWeb, this.onTap});
 
   final bool web;
+
+  /// What a tap does instead of opening the screen from here.
+  final VoidCallback? onTap;
+
+  static void open(BuildContext context) => Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const PushDiagnosticsScreen()),
+      );
 
   @override
   Widget build(BuildContext context) {
     if (!web) return const SizedBox.shrink();
-    return ListTile(
-      leading: const Icon(Icons.troubleshoot_rounded, color: AppColors.maroon),
-      title: const Text(
-        'تشخيص الإشعارات',
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+    return SettingsGroup(children: [
+      SettingsRow(
+        icon: Icons.troubleshoot_rounded,
+        color: AppColors.maroon,
+        title: AppStrings.notificationsDiagnostics,
+        help: AppStrings.notificationsDiagnosticsHelp,
+        onTap: onTap ?? () => open(context),
       ),
-      subtitle: const Text(
-        'لو الإشعارات مش بتظهر، افتحها وابعتلنا النص',
-        style: TextStyle(fontSize: 12),
-      ),
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const PushDiagnosticsScreen()),
-      ),
-    );
+    ]);
   }
 }
 
@@ -66,7 +70,7 @@ class _PushDiagnosticsScreenState extends State<PushDiagnosticsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('تشخيص الإشعارات')),
+      appBar: AppBar(title: const Text(AppStrings.notificationsDiagnostics)),
       body: FutureBuilder<List<(String, String)>>(
         future: _rows,
         builder: (context, snapshot) {

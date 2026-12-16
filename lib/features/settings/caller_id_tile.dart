@@ -4,10 +4,10 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/ui.dart';
 import '../../data/services/caller_id_service.dart';
-import 'settings_screen.dart';
+import 'settings_row.dart';
 
-/// The "show caller name" switch row. Hidden on the website, where it cannot
-/// work.
+/// The "show caller name" switch row; a tap on it explains the feature. On the
+/// website, where it cannot work, the row says where it does.
 class CallerIdTile extends StatefulWidget {
   const CallerIdTile({super.key});
 
@@ -67,60 +67,56 @@ class _CallerIdTileState extends State<CallerIdTile> {
 
   @override
   Widget build(BuildContext context) {
-    // Where it cannot work (the website) the row stays, switched off, with
-    // the reason, so the setting is always findable.
-    final supported = CallerIdService.supported;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
+    // Where it cannot work (the website) the row stays and says where it
+    // does, so the setting is always findable.
+    if (!CallerIdService.supported) {
+      return const SettingsRow(
+        icon: Icons.phone_callback_rounded,
+        color: AppColors.coral,
+        title: AppStrings.callerIdSwitch,
+        help: AppStrings.callerIdAndroidOnly,
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading:
               const SettingsIcon(Icons.phone_callback_rounded, AppColors.coral),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  AppStrings.callerIdSwitch,
-                  style: TextStyle(fontSize: 14.5),
+          title:
+              const Text(AppStrings.callerIdSwitch, style: settingsTitleStyle),
+          subtitle:
+              const Text(AppStrings.callerIdHelp, style: settingsHelpStyle),
+          trailing: Semantics(
+            label: AppStrings.callerIdSwitch,
+            child: Switch(value: _on, onChanged: _busy ? null : _toggle),
+          ),
+          onTap: () => showSettingsSheet(
+            context,
+            title: AppStrings.callerIdSwitch,
+            builder: (_) => const Text(
+              AppStrings.callerIdBody,
+              style: TextStyle(fontSize: 14.5, height: 1.8),
+            ),
+          ),
+        ),
+        if (_on && !_onScreen)
+          const Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(64, 0, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppStrings.callerIdScreenHint, style: settingsHelpStyle),
+                SizedBox(height: 6),
+                OutlinedButton(
+                  onPressed: CallerIdService.openScreenSettings,
+                  child: Text(AppStrings.callerIdScreenAllow),
                 ),
-              ),
-              Switch(
-                value: supported && _on,
-                onChanged: supported && !_busy ? _toggle : null,
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 46, bottom: 4),
-            child: Text(
-              supported
-                  ? AppStrings.callerIdBody
-                  : 'متاح في تطبيق الأندرويد بس، مش في الموقع.',
-              style: const TextStyle(
-                  fontSize: 12, height: 1.6, color: AppColors.muted),
+              ],
             ),
           ),
-          if (supported && _on && !_onScreen)
-            const Padding(
-              padding: EdgeInsetsDirectional.only(start: 46, top: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppStrings.callerIdScreenHint,
-                    style: TextStyle(fontSize: 12, height: 1.6),
-                  ),
-                  SizedBox(height: 6),
-                  OutlinedButton(
-                    onPressed: CallerIdService.openScreenSettings,
-                    child: Text(AppStrings.callerIdScreenAllow),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }

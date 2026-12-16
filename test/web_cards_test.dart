@@ -7,6 +7,7 @@ import 'package:sabtawya/core/services/push_service.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/features/home/web_cards.dart';
 import 'package:sabtawya/features/settings/notifications_tile.dart';
+import 'package:sabtawya/features/settings/push_diagnostics_screen.dart';
 
 class _Store implements InstallCardStore {
   _Store([this.isClosed = false]);
@@ -121,7 +122,35 @@ void main() {
       expect(find.byType(ListTile), findsNothing);
     });
 
-    testWidgets('the settings row asks only while not asked', (tester) async {
+    testWidgets('the settings row says the state', (tester) async {
+      final permission = ValueNotifier(PushPermission.granted);
+      await tester.pumpWidget(
+          _app(NotificationsTile(web: true, permission: permission)));
+      expect(find.text(AppStrings.notificationsPillOn), findsOneWidget);
+      permission.value = PushPermission.denied;
+      await tester.pump();
+      expect(find.text(AppStrings.notificationsPillOff), findsOneWidget);
+      permission.value = PushPermission.unknown;
+      await tester.pump();
+      expect(find.text(AppStrings.notificationsPillNone), findsOneWidget);
+    });
+
+    testWidgets('the diagnostics open from the notifications sheet',
+        (tester) async {
+      await tester.pumpWidget(_app(NotificationsTile(
+          web: true, permission: ValueNotifier(PushPermission.granted))));
+      await tester.tap(find.byType(ListTile));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.notificationsOn), findsOneWidget);
+      await tester.tap(find.text(AppStrings.notificationsDiagnostics));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(PushDiagnosticsScreen), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('the settings row asks only while not asked, then explains',
+        (tester) async {
       final permission = ValueNotifier(PushPermission.notAsked);
       var asked = 0;
       await tester.pumpWidget(_app(NotificationsTile(
@@ -135,9 +164,17 @@ void main() {
       await tester.tap(find.byType(ListTile));
       await tester.pumpAndSettle();
       expect(asked, 1);
-      expect(find.text(AppStrings.notificationsDenied), findsWidgets);
-      await tester.tap(find.byType(ListTile), warnIfMissed: false);
+      expect(find.text(AppStrings.notificationsBlockedTitle), findsOneWidget);
+      for (final step in AppStrings.notificationsStepsBrowser) {
+        expect(find.text(step), findsOneWidget);
+      }
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.notificationsBlockedTitle), findsNothing);
+      await tester.tap(find.byType(ListTile));
+      await tester.pumpAndSettle();
       expect(asked, 1);
+      expect(find.text(AppStrings.notificationsBlockedTitle), findsOneWidget);
     });
   });
 

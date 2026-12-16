@@ -24,6 +24,34 @@ class AppStrings {
   static const notificationsOn = 'الإشعارات شغّالة على الجهاز ده';
   static const notificationsDenied =
       'الإشعارات مقفولة. افتحها من إعدادات الموبايل أو المتصفح للموقع ده.';
+  static const notificationsPillOn = 'شغّالة';
+  static const notificationsPillOff = 'مقفولة';
+  static const notificationsPillNone = 'مش متاحة';
+  static const notificationsHowTo = 'دوس عشان تعرف تفتحها إزاي';
+  static const notificationsTapToEnable = 'دوس عشان تفعّلها';
+  static const notificationsBlockedTitle = 'افتح الإشعارات في 3 خطوات';
+  static const notificationsNoneTitle = 'الإشعارات مش متاحة هنا';
+  static const notificationsNoneBody =
+      'المتصفح ده مش بيوصّل إشعارات. ضيف التطبيق للشاشة الرئيسية وافتحه من '
+      'الأيقونة.';
+  static const notificationsStepsIos = [
+    'افتح إعدادات الآيفون ودوس «الإشعارات»',
+    'اختار «سبتاوية»',
+    'فعّل «السماح بالإشعارات» وارجع افتح التطبيق',
+  ];
+  static const notificationsStepsInstalled = [
+    'دوس مطوّل على أيقونة التطبيق واختار «معلومات التطبيق»',
+    'دوس «الإشعارات»',
+    'فعّلها وارجع افتح التطبيق',
+  ];
+  static const notificationsStepsBrowser = [
+    'دوس على العلامة اللي جنب عنوان الموقع فوق',
+    'افتح «الأذونات» أو «إعدادات الموقع» واختار «الإشعارات»',
+    'اختار «سماح» وافتح الموقع من تاني',
+  ];
+  static const notificationsDiagnostics = 'تشخيص الإشعارات';
+  static const notificationsDiagnosticsHelp =
+      'مفتوحة ومش بتوصل؟ افتحها وابعتلنا النص';
   static const installTitle = 'ضيف التطبيق للشاشة الرئيسية';
   static const installSteps =
       'من سفاري دوس على زر المشاركة ⬆️ تحت، واختار «إضافة إلى الشاشة الرئيسية» '
@@ -675,6 +703,11 @@ class AppStrings {
   static const logCall = 'سجّل افتقاد';
   static const firstVisitNote = 'افتقاد بعد أول مرة حضور';
   static const absenceAlertSettings = 'تنبيهات الغياب';
+  static const absenceAlertNotLoaded = 'ما اتحمّلتش. دوس وجرّب تاني';
+  static String absenceAlertSummary(List<int> levels) =>
+      levels.length == 1 && levels.first == 1
+          ? 'بعد سبت غياب واحد'
+          : 'بعد ${levels.join(' و')} سبوت متتالية';
   static const followUpPhone = 'مكالمة تليفون';
   static const followUpWhatsApp = 'رسالة واتساب';
   static const followUpHome = 'زيارة منزلية';
@@ -1198,6 +1231,8 @@ class AppStrings {
   static const noServantMobile = 'مفيش رقم';
   static const callerIdTitle = 'اسم المتصل';
   static const callerIdSwitch = 'إظهار اسم المتصل من المخدومين';
+  static const callerIdHelp = 'يظهر اسمه وفصله وهو بيتصل. دوس تعرف أكتر';
+  static const callerIdAndroidOnly = 'في تطبيق الأندرويد بس';
   static const callerIdBody =
       'لما حد من أهالي مخدومينك يتصل بيك، يظهر اسمه وفصله حتى لو رقمه مش '
       'محفوظ عندك. الأرقام بتتحفظ على موبايلك بس وتتمسح لما تقفل الخاصية '
@@ -2042,7 +2077,10 @@ class AppStrings {
   static const passkeyRetry = 'جرّب تاني';
   static const passkeySheetClose = 'تمام';
   static const passkeyOn = 'متفعّلة';
-  static const securityGroup = 'الأمان';
+  static const securityGroup = 'الدخول والأمان';
+  static const callsGroup = 'المكالمات';
+  static const notificationsAndCallsGroup = 'الإشعارات والمكالمات';
+  static const adminGroup = 'لأمين الخدمة';
   static const passkeyAdded = 'البصمة اتضافت';
   static const passkeyRemoved = 'البصمة اتشالت';
   static const passkeyNotThisOne =
