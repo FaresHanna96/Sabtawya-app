@@ -260,12 +260,15 @@ void main() {
 
     testWidgets('all of it, one of its stages, or papers', (tester) async {
       final picked = await open(tester, _board());
-      await tap(tester, find.text(AppStrings.competitionWhole));
+      // Ready as it opens: the sheet, for all of it.
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
       await tap(tester, find.text('افتح'));
-      await tap(tester, find.text(AppStrings.competitionExportStage));
       await tap(tester, find.text('المرحلة التانية'));
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
       await tap(tester, find.text('افتح'));
       await tap(tester, find.text(AppStrings.competitionExportPapers));
+      // The button says that a choice comes next.
+      await tap(tester, find.text(AppStrings.exportCompetitionsHint));
       expect(picked, const [
         GradesExport.all(),
         GradesExport.stage('s2'),
@@ -278,14 +281,61 @@ void main() {
       final picked = await open(tester, _board());
       await tap(tester, find.text(AppStrings.celebrationExport));
       expect(find.text('المرحلة التالتة'), findsNothing);
-      await tap(tester, find.text(AppStrings.competitionWhole).last);
+      expect(find.text(AppStrings.competitionExportPapers), findsNothing);
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
       await tap(tester, find.text('افتح'));
       await tap(tester, find.text(AppStrings.celebrationExport));
       await tap(tester, find.text('المرحلة التانية'));
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
       expect(picked, const [
         GradesExport.slides(null),
         GradesExport.slides('s2'),
       ]);
+    });
+
+    testWidgets('changing the file keeps the stage, unless it has no slides',
+        (tester) async {
+      final picked = await open(tester, _board());
+      await tap(tester, find.text('المرحلة التانية'));
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
+      await tap(tester, find.text('افتح'));
+      await tap(tester, find.text(AppStrings.competitionExportPapers));
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
+      expect(picked, const [
+        GradesExport.slides('s2'),
+        GradesExport.slides(null),
+      ]);
+    });
+
+    testWidgets('no marks yet: there is nobody to celebrate', (tester) async {
+      final picked = await open(
+          tester,
+          CompetitionBoard(
+            stages: [_stage('s1', 'الأولى', 1)],
+            papers: [_paper('p1', 'مقدمة', 0, 's1')],
+            children: [_child('a', 'أبانوب', '3 ولاد')],
+            marks: const [],
+          ));
+      expect(find.text(AppStrings.celebrationNobody), findsOneWidget);
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      expect(find.text(AppStrings.exportMakeSlides), findsNothing);
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
+      expect(picked, const [GradesExport.all()]);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      tester.view.physicalSize = const Size(320, 560);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final picked = await open(tester, _board());
+      expect(tester.takeException(), isNull);
+      // The button stays on screen while the choices scroll.
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
+      expect(picked, const [GradesExport.all()]);
     });
 
     testWidgets('papers in no competition are picked one by one',

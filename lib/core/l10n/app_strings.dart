@@ -789,11 +789,9 @@ class AppStrings {
   static const neverAttended = 'لم يحضر بعد';
   static const attendanceRate = 'نسبة الحضور';
   static const birthdaysTitle = 'أعياد الميلاد';
-  static const birthdayExportList = 'قائمة Excel';
-  static const birthdayExportListHint = 'الأسماء والتواريخ والسن والموبايل';
+  static const birthdayExportList = 'قائمة الأسماء';
+  static const birthdayExportShow = 'عرض الأسماء';
   static const birthdayExportSlides = 'عرض أعياد الميلاد';
-  static const birthdayExportSlidesHint =
-      'PowerPoint ملوّن ومتحرك بالأسماء واليوم';
   static String birthdaySlidesMonth(String month) => 'أعياد ميلاد $month';
   static const birthdaySlidesWish = 'كل سنة وإنتوا طيبين';
   static const birthdaysEmpty = 'مفيش أعياد ميلاد الشهر ده';
@@ -1644,15 +1642,21 @@ class AppStrings {
   static const competitionLevelThird = 'تالت';
   static const competitionLevelNone = 'بدون';
   static const competitionExportTitle = 'تصدير الدرجات';
-  static const competitionExportYearHint =
-      'الدرجات والمستويات وملخص الفصول';
-  static const competitionExportStage = 'مرحلة واحدة';
-  static const competitionExportStageHint = 'اختار المرحلة اللي محتاجها';
-  static const competitionExportPapers = 'أجزاء بعينها';
-  static const competitionExportPapersHint = 'صفحة لكل جزء والمجموع';
+  static const gradesExportSheet = 'شيت الدرجات';
+  static const competitionExportPapers = 'أجزاء أختارها';
+
+  // The sheet that asks which file to make.
+  static const exportPickFile = 'عايز تعمل إيه؟';
+  static const exportWhich = 'لأنهي مرحلة؟';
+  static const exportContents = 'هيتعمل لمين؟';
+  static const exportMakeSheet = 'اعمل الشيت';
+  static const exportMakeSlides = 'اعمل العرض';
+  static String namesCount(int n) => switch (n) {
+        1 => 'اسم واحد',
+        2 => 'اسمين',
+        _ => _count(n, 'أسماء', 'اسم'),
+      };
   static const celebrationExport = 'عرض الاحتفال';
-  static const celebrationExportHint =
-      'PowerPoint ملوّن بأسماء الأبطال، كل مستوى بفصوله';
   static const celebrationNobody = 'لسه مفيش حد وصل لمستوى';
   static String celebrationTitle(String competition) => 'أبطال $competition';
   static const celebrationEnd = 'ألف مبروك';

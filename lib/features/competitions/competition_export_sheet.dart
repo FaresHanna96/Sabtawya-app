@@ -5,6 +5,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/export_sheet.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/child_repository.dart';
@@ -91,6 +92,7 @@ Future<void> exportPapers(
   final session = context.read<SessionController>();
   final picked = await showModalBottomSheet<List<Competition>>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => _ExportPickerSheet(competitions: papers),
@@ -127,115 +129,101 @@ Future<void> _share(BuildContext context, String name, List<int> bytes) async {
 /// Null when closed without choosing.
 Future<GradesExport?> chooseGradesExport(
         BuildContext context, CompetitionBoard board) =>
-    showModalBottomSheet<GradesExport>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _ExportSheet(board: board),
-    );
+    ExportSheet.show(context, (_) => _GradesExportSheet(board: board));
 
-class _ExportSheet extends StatefulWidget {
-  const _ExportSheet({required this.board});
+class _GradesExportSheet extends StatefulWidget {
+  const _GradesExportSheet({required this.board});
 
   final CompetitionBoard board;
 
   @override
-  State<_ExportSheet> createState() => _ExportSheetState();
+  State<_GradesExportSheet> createState() => _GradesExportSheetState();
 }
 
-class _ExportSheetState extends State<_ExportSheet> {
-  bool _stages = false;
-  bool _slides = false;
+class _GradesExportSheetState extends State<_GradesExportSheet> {
+  GradesExport _export = const GradesExport.all();
 
-  void _choose(GradesExport export) => Navigator.of(context).pop(export);
+  /// A stage is in a file once it has something to put there: أجزاء for the
+  /// sheet, marks for the slides.
+  List<CompetitionStage> _stagesFor({required bool slides}) => [
+        for (final s in widget.board.stages)
+          if ((slides ? widget.board.countedIn(s.id) : widget.board.papersOf(s.id))
+              .isNotEmpty)
+            s,
+      ];
+
+  void _selectKind(int kind) {
+    final slides = kind == 1;
+    final stageId = _stagesFor(slides: slides)
+        .where((s) => s.id == _export.stageId)
+        .firstOrNull
+        ?.id;
+    setState(() => _export = slides
+        ? GradesExport.slides(stageId)
+        : stageId == null
+            ? const GradesExport.all()
+            : GradesExport.stage(stageId));
+  }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  AppStrings.competitionExportTitle,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              _option(
-                Icons.table_chart_rounded,
-                AppColors.success,
-                AppStrings.competitionWhole,
-                AppStrings.competitionExportYearHint,
-                () => _choose(const GradesExport.all()),
-              ),
-              _option(
-                Icons.filter_1_rounded,
-                AppColors.navy,
-                AppStrings.competitionExportStage,
-                AppStrings.competitionExportStageHint,
-                () => setState(() => _stages = !_stages),
-              ),
-              if (_stages)
-                for (final s in widget.board.stages)
-                  if (widget.board.papersOf(s.id).isNotEmpty)
-                    _part(s.name, GradesExport.stage(s.id)),
-              _option(
-                Icons.checklist_rounded,
-                AppColors.gold,
-                AppStrings.competitionExportPapers,
-                AppStrings.competitionExportPapersHint,
-                () => _choose(const GradesExport.papers()),
-              ),
-              _option(
-                Icons.celebration_rounded,
-                AppColors.danger,
-                AppStrings.celebrationExport,
-                AppStrings.celebrationExportHint,
-                () => setState(() => _slides = !_slides),
-              ),
-              if (_slides) ...[
-                _part(AppStrings.competitionWhole,
-                    const GradesExport.slides(null)),
-                for (final s in widget.board.stages)
-                  if (widget.board.countedIn(s.id).isNotEmpty)
-                    _part(s.name, GradesExport.slides(s.id)),
-              ],
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final slides = _export.slides;
+    final anyMarks = widget.board.countedIn(null).isNotEmpty;
+    return ExportSheet(
+      kinds: [
+        const ExportKind.sheet(title: AppStrings.gradesExportSheet),
+        ExportKind(
+          icon: Icons.emoji_events_rounded,
+          color: AppColors.warning,
+          title: AppStrings.celebrationExport,
+          format: 'PowerPoint',
+          unavailable: anyMarks ? null : AppStrings.celebrationNobody,
         ),
-      );
-
-  Widget _part(String name, GradesExport export) => ListTile(
-        contentPadding: const EdgeInsetsDirectional.only(start: 72, end: 16),
-        title: Text(name),
-        onTap: () => _choose(export),
-      );
-
-  Widget _option(IconData icon, Color color, String title, String hint,
-          VoidCallback onTap) =>
-      ListTile(
-        onTap: onTap,
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: color, size: 22),
+      ],
+      selected: slides ? 1 : 0,
+      onSelect: _selectKind,
+      action: _export.papers
+          ? AppStrings.exportCompetitionsHint
+          : slides
+              ? AppStrings.exportMakeSlides
+              : AppStrings.exportMakeSheet,
+      onAction: () => Navigator.of(context).pop(_export),
+      children: [
+        const SizedBox(height: 18),
+        const Text(
+          AppStrings.exportWhich,
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
         ),
-        title: Text(title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        subtitle: Text(hint,
-            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            _part(
+              AppStrings.competitionWhole,
+              slides
+                  ? const GradesExport.slides(null)
+                  : const GradesExport.all(),
+            ),
+            for (final s in _stagesFor(slides: slides))
+              _part(
+                s.name,
+                slides ? GradesExport.slides(s.id) : GradesExport.stage(s.id),
+              ),
+            if (!slides)
+              _part(AppStrings.competitionExportPapers,
+                  const GradesExport.papers()),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _part(String name, GradesExport export) => ChoiceChip(
+        label: Text(name),
+        selected: export == _export,
+        selectedColor: AppColors.navy.withValues(alpha: 0.15),
+        onSelected: (_) => setState(() => _export = export),
       );
 }
 

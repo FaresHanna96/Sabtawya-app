@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/utils/phone.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/widgets/export_sheet.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -27,45 +28,46 @@ import 'child_profile_screen.dart';
 /// What to make of the birthdays on screen.
 enum BirthdayExport { list, slides }
 
-/// Null when closed without choosing.
-Future<BirthdayExport?> chooseBirthdayExport(BuildContext context) =>
-    showModalBottomSheet<BirthdayExport>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (export, icon, color, title, hint) in const [
-                (
-                  BirthdayExport.list,
-                  Icons.table_chart_rounded,
-                  AppColors.success,
-                  AppStrings.birthdayExportList,
-                  AppStrings.birthdayExportListHint,
-                ),
-                (
-                  BirthdayExport.slides,
-                  Icons.cake_rounded,
-                  AppColors.coral,
-                  AppStrings.birthdayExportSlides,
-                  AppStrings.birthdayExportSlidesHint,
-                ),
-              ])
-                ListTile(
-                  leading: Icon(icon, color: color),
-                  title: Text(title,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(hint),
-                  onTap: () => Navigator.of(context).pop(export),
-                ),
-            ],
+/// Null when closed without choosing. [scope] says whose birthdays go in the
+/// file: the months, classes and names on screen.
+Future<BirthdayExport?> chooseBirthdayExport(BuildContext context,
+    {required String scope}) {
+  var export = BirthdayExport.list;
+  return ExportSheet.show(
+    context,
+    (context) => StatefulBuilder(
+      builder: (context, setState) => ExportSheet(
+        kinds: const [
+          ExportKind.sheet(title: AppStrings.birthdayExportList),
+          ExportKind(
+            icon: Icons.cake_rounded,
+            color: AppColors.coral,
+            title: AppStrings.birthdayExportShow,
+            format: 'PowerPoint',
           ),
-        ),
+        ],
+        selected: export.index,
+        onSelect: (i) => setState(() => export = BirthdayExport.values[i]),
+        action: export == BirthdayExport.slides
+            ? AppStrings.exportMakeSlides
+            : AppStrings.exportMakeSheet,
+        onAction: () => Navigator.of(context).pop(export),
+        children: [
+          const SizedBox(height: 18),
+          const Text(
+            AppStrings.exportContents,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            scope,
+            style: const TextStyle(fontSize: 14, color: AppColors.muted),
+          ),
+        ],
       ),
-    );
+    ),
+  );
+}
 
 /// Lists children whose birthday falls in one or more selected months.
 ///
@@ -160,8 +162,6 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
       Ui.info(context, AppStrings.noData);
       return;
     }
-    final export = await chooseBirthdayExport(context);
-    if (export == null || !mounted) return;
     final rows = [
       for (final p in visible)
         BirthdayRow(
@@ -190,6 +190,12 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
       if (classPart != null) classPart,
     ].join(' - ');
     String named(String what) => [what, who, months].join(' - ');
+
+    final export = await chooseBirthdayExport(
+      context,
+      scope: [months, who, AppStrings.namesCount(visible.length)].join(' • '),
+    );
+    if (export == null || !mounted) return;
 
     setState(() => _exporting = true);
     try {

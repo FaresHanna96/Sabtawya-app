@@ -95,18 +95,23 @@ void main() {
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () async =>
-              picked.add(await chooseBirthdayExport(context)),
+              picked.add(await chooseBirthdayExport(context,
+                  scope: 'ديسمبر • 3 ولاد • 5 أسماء')),
           child: const Text('افتح'),
         ),
       ),
     ));
-    for (final choice in [
-      AppStrings.birthdayExportList,
-      AppStrings.birthdayExportSlides,
+    for (final (choice, button) in [
+      (AppStrings.birthdayExportList, AppStrings.exportMakeSheet),
+      (AppStrings.birthdayExportShow, AppStrings.exportMakeSlides),
     ]) {
       await tester.tap(find.text('افتح'));
       await tester.pumpAndSettle();
+      // Says whose birthdays go in the file.
+      expect(find.text('ديسمبر • 3 ولاد • 5 أسماء'), findsOneWidget);
       await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(button));
       await tester.pumpAndSettle();
     }
     expect(picked, [BirthdayExport.list, BirthdayExport.slides]);
