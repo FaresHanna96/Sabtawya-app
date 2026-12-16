@@ -1,4 +1,6 @@
--- Checks 20261213001 and 20261213002 (event RSVPs) on a database with at least one active admin.
+-- Checks the event RSVPs on a database with at least one active admin. Who
+-- «جاي معانا؟» reaches: أمين الخدمة, a خادم عام and the event's leader ask
+-- every servant and hear every answer; a خادم asks and hears their class only.
 -- Run on DEV only:
 --   npx supabase db query --linked --file <this file>   (from the dev copy)
 -- It always ends with an error, so everything it did is rolled back:
@@ -35,6 +37,9 @@ begin
   values (v_class, v_a), (v_class, v_b), (v_other, v_c);
   insert into public.events (title, event_date, cost, created_by)
   values ('رحلة', current_date + 7, 10, v_admin) returning id into v_event;
+  -- The notice of a new trip already asks, so nobody is asked again that day.
+  delete from public.notifications where ref_id = v_event;
+  delete from public.event_rsvp_askers where event_id = v_event;
 
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
@@ -53,12 +58,27 @@ begin
 
   select count(*) into v_count from public.event_rsvp_list(v_event);
   assert v_count = 0, 'servant sees everyone';
-  v_denied := false;
-  begin
-    perform public.ask_event_rsvp(v_event);
-  exception when insufficient_privilege then v_denied := true;
-  end;
-  assert v_denied, 'servant asked';
+
+  -- A servant: the question reaches their class, and so do the answers.
+  assert public.ask_event_rsvp(v_event) = 1, 'a servant asks their class';
+  assert (select array_agg(user_id) from public.notifications
+           where ref_id = v_event and kind = 'event_rsvp') = array[v_b],
+    'a servant''s question left their class';
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+  perform public.set_event_rsvp(v_event, 0::smallint);
+  assert not exists (select 1 from public.notifications
+                      where user_id = v_a and kind = 'rsvp_answer'),
+    'a servant heard another class';
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  perform public.set_event_rsvp(v_event, 0::smallint);
+  assert exists (select 1 from public.notifications
+                  where user_id = v_a and kind = 'rsvp_answer'),
+    'a servant did not hear their class';
+  delete from public.event_rsvps where user_id in (v_b, v_c);
+  delete from public.event_rsvp_askers where event_id = v_event;
+  delete from public.notifications where ref_id = v_event;
 
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
@@ -66,8 +86,18 @@ begin
   assert v_count = 3, 'admin list';
   assert public.ask_event_rsvp(v_event) = 2, 'asks those who have not';
   assert public.ask_event_rsvp(v_event) = 0, 'once a day';
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+  perform public.set_event_rsvp(v_event, 0::smallint);
+  assert exists (select 1 from public.notifications
+                  where user_id = v_admin and kind = 'rsvp_answer' and ref_id = v_event),
+    'the admin did not hear an answer';
+  delete from public.event_rsvps where user_id = v_c;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
 
-  -- A خادم عام and a خادم with an events switch may ask and see everyone.
+  -- A خادم عام asks everyone; a خادم with an events switch sees everyone but
+  -- still asks their class (a, who has answered).
   delete from public.notifications where ref_id = v_event;
   update public.profiles set role = 'general_servant' where id = v_c;
   perform set_config('request.jwt.claims',
@@ -85,7 +115,19 @@ begin
     json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
   select count(*) into v_count from public.event_rsvp_list(v_event);
   assert v_count = 3, 'permitted servant list';
-  assert public.ask_event_rsvp(v_event) = 1, 'permitted servant asks';
+  assert public.ask_event_rsvp(v_event) = 0, 'a permitted servant asked past their class';
+
+  -- The event's leader asks everyone.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  update public.events set leader_id = v_b where id = v_event;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+  delete from public.notifications where ref_id = v_event;
+  assert public.ask_event_rsvp(v_event) = 1, 'the leader asks';
+  assert (select array_agg(user_id) from public.notifications
+           where ref_id = v_event and kind = 'event_rsvp') = array[v_c],
+    'the leader''s question stayed in their class';
 
   -- After the day: no more answers.
   update public.events set event_date = current_date - 3 where id = v_event;
