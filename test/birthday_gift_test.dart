@@ -138,11 +138,37 @@ void main() {
     await settle(tester);
   }
 
+  Finder chip(String label, int count) =>
+      find.text('$label $count', findRichText: true);
+
+  testWidgets('the filter shows who is left, and who received it',
+      (tester) async {
+    await open(tester);
+    expect(chip(AppStrings.all, 2), findsOneWidget);
+    await tester.tap(chip(AppStrings.giftFilterNotYet, 1));
+    await settle(tester);
+    expect(find.text('مينا عادل'), findsOneWidget);
+    expect(find.text('مارك سامي'), findsNothing);
+
+    // Marked: it leaves «لسه», says so, and the filter stays in reach.
+    await tester.tap(find.text(notYet));
+    await settle(tester);
+    expect(find.text('مينا عادل'), findsNothing);
+    expect(find.text(AppStrings.giftSaved('مينا عادل', false)), findsOneWidget);
+    expect(find.text(AppStrings.giftNoneLeft), findsOneWidget);
+
+    await tester.tap(chip(AppStrings.giftFilterReceived, 2));
+    await settle(tester);
+    expect(find.text('مينا عادل'), findsOneWidget);
+    expect(find.text('مارك سامي'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   testWidgets('says who received it, with a count', (tester) async {
     await open(tester);
     expect(find.text(gotIt), findsOneWidget);
     expect(find.text(notYet), findsOneWidget);
-    expect(find.text(AppStrings.giftsCount(1, 2)), findsOneWidget);
+    expect(chip(AppStrings.giftFilterReceived, 1), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -151,7 +177,7 @@ void main() {
     await tester.tap(find.text(notYet));
     await settle(tester);
     expect(find.text(gotIt), findsNWidgets(2));
-    expect(find.text(AppStrings.giftsCount(2, 2)), findsOneWidget);
+    expect(chip(AppStrings.giftFilterReceived, 2), findsOneWidget);
     final sent = writes.single;
     expect(sent.method, 'POST');
     expect(sent.url.queryParameters['on_conflict'], 'child_id,year_id');
@@ -163,7 +189,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text(notYet));
     await settle(tester);
-    expect(find.text(AppStrings.giftsCount(1, 2)), findsOneWidget);
+    expect(chip(AppStrings.giftFilterReceived, 1), findsOneWidget);
     expect(find.text(notYet), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
   });
@@ -238,8 +264,8 @@ void main() {
       ServantPermission.viewAllClasses,
       ServantPermission.birthdaysAll,
     });
-    expect(togglePermission(on, ServantPermission.viewAllClasses, false),
-        isEmpty);
+    expect(
+        togglePermission(on, ServantPermission.viewAllClasses, false), isEmpty);
   });
 
   testWidgets('marks that cannot be read do not hide the birthdays',
@@ -256,5 +282,8 @@ void main() {
     await settle(tester);
     expect(find.text(gotIt), findsNothing);
     expect(find.text(notYet), findsNothing);
+    expect(
+        find.textContaining(AppStrings.giftFilterReceived, findRichText: true),
+        findsNothing);
   });
 }

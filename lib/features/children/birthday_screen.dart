@@ -28,6 +28,9 @@ import 'child_profile_screen.dart';
 /// What to make of the birthdays on screen.
 enum BirthdayExport { list, slides }
 
+/// Which children to list by their gift.
+enum _GiftFilter { all, notYet, received }
+
 /// Null when closed without choosing. [scope] says whose birthdays go in the
 /// file: the months, classes and names on screen.
 Future<BirthdayExport?> chooseBirthdayExport(BuildContext context,
@@ -123,6 +126,21 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
   /// (or there is no year): the rows then say nothing about gifts.
   Map<String, BirthdayGift>? _gifts;
 
+  _GiftFilter _giftFilter = _GiftFilter.all;
+
+  /// [people] the gift filter keeps; all of them when there are no marks.
+  List<_Person> _byGift(List<_Person> people) {
+    final gifts = _gifts;
+    if (_servants || gifts == null || _giftFilter == _GiftFilter.all) {
+      return people;
+    }
+    final received = _giftFilter == _GiftFilter.received;
+    return [
+      for (final p in people)
+        if (gifts.containsKey(p.childId) == received) p,
+    ];
+  }
+
   /// Marks made or taken back here, so a load that began before one does not
   /// bring the old state back.
   int _giftEdits = 0;
@@ -184,6 +202,10 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
       old == null
           ? await _repository.markBirthdayGift(id, yearId)
           : await _repository.unmarkBirthdayGift(id, yearId);
+      // Filtered to «لسه», the card just left the list: say where it went.
+      if (mounted && old == null && _giftFilter == _GiftFilter.notYet) {
+        Ui.success(context, AppStrings.giftSaved(person.name, person.girl));
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => put(old));
@@ -193,14 +215,13 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
     }
   }
 
-  /// The chip under a child's name; null on the servants tab.
-  Widget? _giftChip(_Person person) {
+  /// The gift button on a child's card; null on the servants tab.
+  Widget? _giftButton(_Person person) {
     final gifts = _gifts;
     if (gifts == null || person.childId == null) return null;
-    final canMark = context
-        .read<SessionController>()
-        .canMarkGifts(person.classIds.first);
-    return _GiftChip(
+    final canMark =
+        context.read<SessionController>().canMarkGifts(person.classIds.first);
+    return _GiftButton(
       received: gifts.containsKey(person.childId),
       girl: person.girl,
       onTap: canMark ? () => _toggleGift(person) : null,
@@ -246,7 +267,7 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
   }
 
   Future<void> _export(List<ClassOverview> classes) async {
-    final visible = _filter(_all);
+    final visible = _byGift(_filter(_all));
     if (_exporting) return;
     if (visible.isEmpty) {
       Ui.info(context, AppStrings.noData);
@@ -278,6 +299,12 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
           ? AppStrings.servantBirthdaysShort
           : AppStrings.childBirthdaysShort,
       if (classPart != null) classPart,
+      if (!_servants && _gifts != null)
+        ...switch (_giftFilter) {
+          _GiftFilter.all => const <String>[],
+          _GiftFilter.notYet => const [AppStrings.giftExportNotYet],
+          _GiftFilter.received => const [AppStrings.giftFilterReceived],
+        },
     ].join(' - ');
     String named(String what) => [what, who, months].join(' - ');
 
@@ -435,87 +462,36 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
                       body: AppStrings.birthdaysEmptyBody,
                     );
                   }
-                  // A month header before each month's first birthday, when
-                  // more than one month is shown.
-                  final grouped = _selectedMonths.length > 1;
-                  final items = <Object>[];
-                  for (final p in visible) {
-                    if (grouped &&
-                        (items.isEmpty ||
-                            (items.last as _Person).birth.month !=
-                                p.birth.month)) {
-                      items.add(p.birth.month);
-                    }
-                    items.add(p);
-                  }
-                  final todayCount =
-                      visible.where((p) => _isToday(p.birth)).length;
                   final gifts = _gifts;
-                  final giftCount = _servants || gifts == null
-                      ? null
-                      : visible
-                          .where((p) => gifts.containsKey(p.childId))
-                          .length;
-
-                  // Children of several classes: a section per class, by
-                  // date inside it (the month shows on each day badge).
-                  final severalClasses = _classFilter.length > 1 ||
-                      (_classFilter.isEmpty && classes.length > 1);
-                  if (!_servants && severalClasses) {
-                    return ClassGroupedList<_Person>(
-                      items: visible,
-                      grouped: true,
-                      classOf: (p) =>
-                          p.classIds.isEmpty ? '' : p.classIds.first,
-                      classOrder: [for (final c in classes) c.classId],
-                      classNameOf: (id) => classes.nameOf(id) ?? '',
-                      leading: _Summary(
-                        count: visible.length,
-                        todayCount: todayCount,
-                        giftCount: giftCount,
-                      ),
-                      itemBuilder: (context, person, _) => _BirthdayTile(
-                        person: person,
-                        gift: _giftChip(person),
-                        showMonth: grouped,
-                        onTap: () => _openChild(person),
-                      ),
-                    );
+                  if (_servants || gifts == null) {
+                    return _list(visible, classes);
                   }
 
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    itemCount: items.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return _Summary(
-                          count: visible.length,
-                          todayCount: todayCount,
-                          giftCount: giftCount,
-                        );
-                      }
-                      final item = items[index - 1];
-                      if (item is int) return _MonthHeader(month: item);
-                      final person = item as _Person;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: staggered(
-                          index,
-                          _BirthdayTile(
-                            person: person,
-                            gift: _giftChip(person),
-                            showMonth: grouped,
-                            className: person.classIds
-                                .map((id) => classes.nameOf(id))
-                                .whereType<String>()
-                                .join('، '),
-                            onTap: person.childId == null
-                                ? null
-                                : () => _openChild(person),
-                          ),
+                  final received =
+                      visible.where((p) => gifts.containsKey(p.childId)).length;
+                  final shown = _byGift(visible);
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                        child: _GiftFilterBar(
+                          selected: _giftFilter,
+                          all: visible.length,
+                          received: received,
+                          onChanged: (f) => setState(() => _giftFilter = f),
                         ),
-                      );
-                    },
+                      ),
+                      Expanded(
+                        child: shown.isEmpty
+                            ? EmptyState(
+                                icon: Icons.cake_outlined,
+                                title: _giftFilter == _GiftFilter.notYet
+                                    ? AppStrings.giftNoneLeft
+                                    : AppStrings.giftNoneReceived,
+                              )
+                            : _list(shown, classes),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -523,6 +499,79 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// [visible] by class, or by date when they are of one class or servants.
+  Widget _list(List<_Person> visible, List<ClassOverview> classes) {
+    // A month header before each month's first birthday, when
+    // more than one month is shown.
+    final grouped = _selectedMonths.length > 1;
+    final items = <Object>[];
+    for (final p in visible) {
+      if (grouped &&
+          (items.isEmpty ||
+              (items.last as _Person).birth.month != p.birth.month)) {
+        items.add(p.birth.month);
+      }
+      items.add(p);
+    }
+    final todayCount = visible.where((p) => _isToday(p.birth)).length;
+
+    // Children of several classes: a section per class, by
+    // date inside it (the month shows on each day badge).
+    final severalClasses =
+        _classFilter.length > 1 || (_classFilter.isEmpty && classes.length > 1);
+    if (!_servants && severalClasses) {
+      return ClassGroupedList<_Person>(
+        items: visible,
+        grouped: true,
+        classOf: (p) => p.classIds.isEmpty ? '' : p.classIds.first,
+        classOrder: [for (final c in classes) c.classId],
+        classNameOf: (id) => classes.nameOf(id) ?? '',
+        leading: _Summary(
+          count: visible.length,
+          todayCount: todayCount,
+        ),
+        itemBuilder: (context, person, _) => _BirthdayTile(
+          person: person,
+          gift: _giftButton(person),
+          showMonth: grouped,
+          onTap: () => _openChild(person),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      itemCount: items.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return _Summary(
+            count: visible.length,
+            todayCount: todayCount,
+          );
+        }
+        final item = items[index - 1];
+        if (item is int) return _MonthHeader(month: item);
+        final person = item as _Person;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: staggered(
+            index,
+            _BirthdayTile(
+              person: person,
+              gift: _giftButton(person),
+              showMonth: grouped,
+              className: person.classIds
+                  .map((id) => classes.nameOf(id))
+                  .whereType<String>()
+                  .join('، '),
+              onTap: person.childId == null ? null : () => _openChild(person),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -776,11 +825,7 @@ class _Summary extends StatelessWidget {
   const _Summary({
     required this.count,
     required this.todayCount,
-    this.giftCount,
   });
-
-  /// How many of them received their gift; null says nothing about gifts.
-  final int? giftCount;
 
   final int count;
   final int todayCount;
@@ -816,15 +861,6 @@ class _Summary extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: AppColors.warningText,
                 ),
-              ),
-            ),
-          if (giftCount != null)
-            Text(
-              AppStrings.giftsCount(giftCount!, count),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted,
               ),
             ),
         ],
@@ -900,10 +936,95 @@ int turningAge(DateTime birth, DateTime today) {
   return today.year - birth.year + (thisYear.isBefore(day) ? 1 : 0);
 }
 
-/// «استلم الهدية» or «لسه ما استلمش الهدية»; a tap changes it when [onTap] is
-/// set, otherwise it only tells.
-class _GiftChip extends StatelessWidget {
-  const _GiftChip({required this.received, required this.girl, this.onTap});
+/// «الكل ٨٠ · لسه ٧٩ · استلموا الهدية ١»: the counts are the filter.
+class _GiftFilterBar extends StatelessWidget {
+  const _GiftFilterBar({
+    required this.selected,
+    required this.all,
+    required this.received,
+    required this.onChanged,
+  });
+
+  final _GiftFilter selected;
+  final int all;
+  final int received;
+  final ValueChanged<_GiftFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _option(_GiftFilter.all, 4, AppStrings.all, all, AppColors.navy,
+            AppColors.navyTint),
+        const SizedBox(width: 6),
+        _option(_GiftFilter.notYet, 4, AppStrings.giftFilterNotYet,
+            all - received, AppColors.coralText, AppColors.coralTint),
+        const SizedBox(width: 6),
+        _option(_GiftFilter.received, 6, AppStrings.giftFilterReceived,
+            received, AppColors.success, AppColors.successTint),
+      ],
+    );
+  }
+
+  Widget _option(_GiftFilter value, int flex, String label, int count,
+      Color color, Color tint) {
+    final on = value == selected;
+    final shape = BorderRadius.circular(14);
+    return Expanded(
+      flex: flex,
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 44,
+          decoration: BoxDecoration(
+            color: on ? tint : Colors.white,
+            borderRadius: shape,
+            border: Border.all(
+              width: on ? 1.5 : 1,
+              color: on ? color : AppColors.navy.withValues(alpha: 0.12),
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: shape,
+              onTap: () => onChanged(value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(
+                      text: '$label ',
+                      children: [
+                        TextSpan(
+                          text: '$count',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: on ? FontWeight.w700 : FontWeight.w600,
+                      color: on ? color : AppColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «استلم الهدية» on green, or «لسه ما استلمش» outlined; a tap changes it when
+/// [onTap] is set, otherwise it only tells.
+class _GiftButton extends StatelessWidget {
+  const _GiftButton({required this.received, required this.girl, this.onTap});
 
   final bool received;
   final bool girl;
@@ -911,44 +1032,66 @@ class _GiftChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = received ? AppColors.success : AppColors.muted;
+    final color = received
+        ? AppColors.success
+        : onTap == null
+            ? AppColors.muted
+            : AppColors.navy;
+    final shape = BorderRadius.circular(14);
     return Semantics(
       button: onTap != null,
       checked: received,
-      child: Material(
-        color: received ? color.withValues(alpha: 0.12) : Colors.transparent,
-        shape: StadiumBorder(
-          side: BorderSide(color: color.withValues(alpha: 0.45)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        height: 44,
+        decoration: BoxDecoration(
+          color: received
+              ? AppColors.successTint
+              : onTap == null
+                  ? AppColors.surface
+                  : Colors.white,
+          borderRadius: shape,
+          border: Border.all(
+            color: received || onTap == null
+                ? Colors.transparent
+                : AppColors.navy.withValues(alpha: 0.22),
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  received
-                      ? Icons.check_circle_rounded
-                      : Icons.card_giftcard_rounded,
-                  size: 16,
-                  color: color,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    received
-                        ? AppStrings.giftReceived(girl)
-                        : AppStrings.giftNotReceived(girl),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: color,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: shape,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      received
+                          ? Icons.check_circle_rounded
+                          : Icons.card_giftcard_rounded,
+                      size: 20,
+                      color:
+                          received || onTap == null ? color : AppColors.coral,
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Text(
+                      received
+                          ? AppStrings.giftReceived(girl)
+                          : AppStrings.giftNotReceived(girl),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -966,7 +1109,7 @@ class _BirthdayTile extends StatelessWidget {
     this.gift,
   });
 
-  /// The gift chip, under the text (children only).
+  /// The gift button, first in the row of actions (children only).
   final Widget? gift;
   final _Person person;
   final String? className;
@@ -983,14 +1126,12 @@ class _BirthdayTile extends StatelessWidget {
     final thisYear = DateTime(now.year, birth.month, birth.day);
     final daysLeft = AppDateUtils.daysBetween(today, thisYear);
     final isToday = daysLeft == 0;
-    // Already celebrated this year: still listed, but quieter.
     final passed = daysLeft < 0;
     final nextAge = turningAge(birth, now);
     // A child with no number of their own: the mother's, then the father's.
     final callTo = person.child != null
         ? callNumberFor(person.child)
         : ((person.mobile ?? '').trim().isEmpty ? null : person.mobile!.trim());
-    final hasPhone = callTo != null;
 
     final String status;
     final Color statusColor;
@@ -1007,82 +1148,121 @@ class _BirthdayTile extends StatelessWidget {
       statusColor = daysLeft <= 7 ? AppColors.coral : AppColors.navyLight;
     }
 
-    // Past ones fade part by part: a late gift is still to be given.
-    Widget faded(Widget part) =>
-        passed ? Opacity(opacity: 0.6, child: part) : part;
+    final contact = [
+      BirthdayWhatsAppButton(
+        name: person.name,
+        servantName: context.read<SessionController>().displayName,
+        ownMobile: person.mobile,
+        child: person.child,
+        girl: person.girl,
+        tinted: true,
+      ),
+      if (callTo != null)
+        IconButton(
+          tooltip: AppStrings.call,
+          icon: const Icon(Icons.call_rounded, size: 20),
+          color: AppColors.navy,
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.navyTint,
+            fixedSize: const Size.square(44),
+          ),
+          onPressed: () => callNumber(callTo),
+        ),
+    ];
 
+    final details = [
+      if (person.role != null) person.role!,
+      if (className != null && className!.isNotEmpty) className!,
+      '${AppStrings.turningAge} ${AppStrings.yearsCount(nextAge)}',
+    ].join(' • ');
+
+    // Who it is on top (a tap opens them), what to do about it below.
     return Card(
       margin: EdgeInsets.zero,
       color: isToday ? AppColors.goldTint : null,
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
-        contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-        leading: faded(person.child == null
-            ? _DayBadge(
-                day: birth.day,
-                month: showMonth ? birth.month : null,
-                isToday: isToday,
-              )
-            : _AvatarWithDay(
-                child: person.child!,
-                day: birth.day,
-                month: showMonth ? birth.month : null,
-                isToday: isToday,
-              )),
-        title: faded(Text(
-          person.name,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        )),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            faded(Text(
-              [
-                if (person.role != null) person.role!,
-                if (className != null && className!.isNotEmpty) className!,
-                '${AppStrings.turningAge} $nextAge ${AppStrings.years}',
-              ].join(' • '),
-              style: const TextStyle(fontSize: 12),
-            )),
-            faded(Text(
-              status,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                color: AppColors.readable(statusColor),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (person.child == null)
+                    _DayBadge(
+                      day: birth.day,
+                      month: showMonth ? birth.month : null,
+                      isToday: isToday,
+                    )
+                  else
+                    _AvatarWithDay(
+                      child: person.child!,
+                      day: birth.day,
+                      month: showMonth ? birth.month : null,
+                      isToday: isToday,
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          person.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            height: 1.35,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navyDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text.rich(
+                          TextSpan(
+                            text: '$details • ',
+                            children: [
+                              TextSpan(
+                                text: status,
+                                style: TextStyle(
+                                  fontWeight: passed
+                                      ? FontWeight.w500
+                                      : FontWeight.w700,
+                                  color: AppColors.readable(statusColor),
+                                ),
+                              ),
+                            ],
+                          ),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (gift == null)
+                    for (final button in contact) button
+                  else if (onTap != null)
+                    const Icon(AppIcons.forward,
+                        size: 22, color: AppColors.muted),
+                ],
               ),
-            )),
-            if (gift != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 2),
-                child: gift,
-              ),
-          ],
+              if (gift != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: gift!),
+                    const SizedBox(width: 4),
+                    ...contact,
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
-        trailing: faded(Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BirthdayWhatsAppButton(
-              name: person.name,
-              servantName: context.read<SessionController>().displayName,
-              ownMobile: person.mobile,
-              child: person.child,
-              girl: person.girl,
-            ),
-            if (hasPhone)
-              IconButton(
-                tooltip: AppStrings.call,
-                icon: const Icon(Icons.call_rounded, size: 20),
-                color: AppColors.success,
-                onPressed: () => callNumber(callTo),
-              ),
-            if (onTap != null)
-              const Padding(
-                padding: EdgeInsetsDirectional.only(end: 6),
-                child: Icon(AppIcons.forward, color: AppColors.muted),
-              ),
-          ],
-        )),
       ),
     );
   }

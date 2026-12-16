@@ -6,11 +6,13 @@ Approved 2026-12-16.
 missed and nobody gets two.
 
 **Design** («المزيد» ← «أعياد الميلاد», المخدومين tab)
-- Each child's row carries a chip under the name: «لسه ما استلمش الهدية» (grey) or
-  «استلم الهدية» (coloured). A tap marks; a tap on a marked one asks first, says who
+- Each child's card carries a button: «لسه ما استلمش» (outlined) or «استلم الهدية»
+  (green). A tap marks; a tap on a marked one asks first, says who
   marked it and when, then removes the mark.
-- The top line counts «🎁 5 من 12 استلموا» for the months and classes on screen.
-- A past birthday stays faded, its gift chip does not.
+- Above the list, a filter that is also the count: «الكل», «لسه», «استلموا الهدية», for
+  the months and classes on screen. The export writes the filtered list and says so in
+  its name.
+- A past birthday is not faded: a late gift is still to be given.
 - One mark per child per service year (`attendance_years`), so marks start over with
   the new year in the app.
 - Marking: the child's class servants, the admin, and (added the same day at the
@@ -20,11 +22,12 @@ missed and nobody gets two.
   mark. The database enforces all of it.
 - Works offline like the other child writes.
 
-**Non-goals:** the servants tab, the Excel and PowerPoint files, notifications.
+**Non-goals:** the servants tab, a gift column in the Excel and PowerPoint files, notifications.
 
 **Approaches:** (1) a row per child and year (chosen: keeps history, says who and when);
 (2) a yes/no column on the child (needs a yearly reset and loses history); (3) reset by
 calendar year (a late December gift could not be marked in January).
 
-**Builder's call:** a chip under the name, not a fourth icon at the row's end: on a
-360-wide phone four icons leave about 70 px for the name.
+**Card (revised the same day):** the person on top (a tap opens them), one row of actions
+below: the gift button, WhatsApp, call. Four icons at the row's end left no room for the
+name on a 360-wide phone.

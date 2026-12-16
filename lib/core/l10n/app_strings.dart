@@ -563,6 +563,7 @@ class AppStrings {
   static const birthDate = 'تاريخ الميلاد';
   static const age = 'السن';
   static const years = 'سنة';
+  static String yearsCount(int n) => n >= 3 && n <= 10 ? '$n سنين' : '$n سنة';
   static const pickDateTitle = 'اختر التاريخ';
   static const pickDateChooseToday = 'اختار النهارده';
   static const pickDateTodayOutside = 'النهارده برّه الفترة المتاحة';
@@ -758,8 +759,14 @@ class AppStrings {
   static String giftReceived(bool girl) =>
       girl ? 'استلمت الهدية' : 'استلم الهدية';
   static String giftNotReceived(bool girl) =>
-      girl ? 'لسه ما استلمتش الهدية' : 'لسه ما استلمش الهدية';
-  static String giftsCount(int given, int all) => '🎁 $given من $all استلموا';
+      girl ? 'لسه ما استلمتش' : 'لسه ما استلمش';
+  static const giftFilterNotYet = 'لسه';
+  static const giftFilterReceived = 'استلموا الهدية';
+  static const giftExportNotYet = 'لسه ما استلموش الهدية';
+  static const giftNoneLeft = 'كلهم استلموا هداياهم 🎉';
+  static const giftNoneReceived = 'لسه محدش استلم هديته';
+  static String giftSaved(String name, bool girl) =>
+      '$name: ${giftReceived(girl)}';
   static const giftUndoTitle = 'تشيل علامة الهدية؟';
   static const giftUndoConfirm = 'شيل العلامة';
   static String giftMarkedBy(String? name, String? day) => [
