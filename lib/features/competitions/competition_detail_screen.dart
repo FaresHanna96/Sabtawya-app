@@ -18,7 +18,7 @@ import '../../state/session_controller.dart';
 import 'competition_actions.dart';
 import 'competition_form_screen.dart';
 
-/// One ورقة: its marks, and changing it from ⋮.
+/// One جزء: its marks, and changing it from ⋮.
 class CompetitionDetailScreen extends StatefulWidget {
   const CompetitionDetailScreen({super.key, required this.competition});
 

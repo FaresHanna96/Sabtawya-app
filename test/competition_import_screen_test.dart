@@ -167,7 +167,7 @@ void main() {
     testWidgets('the counts, and saving waits for every name', (tester) async {
       await open(tester);
       expect(find.text('4 درجات'), findsOneWidget);
-      expect(find.text('في ورقتين من الأولى'), findsOneWidget);
+      expect(find.text('في جزئين من الأولى'), findsOneWidget);
       expect(find.text('اسم واحد مطابق'), findsOneWidget);
       expect(find.text('اسمين محتاجين قرارك'), findsOneWidget);
       expect(nameRow('ابانوب سمير'), findsNothing);
@@ -242,7 +242,7 @@ void main() {
       expect(
           find.descendant(
               of: find.byType(AlertDialog),
-              matching: find.textContaining('ورقة واحدة')),
+              matching: find.textContaining('جزء واحد')),
           findsOneWidget);
       expect(find.textContaining('مش هترجع'), findsOneWidget);
       await tap(

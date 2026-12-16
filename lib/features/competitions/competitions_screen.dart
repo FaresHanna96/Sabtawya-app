@@ -39,7 +39,7 @@ class _YearData {
   final Set<DateTime> blocked;
 }
 
-/// «المسابقات»: the next ورقة, and the year's competitions.
+/// «المسابقات»: the next جزء, and the year's competitions.
 class CompetitionsScreen extends StatefulWidget {
   const CompetitionsScreen({super.key});
 
@@ -277,7 +277,7 @@ class _YearChips extends StatelessWidget {
       );
 }
 
-/// The ورقة whose marks come next, one tap away.
+/// The جزء whose marks come next, one tap away.
 class _NextPaper extends StatelessWidget {
   const _NextPaper({
     required this.paper,

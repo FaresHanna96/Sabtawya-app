@@ -131,24 +131,24 @@ void main() {
         (tester) async {
       fill();
       await open(tester, tab: AppStrings.competitionsRanking);
-      expect(find.text('المسابقة لحد دلوقتي: 3 أوراق من 8، الدرجة من 30'),
+      expect(find.text('المسابقة لحد دلوقتي: 3 أجزاء من 8، الدرجة من 30'),
           findsOneWidget);
       // أبانوب and توماس 18, then بيشوي 20 leads; نانسي handed in nothing.
       expect(ranked(tester),
           ['1 بيشوي 20', '2 أبانوب 18', '2 توماس 18', '4 مارينا 8']);
       expect(inside(rankRow('أبانوب'), '60%'), findsOneWidget);
       expect(inside(rankRow('أبانوب'), 'مستوى تانى'), findsOneWidget);
-      expect(inside(rankRow('أبانوب'), '3 ولاد • ورقتين'), findsOneWidget);
+      expect(inside(rankRow('أبانوب'), '3 ولاد • جزئين'), findsOneWidget);
 
       await tap(tester, find.text('الأولى'));
       expect(
-          find.text('المرحلة الأولى: ورقتين، الدرجة من 20'), findsOneWidget);
+          find.text('المرحلة الأولى: جزئين، الدرجة من 20'), findsOneWidget);
       expect(ranked(tester),
           ['1 أبانوب 18', '1 توماس 18', '3 بيشوي 10', '4 مارينا 8']);
       expect(inside(rankRow('أبانوب'), 'مستوى اول'), findsOneWidget);
 
       await tap(tester, find.text('التانية'));
-      expect(find.text('المرحلة التانية: ورقة واحدة من 2، الدرجة من 10'),
+      expect(find.text('المرحلة التانية: جزء واحد من 2، الدرجة من 10'),
           findsOneWidget);
 
       await tap(tester, find.text('التالتة'));
@@ -202,10 +202,10 @@ void main() {
       await open(tester,
           tab: AppStrings.competitionsRanking, year: '2025 - 2026');
       expect(
-          find.text('المسابقة كلها: ورقة واحدة، الدرجة من 10'), findsOneWidget);
+          find.text('المسابقة كلها: جزء واحد، الدرجة من 10'), findsOneWidget);
       expect(ranked(tester), ['1 أبانوب 4']);
       expect(
-          inside(rankRow('أبانوب'), '2 ولاد • ورقة واحدة'), findsOneWidget);
+          inside(rankRow('أبانوب'), '2 ولاد • جزء واحد'), findsOneWidget);
     });
   });
 
@@ -245,7 +245,7 @@ void main() {
       await tap(tester, classRow('3 ولاد'));
       expect(ranked(tester), ['1 أبانوب 18', '2 بيشوي 10']);
       expect(
-          find.text('المرحلة الأولى: ورقتين، الدرجة من 20'), findsOneWidget);
+          find.text('المرحلة الأولى: جزئين، الدرجة من 20'), findsOneWidget);
     });
   });
 
@@ -259,7 +259,7 @@ void main() {
       expect(find.text('مارينا'), findsOneWidget);
       expect(find.text('سلّمت 1 من 3'), findsOneWidget);
       expect(find.text('نانسي'), findsOneWidget);
-      expect(find.text('ماسلّمتش ولا ورقة'), findsOneWidget);
+      expect(find.text('ماسلّمتش ولا جزء'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing);
 
       await tap(tester, find.byType(BackButtonIcon).last);

@@ -10,6 +10,6 @@ void main() {
           '"competitions_week_date_key"',
       code: '23505',
     ));
-    expect(failure.message, 'فيه ورقة تانية في نفس اليوم. اختار يوم تاني');
+    expect(failure.message, 'فيه جزء تاني في نفس اليوم. اختار يوم تاني');
   });
 }

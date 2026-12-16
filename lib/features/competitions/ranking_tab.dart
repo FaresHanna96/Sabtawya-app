@@ -141,7 +141,7 @@ class RankingTab extends StatelessWidget {
   final ValueChanged<Set<String>> onClasses;
   final Future<void> Function() onRefresh;
 
-  /// «المسابقة لحد دلوقتي: 8 أوراق من 30، الدرجة من 80»
+  /// «المسابقة لحد دلوقتي: 8 أجزاء من 30، الدرجة من 80»
   String get _summary {
     final counted = board.countedIn(stageId);
     final stage = board.stages.where((s) => s.id == stageId).firstOrNull;

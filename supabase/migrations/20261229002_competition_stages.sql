@@ -250,7 +250,7 @@ begin
   end if;
   if exists (select 1 from jsonb_array_elements(v_papers) p
               where coalesce(p ->> 'title', '') = '') then
-    raise exception 'اكتب اسم الورقة' using errcode = '23514';
+    raise exception 'اكتب اسم الجزء' using errcode = '23514';
   end if;
   if exists (select 1 from jsonb_array_elements(v_papers) p
               where not coalesce((p ->> 'max_mark')::int between 1 and 100, false)) then
@@ -259,7 +259,7 @@ begin
   if (select count(*) <> count(distinct g ->> 'id') from jsonb_array_elements(v_groups) g)
      or (select count(*) <> count(distinct s ->> 'id') from jsonb_array_elements(v_stages) s)
      or (select count(*) <> count(distinct p ->> 'id') from jsonb_array_elements(v_papers) p) then
-    raise exception 'ورقة أو مرحلة متكررة' using errcode = '23514';
+    raise exception 'جزء أو مرحلة متكررين' using errcode = '23514';
   end if;
   if exists (select 1 from jsonb_array_elements(v_groups) g
               where not (g ->> 'new')::boolean and not exists (
@@ -273,7 +273,7 @@ begin
               where not (p ->> 'new')::boolean and not exists (
                 select 1 from public.competitions x
                  where x.id = (p ->> 'id')::uuid and x.year_id = p_year)) then
-    raise exception 'الورقة أو المرحلة مش موجودة' using errcode = 'P0002';
+    raise exception 'الجزء أو المرحلة مش موجودة' using errcode = 'P0002';
   end if;
   if exists (
     select 1 from public.competitions c
@@ -287,7 +287,7 @@ begin
                 where (p ->> 'id')::uuid = c.id
                   and (p ->> 'week_date')::date is distinct from c.week_date))
   ) then
-    raise exception 'الورقة اللي ليها درجات ماينفعش تتنقل أو تتحذف' using errcode = '23514';
+    raise exception 'الجزء اللي ليه درجات ماينفعش يتنقل أو يتحذف' using errcode = '23514';
   end if;
   if exists (
     select 1 from jsonb_array_elements(v_papers) p
@@ -296,7 +296,7 @@ begin
               select 1 from public.competition_marks m
                where m.competition_id = (p ->> 'id')::uuid))
   ) then
-    raise exception 'الورقة لازم تبقى يوم سبت' using errcode = '23514';
+    raise exception 'الجزء لازم يبقى يوم سبت' using errcode = '23514';
   end if;
   if exists (
     select 1 from (
@@ -305,7 +305,7 @@ begin
         from jsonb_array_elements(v_papers) p) d
      where d.day <= d.before
   ) then
-    raise exception 'تواريخ الأوراق لازم تبقى بالترتيب' using errcode = '23514';
+    raise exception 'تواريخ الأجزاء لازم تبقى بالترتيب' using errcode = '23514';
   end if;
   if exists (
     select 1 from jsonb_array_elements(v_groups) g
@@ -408,13 +408,13 @@ begin
     select 1 from jsonb_array_elements(p_moves) m
       join public.competition_marks k on k.competition_id = (m ->> 'id')::uuid
   ) then
-    raise exception 'الورقة اللي ليها درجات ماينفعش تتنقل أو تتحذف' using errcode = '23514';
+    raise exception 'الجزء اللي ليه درجات ماينفعش يتنقل أو يتحذف' using errcode = '23514';
   end if;
   if exists (
     select 1 from jsonb_array_elements(p_moves) m
      where extract(isodow from (m ->> 'to')::date) is distinct from 6
   ) then
-    raise exception 'الورقة لازم تبقى يوم سبت' using errcode = '23514';
+    raise exception 'الجزء لازم يبقى يوم سبت' using errcode = '23514';
   end if;
 
   update public.competitions c
@@ -431,7 +431,7 @@ begin
       join public.competitions b on b.stage_id = sb.id
      where sa.year_id = p_year and a.week_date > b.week_date
   ) then
-    raise exception 'تواريخ الأوراق لازم تبقى بالترتيب' using errcode = '23514';
+    raise exception 'تواريخ الأجزاء لازم تبقى بالترتيب' using errcode = '23514';
   end if;
 end;
 $$;

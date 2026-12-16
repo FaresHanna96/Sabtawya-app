@@ -52,7 +52,7 @@ begin
     into v_rows, v_sent
     from jsonb_array_elements(coalesce(p_marks, '[]'::jsonb)) m;
   if exists (select 1 from jsonb_array_elements(v_rows) r where r ->> 'paper' is null) then
-    raise exception 'الورقة أو المرحلة مش موجودة' using errcode = '23514';
+    raise exception 'الجزء أو المرحلة مش موجودة' using errcode = '23514';
   end if;
   if v_sent <> (select count(distinct (r ->> 'paper', r ->> 'child'))
                   from jsonb_array_elements(v_rows) r) then

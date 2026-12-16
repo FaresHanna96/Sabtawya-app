@@ -1,4 +1,4 @@
-// «المسابقات»: the first page, making a مسابقة, its page, and one ورقة.
+// «المسابقات»: the first page, making a مسابقة, its page, and one جزء.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -163,11 +163,11 @@ void main() {
       expect(find.byType(GroupCard), findsNWidgets(2));
       expect(
           inside(find.widgetWithText(GroupCard, 'إنجيل لوقا'),
-              find.text('مرحلتين • 4 أوراق')),
+              find.text('مرحلتين • 4 أجزاء')),
           findsOneWidget);
       expect(
           inside(find.widgetWithText(GroupCard, 'أعمال الرسل'),
-              find.text('مرحلة واحدة • ورقة واحدة')),
+              find.text('مرحلة واحدة • جزء واحد')),
           findsOneWidget);
       // No papers here: they are in the مسابقة's own page.
       expect(find.byType(PaperRow), findsNothing);
@@ -175,7 +175,7 @@ void main() {
       expect(find.byType(CompetitionGroupScreen), findsOneWidget);
     });
 
-    testWidgets('the next ورقة, one tap from its marks', (tester) async {
+    testWidgets('the next جزء, one tap from its marks', (tester) async {
       fill();
       await open(tester);
       expect(find.text('إنجيل لوقا • التانية'), findsOneWidget);
@@ -269,8 +269,8 @@ void main() {
       expect(find.text(_label(0)), findsOneWidget);
       await tap(tester, button(AppStrings.competitionCreate(4)));
       expect(sent(), [
-        'إنجيل لوقا / المرحلة الأولى: ورقة 1 ${_iso(0)}, ورقة 2 ${_iso(2)}, '
-            'ورقة 3 ${_iso(3)}, ورقة 4 ${_iso(4)}',
+        'إنجيل لوقا / المرحلة الأولى: جزء 1 ${_iso(0)}, جزء 2 ${_iso(2)}, '
+            'جزء 3 ${_iso(3)}, جزء 4 ${_iso(4)}',
       ]);
       expect(sentGroups().single['stages'].single['papers'].first['maxMark'],
           10);
@@ -290,18 +290,18 @@ void main() {
       await settle(tester);
       await tap(tester, button(AppStrings.competitionCreate(5)));
       expect(sent(), [
-        'لوقا / المرحلة الأولى: ورقة 1 ${_iso(0)}, ورقة 2 ${_iso(1)}',
-        'لوقا / المرحلة التانية: ورقة 3 ${_iso(2)}, ورقة 4 ${_iso(3)}, '
-            'ورقة 5 ${_iso(4)}',
+        'لوقا / المرحلة الأولى: جزء 1 ${_iso(0)}, جزء 2 ${_iso(1)}',
+        'لوقا / المرحلة التانية: جزء 3 ${_iso(2)}, جزء 4 ${_iso(3)}, '
+            'جزء 5 ${_iso(4)}',
       ]);
       expect(sentGroups().single['stages'].last['papers'].last['maxMark'], 20);
     });
 
-    testWidgets('a ورقة given a name keeps it when the number changes',
+    testWidgets('a جزء given a name keeps it when the number changes',
         (tester) async {
       await create(tester, 'لوقا');
       await tap(tester, find.text(AppStrings.competitionPaperDays));
-      await tap(tester, find.text('ورقة 1'));
+      await tap(tester, find.text('جزء 1'));
       await tester.enterText(
           inside(find.byType(AlertDialog), find.byType(TextField)), 'مقدمة');
       await tester.pump();
@@ -312,7 +312,7 @@ void main() {
       await tap(tester, more(0));
       await tap(tester, button(AppStrings.competitionCreate(2)));
       expect(sent().single,
-          endsWith('مقدمة ${_iso(0)}, ورقة 2 ${_iso(1)}'));
+          endsWith('مقدمة ${_iso(0)}, جزء 2 ${_iso(1)}'));
     });
 
     testWidgets('a stage added by mistake is removed', (tester) async {
@@ -372,7 +372,7 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await settle(tester);
       await tap(tester, button(AppStrings.competitionCreate(4)));
-      expect(sent().last, startsWith('لوقا / المرحلة الأولى: ورقة 1 ${_iso(1)}'));
+      expect(sent().last, startsWith('لوقا / المرحلة الأولى: جزء 1 ${_iso(1)}'));
     });
 
     testWidgets('needs the internet, and asks before leaving', (tester) async {
@@ -411,7 +411,7 @@ void main() {
       expect(find.text('أعمال 1: ${_label(4)}'), findsOneWidget);
       await tap(tester, button(AppStrings.competitionCreateStage(2)));
       expect(sent()[2],
-          'إنجيل لوقا / المرحلة التالتة: ورقة 5 ${_iso(2)}, ورقة 6 ${_iso(3)}');
+          'إنجيل لوقا / المرحلة التالتة: جزء 5 ${_iso(2)}, جزء 6 ${_iso(3)}');
       expect(sent().last, 'أعمال الرسل / أول مرحلة: أعمال 1 ${_iso(4)}');
       expect(stageCard('المرحلة التالتة'), findsOneWidget);
     });
@@ -481,7 +481,7 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await settle(tester);
       await menu(tester, AppStrings.deleteStage, stageCard('التانية'));
-      expect(asked('ورقتين'), findsOneWidget);
+      expect(asked('جزئين'), findsOneWidget);
       await agree(tester);
       expect(sent().map((s) => s.split(':').first),
           ['إنجيل لوقا / الأولى', 'أعمال الرسل / أول مرحلة']);
@@ -527,7 +527,7 @@ void main() {
     expect(find.byType(CompetitionFormScreen), findsOneWidget);
   });
 
-  group('one ورقة', () {
+  group('one جزء', () {
     testWidgets('added to a stage with everything filled', (tester) async {
       fill();
       await open(tester, group: 'إنجيل لوقا');
@@ -536,12 +536,12 @@ void main() {
           inside(stageCard('التانية'),
               find.text(AppStrings.competitionInStage)));
       expect(find.byType(CompetitionFormScreen), findsOneWidget);
-      expect(find.text('ورقة 5'), findsOneWidget);
+      expect(find.text('جزء 5'), findsOneWidget);
       expect(find.text(_label(2)), findsOneWidget);
       expect(find.text('أعمال 1: ${_label(3)}'), findsOneWidget);
       await tap(tester, button(AppStrings.save));
-      expect(sent()[1], endsWith('ورقة 5 ${_iso(2)}'));
-      expect(rowOf('ورقة 5'), findsOneWidget);
+      expect(sent()[1], endsWith('جزء 5 ${_iso(2)}'));
+      expect(rowOf('جزء 5'), findsOneWidget);
     });
 
     testWidgets('edited from its own page, which shows the new name',

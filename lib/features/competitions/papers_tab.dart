@@ -31,7 +31,7 @@ Future<void> openPaper(
       ),
     );
 
-/// «الأوراق»: one مسابقة's papers by stage, and adding to them.
+/// «الأجزاء»: one مسابقة's papers by stage, and adding to them.
 class PapersTab extends StatefulWidget {
   const PapersTab({
     super.key,
