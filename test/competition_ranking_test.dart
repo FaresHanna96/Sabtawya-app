@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/widgets/class_filter_chips.dart';
+import 'package:sabtawya/core/widgets/class_group_header.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/features/competitions/class_summary_tab.dart';
 import 'package:sabtawya/features/competitions/competition_detail_screen.dart';
@@ -167,6 +168,49 @@ void main() {
       expect(ranked(tester), ['1 مارينا 8']);
     });
 
+    testWidgets('grouped by level, and one level alone', (tester) async {
+      fill();
+      await open(tester, tab: AppStrings.competitionsRanking);
+      List<(String, int)> groups() => [
+            for (final h in tester.widgetList<ClassGroupHeader>(
+                find.byType(ClassGroupHeader)))
+              (h.name, h.count),
+          ];
+      Finder level(String name, int n) =>
+          find.widgetWithText(ChoiceChip, '$name ($n)');
+      await tap(tester, find.text('الأولى'));
+      expect(groups(), [('مستوى اول', 2), ('مستوى تانى', 1), ('مستوى تالت', 1)]);
+      expect(level(AppStrings.all, 4), findsOneWidget);
+      // In full: «مستوى اول», and «بدون مستوى».
+      for (final (chip, word) in [
+        (level('اول', 2), 'مستوى'),
+        (level('تانى', 1), 'مستوى'),
+        (level('تالت', 1), 'مستوى'),
+        (level('مستوى', 0), 'بدون'),
+      ]) {
+        expect(inside(chip, word), findsOneWidget);
+      }
+
+      // The places stay those among everyone.
+      await tap(tester, level('تانى', 1));
+      expect(groups(), [('مستوى تانى', 1)]);
+      expect(ranked(tester), ['3 بيشوي 10']);
+      // Nobody is in «بدون», so it can't be opened.
+      expect(tester.widget<ChoiceChip>(level('مستوى', 0)).onSelected, isNull);
+
+      // It follows the stage and the classes.
+      await tap(tester, find.text('التانية'));
+      expect(level('تانى', 0), findsOneWidget);
+      expect(find.byType(RankingRow), findsNothing);
+      expect(find.text(AppStrings.competitionNobodyInLevel), findsOneWidget);
+      await tap(tester, find.text('الأولى'));
+      await choose(tester, ['3 ولاد']);
+      expect(level('اول', 1), findsOneWidget);
+      expect(ranked(tester), ['2 بيشوي 10']);
+      await tap(tester, level(AppStrings.all, 2));
+      expect(ranked(tester), ['1 أبانوب 18', '2 بيشوي 10']);
+    });
+
     testWidgets('a percentage never reads as a level it did not reach',
         (tester) async {
       server
@@ -263,7 +307,11 @@ void main() {
         (tester) async {
       fill();
       await open(tester, tab: AppStrings.competitionsSummary);
+      // Left on one level, it opens on all of them.
+      await tap(tester, find.widgetWithText(Tab, AppStrings.competitionsRanking));
       await tap(tester, find.text('الأولى'));
+      await tap(tester, find.widgetWithText(ChoiceChip, 'تالت (1)'));
+      await tap(tester, find.widgetWithText(Tab, AppStrings.competitionsSummary));
       await tap(tester, classRow('3 ولاد'));
       expect(ranked(tester), ['1 أبانوب 18', '2 بيشوي 10']);
       expect(

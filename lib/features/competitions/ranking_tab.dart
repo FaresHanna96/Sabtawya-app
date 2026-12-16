@@ -4,6 +4,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_filter_chips.dart';
+import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/motion.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
@@ -137,8 +138,80 @@ class NoMarksYet extends StatelessWidget {
       );
 }
 
-/// The children by their total, in all of it so far or one stage, all classes
-/// or the chosen ones.
+/// «الكل» and each level with how many are in it, one of them chosen.
+class LevelBar extends StatelessWidget {
+  const LevelBar({
+    super.key,
+    required this.counts,
+    required this.chosen,
+    required this.onChoose,
+  });
+
+  final Map<CompetitionLevel, int> counts;
+
+  /// Null is all of them.
+  final CompetitionLevel? chosen;
+  final ValueChanged<CompetitionLevel?> onChoose;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            for (final level in [null, ...CompetitionLevel.values])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: _chip(context, level),
+              ),
+          ],
+        ),
+      );
+
+  Widget _chip(BuildContext context, CompetitionLevel? level) {
+    final count = level == null
+        ? counts.values.fold(0, (sum, n) => sum + n)
+        : counts[level] ?? 0;
+    final selected = level == chosen;
+    final colour = level == null ? AppColors.navy : levelColor(level);
+    // «مستوى اول» on two lines: they all fit a phone's width.
+    final (top, name) = switch (level) {
+      null => (null, AppStrings.all),
+      CompetitionLevel.none => (level.label, AppStrings.competitionLevelWord),
+      _ => (AppStrings.competitionLevelWord, level.label),
+    };
+    return ChoiceChip(
+      label: SizedBox(
+        height: MediaQuery.textScalerOf(context).scale(38),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (top != null)
+              Text(top, style: const TextStyle(fontSize: 11, height: 1.3)),
+            Text('$name ($count)', style: const TextStyle(height: 1.4)),
+          ],
+        ),
+      ),
+      labelStyle: TextStyle(
+        fontFamily: AppTheme.fontFamily,
+        fontSize: 13,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+        color: count == 0 ? AppColors.muted : AppColors.readable(colour),
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+      showCheckmark: false,
+      selected: selected,
+      selectedColor: colour.withValues(alpha: 0.18),
+      side: BorderSide(
+          color: selected ? colour : AppColors.navy.withValues(alpha: 0.12)),
+      onSelected:
+          count == 0 && !selected ? null : (_) => onChoose(level),
+    );
+  }
+}
+
+/// The children by their total under each level, in all of it so far or one
+/// stage, all classes or the chosen ones, every level or one.
 class RankingTab extends StatelessWidget {
   const RankingTab({
     super.key,
@@ -146,8 +219,10 @@ class RankingTab extends StatelessWidget {
     required this.year,
     required this.stageId,
     required this.classIds,
+    required this.level,
     required this.onStage,
     required this.onClasses,
+    required this.onLevel,
     required this.onRefresh,
   });
 
@@ -159,8 +234,12 @@ class RankingTab extends StatelessWidget {
 
   /// Empty is every class.
   final Set<String> classIds;
+
+  /// Null is every level.
+  final CompetitionLevel? level;
   final ValueChanged<String?> onStage;
   final ValueChanged<Set<String>> onClasses;
+  final ValueChanged<CompetitionLevel?> onLevel;
   final Future<void> Function() onRefresh;
 
   /// «المسابقة لحد دلوقتي: 8 أجزاء من 30، الدرجة من 80»
@@ -189,6 +268,18 @@ class RankingTab extends StatelessWidget {
     }
     final held = board.countedIn(stageId).isNotEmpty;
     final rows = board.ranking(stageId: stageId, classIds: classIds);
+    final byLevel = <CompetitionLevel, List<BoardRow>>{};
+    for (final r in rows) {
+      (byLevel[r.score.level ?? CompetitionLevel.none] ??= []).add(r);
+    }
+    // A level's name, then its children.
+    final shown = <Object>[
+      for (final l in CompetitionLevel.values)
+        if ((level == null || level == l) && byLevel[l] != null) ...[
+          l,
+          ...byLevel[l]!,
+        ],
+    ];
     final classes = {for (final c in board.children) c.classId: c.className};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -210,6 +301,15 @@ class RankingTab extends StatelessWidget {
               onChanged: onClasses,
             ),
           ),
+        if (rows.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: LevelBar(
+              counts: {for (final e in byLevel.entries) e.key: e.value.length},
+              chosen: level,
+              onChoose: onLevel,
+            ),
+          ),
         if (held)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -221,20 +321,31 @@ class RankingTab extends StatelessWidget {
         Expanded(
           child: RefreshIndicator(
             onRefresh: onRefresh,
-            child: rows.isEmpty
+            child: shown.isEmpty
                 ? NoMarksYet(
-                    title: held
-                        ? AppStrings.competitionNoneHandedIn
-                        : AppStrings.noScoresYet)
+                    title: !held
+                        ? AppStrings.noScoresYet
+                        : rows.isEmpty
+                            ? AppStrings.competitionNoneHandedIn
+                            : AppStrings.competitionNobodyInLevel)
                 : ListView.separated(
                     // Another choice starts from its first place.
-                    key: ValueKey((stageId, classIds.join())),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                    itemCount: rows.length,
+                    key: ValueKey((stageId, classIds.join(), level)),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                    itemCount: shown.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, i) => FadeSlideIn(
                       index: i,
-                      child: RankingRow(row: rows[i]),
+                      child: switch (shown[i]) {
+                        final CompetitionLevel l => ClassGroupHeader(
+                            name: AppStrings.competitionLevelOf(l.label),
+                            count: byLevel[l]!.length,
+                            accent: levelColor(l),
+                            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                          ),
+                        final BoardRow row => RankingRow(row: row),
+                        _ => const SizedBox.shrink(),
+                      },
                     ),
                   ),
           ),

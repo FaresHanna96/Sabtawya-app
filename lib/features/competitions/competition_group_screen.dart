@@ -52,6 +52,9 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
   /// The classes «الترتيب» shows; empty is all of them.
   Set<String> _classIds = {};
 
+  /// The level «الترتيب» shows; null is all of them.
+  CompetitionLevel? _level;
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -194,8 +197,10 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
           stageId: stageId,
           classIds:
               _classIds.intersection({for (final c in board.children) c.classId}),
+          level: _level,
           onStage: onStage,
           onClasses: (ids) => setState(() => _classIds = ids),
+          onLevel: (level) => setState(() => _level = level),
           onRefresh: reload,
         ),
         ClassSummaryTab(
@@ -203,7 +208,10 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
           stageId: stageId,
           onStage: onStage,
           onClass: (id) {
-            setState(() => _classIds = {id});
+            setState(() {
+              _classIds = {id};
+              _level = null;
+            });
             _tabs.animateTo(1);
           },
           onPaper: (paper) => Navigator.of(context).push<void>(

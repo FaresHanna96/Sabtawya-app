@@ -1455,6 +1455,9 @@ class AppStrings {
         10 => 'العاشرة',
         _ => '$n',
       }}';
+  /// The names of one or two stages, else how many.
+  static String stagesNamed(List<String> names) =>
+      names.length <= 2 ? names.join(' و') : stagesCountLabel(names.length);
   static String stagesCountLabel(int n) => switch (n) {
         0 => 'مفيش مراحل',
         1 => 'مرحلة واحدة',
@@ -1545,6 +1548,7 @@ class AppStrings {
   static String competitionOf(int n, int of) => '$n من $of';
   static const competitionMissing = 'لسه ماسلّموش';
   static const competitionAllHandedIn = 'كلهم سلّموا';
+  static const competitionNobodyInLevel = 'مفيش حد في المستوى ده';
   static const competitionNoneHandedIn = 'محدش سلّم من الفصول دي';
   static String competitionChildHandedIn(int n, int of, {required bool girl}) =>
       n == 0
@@ -1563,8 +1567,11 @@ class AppStrings {
           String what, int held, int papers, int max) =>
       '$what: ${papersCountLabel(held)}'
       '${held < papers ? ' من $papers' : ''}، الدرجة من $max';
+  static const competitionLevelWord = 'مستوى';
   static String competitionLevelOf(String level) =>
-      level == competitionLevelNone ? 'بدون مستوى' : 'مستوى $level';
+      level == competitionLevelNone
+          ? '$level $competitionLevelWord'
+          : '$competitionLevelWord $level';
 
   // Importing the grades sheet.
   static const competitionSheetWrong = 'ده مش شيت الدرجات';
@@ -1648,6 +1655,8 @@ class AppStrings {
   // The sheet that asks which file to make.
   static const exportPickFile = 'عايز تعمل إيه؟';
   static const exportWhich = 'لأنهي مرحلة؟';
+  static const exportStageNoMarks = 'لسه مفيش درجات في اللي اخترته';
+  static const exportManyStages = 'ممكن تختار أكتر من مرحلة';
   static const exportContents = 'هيتعمل لمين؟';
   static const exportMakeSheet = 'اعمل الشيت';
   static const exportMakeSlides = 'اعمل العرض';
@@ -1668,6 +1677,7 @@ class AppStrings {
   static const xlsGrades = 'الدرجات';
   static const xlsLevelsSummary = 'ملخص المستويات';
   static const xlsLevelFrom = 'من نسبة';
+  static const xlsChosenStages = 'المراحل المختارة';
   static const xlsOverallLevel = 'المستوى العام';
   static String xlsStageTotal(String stage, int max) =>
       'مجموع $stage\n(من $max)';

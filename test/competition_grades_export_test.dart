@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/child.dart';
 import 'package:sabtawya/data/models/competition.dart';
 import 'package:sabtawya/data/models/profile.dart';
@@ -191,7 +192,7 @@ void main() {
 
   test('one stage has only its papers', () {
     final bytes =
-        ExcelService.competitionGradesWorkbook(_board(), stageId: 's1');
+        ExcelService.competitionGradesWorkbook(_board(), stageIds: {'s1'});
     final grades = _tab(bytes, 'الدرجات');
     expect(grades[0].where((c) => c.isNotEmpty), ['المرحلة الأولى']);
     expect(grades[1].where((c) => c.isNotEmpty), [
@@ -211,6 +212,29 @@ void main() {
         .map((r) => r[0])
         .toSet();
     expect(periods, {'المرحلة الأولى'});
+  });
+
+  test('several stages: theirs alone, then their total together', () {
+    final bytes = ExcelService.competitionGradesWorkbook(_board(),
+        stageIds: {'s1', 's2'});
+    final grades = _tab(bytes, 'الدرجات');
+    expect(grades[0].where((c) => c.isNotEmpty),
+        ['المرحلة الأولى', 'المرحلة التانية', 'المراحل المختارة']);
+    expect(grades[1], isNot(contains('لوقا 4')));
+    // Out of the two stages' four papers, three of them held.
+    final total = grades[1].indexWhere((h) => h.startsWith('المجموع الكلي'));
+    expect(grades[1][total], contains('من 40'));
+    expect(grades[1][total + 1], contains('من 30'));
+    expect(grades[2][total], '17');
+    final periods = _tab(bytes, 'ملخص المستويات')
+        .skipWhile((r) => r[0] != 'المرحلة')
+        .skip(1)
+        .map((r) => r[0])
+        .toSet();
+    expect(periods,
+        {'المراحل المختارة', 'المرحلة الأولى', 'المرحلة التانية'});
+    expect([for (final s in CompetitionSheet.parse(bytes).stages) s.name],
+        ['المرحلة الأولى', 'المرحلة التانية']);
   });
 
   test('a stage that has no papers yet is left out', () {
@@ -270,30 +294,81 @@ void main() {
       // The button says that a choice comes next.
       await tap(tester, find.text(AppStrings.exportCompetitionsHint));
       expect(picked, const [
-        GradesExport.all(),
-        GradesExport.stage('s2'),
-        GradesExport.papers(),
+        GradesExport(),
+        GradesExport(stageIds: {'s2'}),
+        GradesExport(papers: true),
       ]);
     });
 
-    testWidgets('slides to celebrate with, all of it or a stage with marks',
+    testWidgets('slides to celebrate with, with the same choices',
         (tester) async {
       final picked = await open(tester, _board());
       await tap(tester, find.text(AppStrings.celebrationExport));
-      expect(find.text('المرحلة التالتة'), findsNothing);
-      expect(find.text(AppStrings.competitionExportPapers), findsNothing);
       await tap(tester, find.text(AppStrings.exportMakeSlides));
       await tap(tester, find.text('افتح'));
       await tap(tester, find.text(AppStrings.celebrationExport));
       await tap(tester, find.text('المرحلة التانية'));
       await tap(tester, find.text(AppStrings.exportMakeSlides));
+      await tap(tester, find.text('افتح'));
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      await tap(tester, find.text(AppStrings.competitionExportPapers));
+      await tap(tester, find.text(AppStrings.exportCompetitionsHint));
       expect(picked, const [
-        GradesExport.slides(null),
-        GradesExport.slides('s2'),
+        GradesExport(slides: true),
+        GradesExport(stageIds: {'s2'}, slides: true),
+        GradesExport(papers: true, slides: true),
       ]);
     });
 
-    testWidgets('changing the file keeps the stage, unless it has no slides',
+    testWidgets('a stage with no marks yet says so, and makes no slides',
+        (tester) async {
+      final picked = await open(tester, _board());
+      await tap(tester, find.text('المرحلة التالتة'));
+      expect(find.text(AppStrings.exportStageNoMarks), findsNothing);
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      expect(find.text(AppStrings.exportStageNoMarks), findsOneWidget);
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
+      expect(picked, isEmpty);
+      await tap(tester, find.text('المرحلة الأولى'));
+      expect(find.text(AppStrings.exportStageNoMarks), findsNothing);
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
+      // With one that has marks, there is something to make.
+      expect(picked, const [
+        GradesExport(stageIds: {'s1', 's3'}, slides: true),
+      ]);
+    });
+
+    testWidgets('several stages together, in either file', (tester) async {
+      final picked = await open(tester, _board());
+      await tap(tester, find.text('المرحلة الأولى'));
+      await tap(tester, find.text('المرحلة التالتة'));
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
+      await tap(tester, find.text('افتح'));
+      // A second tap takes a stage off.
+      await tap(tester, find.text('المرحلة الأولى'));
+      await tap(tester, find.text('المرحلة التانية'));
+      await tap(tester, find.text('المرحلة الأولى'));
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      await tap(tester, find.text(AppStrings.exportMakeSlides));
+      await tap(tester, find.text('افتح'));
+      // None left, or every one, is the whole competition.
+      await tap(tester, find.text('المرحلة الأولى'));
+      await tap(tester, find.text('المرحلة الأولى'));
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
+      await tap(tester, find.text('افتح'));
+      for (final s in ['الأولى', 'التانية', 'التالتة']) {
+        await tap(tester, find.text('المرحلة $s'));
+      }
+      await tap(tester, find.text(AppStrings.exportMakeSheet));
+      expect(picked, const [
+        GradesExport(stageIds: {'s1', 's3'}),
+        GradesExport(stageIds: {'s2'}, slides: true),
+        GradesExport(),
+        GradesExport(),
+      ]);
+    });
+
+    testWidgets('changing the file keeps what was chosen',
         (tester) async {
       final picked = await open(tester, _board());
       await tap(tester, find.text('المرحلة التانية'));
@@ -302,10 +377,10 @@ void main() {
       await tap(tester, find.text('افتح'));
       await tap(tester, find.text(AppStrings.competitionExportPapers));
       await tap(tester, find.text(AppStrings.celebrationExport));
-      await tap(tester, find.text(AppStrings.exportMakeSlides));
+      await tap(tester, find.text(AppStrings.exportCompetitionsHint));
       expect(picked, const [
-        GradesExport.slides('s2'),
-        GradesExport.slides(null),
+        GradesExport(stageIds: {'s2'}, slides: true),
+        GradesExport(papers: true, slides: true),
       ]);
     });
 
@@ -322,7 +397,7 @@ void main() {
       await tap(tester, find.text(AppStrings.celebrationExport));
       expect(find.text(AppStrings.exportMakeSlides), findsNothing);
       await tap(tester, find.text(AppStrings.exportMakeSheet));
-      expect(picked, const [GradesExport.all()]);
+      expect(picked, const [GradesExport()]);
     });
 
     testWidgets('fits a small phone with large text', (tester) async {
@@ -335,7 +410,47 @@ void main() {
       expect(tester.takeException(), isNull);
       // The button stays on screen while the choices scroll.
       await tap(tester, find.text(AppStrings.exportMakeSheet));
-      expect(picked, const [GradesExport.all()]);
+      expect(picked, const [GradesExport()]);
+    });
+
+    testWidgets('slides of picked papers: only those with marks to pick from',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => exportGrades(
+              context,
+              _board(),
+              const CompetitionGroup(
+                  id: 'g',
+                  name: 'إنجيل لوقا',
+                  position: 0,
+                  levels: CompetitionLevels()),
+              AttendanceYear(
+                id: 'y',
+                name: '2026 - 2027',
+                startDate: DateTime(2026, 10),
+                endDate: DateTime(2027, 9),
+                sessionWeekday: 6,
+                pointsSundaySchool: 1,
+                pointsVespers: 1,
+                pointsMass: 1,
+                pointsConfession: 1,
+                maxPointsPerSession: 4,
+                isCurrent: true,
+              ),
+            ),
+            child: const Text('افتح'),
+          ),
+        ),
+      ));
+      await tap(tester, find.text('افتح'));
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      await tap(tester, find.text(AppStrings.competitionExportPapers));
+      await tap(tester, find.text(AppStrings.exportCompetitionsHint));
+      expect(find.byType(CheckboxListTile), findsNWidgets(3));
+      expect(find.text('لوقا 3'), findsNothing);
     });
 
     testWidgets('papers in no competition are picked one by one',

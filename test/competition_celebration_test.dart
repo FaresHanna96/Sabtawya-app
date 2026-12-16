@@ -62,16 +62,49 @@ CompetitionBoard _board(
       ],
     );
 
-List<List<String>> _made(CompetitionBoard board, {String? stageId}) =>
+List<List<String>> _made(CompetitionBoard board,
+        {Set<String> stageIds = const {}, List<String>? papers}) =>
     PptxReader(CelebrationSlides.build(
       board,
       competition: 'إنجيل لوقا',
       year: '2026 - 2027',
-      stageId: stageId,
+      stageIds: stageIds,
+      papers: papers == null
+          ? null
+          : [
+              for (final p in board.papersOf(null))
+                if (papers.contains(p.id)) p,
+            ],
     )!)
         .words;
 
 void main() {
+  test('several stages are celebrated together', () {
+    final slides = _made(
+        _board([
+          ('أبانوب', '3 ولاد', 10, 10),
+          ('بيشوي', '3 ولاد', 10, 0),
+        ]),
+        stageIds: {'s1', 's2'});
+    expect(slides.first,
+        contains('المرحلة الأولى والمرحلة التانية • 2026 - 2027'));
+    expect(slides[2], contains('أبانوب'));
+    expect(slides[2], isNot(contains('بيشوي')));
+  });
+
+  test('picked papers alone decide who is celebrated', () {
+    final board = _board([
+      ('أبانوب', '3 ولاد', 10, 0),
+      ('بيشوي', '3 ولاد', 0, 10),
+    ]);
+    final one = _made(board, papers: ['p2']);
+    expect(one.first, contains('لوقا 2 • 2026 - 2027'));
+    expect(one.expand((s) => s), contains('بيشوي'));
+    expect(one.expand((s) => s), isNot(contains('أبانوب')));
+    final both = _made(board, papers: ['p1', 'p2']);
+    expect(both.first, contains('جزئين • 2026 - 2027'));
+  });
+
   test('level by level from the top, and class by class inside each', () {
     final slides = _made(_board([
       ('أبانوب', '3 ولاد', 10, 10),
@@ -99,7 +132,7 @@ void main() {
       ('أبانوب', '3 ولاد', 10, 1),
       ('بيشوي', '3 ولاد', 1, 10),
     ]);
-    final slides = _made(board, stageId: 's2');
+    final slides = _made(board, stageIds: {'s2'});
     expect(slides.first, contains('المرحلة التانية • 2026 - 2027'));
     expect(slides[1], contains('مستوى اول'));
     expect(slides[2], contains('بيشوي'));

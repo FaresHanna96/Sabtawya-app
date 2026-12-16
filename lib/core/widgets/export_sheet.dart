@@ -48,7 +48,8 @@ class ExportSheet extends StatelessWidget {
 
   /// What the button says.
   final String action;
-  final VoidCallback onAction;
+  /// Null when there is nothing to make of what was chosen.
+  final VoidCallback? onAction;
 
   static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
       showModalBottomSheet<T>(

@@ -1240,14 +1240,21 @@ class ExcelService {
   }
 
   /// The grades laid out like the Google sheet they replaced, which the app's
-  /// import reads back: every paper of the year or of one stage, then how many
+  /// import reads back: every paper of the year or of [stageIds], then how many
   /// of each class are in each level, then what each level starts from. A
   /// level and a percentage are out of the papers held so far.
   static List<int> competitionGradesWorkbook(CompetitionBoard board,
-      {String? stageId}) {
+      {Set<String> stageIds = const {}}) {
+    final all = board.papersIn(stageIds);
+    final held = [
+      for (final p in all)
+        if (board.hasMarks(p.id)) p,
+    ];
+    // One stage alone is its own total.
+    final together = stageIds.length != 1;
     final stages = [
       for (final s in board.stages)
-        if ((stageId == null || s.id == stageId) &&
+        if ((stageIds.isEmpty || stageIds.contains(s.id)) &&
             board.papersOf(s.id).isNotEmpty)
           s,
     ];
@@ -1280,12 +1287,18 @@ class ExcelService {
         ...List.filled(papers.length + 1, null),
       ]);
     }
-    if (stageId == null) {
+    if (together) {
       spans.add((header.length, header.length + 2));
-      over.addAll([_text(AppStrings.competitionWhole), null, null]);
+      over.addAll([
+        _text(stageIds.isEmpty
+            ? AppStrings.competitionWhole
+            : AppStrings.xlsChosenStages),
+        null,
+        null,
+      ]);
       header.addAll([
-        _text(AppStrings.xlsYearTotal(full(board.papersOf(null)))),
-        _text(AppStrings.xlsYearPercent(full(board.countedIn(null)))),
+        _text(AppStrings.xlsYearTotal(full(all))),
+        _text(AppStrings.xlsYearPercent(full(held))),
         _text(AppStrings.xlsOverallLevel),
       ]);
     }
@@ -1293,7 +1306,7 @@ class ExcelService {
       ..appendRow(over)
       ..appendRow(header);
     for (final (i, child) in board.children.indexed) {
-      final year = board.scoreOf(child.id);
+      final year = board.scoreIn(child.id, held);
       grades.appendRow(<CellValue?>[
         IntCellValue(i + 1),
         _text(child.name),
@@ -1309,7 +1322,7 @@ class ExcelService {
             final score => [IntCellValue(score.total), level(score)],
           },
         ],
-        if (stageId == null)
+        if (together)
           ...year.level == null
               ? const [null, null, null]
               : [IntCellValue(year.total), _pct(year.percent), level(year)],
@@ -1330,16 +1343,17 @@ class ExcelService {
       _text(AppStrings.childrenCount),
       for (final l in CompetitionLevel.values) _text(l.label),
     ]);
-    final soFar =
-        board.countedIn(null).length == board.papersOf(null).length
+    final soFar = stageIds.isNotEmpty
+        ? AppStrings.xlsChosenStages
+        : held.length == all.length
             ? AppStrings.competitionWhole
             : AppStrings.competitionSoFar;
-    for (final (id, name) in [
-      if (stageId == null) (null, soFar),
-      for (final s in stages) (s.id, s.name),
+    for (final (counted, name) in [
+      if (together) (held, soFar),
+      for (final s in stages) (board.countedIn(s.id), s.name),
     ]) {
-      if (board.countedIn(id).isEmpty) continue;
-      final classes = board.classLevels(stageId: id);
+      if (counted.isEmpty) continue;
+      final classes = board.classLevelsIn(counted);
       void line(String className, List<int> counts) => summary.appendRow([
             _text(name),
             _text(className),

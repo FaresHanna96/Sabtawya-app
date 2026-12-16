@@ -51,20 +51,22 @@ class CelebrationSlides {
           ),
       };
 
-  /// Null while nobody has earned a level. Without [stageId] it is the whole
-  /// competition so far.
+  /// Null while nobody has earned a level. Out of [papers] alone when given,
+  /// else of the stages [stageIds], else of the whole competition so far.
   static List<int>? build(
     CompetitionBoard board, {
     required String competition,
     required String year,
-    String? stageId,
+    Set<String> stageIds = const {},
+    List<Competition>? papers,
   }) {
+    final counted = papers ?? board.papersIn(stageIds);
     final slides = <PptxSlide>[];
     for (final level in CompetitionLevel.values) {
       if (level == CompetitionLevel.none) continue;
       final classes = <String, List<BoardChild>>{};
       for (final c in board.children) {
-        if (board.scoreOf(c.id, stageId: stageId).level != level) continue;
+        if (board.scoreIn(c.id, counted).level != level) continue;
         (classes[c.classId] ??= []).add(c);
       }
       if (classes.isEmpty) continue;
@@ -78,12 +80,20 @@ class CelebrationSlides {
       }
     }
     if (slides.isEmpty) return null;
-    final stage = board.stages.where((s) => s.id == stageId).firstOrNull;
+    final what = papers != null
+        ? papers.length == 1
+            ? papers.single.title
+            : AppStrings.papersCountLabel(papers.length)
+        : stageIds.isEmpty
+            ? AppStrings.competitionWhole
+            : AppStrings.stagesNamed([
+                for (final s in board.stages)
+                  if (stageIds.contains(s.id)) s.name,
+              ]);
     final title = AppStrings.celebrationTitle(competition);
     return PptxFile.pack(
       [
-        _opening(
-            title, '${stage?.name ?? AppStrings.competitionWhole} • $year'),
+        _opening(title, '$what • $year'),
         ...slides,
         _closing(),
       ],

@@ -200,8 +200,21 @@ class CompetitionBoard {
   int handedIn(String paperId) =>
       children.where((c) => markOf(c.id, paperId) != null).length;
 
+  /// The papers of every stage in [stageIds]; all of them when empty.
+  List<Competition> papersIn(Set<String> stageIds) => [
+        for (final p in papersOf(null))
+          if (stageIds.isEmpty || stageIds.contains(p.stageId)) p,
+      ];
+
   BoardScore scoreOf(String childId, {String? stageId}) =>
       _score(childId, countedIn(stageId));
+
+  /// Out of [papers] alone.
+  BoardScore scoreIn(String childId, List<Competition> papers) =>
+      _score(childId, [
+        for (final p in papers)
+          if (hasMarks(p.id)) p,
+      ]);
 
   BoardScore _score(String childId, List<Competition> counted) {
     var total = 0;
@@ -251,8 +264,11 @@ class CompetitionBoard {
   }
 
   /// Every class, in the children's order, with how many are in each level.
-  List<ClassLevels> classLevels({String? stageId}) {
-    final counted = countedIn(stageId);
+  List<ClassLevels> classLevels({String? stageId}) =>
+      classLevelsIn(countedIn(stageId));
+
+  /// Out of [counted] alone, all of them with marks.
+  List<ClassLevels> classLevelsIn(List<Competition> counted) {
     final byClass = <String, List<BoardChild>>{};
     for (final c in children) {
       (byClass[c.classId] ??= []).add(c);
