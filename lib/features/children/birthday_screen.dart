@@ -16,12 +16,56 @@ import '../../data/models/school_class.dart';
 import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/class_repository.dart';
 import '../../data/repositories/servant_repository.dart';
+import '../../data/services/birthday_slides.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
 import 'birthday_whatsapp_button.dart';
 import 'child_avatar.dart';
 import 'child_profile_screen.dart';
+
+/// What to make of the birthdays on screen.
+enum BirthdayExport { list, slides }
+
+/// Null when closed without choosing.
+Future<BirthdayExport?> chooseBirthdayExport(BuildContext context) =>
+    showModalBottomSheet<BirthdayExport>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (export, icon, color, title, hint) in const [
+                (
+                  BirthdayExport.list,
+                  Icons.table_chart_rounded,
+                  AppColors.success,
+                  AppStrings.birthdayExportList,
+                  AppStrings.birthdayExportListHint,
+                ),
+                (
+                  BirthdayExport.slides,
+                  Icons.cake_rounded,
+                  AppColors.coral,
+                  AppStrings.birthdayExportSlides,
+                  AppStrings.birthdayExportSlidesHint,
+                ),
+              ])
+                ListTile(
+                  leading: Icon(icon, color: color),
+                  title: Text(title,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(hint),
+                  onTap: () => Navigator.of(context).pop(export),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
 
 /// Lists children whose birthday falls in one or more selected months.
 ///
@@ -116,6 +160,8 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
       Ui.info(context, AppStrings.noData);
       return;
     }
+    final export = await chooseBirthdayExport(context);
+    if (export == null || !mounted) return;
     final rows = [
       for (final p in visible)
         BirthdayRow(
@@ -137,26 +183,37 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
     if (_classFilter.isNotEmpty) {
       classPart = ClassFilterChips.labelFor(_options(classes), _classFilter);
     }
-    final name = [
-      AppStrings.birthdaysTitle,
+    final who = [
       _servants
           ? AppStrings.servantBirthdaysShort
           : AppStrings.childBirthdaysShort,
       if (classPart != null) classPart,
-      months,
     ].join(' - ');
+    String named(String what) => [what, who, months].join(' - ');
 
     setState(() => _exporting = true);
     try {
-      await FileService.saveAndShare(
-        fileName: FileService.xlsxName(name),
-        bytes: ExcelService.birthdaysWorkbook(
-          rows,
-          servants: _servants,
-          scope: months,
-        ),
-        shareText: name,
-      );
+      if (export == BirthdayExport.slides) {
+        await FileService.saveAndSharePptx(
+          name: named(AppStrings.birthdayExportSlides),
+          bytes: BirthdaySlides.build(
+            rows,
+            who: who,
+            classes: _servants ? null : [for (final c in classes) c.className],
+          )!,
+        );
+      } else {
+        final name = named(AppStrings.birthdaysTitle);
+        await FileService.saveAndShare(
+          fileName: FileService.xlsxName(name),
+          bytes: ExcelService.birthdaysWorkbook(
+            rows,
+            servants: _servants,
+            scope: months,
+          ),
+          shareText: name,
+        );
+      }
       if (mounted) Ui.success(context, AppStrings.exportDone);
     } catch (e) {
       if (mounted) Ui.error(context, e);

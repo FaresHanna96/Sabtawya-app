@@ -1,14 +1,13 @@
 // The celebration PowerPoint: who earned a level, level by level, class by
 // class.
-import 'dart:convert';
-
-import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/models/child.dart';
 import 'package:sabtawya/data/models/competition.dart';
 import 'package:sabtawya/data/services/celebration_slides.dart';
 import 'package:sabtawya/data/services/competition_board.dart';
+
+import 'support/pptx_reader.dart';
 
 final _year = DateTime(2026);
 
@@ -63,34 +62,14 @@ CompetitionBoard _board(
       ],
     );
 
-/// The words of every slide, in the order they are shown.
-List<List<String>> _slides(List<int> bytes) {
-  final zip = ZipDecoder().decodeBytes(bytes);
-  String read(String path) =>
-      utf8.decode(zip.findFile(path)!.content as List<int>);
-  final links = {
-    for (final m in RegExp(r'Id="([^"]+)"[^>]*Target="(slides/[^"]+)"')
-        .allMatches(read('ppt/_rels/presentation.xml.rels')))
-      m[1]!: m[2]!,
-  };
-  return [
-    for (final m in RegExp(r'<p:sldId [^>]*r:id="([^"]+)"')
-        .allMatches(read('ppt/presentation.xml')))
-      [
-        for (final t in RegExp('<a:t>([^<]*)</a:t>')
-            .allMatches(read('ppt/${links[m[1]]}')))
-          t[1]!,
-      ],
-  ];
-}
-
 List<List<String>> _made(CompetitionBoard board, {String? stageId}) =>
-    _slides(CelebrationSlides.build(
+    PptxReader(CelebrationSlides.build(
       board,
       competition: 'إنجيل لوقا',
       year: '2026 - 2027',
       stageId: stageId,
-    )!);
+    )!)
+        .words;
 
 void main() {
   test('level by level from the top, and class by class inside each', () {
@@ -151,12 +130,27 @@ void main() {
     final slides =
         _made(_board([for (final n in names) (n, '3 ولاد', 10, 10)]));
     final of = slides.sublist(2, slides.length - 1);
-    expect(of, hasLength(3));
+    expect(of, hasLength(4));
     for (final s in of) {
       expect(s, contains('3 ولاد'));
-      expect(s.where(names.contains).length, inInclusiveRange(6, 7));
+      expect(s.where(names.contains).length, inInclusiveRange(4, 5));
     }
     expect(of.expand((s) => s).where(names.contains), names);
+  });
+
+  test('the names come in one after another, by themselves', () {
+    final names = [for (var i = 1; i <= 5; i++) 'بطل رقم $i'];
+    final file = PptxReader(CelebrationSlides.build(
+      _board([for (final n in names) (n, '3 ولاد', 10, 10)]),
+      competition: 'إنجيل لوقا',
+      year: '2026',
+    )!);
+    expect(file.stray, isEmpty);
+    expect(file.comesIn(3), names);
+    expect(file.slide(3), isNot(contains('clickEffect')));
+    for (final still in [1, 2, 4]) {
+      expect(file.slide(still), isNot(contains('<p:timing>')));
+    }
   });
 
   test('signs in a name cannot break the file', () {

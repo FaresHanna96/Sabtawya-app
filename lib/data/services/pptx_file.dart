@@ -7,11 +7,14 @@ import 'package:archive/archive.dart';
 class PptxSlide {
   PptxSlide(this.background);
 
-  static const width = 13.333;
+  /// PowerPoint's «Standard (4:3)».
+  static const width = 10.0;
   static const height = 7.5;
 
   final String background;
   final _shapes = StringBuffer();
+  final _motions = <_Motion>[];
+  int _comingIn = 0;
   int _lastId = 1;
 
   static int _emu(double inches) => (inches * 914400).round();
@@ -145,6 +148,161 @@ class PptxSlide {
             '<a:t>${_escape(words)}</a:t></a:r></a:p></p:txBody>',
       );
 
+  /// Keeps what [draw] adds together as one piece, and gives its id.
+  int _piece(double x, double y, double w, double h, void Function() draw) {
+    final id = ++_lastId;
+    final place = 'x="${_emu(x)}" y="${_emu(y)}"/>';
+    final size = 'cx="${_emu(w)}" cy="${_emu(h)}"/>';
+    _shapes.write('<p:grpSp><p:nvGrpSpPr><p:cNvPr id="$id" name="Group $id"/>'
+        '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm>'
+        '<a:off $place<a:ext $size<a:chOff $place<a:chExt $size</a:xfrm>'
+        '</p:grpSpPr>');
+    draw();
+    _shapes.write('</p:grpSp>');
+    return id;
+  }
+
+  /// What [draw] adds comes in as one piece, by itself, after the piece
+  /// before it: growing in place, or with [rise] up from the bottom.
+  void comeIn(double x, double y, double w, double h, void Function() draw,
+      {bool rise = false}) {
+    final length = rise ? 800 : 500;
+    _motions.add(_Motion(
+      _piece(x, y, w, h, draw),
+      preset: rise
+          ? 'presetID="37" presetSubtype="0"'
+          : 'presetID="53" presetSubtype="16"',
+      kind: 'entr',
+      start: 350 + _comingIn++ * 850,
+      steps: [
+        (
+          '<p:set>',
+          'dur="1" fill="hold"',
+          'style.visibility',
+          '<p:to><p:strVal val="visible"/></p:to></p:set>'
+        ),
+        for (final (side, path) in rise
+            ? const [
+                ('ppt_y', ['#ppt_y+1', '#ppt_y-.03', '#ppt_y'])
+              ]
+            : const [
+                ('ppt_w', ['0', '#ppt_w']),
+                ('ppt_h', ['0', '#ppt_h'])
+              ])
+          (
+            '<p:anim calcmode="lin" valueType="num">',
+            'dur="$length" fill="hold"',
+            side,
+            '<p:tavLst>${[
+              for (final (i, v) in path.indexed)
+                '<p:tav tm="${i == 0 ? 0 : i == path.length - 1 ? 100000 : 85000}">'
+                    '<p:val><p:strVal val="$v"/></p:val></p:tav>',
+            ].join()}</p:tavLst></p:anim>'
+          ),
+        (
+          '<p:animEffect transition="in" filter="fade">',
+          'dur="$length"',
+          null,
+          '</p:animEffect>'
+        ),
+      ],
+    ));
+  }
+
+  /// What [draw] adds keeps travelling [by] so many slide heights, down or
+  /// (below zero) up, swaying a little. With [back] it returns the same way;
+  /// without, it starts over.
+  void drift(
+    double x,
+    double y,
+    double w,
+    double h,
+    void Function() draw, {
+    required double by,
+    required double seconds,
+    double delay = 0,
+    bool back = false,
+  }) {
+    String at(double part) => (by * part).toStringAsFixed(4);
+    final sway = back ? 0 : 0.025;
+    _motions.add(_Motion(
+      _piece(x, y, w, h, draw),
+      preset: 'presetID="0" presetSubtype="0" repeatCount="indefinite"'
+          '${back ? ' autoRev="1" accel="50000" decel="50000"' : ''}',
+      kind: 'path',
+      start: (delay * 1000).round(),
+      steps: [
+        (
+          '<p:animMotion origin="layout" pathEditMode="relative" '
+              'path="M 0 0 C $sway ${at(0.33)} -$sway ${at(0.66)} 0 ${at(1)} E" '
+              'ptsTypes="AA">',
+          'dur="${(seconds * 1000).round()}" fill="hold"',
+          'ppt_x|ppt_y',
+          '</p:animMotion>'
+        ),
+      ],
+    ));
+  }
+
+  /// What [draw] adds keeps growing a little and shrinking back.
+  void flicker(double x, double y, double w, double h, void Function() draw,
+          {required double seconds}) =>
+      _motions.add(_Motion(
+        _piece(x, y, w, h, draw),
+        preset: 'presetID="6" presetSubtype="0" repeatCount="indefinite" '
+            'autoRev="1"',
+        kind: 'emph',
+        start: 0,
+        steps: [
+          (
+            '<p:animScale>',
+            'dur="${(seconds * 1000).round()}" fill="hold"',
+            null,
+            '<p:by x="112000" y="130000"/></p:animScale>'
+          ),
+        ],
+      ));
+
+  /// Every motion starts with the slide, each at its own time.
+  String get _timing {
+    if (_motions.isEmpty) return '';
+    var id = 4;
+    final all = StringBuffer();
+    for (final m in _motions) {
+      all.write('<p:par><p:cTn id="${++id}" ${m.preset} '
+          'presetClass="${m.kind}" fill="hold" nodeType="withEffect">'
+          '<p:stCondLst><p:cond delay="${m.start}"/></p:stCondLst>'
+          '<p:childTnLst>');
+      for (final (open, time, names, close) in m.steps) {
+        final attributes = names == null
+            ? ''
+            : '<p:attrNameLst>${[
+                for (final n in names.split('|')) '<p:attrName>$n</p:attrName>',
+              ].join()}</p:attrNameLst>';
+        all.write('$open<p:cBhvr><p:cTn id="${++id}" $time>'
+            '<p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>'
+            '<p:tgtEl><p:spTgt spid="${m.shape}"/></p:tgtEl>$attributes'
+            '</p:cBhvr>$close');
+      }
+      all.write('</p:childTnLst></p:cTn></p:par>');
+    }
+    return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" '
+        'restart="never" nodeType="tmRoot"><p:childTnLst>'
+        '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" '
+        'nodeType="mainSeq"><p:childTnLst><p:par>'
+        '<p:cTn id="3" fill="hold"><p:stCondLst>'
+        '<p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0">'
+        '<p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par>'
+        '<p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/>'
+        '</p:stCondLst><p:childTnLst>$all</p:childTnLst></p:cTn></p:par>'
+        '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn>'
+        '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/>'
+        '</p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst>'
+        '<p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl>'
+        '</p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par>'
+        '</p:tnLst></p:timing>';
+  }
+
   static String _escape(String words) => const HtmlEscape(
           HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true))
       .convert(words.replaceAll(RegExp(r'[\x00-\x1F]'), ' '));
@@ -152,7 +310,26 @@ class PptxSlide {
   String get _xml => '$_head<p:sld $_names><p:cSld><p:bg><p:bgPr>'
       '${_fill(background)}<a:effectLst/></p:bgPr></p:bg><p:spTree>$_group'
       '$_shapes</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/>'
-      '</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition></p:sld>';
+      '</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition>'
+      '$_timing</p:sld>';
+}
+
+/// One piece's movement. Each step is an opening tag, its time, what it
+/// changes and the rest of it.
+class _Motion {
+  const _Motion(this.shape,
+      {required this.preset,
+      required this.kind,
+      required this.start,
+      required this.steps});
+
+  final int shape;
+  final String preset;
+  final String kind;
+
+  /// In milliseconds from the slide's start.
+  final int start;
+  final List<(String, String, String?, String)> steps;
 }
 
 const _head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -234,7 +411,7 @@ class PptxFile {
             '<p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
             '<p:sldIdLst>$order</p:sldIdLst>'
             '<p:sldSz cx="${PptxSlide._emu(PptxSlide.width)}" '
-            'cy="${PptxSlide._emu(PptxSlide.height)}"/>'
+            'cy="${PptxSlide._emu(PptxSlide.height)}" type="screen4x3"/>'
             '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
     final accents =
         [for (var i = 1; i <= 6; i++) 'accent$i="accent$i"'].join(' ');

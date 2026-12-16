@@ -789,6 +789,14 @@ class AppStrings {
   static const neverAttended = 'لم يحضر بعد';
   static const attendanceRate = 'نسبة الحضور';
   static const birthdaysTitle = 'أعياد الميلاد';
+  static const birthdayExportList = 'قائمة Excel';
+  static const birthdayExportListHint = 'الأسماء والتواريخ والسن والموبايل';
+  static const birthdayExportSlides = 'عرض أعياد الميلاد';
+  static const birthdayExportSlidesHint =
+      'PowerPoint ملوّن ومتحرك بالأسماء واليوم';
+  static String birthdaySlidesMonth(String month) => 'أعياد ميلاد $month';
+  static const birthdaySlidesWish = 'كل سنة وإنتوا طيبين';
+  static const birthdaySlidesWishLine = 'ربنا يبارك في عمركم';
   static const birthdaysEmpty = 'مفيش أعياد ميلاد الشهر ده';
   static const birthdaysEmptyBody =
       'اختار شهر تاني أو ضيف تاريخ الميلاد للمخدومين.';
