@@ -133,6 +133,26 @@ void main() {
     }
   });
 
+  testWidgets('the big card says what it costs', (t) async {
+    for (final (cost, text) in [
+      (250.0, AppStrings.costEach('250')),
+      (0.0, AppStrings.eventFree),
+    ]) {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: EventHeroCard(
+            event:
+                _e('x', 'أي اسم', DateTime(2026, 12, 15)).copyWith(cost: cost),
+            today: _today,
+            onTap: () {},
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+    }
+  });
+
   testWidgets('the nearest coming one is the big card with its countdown',
       (t) async {
     await _pump(t);
@@ -166,6 +186,27 @@ void main() {
               of: hero,
               matching: find.textContaining(AppStrings.unpaidCount(5))),
           findsOneWidget);
+    });
+
+    testWidgets('a row keeps its price once children have booked', (t) async {
+      for (final s in const [
+        EventPaymentSummary(booked: 9, unpaid: 7, started: 2),
+        EventPaymentSummary(booked: 9, unpaid: 2, started: 2),
+        EventPaymentSummary(booked: 9),
+      ]) {
+        await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: EventRow(
+              event: _e('x', 'أي اسم', DateTime(2026, 12, 15)),
+              today: _today,
+              summary: s,
+              onTap: () {},
+            ),
+          ),
+        ));
+        await t.pumpAndSettle();
+        expect(find.text('100 ج.م'), findsOneWidget);
+      }
     });
 
     testWidgets('a row: no jobs or preps counts, one money marker', (t) async {
