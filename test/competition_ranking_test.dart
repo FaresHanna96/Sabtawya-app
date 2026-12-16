@@ -192,6 +192,28 @@ void main() {
       expect(find.text(AppStrings.noScoresYet), findsOneWidget);
     });
 
+    testWidgets('the stages in full words, grey while without marks',
+        (tester) async {
+      fill();
+      await open(tester, tab: AppStrings.competitionsRanking);
+      Finder choice(String name) => find.ancestor(
+          of: find.descendant(
+              of: find.byType(StageBar), matching: find.text(name)),
+          matching: find.byType(InkWell));
+      Color? colour(String name) => tester
+          .widget<Text>(find.descendant(
+              of: find.byType(StageBar), matching: find.text(name)))
+          .style
+          ?.color;
+      expect(inside(choice(AppStrings.competitionAll), 'كل'), findsOneWidget);
+      expect(inside(choice('الأولى'), 'المرحلة'), findsOneWidget);
+      expect(colour('الأولى'), AppColors.navy);
+      expect(colour('التالتة'), AppColors.muted);
+      // Easy to hit with a thumb.
+      expect(
+          tester.getSize(choice('الأولى')).height, greaterThanOrEqualTo(48));
+    });
+
     testWidgets('a past year, all of it', (tester) async {
       fill();
       server

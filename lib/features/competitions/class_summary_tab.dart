@@ -49,7 +49,7 @@ class ClassSummaryTab extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: StageBar(
-              stages: board.stages, chosen: stageId, onChoose: onStage),
+              board: board, chosen: stageId, onChoose: onStage),
         ),
         Expanded(
           child: RefreshIndicator(

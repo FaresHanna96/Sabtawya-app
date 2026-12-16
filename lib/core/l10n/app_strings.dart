@@ -1550,7 +1550,8 @@ class AppStrings {
       'مش تبع مسابقة، فمش محسوبة في الترتيب.';
 
   // Ranking.
-  static const competitionAll = 'الكل';
+  static const competitionAllOf = 'كل';
+  static const competitionAll = 'المراحل';
   static const competitionSoFar = 'المسابقة لحد دلوقتي';
   static const competitionWhole = 'المسابقة كلها';
   static String competitionRankingLine(

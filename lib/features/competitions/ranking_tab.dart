@@ -17,78 +17,100 @@ Color levelColor(CompetitionLevel level) => switch (level) {
       CompetitionLevel.none => AppColors.muted,
     };
 
-/// «الكل» and the stages, one of them chosen. Long names scroll sideways.
+/// «كل المراحل» and each stage, one of them chosen. A stage without marks yet
+/// is grey. Long names scroll sideways.
 class StageBar extends StatelessWidget {
   const StageBar({
     super.key,
-    required this.stages,
+    required this.board,
     required this.chosen,
     required this.onChoose,
   });
 
-  final List<CompetitionStage> stages;
+  final CompetitionBoard board;
 
   /// Null is all of them.
   final String? chosen;
   final ValueChanged<String?> onChoose;
 
-  /// «المرحلة الأولى» is «الأولى» here: four of them share the width.
-  static String _short(String name) {
-    const word = '${AppStrings.competitionStage} ';
-    return name.startsWith(word) ? name.substring(word.length) : name;
+  /// «المرحلة الأولى» on two lines: four of them share the width.
+  static (String?, String) _lines(String name) {
+    const word = AppStrings.competitionStage;
+    return name.startsWith('$word ')
+        ? (word, name.substring(word.length + 1))
+        : (null, name);
   }
 
   @override
   Widget build(BuildContext context) {
-    final choices = <(String?, String)>[
-      (null, AppStrings.competitionAll),
-      for (final s in stages) (s.id, _short(s.name)),
+    final cells = [
+      _cell(null, (AppStrings.competitionAllOf, AppStrings.competitionAll)),
+      for (final s in board.stages) _cell(s.id, _lines(s.name)),
     ];
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppColors.navy.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (id, label) in choices)
-                ConstrainedBox(
-                  constraints:
-                      BoxConstraints(minWidth: box.maxWidth / choices.length),
-                  child: _cell(id, label),
-                ),
-            ],
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final cell in cells)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        minWidth: box.maxWidth / cells.length, minHeight: 50),
+                    child: cell,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _cell(String? id, String label) {
+  Widget _cell(String? id, (String?, String) lines) {
+    final (top, name) = lines;
     final selected = id == chosen;
+    final colour =
+        board.countedIn(id).isEmpty ? AppColors.muted : AppColors.navy;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.navy : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        color: selected ? Colors.white : Colors.transparent,
+        elevation: selected ? 2 : 0,
+        shadowColor: AppColors.navy.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           onTap: () => onChoose(id),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : AppColors.muted,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (top != null)
+                  Text(
+                    top,
+                    style:
+                        const TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: colour,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -173,8 +195,8 @@ class RankingTab extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: StageBar(
-              stages: board.stages, chosen: stageId, onChoose: onStage),
+          child:
+              StageBar(board: board, chosen: stageId, onChoose: onStage),
         ),
         if (classes.length > 1)
           Padding(
