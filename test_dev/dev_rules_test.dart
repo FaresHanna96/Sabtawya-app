@@ -386,6 +386,117 @@ void main() {
     });
   });
 
+  group('birthday gifts', () {
+    const upsert =
+        '/rest/v1/child_birthday_gifts?on_conflict=child_id%2Cyear_id';
+
+    dev('own class and the admin mark, others only read, nobody writes as '
+        'someone else', () async {
+      final admin = await _login('admin');
+      final servant = await _login('servant');
+      final general = await _login('general');
+      final year = (await _call('GET',
+              '/rest/v1/attendance_years?select=id&is_current=eq.true',
+              token: admin.token))
+          .rows
+          .single['id'];
+      // Their class from its assignment: leading an open trip shows a servant
+      // the children of every class.
+      final ownClass = (await _call('GET',
+              '/rest/v1/class_servants?select=class_id&servant_id=eq.${servant.id}',
+              token: admin.token))
+          .rows
+          .single['class_id'];
+      final mine = (await _call('GET',
+              '/rest/v1/children?select=id&class_id=eq.$ownClass&limit=1',
+              token: admin.token))
+          .rows
+          .single;
+      final other = (await _call('GET',
+              '/rest/v1/children?select=id&class_id=neq.$ownClass&limit=1',
+              token: admin.token))
+          .rows
+          .single['id'];
+      String one(Object? child) =>
+          '/rest/v1/child_birthday_gifts?child_id=eq.$child&year_id=eq.$year';
+      Future<_Reply> mark(_Who who, Object? child, {String? as}) =>
+          _call('POST', upsert,
+              token: who.token,
+              body: {
+                'child_id': child,
+                'year_id': year,
+                if (as != null) 'given_by': as,
+              },
+              prefer: 'resolution=ignore-duplicates');
+      Future<List<dynamic>> seen(_Who who, Object? child) async =>
+          (await _call('GET', one(child), token: who.token)).rows;
+
+      final had = (await _call(
+              'GET', '/rest/v1/profiles?select=permissions&id=eq.${servant.id}',
+              token: admin.token))
+          .rows
+          .single['permissions'];
+      Future<_Reply> give(Object? permissions) =>
+          _call('PATCH', '/rest/v1/profiles?id=eq.${servant.id}',
+              token: admin.token, body: {'permissions': permissions});
+
+      final before = [
+        ...await seen(admin, mine['id']),
+        ...await seen(admin, other),
+      ];
+      expect(before, isEmpty, reason: 'the two test children start unmarked');
+      try {
+        expect((await mark(servant, mine['id'], as: admin.id)).status, 403);
+        expect((await mark(servant, other)).ok, isFalse);
+
+        expect((await mark(servant, mine['id'])).ok, isTrue);
+        // A second mark changes nothing.
+        expect((await mark(admin, mine['id'])).ok, isTrue);
+        expect((await seen(admin, mine['id'])).single['given_by'], servant.id);
+
+        // A خادم عام holds every switch: any class.
+        expect((await mark(general, other)).ok, isTrue);
+        await _call('DELETE', one(other), token: general.token);
+        expect(await seen(admin, other), isEmpty);
+
+        expect((await mark(admin, other)).ok, isTrue);
+        // The mark shows to whoever sees the child, no one else.
+        final child = await _call('GET', '/rest/v1/children?select=id&id=eq.$other',
+            token: servant.token);
+        expect(await seen(servant, other), hasLength(child.rows.length));
+        await _call('DELETE', one(mine['id']), token: servant.token);
+        expect(await seen(admin, mine['id']), isEmpty);
+
+        final anon = await _call('GET', '/rest/v1/child_birthday_gifts');
+        expect(anon.ok && anon.rows.isNotEmpty, isFalse);
+        await _call('DELETE', one(other), token: admin.token);
+
+        // «كل الفصول» alone only reads another class; the switch marks it.
+        expect((await give(['view_all_classes'])).ok, isTrue);
+        expect((await mark(servant, other)).status, 403);
+        expect((await mark(admin, other)).ok, isTrue);
+        expect(await seen(servant, other), hasLength(1));
+        await _call('DELETE', one(other), token: servant.token);
+        expect(await seen(admin, other), hasLength(1));
+        expect((await give(['birthdays_all'])).ok, isFalse,
+            reason: 'it needs «كل الفصول»');
+        expect((await give(['view_all_classes', 'birthdays_all'])).ok, isTrue);
+        await _call('DELETE', one(other), token: servant.token);
+        expect(await seen(admin, other), isEmpty);
+        expect((await mark(servant, other)).ok, isTrue);
+      } finally {
+        await give(had);
+        await _call(
+            'DELETE',
+            '/rest/v1/notifications?kind=in.(permission_view_all_classes,'
+                'permission_birthdays_all)&created_at=gte.$started',
+            token: servant.token);
+        await _call('DELETE', one(mine['id']), token: admin.token);
+        await _call('DELETE', one(other), token: admin.token);
+      }
+    });
+  });
+
   group('the general servant', () {
     dev('cannot add children or lock a Saturday, but can take attendance',
         () async {

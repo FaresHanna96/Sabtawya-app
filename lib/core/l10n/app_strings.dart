@@ -337,6 +337,9 @@ class AppStrings {
   static const permissionCreateEventHint = 'يضيف رحلة أو نشاط جديد للخدمة';
   static const permissionTayioFairs = 'إضافة معرض الطايو';
   static const permissionTayioFairsHint = 'يضيف معرض طايو جديد ويعدّله ويقفله';
+  static const permissionBirthdays = 'أعياد ميلاد كل الفصول';
+  static const permissionBirthdaysHint =
+      'يتابع أعياد ميلاد كل المخدومين ويسجّل مين استلم هديته';
   static const fairNeedsConnection = 'محتاج نت عشان تسجّل في المعرض';
 
   // ── معارض الطايو
@@ -752,6 +755,18 @@ class AppStrings {
   static const done = 'تم';
   static String monthsCount(int n) => n <= 10 ? '$n شهور' : '$n شهر';
   static const birthdayPassed = 'عدّى السنة دي';
+  static String giftReceived(bool girl) =>
+      girl ? 'استلمت الهدية' : 'استلم الهدية';
+  static String giftNotReceived(bool girl) =>
+      girl ? 'لسه ما استلمتش الهدية' : 'لسه ما استلمش الهدية';
+  static String giftsCount(int given, int all) => '🎁 $given من $all استلموا';
+  static const giftUndoTitle = 'تشيل علامة الهدية؟';
+  static const giftUndoConfirm = 'شيل العلامة';
+  static String giftMarkedBy(String? name, String? day) => [
+        'اتسجّلت',
+        if (name != null) 'من $name',
+        if (day != null) 'يوم $day',
+      ].join(' ');
   static const birthdayTomorrow = 'بكرة';
   static const todayShort = 'اليوم';
   static String birthdayInDays(int days) =>

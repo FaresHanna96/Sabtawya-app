@@ -227,6 +227,8 @@ Future<NotificationTarget> notificationTarget(
       return open(const EventsScreen());
     case 'permission_tayio_fairs':
       return open(const FairsScreen());
+    case 'permission_birthdays_all':
+      return open(const BirthdayScreen(allClasses: true));
     // That class's sheet for the Saturday the entry names.
     case 'attendance_taken' when ref != null:
       return open(AttendanceScreen(

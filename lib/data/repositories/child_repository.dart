@@ -280,6 +280,46 @@ class ChildRepository {
     }
   }
 
+  /// The children whose birthday gift of the service year was marked received.
+  Future<Map<String, BirthdayGift>> birthdayGifts(String yearId) async {
+    try {
+      final data = await allRows((from, to) => Db.from(Db.tChildBirthdayGifts)
+          .select('child_id, year_id, given_at, giver:profiles(full_name)')
+          .eq('year_id', yearId)
+          .order('child_id')
+          .range(from, to));
+      return {
+        for (final r in data) r['child_id'].toString(): BirthdayGift.fromMap(r),
+      };
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Marks the gift received. A mark someone else already made stays theirs.
+  Future<void> markBirthdayGift(String childId, String yearId) async {
+    try {
+      await Db.from(Db.tChildBirthdayGifts).upsert(
+        <String, dynamic>{'child_id': childId, 'year_id': yearId},
+        onConflict: 'child_id,year_id',
+        ignoreDuplicates: true,
+      );
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  Future<void> unmarkBirthdayGift(String childId, String yearId) async {
+    try {
+      await Db.from(Db.tChildBirthdayGifts)
+          .delete()
+          .eq('child_id', childId)
+          .eq('year_id', yearId);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   Future<List<ChildVisitLog>> visitLogs(String childId) async {
     try {
       final data = await Db.from(Db.tChildVisitLogs)

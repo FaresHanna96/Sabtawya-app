@@ -45,7 +45,9 @@ enum ServantPermission {
   eventsCreate('events_create', AppStrings.permissionCreateEvent,
       AppStrings.permissionCreateEventHint),
   tayioFairs('tayio_fairs', AppStrings.permissionTayioFairs,
-      AppStrings.permissionTayioFairsHint);
+      AppStrings.permissionTayioFairsHint),
+  birthdaysAll('birthdays_all', AppStrings.permissionBirthdays,
+      AppStrings.permissionBirthdaysHint);
 
   const ServantPermission(this.wire, this.label, this.hint);
 
@@ -54,7 +56,8 @@ enum ServantPermission {
       this == attendanceAll ||
       this == competitions ||
       this == eventsAll ||
-      this == tayioFairs;
+      this == tayioFairs ||
+      this == birthdaysAll;
 
   final String wire;
   final String label;
