@@ -33,12 +33,13 @@ String signedIn() {
   });
 }
 
-AttendanceYear testYear(String id, {bool current = true, int start = 2026}) =>
+AttendanceYear testYear(String id,
+        {bool current = true, int start = 2026, DateTime? end}) =>
     AttendanceYear(
       id: id,
       name: '$start - ${start + 1}',
       startDate: DateTime(start, 9),
-      endDate: DateTime(start + 1, 8, 31),
+      endDate: end ?? DateTime(start + 1, 8, 31),
       sessionWeekday: 6,
       pointsSundaySchool: 5,
       pointsVespers: 5,
@@ -63,10 +64,10 @@ class CompetitionServer {
   late final SupabaseClient client;
 
   List<AttendanceYear> years = [testYear('y')];
+  List<Row> groups = [];
   List<Row> stages = [];
   List<Row> papers = [];
   List<Row> marks = [];
-  List<Row> levels = [];
   List<Row> breaks = [];
   List<Row> children = [];
 
@@ -87,14 +88,49 @@ class CompetitionServer {
     await client.dispose();
   }
 
-  void stage(String id, String name, {String year = 'y'}) => stages.add({
+  void group(
+    String id,
+    String name, {
+    String year = 'y',
+    (int, int, int) levels = (85, 50, 1),
+  }) =>
+      groups.add({
         'id': id,
         'year_id': year,
         'name': name,
-        'position': stages.length + 1,
+        'position': groups.length + 1,
+        'first_pct': levels.$1,
+        'second_pct': levels.$2,
+        'third_pct': levels.$3,
       });
 
+  /// Without [group], in the year's one «مسابقة لوقا», named g-[year].
+  void stage(String id, String name, {String year = 'y', String? group}) {
+    final groupId = group ?? 'g-$year';
+    if (groups.every((g) => g['id'] != groupId)) {
+      this.group(groupId, 'مسابقة لوقا', year: year);
+    }
+    stages.add({
+      'id': id,
+      'year_id': year,
+      'group_id': groupId,
+      'name': name,
+      'position': stages.length + 1,
+    });
+  }
+
   /// [marked]: child id to mark.
+  void mark(String paper, String child, int mark, {String? className}) =>
+      marks.add({
+        'id': '$paper-$child',
+        'competition_id': paper,
+        'child_id': child,
+        'mark': mark,
+        'marked_by': 'u1',
+        'marked_at': '2026-12-01T00:00:00Z',
+        'class_name': className,
+      });
+
   void paper(
     String id,
     String title,
@@ -116,15 +152,7 @@ class CompetitionServer {
       'created_at': '2026-09-01T00:00:00Z',
     });
     for (final m in marked.entries) {
-      marks.add({
-        'id': '$id-${m.key}',
-        'competition_id': id,
-        'child_id': m.key,
-        'mark': m.value,
-        'marked_by': 'u1',
-        'marked_at': '2026-12-01T00:00:00Z',
-        'class_name': className,
-      });
+      mark(id, m.key, m.value, className: className);
     }
   }
 
@@ -157,23 +185,29 @@ class CompetitionServer {
           'weekDate': p['week_date'],
           'marks': marks.where((m) => m['competition_id'] == p['id']).length,
         };
-    final level = levels.where((l) => l['year_id'] == year).firstOrNull;
     return {
       'version': 'v$version',
-      'levels': {
-        'first': level?['first_pct'] ?? 85,
-        'second': level?['second_pct'] ?? 50,
-        'third': level?['third_pct'] ?? 1,
-      },
-      'stages': [
-        for (final s in stages.where((s) => s['year_id'] == year))
+      'groups': [
+        for (final g in groups.where((g) => g['year_id'] == year))
           {
-            'id': s['id'],
-            'name': s['name'],
-            'papers': [
-              for (final p
-                  in _byDate(papers.where((p) => p['stage_id'] == s['id'])))
-                line(p),
+            'id': g['id'],
+            'name': g['name'],
+            'levels': {
+              'first': g['first_pct'],
+              'second': g['second_pct'],
+              'third': g['third_pct'],
+            },
+            'stages': [
+              for (final s in stages.where((s) => s['group_id'] == g['id']))
+                {
+                  'id': s['id'],
+                  'name': s['name'],
+                  'papers': [
+                    for (final p in _byDate(
+                        papers.where((p) => p['stage_id'] == s['id'])))
+                      line(p),
+                  ],
+                },
             ],
           },
       ],
@@ -186,15 +220,30 @@ class CompetitionServer {
   }
 
   void _save(String year, Row setup) {
-    final sent = (setup['stages'] as List).cast<Row>();
+    final sentGroups = (setup['groups'] as List).cast<Row>();
+    final sent = [
+      for (final g in sentGroups) ...(g['stages'] as List).cast<Row>(),
+    ];
     papers.removeWhere((p) =>
         p['year_id'] == year &&
         p['stage_id'] != null &&
         !sent.any((s) => (s['papers'] as List).any((x) => x['id'] == p['id'])));
     stages.removeWhere((s) => s['year_id'] == year);
+    groups.removeWhere((g) => g['year_id'] == year);
+    final groupOf = <Row, String>{};
+    for (final g in sentGroups) {
+      final id = g['id'] as String? ?? 'new-${++_ids}';
+      final l = g['levels'] as Row;
+      group(id, g['name'] as String,
+          year: year,
+          levels: (l['first'] as int, l['second'] as int, l['third'] as int));
+      for (final s in (g['stages'] as List).cast<Row>()) {
+        groupOf[s] = id;
+      }
+    }
     for (final s in sent) {
       final id = s['id'] as String? ?? 'new-${++_ids}';
-      stage(id, s['name'] as String, year: year);
+      stage(id, s['name'] as String, year: year, group: groupOf[s]);
       for (final p in (s['papers'] as List).cast<Row>()) {
         final old = papers.where((x) => x['id'] == p['id']).firstOrNull;
         if (old == null) {
@@ -210,15 +259,6 @@ class CompetitionServer {
         }
       }
     }
-    final l = setup['levels'] as Row;
-    levels
-      ..removeWhere((x) => x['year_id'] == year)
-      ..add({
-        'year_id': year,
-        'first_pct': l['first'],
-        'second_pct': l['second'],
-        'third_pct': l['third'],
-      });
     version++;
   }
 
@@ -299,17 +339,14 @@ class CompetitionServer {
         final gone = params['p_delete'] as List;
         papers.removeWhere((p) => gone.contains(p['id']));
         marks.removeWhere((m) => gone.contains(m['competition_id']));
-        if (params['p_setup'] case final Row sent) _save(year, sent);
-        final stagesNow = (setup(year)['stages'] as List).cast<Row>();
+        _save(year, params['p_setup'] as Row);
+        final group = (setup(year)['groups'] as List)[params['p_group'] as int];
+        final stagesNow = (group['stages'] as List).cast<Row>();
         var added = 0;
         final sentMarks = (params['p_marks'] as List).cast<Row>();
         for (final m in sentMarks) {
           final papersOf = stagesNow[m['stage'] as int]['papers'] as List;
           final paper = (papersOf[m['paper'] as int] as Row)['id'];
-          if (marks.any((x) =>
-              x['competition_id'] == paper && x['child_id'] == m['childId'])) {
-            continue;
-          }
           added++;
           marks.add({
             'id': '$paper-${m['childId']}',
@@ -322,7 +359,23 @@ class CompetitionServer {
           });
         }
         version++;
-        return answer({'added': added, 'kept': sentMarks.length - added});
+        return answer({'added': added});
+      case 'delete_competition_group':
+        if (params['p_version'] != 'v$version') {
+          return answer({
+            'code': 'PT409',
+            'message': 'حد تاني عدّل المسابقات. افتح الصفحة تاني',
+          }, 409);
+        }
+        final gone = {
+          for (final s in stages)
+            if (s['group_id'] == params['p_group']) s['id'],
+        };
+        papers.removeWhere((p) => gone.contains(p['stage_id']));
+        stages.removeWhere((s) => gone.contains(s['id']));
+        groups.removeWhere((g) => g['id'] == params['p_group']);
+        version++;
+        return answer(null);
       case 'move_competitions':
         for (final m in (params['p_moves'] as List).cast<Row>()) {
           papers.firstWhere((p) => p['id'] == m['id'])['week_date'] = m['to'];
@@ -339,8 +392,8 @@ class CompetitionServer {
         return answer(_byDate(_filtered(papers, request)));
       case 'competition_stages':
         return answer(_filtered(stages, request));
-      case 'competition_levels':
-        return answer(_filtered(levels, request));
+      case 'competition_groups':
+        return answer(_filtered(groups, request));
       case 'competition_marks' when request.method == 'POST':
         for (final m in (params['rows'] as List).cast<Row>()) {
           marks

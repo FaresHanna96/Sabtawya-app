@@ -1,5 +1,7 @@
--- The year's competitions in stages, and the limits of each level.
---  * A stage holds papers in date order; the stages follow each other.
+-- The year's competitions: each one (a group) has stages, each stage papers.
+--  * A stage holds papers in date order; the stages follow each other, and so
+--    do the groups: one paper each Saturday in the whole year.
+--  * Every group has its own levels:
 --  * «اول» from first_pct of the marks so far, «تانى» from second_pct, «تالت»
 --    from third_pct.
 --  * The whole setup is read and saved in one call, and saving is refused when
@@ -7,25 +9,35 @@
 -- App versions already installed add papers without a stage, as before.
 
 -- ================================================================ tables
+create table if not exists public.competition_groups (
+  id          uuid primary key default gen_random_uuid(),
+  year_id     uuid not null references public.attendance_years(id) on delete cascade,
+  position    smallint not null,
+  name        text not null check (btrim(name) <> ''),
+  first_pct   smallint not null default 85,
+  second_pct  smallint not null default 50,
+  third_pct   smallint not null default 1,
+  constraint competition_groups_year_position_key
+    unique (year_id, position) deferrable initially immediate,
+  constraint competition_groups_levels_order check (
+    100 >= first_pct and first_pct > second_pct
+    and second_pct > third_pct and third_pct >= 1
+  )
+);
+
+-- [position] runs through the whole year.
 create table if not exists public.competition_stages (
   id        uuid primary key default gen_random_uuid(),
   year_id   uuid not null references public.attendance_years(id) on delete cascade,
+  group_id  uuid not null references public.competition_groups(id) on delete cascade,
   position  smallint not null,
   name      text not null check (btrim(name) <> ''),
   constraint competition_stages_year_position_key
     unique (year_id, position) deferrable initially immediate
 );
 
-create table if not exists public.competition_levels (
-  year_id     uuid primary key references public.attendance_years(id) on delete cascade,
-  first_pct   smallint not null,
-  second_pct  smallint not null,
-  third_pct   smallint not null,
-  constraint competition_levels_order check (
-    100 >= first_pct and first_pct > second_pct
-    and second_pct > third_pct and third_pct >= 1
-  )
-);
+create index if not exists competition_stages_group_idx
+  on public.competition_stages (group_id);
 
 alter table public.competitions
   add column if not exists stage_id uuid
@@ -41,17 +53,17 @@ alter table public.competitions
 
 -- Read like the papers; written only by the functions below.
 alter table public.competition_stages enable row level security;
-alter table public.competition_levels enable row level security;
-revoke all on public.competition_stages, public.competition_levels from anon, authenticated;
-grant select on public.competition_stages, public.competition_levels to authenticated;
+alter table public.competition_groups enable row level security;
+revoke all on public.competition_stages, public.competition_groups from anon, authenticated;
+grant select on public.competition_stages, public.competition_groups to authenticated;
 
 drop policy if exists competition_stages_select on public.competition_stages;
 create policy competition_stages_select on public.competition_stages
   for select to authenticated
   using (public.is_admin() or public.has_permission('competitions'));
 
-drop policy if exists competition_levels_select on public.competition_levels;
-create policy competition_levels_select on public.competition_levels
+drop policy if exists competition_groups_select on public.competition_groups;
+create policy competition_groups_select on public.competition_groups
   for select to authenticated
   using (public.is_admin() or public.has_permission('competitions'));
 
@@ -125,18 +137,20 @@ as $$
      where c.year_id = p_year
   )
   select jsonb_build_object(
-    'levels', coalesce(
-      (select jsonb_build_object('first', first_pct, 'second', second_pct,
-                                 'third', third_pct)
-         from public.competition_levels where year_id = p_year),
-      '{"first": 85, "second": 50, "third": 1}'::jsonb),
-    'stages', coalesce(
-      (select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name,
-                'papers', coalesce(
-                  (select jsonb_agg(p.paper order by p.week_date)
-                     from papers p where p.stage_id = s.id), '[]'::jsonb))
-              order by s.position)
-         from public.competition_stages s where s.year_id = p_year),
+    'groups', coalesce(
+      (select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
+                'levels', jsonb_build_object('first', g.first_pct,
+                  'second', g.second_pct, 'third', g.third_pct),
+                'stages', coalesce(
+                  (select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name,
+                            'papers', coalesce(
+                              (select jsonb_agg(p.paper order by p.week_date)
+                                 from papers p where p.stage_id = s.id), '[]'::jsonb))
+                          order by s.position)
+                     from public.competition_stages s where s.group_id = g.id),
+                  '[]'::jsonb))
+              order by g.position)
+         from public.competition_groups g where g.year_id = p_year),
       '[]'::jsonb),
     'unstaged', coalesce(
       (select jsonb_agg(p.paper order by p.week_date)
@@ -160,8 +174,8 @@ end;
 $$;
 
 -- ================================================================ saving
--- Saves the levels, the stages and their papers as [p_setup] lists them, in
--- order. Without an id = new; a stage or a stage's paper left out is removed.
+-- Saves the groups, their levels, stages and papers as [p_setup] lists them,
+-- in order. Without an id = new; what is left out is removed.
 -- Papers outside the stages stay as they are unless a stage lists them.
 create or replace function public.save_competition_setup(
   p_year uuid, p_version text, p_setup jsonb)
@@ -171,9 +185,9 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
+  v_groups jsonb;
   v_stages jsonb;
   v_papers jsonb;
-  v_levels jsonb := p_setup -> 'levels';
 begin
   if not coalesce(public.is_admin() or public.has_permission('competitions'), false) then
     raise exception 'مش مسموح لك بالمسابقات' using errcode = '42501';
@@ -190,14 +204,28 @@ begin
 
   -- The lists as rows, with an id for each new one.
   select coalesce(jsonb_agg(jsonb_build_object(
+           'id', coalesce(g.value ->> 'id', gen_random_uuid()::text),
+           'new', g.value ->> 'id' is null,
+           'position', g.ordinality,
+           'name', btrim(g.value ->> 'name'),
+           'first', g.value #> '{levels,first}',
+           'second', g.value #> '{levels,second}',
+           'third', g.value #> '{levels,third}',
+           'stages', coalesce(g.value -> 'stages', '[]'::jsonb))), '[]'::jsonb)
+    into v_groups
+    from jsonb_array_elements(coalesce(p_setup -> 'groups', '[]'::jsonb))
+         with ordinality g;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
            'id', coalesce(s.value ->> 'id', gen_random_uuid()::text),
            'new', s.value ->> 'id' is null,
-           'position', s.ordinality,
+           'group_id', g ->> 'id',
+           'position', (g ->> 'position')::int * 100 + s.ordinality,
            'name', btrim(s.value ->> 'name'),
            'papers', coalesce(s.value -> 'papers', '[]'::jsonb))), '[]'::jsonb)
     into v_stages
-    from jsonb_array_elements(coalesce(p_setup -> 'stages', '[]'::jsonb))
-         with ordinality s;
+    from jsonb_array_elements(v_groups) g,
+         jsonb_array_elements(g -> 'stages') with ordinality s;
 
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', coalesce(p.value ->> 'id', gen_random_uuid()::text),
@@ -212,23 +240,32 @@ begin
          jsonb_array_elements(s -> 'papers') with ordinality p;
 
   -- ── checks ──────────────────────────────────────────────────────────────
+  if exists (select 1 from jsonb_array_elements(v_groups) g
+              where coalesce(g ->> 'name', '') = '') then
+    raise exception 'اكتب اسم المسابقة' using errcode = '23514';
+  end if;
   if exists (select 1 from jsonb_array_elements(v_stages) s
               where coalesce(s ->> 'name', '') = '') then
     raise exception 'اكتب اسم المرحلة' using errcode = '23514';
   end if;
   if exists (select 1 from jsonb_array_elements(v_papers) p
               where coalesce(p ->> 'title', '') = '') then
-    raise exception 'اكتب اسم المسابقة' using errcode = '23514';
+    raise exception 'اكتب اسم الورقة' using errcode = '23514';
   end if;
   if exists (select 1 from jsonb_array_elements(v_papers) p
               where not coalesce((p ->> 'max_mark')::int between 1 and 100, false)) then
     raise exception 'الدرجة النهائية لازم تبقى من 1 لـ 100' using errcode = '23514';
   end if;
-  if (select count(*) <> count(distinct s ->> 'id') from jsonb_array_elements(v_stages) s)
+  if (select count(*) <> count(distinct g ->> 'id') from jsonb_array_elements(v_groups) g)
+     or (select count(*) <> count(distinct s ->> 'id') from jsonb_array_elements(v_stages) s)
      or (select count(*) <> count(distinct p ->> 'id') from jsonb_array_elements(v_papers) p) then
-    raise exception 'مسابقة أو مرحلة متكررة' using errcode = '23514';
+    raise exception 'ورقة أو مرحلة متكررة' using errcode = '23514';
   end if;
-  if exists (select 1 from jsonb_array_elements(v_stages) s
+  if exists (select 1 from jsonb_array_elements(v_groups) g
+              where not (g ->> 'new')::boolean and not exists (
+                select 1 from public.competition_groups x
+                 where x.id = (g ->> 'id')::uuid and x.year_id = p_year))
+     or exists (select 1 from jsonb_array_elements(v_stages) s
               where not (s ->> 'new')::boolean and not exists (
                 select 1 from public.competition_stages x
                  where x.id = (s ->> 'id')::uuid and x.year_id = p_year))
@@ -236,7 +273,7 @@ begin
               where not (p ->> 'new')::boolean and not exists (
                 select 1 from public.competitions x
                  where x.id = (p ->> 'id')::uuid and x.year_id = p_year)) then
-    raise exception 'المسابقة أو المرحلة مش موجودة' using errcode = 'P0002';
+    raise exception 'الورقة أو المرحلة مش موجودة' using errcode = 'P0002';
   end if;
   if exists (
     select 1 from public.competitions c
@@ -250,7 +287,7 @@ begin
                 where (p ->> 'id')::uuid = c.id
                   and (p ->> 'week_date')::date is distinct from c.week_date))
   ) then
-    raise exception 'المسابقة اللي ليها درجات ماينفعش تتنقل أو تتحذف' using errcode = '23514';
+    raise exception 'الورقة اللي ليها درجات ماينفعش تتنقل أو تتحذف' using errcode = '23514';
   end if;
   if exists (
     select 1 from jsonb_array_elements(v_papers) p
@@ -259,7 +296,7 @@ begin
               select 1 from public.competition_marks m
                where m.competition_id = (p ->> 'id')::uuid))
   ) then
-    raise exception 'المسابقة لازم تبقى يوم سبت' using errcode = '23514';
+    raise exception 'الورقة لازم تبقى يوم سبت' using errcode = '23514';
   end if;
   if exists (
     select 1 from (
@@ -268,12 +305,15 @@ begin
         from jsonb_array_elements(v_papers) p) d
      where d.day <= d.before
   ) then
-    raise exception 'تواريخ المسابقات لازم تبقى بالترتيب' using errcode = '23514';
+    raise exception 'تواريخ الأوراق لازم تبقى بالترتيب' using errcode = '23514';
   end if;
-  if not coalesce(100 >= (v_levels ->> 'first')::int
-                  and (v_levels ->> 'first')::int > (v_levels ->> 'second')::int
-                  and (v_levels ->> 'second')::int > (v_levels ->> 'third')::int
-                  and (v_levels ->> 'third')::int >= 1, false) then
+  if exists (
+    select 1 from jsonb_array_elements(v_groups) g
+     where not coalesce(100 >= (g ->> 'first')::int
+                        and (g ->> 'first')::int > (g ->> 'second')::int
+                        and (g ->> 'second')::int > (g ->> 'third')::int
+                        and (g ->> 'third')::int >= 1, false)
+  ) then
     raise exception 'نسب المستويات لازم تبقى بالترتيب من 1 لـ 100' using errcode = '23514';
   end if;
 
@@ -289,13 +329,34 @@ begin
      and not exists (select 1 from jsonb_array_elements(v_stages) s
                       where (s ->> 'id')::uuid = x.id);
 
+  delete from public.competition_groups x
+   where x.year_id = p_year
+     and not exists (select 1 from jsonb_array_elements(v_groups) g
+                      where (g ->> 'id')::uuid = x.id);
+
+  update public.competition_groups x
+     set name = g ->> 'name', position = (g ->> 'position')::smallint,
+         first_pct = (g ->> 'first')::smallint,
+         second_pct = (g ->> 'second')::smallint,
+         third_pct = (g ->> 'third')::smallint
+    from jsonb_array_elements(v_groups) g
+   where x.id = (g ->> 'id')::uuid;
+  insert into public.competition_groups
+         (id, year_id, position, name, first_pct, second_pct, third_pct)
+  select (g ->> 'id')::uuid, p_year, (g ->> 'position')::smallint, g ->> 'name',
+         (g ->> 'first')::smallint, (g ->> 'second')::smallint,
+         (g ->> 'third')::smallint
+    from jsonb_array_elements(v_groups) g
+   where (g ->> 'new')::boolean;
+
   update public.competition_stages x
-     set name = s ->> 'name', position = (s ->> 'position')::smallint
+     set name = s ->> 'name', position = (s ->> 'position')::smallint,
+         group_id = (s ->> 'group_id')::uuid
     from jsonb_array_elements(v_stages) s
-   where x.id = (s ->> 'id')::uuid
-     and (x.name, x.position) is distinct from (s ->> 'name', (s ->> 'position')::smallint);
-  insert into public.competition_stages (id, year_id, position, name)
-  select (s ->> 'id')::uuid, p_year, (s ->> 'position')::smallint, s ->> 'name'
+   where x.id = (s ->> 'id')::uuid;
+  insert into public.competition_stages (id, year_id, group_id, position, name)
+  select (s ->> 'id')::uuid, p_year, (s ->> 'group_id')::uuid,
+         (s ->> 'position')::smallint, s ->> 'name'
     from jsonb_array_elements(v_stages) s
    where (s ->> 'new')::boolean;
 
@@ -313,13 +374,6 @@ begin
          (p ->> 'week_date')::date, (p ->> 'stage_id')::uuid, p_year, auth.uid()
     from jsonb_array_elements(v_papers) p
    where (p ->> 'new')::boolean;
-
-  insert into public.competition_levels (year_id, first_pct, second_pct, third_pct)
-  values (p_year, (v_levels ->> 'first')::smallint,
-          (v_levels ->> 'second')::smallint, (v_levels ->> 'third')::smallint)
-  on conflict (year_id) do update
-    set first_pct = excluded.first_pct, second_pct = excluded.second_pct,
-        third_pct = excluded.third_pct;
 
   return public.competition_setup(p_year);
 end;
@@ -354,13 +408,13 @@ begin
     select 1 from jsonb_array_elements(p_moves) m
       join public.competition_marks k on k.competition_id = (m ->> 'id')::uuid
   ) then
-    raise exception 'المسابقة اللي ليها درجات ماينفعش تتنقل أو تتحذف' using errcode = '23514';
+    raise exception 'الورقة اللي ليها درجات ماينفعش تتنقل أو تتحذف' using errcode = '23514';
   end if;
   if exists (
     select 1 from jsonb_array_elements(p_moves) m
      where extract(isodow from (m ->> 'to')::date) is distinct from 6
   ) then
-    raise exception 'المسابقة لازم تبقى يوم سبت' using errcode = '23514';
+    raise exception 'الورقة لازم تبقى يوم سبت' using errcode = '23514';
   end if;
 
   update public.competitions c
@@ -377,8 +431,50 @@ begin
       join public.competitions b on b.stage_id = sb.id
      where sa.year_id = p_year and a.week_date > b.week_date
   ) then
-    raise exception 'تواريخ المسابقات لازم تبقى بالترتيب' using errcode = '23514';
+    raise exception 'تواريخ الأوراق لازم تبقى بالترتيب' using errcode = '23514';
   end if;
+end;
+$$;
+
+-- ================================================================ deleting
+-- Deletes a group with its stages and papers. [p_marks] is how many marks the
+-- person was told will go; only the admin deletes a group that has any.
+create or replace function public.delete_competition_group(
+  p_group uuid, p_version text, p_marks int)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_year  uuid;
+  v_marks int;
+begin
+  if not coalesce(public.is_admin() or public.has_permission('competitions'), false) then
+    raise exception 'مش مسموح لك بالمسابقات' using errcode = '42501';
+  end if;
+  select year_id into v_year from public.competition_groups where id = p_group;
+  if not found then
+    raise exception 'المسابقة مش موجودة' using errcode = 'P0002';
+  end if;
+  perform 1 from public.attendance_years where id = v_year for no key update;
+  perform 1 from public.competitions where year_id = v_year for update;
+  select count(*) into v_marks
+    from public.competition_marks m
+    join public.competitions c on c.id = m.competition_id
+    join public.competition_stages s on s.id = c.stage_id
+   where s.group_id = p_group;
+  if v_marks <> p_marks
+     or p_version is distinct from (public.competition_setup(v_year) ->> 'version') then
+    raise exception 'حد تاني عدّل المسابقات. افتح الصفحة تاني' using errcode = 'PT409';
+  end if;
+  if v_marks > 0 and not coalesce(public.is_admin(), false) then
+    raise exception 'المسابقة اللي ليها درجات أمين الخدمة بس يحذفها' using errcode = '42501';
+  end if;
+  delete from public.competitions c
+   using public.competition_stages s
+   where s.id = c.stage_id and s.group_id = p_group;
+  delete from public.competition_groups where id = p_group;
 end;
 $$;
 
@@ -387,6 +483,8 @@ revoke all on function public.competition_setup_body(uuid, int) from public, ano
 revoke all on function public.competition_setup(uuid) from public, anon;
 revoke all on function public.save_competition_setup(uuid, text, jsonb) from public, anon;
 revoke all on function public.move_competitions(uuid, jsonb) from public, anon;
+revoke all on function public.delete_competition_group(uuid, text, int) from public, anon;
+grant execute on function public.delete_competition_group(uuid, text, int) to authenticated;
 grant execute on function public.competition_setup(uuid) to authenticated;
 grant execute on function public.save_competition_setup(uuid, text, jsonb) to authenticated;
 grant execute on function public.move_competitions(uuid, jsonb) to authenticated;

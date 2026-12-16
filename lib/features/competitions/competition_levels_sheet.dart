@@ -8,28 +8,34 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_failure.dart';
 import '../../core/utils/online_action.dart';
 import '../../core/utils/ui.dart';
-import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/models/competition_setup.dart';
 import '../../data/repositories/competition_repository.dart';
+import '../../data/services/competition_planner.dart';
 import '../../state/session_controller.dart';
 
-/// Changes the percentages [year]'s levels start from. True when saved.
+/// Changes the percentages the levels of [groupId] start from. True when saved.
 Future<bool> editCompetitionLevels(
-    BuildContext context, AttendanceYear year) async {
+    BuildContext context, String yearId, String groupId) async {
   late final CompetitionSetup setup;
   final loaded = await runOnline(
     context,
-    () async => setup = await const CompetitionRepository().setup(year.id),
+    () async => setup = await const CompetitionRepository().setup(yearId),
     offlineMessage: AppStrings.needsConnection,
+    changes: false,
   );
   if (!loaded || !context.mounted) return false;
+  if (!setup.groups.any((g) => g.id == groupId)) {
+    Ui.info(context, AppStrings.competitionGone);
+    return false;
+  }
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (_) => _LevelsSheet(yearId: year.id, setup: setup),
+    builder: (_) => 
+        _LevelsSheet(yearId: yearId, groupId: groupId, setup: setup),
   );
   if (saved != true) return false;
   if (context.mounted) Ui.success(context, AppStrings.saved);
@@ -37,9 +43,14 @@ Future<bool> editCompetitionLevels(
 }
 
 class _LevelsSheet extends StatefulWidget {
-  const _LevelsSheet({required this.yearId, required this.setup});
+  const _LevelsSheet({
+    required this.yearId,
+    required this.groupId,
+    required this.setup,
+  });
 
   final String yearId;
+  final String groupId;
   final CompetitionSetup setup;
 
   @override
@@ -47,12 +58,10 @@ class _LevelsSheet extends StatefulWidget {
 }
 
 class _LevelsSheetState extends State<_LevelsSheet> {
+  late final _levels =
+      widget.setup.groups.firstWhere((g) => g.id == widget.groupId).levels;
   late final _fields = [
-    for (final pct in [
-      widget.setup.levels.firstPct,
-      widget.setup.levels.secondPct,
-      widget.setup.levels.thirdPct,
-    ])
+    for (final pct in [_levels.firstPct, _levels.secondPct, _levels.thirdPct])
       TextEditingController(text: '$pct'),
   ];
 
@@ -87,7 +96,8 @@ class _LevelsSheetState extends State<_LevelsSheet> {
     try {
       await const CompetitionRepository().saveSetup(
         widget.yearId,
-        widget.setup.copyWith(
+        CompetitionPlanner(widget.setup, const {}).changeGroup(
+          widget.groupId,
           levels: CompetitionLevels(
               firstPct: first, secondPct: second, thirdPct: third),
         ),

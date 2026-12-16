@@ -129,18 +129,7 @@ void main() {
   }
 
   group('opening it', () {
-    testWidgets('the admin, on the empty page and from the menu',
-        (tester) async {
-      await show(tester, const CompetitionsScreen());
-      expect(find.text(AppStrings.competitionImport), findsOneWidget);
-      await tap(tester, find.text(AppStrings.competitionImport));
-      expect(find.byType(CompetitionImportScreen), findsOneWidget);
-    });
-
-    testWidgets('with papers it is in the menu', (tester) async {
-      server
-        ..stage('s1', 'الأولى')
-        ..paper('p1', 'مقدمة', _iso(0), stage: 's1');
+    testWidgets('the admin, from the menu', (tester) async {
       await show(tester, const CompetitionsScreen());
       expect(find.text(AppStrings.competitionImport), findsNothing);
       await tap(
@@ -154,7 +143,7 @@ void main() {
     testWidgets('nobody else', (tester) async {
       await show(tester, const CompetitionsScreen(),
           role: AppRole.generalServant);
-      expect(find.text(AppStrings.addCompetition), findsOneWidget);
+      expect(find.text(AppStrings.competitionNew), findsOneWidget);
       expect(find.text(AppStrings.competitionImport), findsNothing);
       expect(find.byIcon(Icons.more_vert), findsNothing);
     });
@@ -178,7 +167,7 @@ void main() {
     testWidgets('the counts, and saving waits for every name', (tester) async {
       await open(tester);
       expect(find.text('4 درجات'), findsOneWidget);
-      expect(find.text('في مسابقتين من الأولى'), findsOneWidget);
+      expect(find.text('في ورقتين من الأولى'), findsOneWidget);
       expect(find.text('اسم واحد مطابق'), findsOneWidget);
       expect(find.text('اسمين محتاجين قرارك'), findsOneWidget);
       expect(nameRow('ابانوب سمير'), findsNothing);
@@ -229,7 +218,7 @@ void main() {
     });
   });
 
-  group('a year not set up', () {
+  group('saving it', () {
     testWidgets('sends the setup, the deletions and the marks together',
         (tester) async {
       server.paper('t1', 'تجربة', _iso(-9), marked: {'a': 3, 'c': 4});
@@ -253,7 +242,7 @@ void main() {
       expect(
           find.descendant(
               of: find.byType(AlertDialog),
-              matching: find.textContaining('مسابقة واحدة')),
+              matching: find.textContaining('ورقة واحدة')),
           findsOneWidget);
       expect(find.textContaining('مش هترجع'), findsOneWidget);
       await tap(
@@ -264,8 +253,10 @@ void main() {
 
       final body = sent();
       expect(body['p_delete'], ['t1']);
+      expect(body['p_group'], 0);
+      expect(body['p_setup']['groups'].single['name'], 'إنجيل لوقا');
       expect([
-        for (final s in body['p_setup']['stages'] as List)
+        for (final s in body['p_setup']['groups'].single['stages'] as List)
           for (final p in s['papers'] as List)
             '${s['name']} ${p['title']} ${p['weekDate']}',
       ], [
@@ -314,23 +305,43 @@ void main() {
       expect((sent()['p_marks'] as List), hasLength(3));
     });
 
-    testWidgets('someone sets the year up meanwhile: their setup is used',
-        (tester) async {
+    testWidgets('someone adds another meanwhile: both stay', (tester) async {
       await open(tester);
       await decide(tester);
       server
-        ..stage('s1', 'الأولى')
-        ..paper('p1', 'مقدمة', _iso(-3), stage: 's1')
+        ..stage('s1', 'غيرها')
+        ..paper('p1', 'غيرها 1', _iso(1), stage: 's1')
         ..version = 2;
       await confirm(tester);
-      expect(find.text(AppStrings.competitionImportMissing), findsOneWidget);
       expect(canSave(tester), isTrue);
 
       server.writes.clear();
       await tester.pump(const Duration(seconds: 6));
+      await settle(tester);
       await confirm(tester);
-      expect(sent()['p_setup'], isNull);
-      expect(sent()['p_marks'], hasLength(2));
+      expect(sent()['p_group'], 0);
+      expect([
+        for (final g in sent()['p_setup']['groups'] as List) g['id'],
+      ], [null, 'g-y']);
+      // It waits for the sheet's last paper.
+      expect(
+          sent()['p_setup']['groups'].last['stages'].single['papers'].single[
+              'weekDate'],
+          _iso(2));
+    });
+
+    testWidgets('under another name', (tester) async {
+      await open(tester);
+      await decide(tester);
+      final name = find.widgetWithText(TextField, 'إنجيل لوقا');
+      await tester.enterText(name, '');
+      await settle(tester);
+      expect(canSave(tester), isFalse);
+      await tester.enterText(
+          find.widgetWithText(TextField, AppStrings.competitionName), 'لوقا');
+      await settle(tester);
+      await confirm(tester);
+      expect(sent()['p_setup']['groups'].single['name'], 'لوقا');
     });
 
     testWidgets('needs the internet', (tester) async {
@@ -343,60 +354,14 @@ void main() {
     });
   });
 
-  testWidgets('the same sheet again has nothing to move', (tester) async {
+  testWidgets('the same sheet again is refused before saving', (tester) async {
     server
       ..stage('s1', 'الأولى')
-      ..stage('s2', 'التانية')
-      ..paper('p1', 'مقدمة', _iso(-5), stage: 's1', marked: {'a': 6})
-      ..paper('p2', 'لوقا 1', _iso(-4), stage: 's1', marked: {'a': 8});
-    await open(tester, const [
-      GradeLine('ابانوب سمير', _boys, [9, 8]),
-    ]);
-    expect(find.text(AppStrings.competitionImportNothing), findsOneWidget);
-    expect(canSave(tester), isFalse);
-  });
-
-  testWidgets('stages made by hand before the sheet: says how to start over',
-      (tester) async {
-    server
-      ..stage('s1', 'الأولى')
-      ..paper('p1', 'ورقة', _iso(1), stage: 's1');
+      ..paper('p1', 'مقدمة', _iso(-1), stage: 's1', marked: {'a': 6})
+      ..paper('p2', 'لوقا 1', _iso(0), stage: 's1', marked: {'a': 8});
     await open(tester);
-    expect(find.text(AppStrings.competitionImportStartOver), findsOneWidget);
-  });
-
-  testWidgets('a year already set up only takes what is missing',
-      (tester) async {
-    server
-      ..stage('s1', 'الأولى')
-      ..stage('s2', 'التانية')
-      ..paper('p1', 'مقدمة', _iso(-5), stage: 's1', marked: {'a': 6})
-      ..paper('p2', 'لوقا 1', _iso(-4), stage: 's1')
-      ..paper('t1', 'تجربة', _iso(-9));
-    await open(tester);
-    expect(find.text(AppStrings.competitionFirstSaturday), findsNothing);
-    expect(find.byType(CheckboxListTile), findsNothing);
-    expect(find.text(AppStrings.competitionImportMissing), findsOneWidget);
-    expect(find.text('لوقا 2'), findsOneWidget);
-    expect(find.text(AppStrings.competitionImportStartOver), findsNothing);
-    expect(find.text('أبانوب سمير • مقدمة: في الشيت 9، في التطبيق 6'),
-        findsOneWidget);
-
     await decide(tester);
-    await tap(tester, save);
-    // Only the new ones are promised: one of the three is there already.
-    expect(find.text(AppStrings.competitionImportWill(2)), findsOneWidget);
-    await tap(
-        tester,
-        find.descendant(
-            of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
-    final body = sent();
-    expect(body['p_setup'], isNull);
-    expect(body['p_delete'], isEmpty);
-    expect(find.text('اتضافت درجتين، ودرجة واحدة كانت موجودة'), findsOneWidget);
-    expect(
-        server.marks.firstWhere(
-            (m) => m['competition_id'] == 'p1' && m['child_id'] == 'a')['mark'],
-        6);
+    expect(find.text(AppStrings.competitionImportNoRoom), findsOneWidget);
+    expect(canSave(tester), isFalse);
   });
 }

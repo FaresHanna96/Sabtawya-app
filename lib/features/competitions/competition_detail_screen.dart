@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/app_failure.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
@@ -14,35 +15,21 @@ import '../../core/widgets/unsaved_changes_guard.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/competition_repository.dart';
 import '../../state/session_controller.dart';
+import 'competition_actions.dart';
+import 'competition_form_screen.dart';
 
-class CompetitionDetailScreen extends StatelessWidget {
+/// One ورقة: its marks, and changing it from ⋮.
+class CompetitionDetailScreen extends StatefulWidget {
   const CompetitionDetailScreen({super.key, required this.competition});
 
   final Competition competition;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(competition.title)),
-      body: SafeArea(child: _MarksTab(competition: competition)),
-    );
-  }
+  State<CompetitionDetailScreen> createState() =>
+      _CompetitionDetailScreenState();
 }
 
-// ---------------------------------------------------------------------------
-// Marks entry for a single competition
-// ---------------------------------------------------------------------------
-
-class _MarksTab extends StatefulWidget {
-  const _MarksTab({required this.competition});
-
-  final Competition competition;
-
-  @override
-  State<_MarksTab> createState() => _MarksTabState();
-}
-
-class _MarksTabState extends State<_MarksTab> {
+class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
   static const _repository = CompetitionRepository();
 
   final _sectionKey =
@@ -56,6 +43,9 @@ class _MarksTabState extends State<_MarksTab> {
 
   /// How many marks differ from [_saved] right now.
   final _changes = ValueNotifier<int>(0);
+
+  /// As it is after a change from here.
+  late Competition _paper = widget.competition;
 
   String _query = '';
 
@@ -72,7 +62,7 @@ class _MarksTabState extends State<_MarksTab> {
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final rows = await _repository.childrenWithMarks(widget.competition.id);
+    final rows = await _repository.childrenWithMarks(_paper.id);
     if (!mounted) return rows;
     for (final row in rows) {
       final id = row['id'] as String;
@@ -105,6 +95,54 @@ class _MarksTabState extends State<_MarksTab> {
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
 
+  Future<void> _edit() async {
+    if (!Ui.requireOnline(context)) return;
+    final edited = await Navigator.of(context).push<Competition>(
+      MaterialPageRoute(
+        builder: (_) => CompetitionFormScreen(
+          yearId: _paper.yearId!,
+          stageId: _paper.stageId!,
+          paper: _paper,
+        ),
+      ),
+    );
+    if (edited != null && mounted) setState(() => _paper = edited);
+  }
+
+  Future<void> _shift({required bool later}) async {
+    final moved = await shiftPaper(context, _paper, later: later);
+    if (moved != null && mounted) setState(() => _paper = moved);
+  }
+
+  Future<void> _delete() async {
+    final gone = await deletePaper(context, _paper, _saved.length);
+    if (gone && mounted) Navigator.of(context).pop();
+  }
+
+  /// An old paper outside the competitions can only be deleted, and one with
+  /// marks keeps its day. Only the admin deletes marks.
+  List<CompetitionMenuItem> _menu({required bool isAdmin}) {
+    final staged = _paper.stageId != null;
+    final marked = _saved.isNotEmpty;
+    return [
+      if (staged) (Icons.edit_outlined, AppStrings.edit, _edit),
+      if (staged && !marked) ...[
+        (
+          Icons.event_repeat_rounded,
+          AppStrings.postponeWeek,
+          () => _shift(later: true),
+        ),
+        (
+          Icons.undo_rounded,
+          AppStrings.advanceWeek,
+          () => _shift(later: false),
+        ),
+      ],
+      if (isAdmin || (staged && !marked))
+        (Icons.delete_outline, AppStrings.delete, _delete),
+    ];
+  }
+
   Future<void> _saveAll(List<Map<String, dynamic>> rows) async {
     FocusScope.of(context).unfocus();
 
@@ -116,11 +154,11 @@ class _MarksTabState extends State<_MarksTab> {
       final mark = int.tryParse(_controllers[id]!.text.trim());
       if (mark == null) {
         removed.add(id);
-      } else if (mark > widget.competition.maxMark) {
+      } else if (mark > _paper.maxMark) {
         Ui.error(
           context,
           AppFailure('${row['full_name']}: ${AppStrings.competitionMaxMark} '
-              '${widget.competition.maxMark}'),
+              '${_paper.maxMark}'),
         );
         return;
       } else {
@@ -130,7 +168,7 @@ class _MarksTabState extends State<_MarksTab> {
 
     final saved = await Ui.runGuarded(
       context,
-      () => _repository.saveMarks(widget.competition.id,
+      () => _repository.saveMarks(_paper.id,
           changed: changed, removed: removed),
       successMessage: AppStrings.markSaved,
     );
@@ -144,12 +182,27 @@ class _MarksTabState extends State<_MarksTab> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-        valueListenable: _changes,
-        builder: (context, changes, child) =>
-            UnsavedChangesGuard(dirty: changes > 0, child: child!),
-        child: _section(),
-      );
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionController>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_paper.title),
+        actions: [
+          if (session.canManageCompetitions &&
+              (session.isAdmin || _paper.stageId != null))
+            CompetitionMenu(items: () => _menu(isAdmin: session.isAdmin)),
+        ],
+      ),
+      body: SafeArea(
+        child: ValueListenableBuilder<int>(
+          valueListenable: _changes,
+          builder: (context, changes, child) =>
+              UnsavedChangesGuard(dirty: changes > 0, child: child!),
+          child: _section(),
+        ),
+      ),
+    );
+  }
 
   Widget _section() {
     return AsyncSection<List<Map<String, dynamic>>>(
@@ -198,6 +251,17 @@ class _MarksTabState extends State<_MarksTab> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '${AppDateUtils.formatWeekdayMonth(_paper.weekDate)} • '
+                  '${AppStrings.competitionOutOf(_paper.maxMark)}',
+                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 onChanged: (value) => setState(() => _query = value),
                 decoration: const InputDecoration(
@@ -251,7 +315,7 @@ class _MarksTabState extends State<_MarksTab> {
                           rowIndex++,
                           _MarkRow(
                             row: row,
-                            maxMark: widget.competition.maxMark,
+                            maxMark: _paper.maxMark,
                             controller: _controllers[row['id'] as String]!,
                           ),
                         )),

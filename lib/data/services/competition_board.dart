@@ -76,7 +76,76 @@ class ClassLevels {
   final int none;
 }
 
-/// One year's competitions: the totals, the levels and the places, the same
+/// A year's competitions and the papers outside them, read once.
+class YearCompetitions {
+  YearCompetitions({
+    required List<CompetitionGroup> groups,
+    required List<CompetitionStage> stages,
+    required List<Competition> papers,
+    required List<CompetitionMark> marks,
+    required List<BoardChild> children,
+  })  : groups = [...groups]..sort((a, b) => a.position.compareTo(b.position)),
+        _marks = marks,
+        _all = CompetitionBoard(
+            stages: stages, papers: papers, marks: marks, children: children);
+
+  final List<CompetitionGroup> groups;
+  final List<CompetitionMark> _marks;
+  final CompetitionBoard _all;
+
+  /// Old papers in no competition, and so in no total.
+  List<Competition> get unstaged => [
+        for (final p in _all._papers)
+          if (p.stageId == null) p,
+      ];
+
+  /// See [CompetitionBoard.next], over all the competitions.
+  Competition? get next => _all.next;
+
+  List<BoardChild> get children => _all.children;
+
+  bool hasMarks(String paperId) => _all.hasMarks(paperId);
+
+  int handedIn(String paperId) => _all.handedIn(paperId);
+
+  CompetitionStage? stageOf(Competition paper) =>
+      _all.stages.where((s) => s.id == paper.stageId).firstOrNull;
+
+  CompetitionGroup? group(String? id) =>
+      groups.where((g) => g.id == id).firstOrNull;
+
+  /// The competition [paper] is in; everything for an old one in none.
+  CompetitionBoard boardWith(Competition paper) {
+    final stage = stageOf(paper);
+    return stage == null ? _all : boardOf(stage.groupId);
+  }
+
+  /// One competition alone: its stages, papers, marks and levels.
+  CompetitionBoard boardOf(String groupId) {
+    final stages = [
+      for (final s in _all.stages)
+        if (s.groupId == groupId) s,
+    ];
+    final stageIds = {for (final s in stages) s.id};
+    final papers = [
+      for (final p in _all._papers)
+        if (stageIds.contains(p.stageId)) p,
+    ];
+    final paperIds = {for (final p in papers) p.id};
+    return CompetitionBoard(
+      stages: stages,
+      papers: papers,
+      marks: [
+        for (final m in _marks)
+          if (paperIds.contains(m.competitionId)) m,
+      ],
+      children: children,
+      levels: group(groupId)?.levels ?? const CompetitionLevels(),
+    );
+  }
+}
+
+/// One competition: the totals, the levels and the places, the same
 /// for every page, report and export.
 ///
 /// A paper counts once it has a mark, so a level is always out of what has
@@ -109,12 +178,6 @@ class CompetitionBoard {
   List<Competition> papersOf(String? stageId) => [
         for (final p in _papers)
           if (p.stageId != null && (stageId == null || p.stageId == stageId)) p,
-      ];
-
-  /// Papers in no stage, and so in no total.
-  List<Competition> get unstaged => [
-        for (final p in _papers)
-          if (p.stageId == null) p,
       ];
 
   bool hasMarks(String paperId) => _counted.contains(paperId);

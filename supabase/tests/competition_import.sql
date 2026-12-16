@@ -44,14 +44,14 @@ begin
   values (v_test, v_a, 4, v_admin);
   select count(*) into v_notes from public.notifications;
 
-  v_setup := jsonb_build_object(
-    'levels', '{"first": 85, "second": 50, "third": 1}'::jsonb,
+  v_setup := jsonb_build_object('groups', jsonb_build_array(jsonb_build_object(
+    'name', 'g', 'levels', '{"first": 85, "second": 50, "third": 1}'::jsonb,
     'stages', jsonb_build_array(
       jsonb_build_object('name', 'one', 'papers', jsonb_build_array(
         jsonb_build_object('title', 'p1', 'maxMark', 10, 'weekDate', d1),
         jsonb_build_object('title', 'p2', 'maxMark', 10, 'weekDate', d1 + 7))),
       jsonb_build_object('name', 'two', 'papers', jsonb_build_array(
-        jsonb_build_object('title', 'p3', 'maxMark', 10, 'weekDate', d1 + 14)))));
+        jsonb_build_object('title', 'p3', 'maxMark', 10, 'weekDate', d1 + 14)))))));
   v_marks := jsonb_build_array(
     jsonb_build_object('stage', 0, 'paper', 0, 'childId', v_a, 'mark', 10),
     jsonb_build_object('stage', 0, 'paper', 1, 'childId', v_a, 'mark', 0),
@@ -64,7 +64,7 @@ begin
   v_version := public.competition_setup(v_year) ->> 'version';
   begin
     perform public.import_competition_marks(
-      v_year, v_version, v_setup, array[v_test], v_marks);
+      v_year, v_version, v_setup, 0, array[v_test], v_marks);
     assert false, 'a general servant imported';
   exception when insufficient_privilege then null;
   end;
@@ -74,25 +74,25 @@ begin
 
   -- ── all or nothing ─────────────────────────────────────────────────────
   begin
-    perform public.import_competition_marks(v_year, v_version, v_setup,
+    perform public.import_competition_marks(v_year, v_version, v_setup, 0,
       array[v_test], jsonb_set(v_marks, '{2,mark}', '11'));
     assert false, 'a mark of 11 was taken';
   exception when check_violation then null;
   end;
   begin  -- a paper the setup doesn't have
-    perform public.import_competition_marks(v_year, v_version, v_setup,
+    perform public.import_competition_marks(v_year, v_version, v_setup, 0,
       array[v_test], jsonb_set(v_marks, '{2,paper}', '5'));
     assert false, 'a mark went to no paper';
   exception when check_violation then null;
   end;
   begin  -- two lines of the sheet on one child
-    perform public.import_competition_marks(v_year, v_version, v_setup,
+    perform public.import_competition_marks(v_year, v_version, v_setup, 0,
       array[v_test], v_marks || jsonb_set(v_marks -> 0, '{mark}', '3'));
     assert false, 'two marks for one child in one paper';
   exception when check_violation then null;
   end;
   begin
-    perform public.import_competition_marks(v_year, 'old', v_setup,
+    perform public.import_competition_marks(v_year, 'old', v_setup, 0,
       array[v_test], v_marks);
     assert false, 'saved over someone else''s change';
   exception when sqlstate 'PT409' then null;
@@ -104,8 +104,8 @@ begin
 
   -- ── the setup, the deletion and the marks in one call ──────────────────
   v_result := public.import_competition_marks(
-    v_year, v_version, v_setup, array[v_test], v_marks);
-  assert v_result = '{"added": 3, "kept": 0}'::jsonb, v_result::text;
+    v_year, v_version, v_setup, 0, array[v_test], v_marks);
+  assert v_result = '{"added": 3}'::jsonb, v_result::text;
   select count(*) into v_count from public.competitions where id = v_test;
   assert v_count = 0, 'the old test is still there';
   select count(*) into v_count from public.competitions
@@ -123,22 +123,11 @@ begin
          (('p1', v_a, 10), ('p2', v_a, 0), ('p3', v_b, 7));
   assert v_count = 3, 'marks on the wrong paper or child: ' || v_count;
 
-  -- ── again: only what is missing ────────────────────────────────────────
-  update public.competition_marks set mark = 9, marked_by = v_admin
-   where competition_id = v_first and child_id = v_a;
-  v_version := public.competition_setup(v_year) ->> 'version';
-  v_result := public.import_competition_marks(v_year, v_version, null, null,
-    v_marks || jsonb_build_array(
-      jsonb_build_object('stage', 0, 'paper', 1, 'childId', v_b, 'mark', 5)));
-  assert v_result = '{"added": 1, "kept": 3}'::jsonb, 'again: ' || v_result::text;
-  select mark into v_count from public.competition_marks
-   where competition_id = v_first and child_id = v_a;
-  assert v_count = 9, 'the mark corrected in the app was lost';
-
   -- ── deleting is for papers outside the stages ──────────────────────────
   begin
+    v_setup := public.competition_setup(v_year);
     perform public.import_competition_marks(
-      v_year, v_version, null, array[v_first], '[]'::jsonb);
+      v_year, v_setup ->> 'version', v_setup, 0, array[v_first], '[]'::jsonb);
     assert false, 'deleted a paper of a stage';
   exception when check_violation then null;
   end;

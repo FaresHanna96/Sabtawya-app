@@ -9,7 +9,7 @@ import '../models/competition.dart';
 import '../models/competition_setup.dart';
 import '../models/parsers.dart';
 import '../services/competition_board.dart';
-import '../services/competition_import.dart';
+import '../services/competition_import.dart' show ImportMark;
 import '../services/competition_planner.dart';
 import '../supabase/db.dart';
 
@@ -114,19 +114,19 @@ class CompetitionRepository {
     }
   }
 
-  /// One year's papers, marks and children, for every competitions page.
+  /// One year's competitions, marks and children, for every competitions page.
   ///
   /// This year: the active children under today's class. A past year: those
   /// who have marks, active or not, under the class the marks were entered in.
-  Future<CompetitionBoard> board(AttendanceYear year) async {
+  Future<YearCompetitions> year(AttendanceYear year) async {
     try {
-      final (papersData, stagesData, levelsData, childrenData) = await (
+      final (papersData, stagesData, groupsData, childrenData) = await (
         Db.from(Db.tCompetitions)
             .select()
             .eq('year_id', year.id)
             .order('week_date', ascending: true),
         Db.from(Db.tCompetitionStages).select().eq('year_id', year.id),
-        Db.from(Db.tCompetitionLevels).select().eq('year_id', year.id),
+        Db.from(Db.tCompetitionGroups).select().eq('year_id', year.id),
         allRows((from, to) {
           final query = Db.from(Db.tChildren).select(
               'id, full_name, gender, class_id, classes(name, sort_order)');
@@ -137,7 +137,6 @@ class CompetitionRepository {
       ).wait;
       final papers = rows(papersData).map(Competition.fromMap).toList();
       final marks = await marksFor([for (final p in papers) p.id]);
-      final levels = rows(levelsData);
 
       // Papers come by date, so the class of the latest one stays.
       final marksOf = <String, List<CompetitionMark>>{};
@@ -174,14 +173,12 @@ class CompetitionRepository {
             : ArabicSort.compare(a.$2.name, b.$2.name);
       });
 
-      return CompetitionBoard(
+      return YearCompetitions(
+        groups: rows(groupsData).map(CompetitionGroup.fromMap).toList(),
         stages: rows(stagesData).map(CompetitionStage.fromMap).toList(),
         papers: papers,
         marks: marks,
         children: [for (final c in children) c.$2],
-        levels: levels.isEmpty
-            ? const CompetitionLevels()
-            : CompetitionLevels.fromMap(levels.first),
       );
     } on ParallelWaitError catch (e) {
       // Several requests at once report together: show the first failure.
@@ -220,7 +217,7 @@ class CompetitionRepository {
     }
   }
 
-  /// The year's levels, stages and papers, ready to change and save.
+  /// The year's competitions, ready to change and save.
   Future<CompetitionSetup> setup(String yearId) async {
     try {
       final data = await Db.client
@@ -242,6 +239,20 @@ class CompetitionRepository {
         'p_setup': setup.toMap(),
       });
       return CompetitionSetup.fromMap(data as Map<String, dynamic>);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Deletes [group] as [setup] shows it. Refused when anything changed since,
+  /// and for anyone but the admin when it has marks.
+  Future<void> deleteGroup(CompetitionSetup setup, SetupGroup group) async {
+    try {
+      await Db.client.rpc('delete_competition_group', params: {
+        'p_group': group.id,
+        'p_version': setup.version,
+        'p_marks': group.marks,
+      });
     } catch (e) {
       throw AppFailure.from(e);
     }
@@ -269,9 +280,9 @@ class CompetitionRepository {
     }
   }
 
-  /// The Saturdays no paper of this year's stages can take: holidays and
-  /// activities, and the papers of other years or outside the stages. Without
-  /// [outside], this year's papers outside the stages are left out.
+  /// The Saturdays no paper of this year can take: holidays and activities,
+  /// and the papers of other years or outside the competitions. Without
+  /// [outside], this year's papers outside the competitions are left out.
   Future<Set<DateTime>> blockedSaturdays(String yearId,
       {bool outside = true}) async {
     try {
@@ -294,21 +305,21 @@ class CompetitionRepository {
     }
   }
 
-  /// Takes the grades sheet's marks in, with the year's [newSetup] (null when
-  /// it is set up already) and deleting the old tests: all or nothing. A mark
-  /// already in the app stays, and is counted in `kept`.
-  Future<({int added, int kept})> importMarks({
+  /// Takes the grades sheet's marks in, with the new competition in [setup]
+  /// (the one without an id) and deleting the old tests: all or nothing.
+  /// Returns how many marks were added.
+  Future<int> importMarks({
     required String yearId,
-    required CompetitionSetup current,
-    CompetitionSetup? newSetup,
+    required CompetitionSetup setup,
     required List<String> deleteIds,
     required List<ImportMark> marks,
   }) async {
     try {
       final data = await Db.client.rpc('import_competition_marks', params: {
         'p_year': yearId,
-        'p_version': current.version,
-        'p_setup': newSetup?.toMap(),
+        'p_version': setup.version,
+        'p_setup': setup.toMap(),
+        'p_group': setup.groups.indexWhere((g) => g.id == null),
         'p_delete': deleteIds,
         'p_marks': [
           for (final m in marks)
@@ -320,7 +331,7 @@ class CompetitionRepository {
             },
         ],
       }) as Map<String, dynamic>;
-      return (added: asInt(data['added']), kept: asInt(data['kept']));
+      return asInt(data['added']);
     } catch (e) {
       throw AppFailure.from(e);
     }

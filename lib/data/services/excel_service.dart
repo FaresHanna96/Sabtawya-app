@@ -1122,7 +1122,7 @@ class ExcelService {
     final usedNames = <String>{};
     String sheetName(Competition c) {
       var base = c.title.replaceAll(RegExp(r'[\\/*?:\[\]]'), ' ').trim();
-      if (base.isEmpty) base = AppStrings.weeklyCompetition;
+      if (base.isEmpty) base = AppStrings.competitionPaper;
       if (base.length > 28) base = base.substring(0, 28);
       var name = base;
       for (var i = 2; !usedNames.add(name); i++) {
@@ -1156,7 +1156,7 @@ class ExcelService {
           ? const <String>[]
           : <String>[
               '${AppStrings.xlsCount(ranked.length)}   •   '
-                  '${ordered.length} مسابقة   •   '
+                  '${AppStrings.papersCountLabel(ordered.length)}   •   '
                   'الأول: ${ranked.first.fullName} (${totals[ranked.first.id]} من $totalMax)',
             ],
     );
@@ -1282,7 +1282,7 @@ class ExcelService {
     }
     if (stageId == null) {
       spans.add((header.length, header.length + 2));
-      over.addAll([_text(AppStrings.competitionWholeYear), null, null]);
+      over.addAll([_text(AppStrings.competitionWhole), null, null]);
       header.addAll([
         _text(AppStrings.xlsYearTotal(full(board.papersOf(null)))),
         _text(AppStrings.xlsYearPercent(full(board.countedIn(null)))),
@@ -1332,8 +1332,8 @@ class ExcelService {
     ]);
     final soFar =
         board.countedIn(null).length == board.papersOf(null).length
-            ? AppStrings.competitionWholeYear
-            : AppStrings.competitionYearSoFar;
+            ? AppStrings.competitionWhole
+            : AppStrings.competitionSoFar;
     for (final (id, name) in [
       if (stageId == null) (null, soFar),
       for (final s in stages) (s.id, s.name),

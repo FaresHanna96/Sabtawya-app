@@ -55,7 +55,7 @@ class ClassSummaryTab extends StatelessWidget {
           child: RefreshIndicator(
             onRefresh: onRefresh,
             child: papers.isEmpty
-                ? const NoMarksYet(title: AppStrings.competitionNotYet)
+                ? const NoMarksYet(title: AppStrings.noScoresYet)
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
                     children: [

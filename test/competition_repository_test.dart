@@ -1,13 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/core/utils/app_failure.dart';
+import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/competition.dart';
+import 'package:sabtawya/data/models/competition_setup.dart';
 import 'package:sabtawya/data/repositories/competition_repository.dart';
+import 'package:sabtawya/data/services/competition_board.dart';
+import 'package:sabtawya/data/services/competition_planner.dart';
 
 import 'support/competition_server.dart';
 
 void main() {
   const repository = CompetitionRepository();
   late CompetitionServer server;
+
+  Future<CompetitionBoard> boardOf(AttendanceYear year, String group) async =>
+      (await repository.year(year)).boardOf(group);
 
   setUp(() {
     server = CompetitionServer()
@@ -25,7 +32,7 @@ void main() {
 
   test('this year: active children in class order, under today\'s class',
       () async {
-    final board = await repository.board(server.years.first);
+    final board = await boardOf(server.years.first, 'g-y');
     expect([for (final c in board.children) (c.name, c.className)], [
       ('بيشوي', 'فصل ب'),
       ('أبانوب', 'فصل أ'),
@@ -37,15 +44,24 @@ void main() {
     expect(board.scoreOf('a').level, CompetitionLevel.first);
   });
 
-  test('the year\'s own levels are used', () async {
-    server.levels.add({
-      'year_id': 'y',
-      'first_pct': 95,
-      'second_pct': 60,
-      'third_pct': 10,
-    });
-    final board = await repository.board(server.years.first);
-    expect(board.scoreOf('a').level, CompetitionLevel.second);
+  test('each competition has its own papers and levels', () async {
+    server
+      ..group('g2', 'أعمال', levels: (95, 60, 10))
+      ..stage('s2', 'الأولى', group: 'g2')
+      ..paper('p3', 'أعمال 1', '2026-11-07', stage: 's2', marked: {'a': 9})
+      ..paper('u', 'زمان', '2026-09-05');
+    final year = await repository.year(server.years.first);
+    expect(year.groups.map((g) => g.name), ['مسابقة لوقا', 'أعمال']);
+    expect(year.unstaged.map((p) => p.id), ['u']);
+    expect(year.next, isNull, reason: 'the last one has marks');
+
+    final first = year.boardOf('g-y');
+    expect(first.papersOf(null).map((p) => p.id), ['p1', 'p2']);
+    expect(first.scoreOf('a').max, 10);
+    expect(first.scoreOf('a').level, CompetitionLevel.first);
+    final second = year.boardOf('g2');
+    expect(second.papersOf(null).map((p) => p.id), ['p3']);
+    expect(second.scoreOf('a').level, CompetitionLevel.second);
   });
 
   test('a past year: who has marks, under the class of their marks', () async {
@@ -56,7 +72,7 @@ void main() {
           year: 'old',
           marked: {'a': 4, 'left': 8},
           className: 'تالتة ولاد');
-    final board = await repository.board(server.years.last);
+    final board = await boardOf(server.years.last, 'g-old');
     expect([for (final c in board.children) (c.name, c.classId, c.className)], [
       ('أبانوب', 'تالتة ولاد', 'تالتة ولاد'),
       ('مينا', 'تالتة ولاد', 'تالتة ولاد'),
@@ -75,7 +91,7 @@ void main() {
           stage: 'o1', year: 'old', marked: {'a': 4}, className: 'تالتة')
       ..paper('o3', 'من غير فصل', '2026-03-14',
           stage: 'o1', year: 'old', marked: {'a': 4});
-    final board = await repository.board(server.years.last);
+    final board = await boardOf(server.years.last, 'g-old');
     expect(board.children.single.className, 'رابعة');
   });
 
@@ -108,10 +124,10 @@ void main() {
     final setup = await repository.setup('y');
     final saved = await repository.saveSetup(
         'y',
-        setup.copyWith(
+        CompetitionPlanner(setup, const {}).changeGroup('g-y',
             levels: const CompetitionLevels(
                 firstPct: 90, secondPct: 60, thirdPct: 5)));
-    expect(saved.levels.firstPct, 90);
+    expect(saved.groups.single.levels.firstPct, 90);
     expect(saved.version, isNot(setup.version));
     expect(saved.papers, hasLength(2));
 
@@ -146,29 +162,41 @@ void main() {
         {DateTime(2026, 11, 7), DateTime(2026, 11, 14)});
   });
 
+  test('deleting a competition says what was seen', () async {
+    final setup = await repository.setup('y');
+    await repository.deleteGroup(setup, setup.groups.single);
+    final (name, sent) = server.writes.single;
+    expect(name, 'delete_competition_group');
+    expect(sent, {'p_group': 'g-y', 'p_version': 'v1', 'p_marks': 2});
+    expect(server.papers, isEmpty);
+  });
+
   test('importing sends the marks by their place, all in one request',
       () async {
     final setup = await repository.setup('y');
-    final done = await repository.importMarks(
-      yearId: 'y',
-      current: setup,
-      deleteIds: const [],
-      marks: const [
-        (stage: 0, paper: 0, childId: 'a', mark: 3),
-        (stage: 0, paper: 1, childId: 'a', mark: 8),
+    final planned = CompetitionPlanner(setup, const {}).addGroup(
+      name: 'أعمال',
+      stages: const [
+        SetupStage(name: 'الأولى', papers: [SetupPaper(title: 'أعمال 1')]),
       ],
+      first: DateTime(2026, 11, 7),
+    )!;
+    final added = await repository.importMarks(
+      yearId: 'y',
+      setup: planned.setup,
+      deleteIds: const [],
+      marks: const [(stage: 0, paper: 0, childId: 'a', mark: 3)],
     );
-    expect((done.added, done.kept), (1, 1));
+    expect(added, 1);
     final (name, sent) = server.writes.single;
     expect(name, 'import_competition_marks');
-    expect(sent, {
+    expect(sent..remove('p_setup'), {
       'p_year': 'y',
       'p_version': 'v1',
-      'p_setup': null,
+      'p_group': 1,
       'p_delete': <Object>[],
       'p_marks': [
         {'stage': 0, 'paper': 0, 'childId': 'a', 'mark': 3},
-        {'stage': 0, 'paper': 1, 'childId': 'a', 'mark': 8},
       ],
     });
   });

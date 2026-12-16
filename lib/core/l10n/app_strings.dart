@@ -13,6 +13,7 @@ class AppStrings {
   static const churchName =
       'كنيسة السيدة العذراء مريم و القديس اثناسيوس الرسولي بمدينة نصر';
   static const save = 'حفظ';
+  static const rename = 'تغيير الاسم';
   static const cancel = 'إلغاء';
   static const delete = 'حذف';
   static const edit = 'تعديل';
@@ -1413,101 +1414,157 @@ class AppStrings {
 
   // -------------------------------------------------------------- competitions
   static const competitions = 'المسابقات';
-  static const competitionsList = 'قائمة المسابقات';
-  static const weeklyCompetition = 'المسابقة الأسبوعية';
-  static const addCompetition = 'إضافة مسابقة';
-  static const editCompetition = 'تعديل المسابقة';
+  static const competitionNew = 'مسابقة جديدة';
+  static const competitionName = 'اسم المسابقة';
+  static const competitionNameHint = 'مثلاً: إنجيل لوقا';
+  static const competitionNameRequired = 'اكتب اسم المسابقة';
   static const deleteCompetition = 'حذف المسابقة';
-  static const competitionTitle = 'عنوان المسابقة';
-  static const competitionWeekDate = 'تاريخ الأسبوع';
-  static const competitionMaxMark = 'العلامة القصوى';
-  static const cumulativeScores = 'المجموع التراكمي';
-  static const noCompetitions = 'مفيش مسابقات';
-  static const noCompetitionsBody = 'ضيف مسابقة أسبوعية علشان تبدأ.';
-  static const noCompetitionsViewer = 'لسه مفيش مسابقات اتسجلت.';
-  static const noScoresYet = 'لسه مفيش درجات';
-  static const noScoresYetBody = 'الترتيب بيظهر بعد ما تتسجل درجات أول مسابقة.';
-  static const competitionToday = 'النهارده';
-  static const competitionUpcoming = 'جاية';
-  static String competitionsCountLabel(int n) => switch (n) {
-        1 => 'مسابقة واحدة',
-        2 => 'مسابقتين',
-        > 10 => '$n مسابقة',
-        _ => '$n مسابقات',
-      };
-  static const markSaved = 'اتحفظت العلامات';
-  static const totalMarks = 'مجموع العلامات';
+  static const competitionGone = 'المسابقة دي اتحذفت';
   static const competitionsEmptyYear = 'لسه مفيش مسابقات السنة دي';
   static const competitionsNoYear = 'مفيش سنة حالية';
   static const competitionsRanking = 'الترتيب';
-  static const competitionsMarks = 'درجات المسابقات';
   static const competitionsSummary = 'ملخص الفصول';
-  static const competitionYear = 'السنة';
-  static const competitionYearSoFar = 'السنة لحد دلوقتي';
-  static const competitionWholeYear = 'السنة كلها';
-  static String competitionRankingLine(
-          String what, int held, int papers, int max) =>
-      '$what: ${competitionsCountLabel(held)}'
-      '${held < papers ? ' من $papers' : ''}، الدرجة من $max';
-  static String competitionLevelOf(String level) =>
-      level == competitionLevelNone ? 'بدون مستوى' : 'مستوى $level';
-  static const competitionNoneHandedIn = 'محدش سلّم من الفصول دي';
+  static const cumulativeScores = 'المجموع التراكمي';
+  static const totalMarks = 'مجموع الدرجات';
+  static const noScoresYet = 'لسه مفيش درجات';
+  static const noScoresYetBody = 'الترتيب بيظهر بعد ما تتسجل درجات أول ورقة.';
+
+  // Stages and papers.
+  static const competitionStage = 'المرحلة';
+  static const competitionAddStage = 'مرحلة كمان';
+  static const competitionNewStage = 'مرحلة جديدة';
+  static const competitionStageName = 'اسم المرحلة';
+  static const competitionStageNameRequired = 'اكتب اسم المرحلة';
+  static const deleteStage = 'حذف المرحلة';
+  static String competitionStageNumber(int n) =>
+      '$competitionStage ${switch (n) {
+        1 => 'الأولى',
+        2 => 'التانية',
+        3 => 'التالتة',
+        4 => 'الرابعة',
+        5 => 'الخامسة',
+        6 => 'السادسة',
+        7 => 'السابعة',
+        8 => 'التامنة',
+        9 => 'التاسعة',
+        10 => 'العاشرة',
+        _ => '$n',
+      }}';
+  static String stagesCountLabel(int n) => switch (n) {
+        0 => 'مفيش مراحل',
+        1 => 'مرحلة واحدة',
+        2 => 'مرحلتين',
+        _ => _count(n, 'مراحل', 'مرحلة'),
+      };
+  static const competitionPapers = 'الأوراق';
+  static const competitionPaper = 'ورقة';
+  static const competitionNewPaper = 'ورقة جديدة';
+  static const competitionEditPaper = 'تعديل الورقة';
+  static const competitionDeletePaper = 'حذف الورقة';
+  static const competitionInStage = 'ورقة في المرحلة دي';
+  static const paperName = 'اسم الورقة';
+  static const paperNameRequired = 'اكتب اسم الورقة';
+  static const paperDay = 'يوم الورقة';
+  static String competitionPaperNumber(int n) => 'ورقة $n';
+  static String papersCountLabel(int n) => switch (n) {
+        0 => 'مفيش أوراق',
+        1 => 'ورقة واحدة',
+        2 => 'ورقتين',
+        _ => _count(n, 'أوراق', 'ورقة'),
+      };
+  static const competitionMaxMark = 'الدرجة من';
+  static String competitionOutOf(int max) => '$competitionMaxMark $max';
+  static const competitionFirstSaturday = 'أول سبت';
+  static const competitionPapersNumber = 'عدد الأوراق';
+  static const competitionMorePapers = 'زوّد ورقة';
+  static const competitionFewerPapers = 'شيل ورقة';
+  static const competitionPaperDays = 'الأسماء والأيام';
+  static const competitionPaperDaysHint = 'اضغط على ورقة علشان تغيّر اسمها';
+  static String competitionCreate(int papers) =>
+      'اعمل المسابقة (${papersCountLabel(papers)})';
+  static String competitionCreateStage(int papers) =>
+      'ضيف المرحلة (${papersCountLabel(papers)})';
+  static const competitionCreated = 'المسابقة اتعملت';
+  static String competitionsFromTo(String from, String to) => '$from لـ $to';
+
+  // Their Saturdays.
+  static const postponeWeek = 'تأجيل أسبوع';
+  static const advanceWeek = 'تقديم أسبوع';
+  static const competitionDateLocked =
+      'يومها ما يتغيرش علشان ليها درجات متسجلة.';
+  static const competitionNoRoom =
+      'مفيش سبت فاضي قبل الأوراق اللي ليها درجات. اختار يوم تاني.';
+  static const competitionWeekTaken = 'السبت اللي قبلها مش فاضي';
+  static const competitionWillMove = 'هيتأخر معاها:';
+  static String competitionsMore(int n) => 'و$n كمان';
+  static const competitionAfterYearStart = 'آخر ورقة هتبقى';
+  static String competitionAfterYear(String day, String end) =>
+      '$competitionAfterYearStart $day، بعد آخر السنة ($end).';
+  static const competitionOnBreak = 'السبت ده إجازة';
+  static const competitionNext = 'الورقة الجاية';
+  static const competitionToday = 'النهارده';
+  static const competitionThisSaturday = 'السبت الجاي';
+  static const competitionAwaitingMarks = 'مستنية الدرجات';
+  static String competitionPostpone(
+          String title, String day, bool others, List<String> pushed) =>
+      'يوم «$title» هيبقى $day'
+      '${others ? '، وكل اللي بعدها هيتأخر أسبوع' : ''}.'
+      '${pushed.isEmpty ? '' : ' ده هيأخر كمان '
+          '${pushed.map((n) => '«$n»').join(' و')}.'}';
+  static String competitionAdvance(String title, String day, bool others) =>
+      'يوم «$title» هيبقى $day'
+      '${others ? '، وكل اللي بعدها هيتقدم أسبوع' : ''}.';
+
+  // Deleting.
+  static const competitionMarkedDelete =
+      'فيها درجات متسجلة. أمين الخدمة بس يقدر يحذفها.';
+  static const competitionPaperGone = 'الورقة دي اتغيرت أو اتحذفت';
+  static String _withMarks(int marks) => marks == 0
+      ? ''
+      : '\nفيها ${marksCountLabel(marks)}. '
+          '${marks == 1 ? 'هتتحذف ومش هترجع' : 'هتتحذف كلها ومش هترجع'}.';
+  static String competitionDeletePaperAsk(String title, int marks) =>
+      'تحذف «$title»؟${_withMarks(marks)}';
+  static String competitionDeleteStageAsk(String name, int papers) =>
+      papers == 0
+          ? 'تحذف «$name»؟'
+          : 'تحذف «$name» و${papersCountLabel(papers)} فيها؟';
+  static String competitionDeleteAsk(String name, int papers, int marks) =>
+      '${competitionDeleteStageAsk(name, papers)}${_withMarks(marks)}';
+
+  // Marks, and who handed in.
+  static const markSaved = 'الدرجات اتحفظت';
+  static const competitionEnterMarks = 'سجّل الدرجات';
+  static String competitionHandedIn(int n, int of) => 'سلّموا $n من $of';
   static const competitionWhoHandedIn = 'اللي سلّموا';
   static String competitionOf(int n, int of) => '$n من $of';
   static const competitionMissing = 'لسه ماسلّموش';
   static const competitionAllHandedIn = 'كلهم سلّموا';
-  static const competitionEnterMarks = 'سجّل الدرجات';
+  static const competitionNoneHandedIn = 'محدش سلّم من الفصول دي';
   static String competitionChildHandedIn(int n, int of, {required bool girl}) =>
       n == 0
-          ? '${girl ? 'ماسلّمتش' : 'ماسلّمش'} ولا مسابقة'
+          ? '${girl ? 'ماسلّمتش' : 'ماسلّمش'} ولا ورقة'
           : '${girl ? 'سلّمت' : 'سلّم'} $n من $of';
-  static const competitionInStage = 'مسابقة';
-  static const competitionStage = 'المرحلة';
-  static const competitionNewStage = 'مرحلة جديدة';
-  static const competitionStageName = 'اسم المرحلة';
-  static const competitionStageNameRequired = 'اكتب اسم المرحلة';
-  static const renameStage = 'تغيير الاسم';
-  static const moveEarlier = 'قدّم';
-  static const moveLater = 'أخّر';
-  static const postponeWeek = 'تأجيل أسبوع';
-  static const advanceWeek = 'تقديم أسبوع';
-  static const competitionsUnstaged = 'من غير مرحلة';
+  static const competitionsUnstaged = 'أوراق قديمة';
   static const competitionsUnstagedHint =
-      'مش محسوبة في المجموع. اختار «تعديل» علشان تحطها في مرحلة.';
-  static const competitionFirstSaturday = 'أول سبت في السنة';
-  static const competitionDateLocked =
-      'أول سبت ما ينفعش يتغير علشان فيه مسابقات ليها درجات.';
-  static const competitionNoRoom =
-      'مفيش سبت فاضي قبل المسابقات اللي ليها درجات';
-  static const competitionTurnGone =
-      'دورها كان في سبت فات. اختار يوم المسابقة:';
-  static const competitionWillMove = 'وهيتغير معاها:';
-  static const competitionOnBreak = 'السبت ده إجازة';
-  static const competitionNext = 'الجاية';
-  static const competitionThisSaturday = 'السبت الجاي';
-  static const competitionAwaitingMarks = 'مستنية الدرجات';
-  static const competitionNotYet = 'لسه';
-  static const deleteStage = 'حذف المرحلة';
-  static String competitionHeldOn(String day) => 'يوم المسابقة: $day';
-  static String competitionsMore(int n) => 'و$n كمان';
-  static String competitionHandedIn(int n, int of) => 'سلّموا $n من $of';
-  static String competitionOutOf(int max) => 'من $max';
-  static String competitionsFromTo(String from, String to) => '$from لـ $to';
-  static String competitionDeleteBlank(String title) => 'تحذف «$title»؟';
-  static String competitionDeleteStage(String name, int papers) => papers == 0
-      ? 'تحذف «$name»؟'
-      : 'تحذف «$name» و${competitionsCountLabel(papers)} فيها؟';
-  static String competitionPostpone(String title, String day, bool others) =>
-      '$title ${others ? 'وكل اللي بعدها هيتأخروا' : 'هتتأخر'} أسبوع. '
-      '$title هتبقى $day.';
-  static String competitionAdvance(String title, String day, bool others) =>
-      '$title ${others ? 'وكل اللي بعدها هيتقدموا' : 'هتتقدم'} أسبوع. '
-      '$title هتبقى $day.';
-  static String competitionLevelsLine(int first, int second, int third) =>
-      'اول من $first% • تانى من $second% • تالت من $third%';
+      'مش تبع مسابقة، فمش محسوبة في الترتيب.';
+
+  // Ranking.
+  static const competitionAll = 'الكل';
+  static const competitionSoFar = 'المسابقة لحد دلوقتي';
+  static const competitionWhole = 'المسابقة كلها';
+  static String competitionRankingLine(
+          String what, int held, int papers, int max) =>
+      '$what: ${papersCountLabel(held)}'
+      '${held < papers ? ' من $papers' : ''}، الدرجة من $max';
+  static String competitionLevelOf(String level) =>
+      level == competitionLevelNone ? 'بدون مستوى' : 'مستوى $level';
+
+  // Importing the grades sheet.
   static const competitionSheetWrong = 'ده مش شيت الدرجات';
   static const competitionImport = 'استيراد من شيت الدرجات';
   static const competitionImportTitle = 'استيراد الدرجات';
+  static const competitionImportName = 'إنجيل لوقا';
   static const competitionImportHint =
       'نزّل الشيت من جوجل كملف Excel واختاره هنا. '
       'مفيش حاجة هتتحفظ قبل ما تراجعها.';
@@ -1521,7 +1578,7 @@ class AppStrings {
       };
   static String competitionImportIn(int papers, String? stage) => papers == 0
       ? 'الشيت لسه فاضي'
-      : 'في ${competitionsCountLabel(papers)}'
+      : 'في ${papersCountLabel(papers)}'
           '${stage == null ? '' : ' من $stage'}';
   static String competitionImportMatched(int n) => switch (n) {
         0 => 'مفيش اسم مطابق',
@@ -1546,59 +1603,45 @@ class AppStrings {
   static String competitionImportLinked(String name) => 'اتربط بـ «$name»';
   static String competitionImportAhead(String title, String day) =>
       '«$title» ليها درجات ويومها لسه ما جاش ($day). اختار سبت أقدم.';
-  static const competitionImportOld = 'مسابقات من غير مرحلة';
+  static const competitionImportNoRoom =
+      'فيه أوراق ليها درجات في نفس الأيام. اختار سبت تاني، أو لو الشيت '
+      'اتنقل قبل كده احذف المسابقة القديمة الأول.';
   static const competitionImportOldHint =
       'اللي عليها علامة هتتحذف بدرجاتها. شيل العلامة لو عايز تسيبها.';
-  static const competitionImportMissing = 'مسابقات مش في التطبيق';
-  static const competitionImportMissingHint = 'درجاتها مش هتتاخد:';
-  static const competitionImportStartOver =
-      'لو عايز المراحل والمسابقات زي الشيت، احذف مراحل التطبيق الأول '
-      'وارجع هنا.';
-  static const competitionsChanged =
-      'حد تاني عدّل المسابقات. بص عليها وجرّب تاني';
-  static const competitionImportDiffer = 'درجات مختلفة';
-  static const competitionImportDifferHint = 'اللي في التطبيق هي اللي هتفضل:';
-  static String competitionImportDifference(
-          String name, String paper, int inSheet, int inApp) =>
-      '$name • $paper: في الشيت $inSheet، في التطبيق $inApp';
   static const competitionImportBad = 'خانات مش مفهومة';
   static const competitionImportBadHint = 'مش هتتاخد. سجّلها بإيدك بعد كده:';
-  static const competitionImportNothing = 'مفيش درجات جديدة تتنقل';
   static String competitionImportWill(int marks) => marks == 0
-      ? 'هننقل المراحل والمسابقات. الشيت لسه مفيهوش درجات.'
+      ? 'هننقل المراحل والأوراق. الشيت لسه مفيهوش درجات.'
       : 'هننقل ${marksCountLabel(marks)} للتطبيق.';
   static String competitionImportDeletes(int papers) =>
-      'وهنحذف ${competitionsCountLabel(papers)} من غير مرحلة '
+      'وهنحذف ${papersCountLabel(papers)} من الأوراق القديمة '
       'بكل درجاتها، ومش هترجع.';
   static const competitionImportConfirm = 'استيراد';
   static const competitionImportDone = 'الدرجات اتنقلت';
-  static String competitionImportAdded(int added, int kept) => [
-        added == 0 ? 'مفيش درجات جديدة' : 'اتضافت ${marksCountLabel(added)}',
-        if (kept > 0) 'و${marksCountLabel(kept)} كانت موجودة',
-      ].join('، ');
+  static String competitionImportAdded(int added) => added == 0
+      ? 'الشيت كان مفيهوش درجات'
+      : 'اتضافت ${marksCountLabel(added)}';
   static const competitionImportFromNow =
       'من النهارده سجّلوا الدرجات من التطبيق';
   static const competitionImportOpen = 'افتح المسابقات';
-  static const competitionImportRanking = 'شوف الترتيب';
   static const competitionLevelFirstFrom = 'اول من';
   static const competitionLevelSecondFrom = 'تانى من';
   static const competitionLevelThirdFrom = 'تالت من';
   static const competitionLevelsOrder =
       'كل نسبة لازم تبقى أقل من اللي قبلها، من 1 لـ 100';
   static const competitionLevelsHint =
-      'النسبة = مجموع الدرجات ÷ درجات المسابقات اللي اتعملت';
+      'النسبة = مجموع الدرجات ÷ درجات الأوراق اللي اتعملت';
   static const competitionLevelFirst = 'اول';
   static const competitionLevelSecond = 'تانى';
   static const competitionLevelThird = 'تالت';
   static const competitionLevelNone = 'بدون';
-  static const exportCompetitions = 'تصدير درجات المسابقات';
   static const competitionExportTitle = 'تصدير الدرجات';
   static const competitionExportYearHint =
-      'نفس شكل الشيت: الدرجات والمستويات وملخص الفصول';
+      'الدرجات والمستويات وملخص الفصول';
   static const competitionExportStage = 'مرحلة واحدة';
   static const competitionExportStageHint = 'اختار المرحلة اللي محتاجها';
-  static const competitionExportPapers = 'مسابقات بعينها';
-  static const competitionExportPapersHint = 'ورقة لكل مسابقة والمجموع';
+  static const competitionExportPapers = 'أوراق بعينها';
+  static const competitionExportPapersHint = 'صفحة لكل ورقة والمجموع';
   static const xlsGrades = 'الدرجات';
   static const xlsLevelsSummary = 'ملخص المستويات';
   static const xlsLevelFrom = 'من نسبة';
@@ -1608,15 +1651,13 @@ class AppStrings {
   static String xlsStageLevel(String stage) => 'مستوى $stage';
   static String xlsYearTotal(int max) => 'المجموع الكلي\n(من $max)';
   static String xlsYearPercent(int max) => 'النسبة %\n(من $max)';
-  static const exportCompetitionsHint = 'اختر المسابقات المطلوبة';
+  static const exportCompetitionsHint = 'اختار الأوراق';
   static const selectAll = 'تحديد الكل';
   static const clearSelection = 'إلغاء التحديد';
   static const exportSelected = 'تصدير المحدد';
   static const mark = 'الدرجة';
-  static const competitionTitleRequired = 'عنوان المسابقة مطلوب';
   static const competitionDateTaken =
-      'فيه مسابقة تانية في نفس اليوم. اختار يوم تاني';
-  static const confirmDeleteCompetition = 'تحذف المسابقة دي وكل علاماتها؟';
+      'فيه ورقة تانية في نفس اليوم. اختار يوم تاني';
 
   // ------------------------------------------------------------------- events
   static const events = 'الرحلات والأنشطة';

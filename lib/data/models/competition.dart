@@ -21,7 +21,7 @@ class Competition {
   final DateTime createdAt;
   final String? yearId;
 
-  /// Null for a paper outside the year's stages: it is in no total.
+  /// Null for an old paper outside the competitions: it is in no total.
   final String? stageId;
 
   factory Competition.fromMap(Map<String, dynamic> map) => Competition(
@@ -85,17 +85,43 @@ class CompetitionMark {
       );
 }
 
-/// One of the year's stages (مرحلة): its papers follow each other by date.
+/// One competition of the year (مسابقة): stages of weekly papers, with its
+/// own levels.
+class CompetitionGroup {
+  const CompetitionGroup({
+    required this.id,
+    required this.name,
+    required this.position,
+    required this.levels,
+  });
+
+  final String id;
+  final String name;
+  final int position;
+  final CompetitionLevels levels;
+
+  factory CompetitionGroup.fromMap(Map<String, dynamic> map) =>
+      CompetitionGroup(
+        id: asText(map['id']),
+        name: asText(map['name']),
+        position: asInt(map['position']),
+        levels: CompetitionLevels.fromMap(map),
+      );
+}
+
+/// One stage (مرحلة) of a competition: its papers follow each other by date.
 class CompetitionStage {
   const CompetitionStage({
     required this.id,
     required this.yearId,
+    required this.groupId,
     required this.name,
     required this.position,
   });
 
   final String id;
   final String yearId;
+  final String groupId;
   final String name;
   final int position;
 
@@ -103,6 +129,7 @@ class CompetitionStage {
       CompetitionStage(
         id: asText(map['id']),
         yearId: asText(map['year_id']),
+        groupId: asText(map['group_id']),
         name: asText(map['name']),
         position: asInt(map['position']),
       );
@@ -120,7 +147,7 @@ enum CompetitionLevel {
   final String label;
 }
 
-/// The percentage each level starts from, one set a year.
+/// The percentage each level starts from.
 class CompetitionLevels {
   const CompetitionLevels({
     this.firstPct = 85,

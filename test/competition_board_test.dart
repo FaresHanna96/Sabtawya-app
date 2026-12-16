@@ -4,8 +4,8 @@ import 'package:sabtawya/data/models/competition.dart';
 import 'package:sabtawya/data/services/competition_board.dart';
 
 const _stages = [
-  CompetitionStage(id: 's1', yearId: 'y', name: 'الأولى', position: 1),
-  CompetitionStage(id: 's2', yearId: 'y', name: 'التانية', position: 2),
+  CompetitionStage(id: 's1', yearId: 'y', groupId: 'g', name: 'الأولى', position: 1),
+  CompetitionStage(id: 's2', yearId: 'y', groupId: 'g', name: 'التانية', position: 2),
 ];
 
 /// Paper 1 is on 24 Oct 2026, each next one a week later.
@@ -120,7 +120,6 @@ void main() {
       },
       papers: [_paper(1), _paper(2, stage: null)],
     );
-    expect(board.unstaged.map((p) => p.id), ['p2']);
     expect(board.papersOf(null).map((p) => p.id), ['p1']);
     final score = board.scoreOf('a');
     expect((score.total, score.max), (5, 10));

@@ -95,7 +95,7 @@ class Db {
   static const tCompetitions = 'competitions';
   static const tCompetitionMarks = 'competition_marks';
   static const tCompetitionStages = 'competition_stages';
-  static const tCompetitionLevels = 'competition_levels';
+  static const tCompetitionGroups = 'competition_groups';
 
   // Views – competitions
 

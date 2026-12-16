@@ -31,7 +31,8 @@ void main() {
         body: Builder(
           builder: (context) => TextButton(
             onPressed: () async =>
-                result = await editCompetitionLevels(context, testYear('y')),
+                result = await 
+                    editCompetitionLevels(context, 'y', 'g-y'),
             child: const Text('open'),
           ),
         ),
@@ -62,8 +63,9 @@ void main() {
 
     final sent = server.writes.single.$2;
     expect(sent['p_version'], 'v1');
-    expect(sent['p_setup']['levels'], {'first': 90, 'second': 60, 'third': 10});
-    expect(sent['p_setup']['stages'].single['papers'].single['id'], 'p1');
+    final group = sent['p_setup']['groups'].single;
+    expect(group['levels'], {'first': 90, 'second': 60, 'third': 10});
+    expect(group['stages'].single['papers'].single['id'], 'p1');
     expect(find.byType(TextField), findsNothing);
     expect(result, isTrue);
   });

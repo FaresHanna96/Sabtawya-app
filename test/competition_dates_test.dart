@@ -5,17 +5,16 @@ DateTime _d(int month, int day, [int year = 2026]) =>
     DateTime(year, month, day);
 
 DatedPaper _p(String key, [DateTime? date, bool marks = false]) =>
-    DatedPaper(key: key, date: date, hasMarks: marks);
+    DatedPaper(key: key, date: date ?? _d(10, 24), hasMarks: marks);
 
 void main() {
   const free = CompetitionDates({});
-  final first = _d(10, 24);
 
   group('laying papers out', () {
     final eight = [for (var i = 1; i <= 8; i++) _p('$i')];
 
     test('one each Saturday', () {
-      expect(free.layOut(eight, first: first)!.values, [
+      expect(free.layOut(eight)!.values, [
         _d(10, 24), _d(10, 31), _d(11, 7), _d(11, 14), //
         _d(11, 21), _d(11, 28), _d(12, 5), _d(12, 12),
       ]);
@@ -23,7 +22,7 @@ void main() {
 
     test('a break is skipped', () {
       final dates =
-          CompetitionDates({_d(11, 14)}).layOut(eight, first: first)!;
+          CompetitionDates({_d(11, 14)}).layOut(eight)!;
       expect(dates.values, isNot(contains(_d(11, 14))));
       expect(dates['8'], _d(12, 19));
     });
@@ -35,7 +34,7 @@ void main() {
           _p('new'),
           _p('2', _d(10, 31)),
           _p('3', _d(11, 21)),
-        ], first: first),
+        ]),
         {
           '1': _d(10, 24),
           'new': _d(10, 31),
@@ -47,25 +46,8 @@ void main() {
 
     test('a paper gone leaves the others where they were', () {
       expect(
-        free.layOut([_p('1', _d(10, 24)), _p('3', _d(11, 7))], first: first),
+        free.layOut([_p('1', _d(10, 24)), _p('3', _d(11, 7))]),
         {'1': _d(10, 24), '3': _d(11, 7)},
-      );
-    });
-
-    test('two papers swapped swap their dates', () {
-      expect(
-        free.layOut([
-          _p('1', _d(10, 24), true),
-          _p('3', _d(11, 7)),
-          _p('2', _d(10, 31)),
-          _p('4', _d(11, 14)),
-        ], first: first),
-        {
-          '1': _d(10, 24),
-          '3': _d(10, 31),
-          '2': _d(11, 7),
-          '4': _d(11, 14),
-        },
       );
     });
 
@@ -75,7 +57,7 @@ void main() {
           _p('1', _d(10, 24), true),
           _p('new'),
           _p('2', _d(10, 31), true),
-        ], first: first),
+        ]),
         isNull,
       );
     });
@@ -83,31 +65,15 @@ void main() {
     test('a paper with marks stays even on a Saturday that became a break', () {
       expect(
         CompetitionDates({_d(10, 24)})
-            .layOut([_p('1', _d(10, 24), true), _p('2')], first: first),
+            .layOut([_p('1', _d(10, 24), true), _p('2')]),
         {'1': _d(10, 24), '2': _d(10, 31)},
-      );
-    });
-
-    test('a new paper is not put on a Saturday already gone', () {
-      expect(
-        free.layOut([_p('1', _d(10, 24), true), _p('new')],
-            first: first, notBefore: _d(12, 16)),
-        {'1': _d(10, 24), 'new': _d(12, 19)},
       );
     });
 
     test('an old paper on another day moves to its Saturday', () {
       expect(
-        free.layOut([_p('1', _d(10, 22)), _p('2', _d(10, 31))], first: first),
+        free.layOut([_p('1', _d(10, 22)), _p('2', _d(10, 31))]),
         {'1': _d(10, 24), '2': _d(10, 31)},
-      );
-    });
-
-    test('a new first Saturday starts everything again', () {
-      expect(
-        free.layOut([_p('1', _d(10, 24)), _p('2', _d(11, 21))],
-            first: _d(11, 7), restart: true),
-        {'1': _d(11, 7), '2': _d(11, 14)},
       );
     });
   });

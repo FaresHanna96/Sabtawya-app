@@ -2,12 +2,14 @@ import '../../core/utils/app_date_utils.dart';
 
 /// A paper as the date rules see it.
 class DatedPaper {
-  const DatedPaper({required this.key, this.date, this.hasMarks = false});
+  const DatedPaper({
+    required this.key,
+    required this.date,
+    this.hasMarks = false,
+  });
 
   final String key;
-
-  /// Null for a paper that has no date yet.
-  final DateTime? date;
+  final DateTime date;
 
   /// A paper with marks never moves.
   final bool hasMarks;
@@ -45,45 +47,23 @@ class CompetitionDates {
   }
 
   /// A date for each of [inOrder]. A paper keeps its date unless one before it
-  /// pushes it later; papers that changed places swap dates. A paper without a
-  /// date is never put before [notBefore]. [restart] forgets the dates and
-  /// starts again from [first].
+  /// pushes it later.
   ///
   /// Null when a paper has no free Saturday before the next one with marks.
-  Map<String, DateTime>? layOut(
-    List<DatedPaper> inOrder, {
-    required DateTime first,
-    DateTime? notBefore,
-    bool restart = false,
-  }) {
-    // The dates that can move, dealt out again in the new order.
-    final movable = [
-      for (final p in inOrder)
-        if (!p.hasMarks && p.date != null) p.date!,
-    ]..sort();
-    var dealt = 0;
-
+  Map<String, DateTime>? layOut(List<DatedPaper> inOrder) {
     final result = <String, DateTime>{};
     DateTime? previous;
     for (final p in inOrder) {
       final DateTime day;
       if (p.hasMarks) {
-        day = p.date!;
+        day = p.date;
         if (previous != null && !day.isAfter(previous)) return null;
       } else {
-        final earliest =
-            nextFree(previous == null ? first : _weeks(previous, 1));
-        if (restart) {
-          day = earliest;
-        } else if (p.date != null) {
-          // An old paper may be on another day.
-          final own = AppDateUtils.nextSaturday(movable[dealt++]);
-          day = previous == null ? own : _later(own, earliest);
-        } else {
-          day = notBefore == null
-              ? earliest
-              : nextFree(_later(earliest, notBefore));
-        }
+        // An old paper may be on another day.
+        final own = AppDateUtils.nextSaturday(p.date);
+        day = previous == null || own.isAfter(previous)
+            ? own
+            : nextFree(_weeks(previous, 1));
       }
       result[p.key] = day;
       previous = day;
@@ -93,11 +73,11 @@ class CompetitionDates {
 
   /// [papers] from [fromKey] on, in date order; null when one has marks.
   List<DatedPaper>? _from(List<DatedPaper> papers, String fromKey) {
-    final from = papers.firstWhere((p) => p.key == fromKey).date!;
+    final from = papers.firstWhere((p) => p.key == fromKey).date;
     final rest = [
       for (final p in papers)
-        if (!p.date!.isBefore(from)) p,
-    ]..sort((a, b) => a.date!.compareTo(b.date!));
+        if (!p.date.isBefore(from)) p,
+    ]..sort((a, b) => a.date.compareTo(b.date));
     return rest.any((p) => p.hasMarks) ? null : rest;
   }
 
@@ -108,7 +88,7 @@ class CompetitionDates {
     final result = <String, DateTime>{};
     DateTime? previous;
     for (final p in rest) {
-      final base = previous == null ? p.date! : _later(p.date!, previous);
+      final base = previous == null ? p.date : _later(p.date, previous);
       result[p.key] = previous = nextFree(_weeks(base, 1));
     }
     return result;
@@ -119,16 +99,16 @@ class CompetitionDates {
   Map<String, DateTime>? advance(List<DatedPaper> papers, String fromKey) {
     final rest = _from(papers, fromKey);
     if (rest == null) return null;
-    final start = rest.first.date!;
+    final start = rest.first.date;
     final earlier = [
       for (final p in papers)
-        if (p.date!.isBefore(start)) p.date!,
+        if (p.date.isBefore(start)) p.date,
     ]..sort();
 
     final result = <String, DateTime>{};
     var previous = earlier.isEmpty ? null : earlier.last;
     for (final p in rest) {
-      var day = _lastFree(_weeks(p.date!, -1));
+      var day = _lastFree(_weeks(p.date, -1));
       if (previous != null && !day.isAfter(previous)) {
         if (result.isEmpty) return null;
         day = nextFree(_weeks(previous, 1));

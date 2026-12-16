@@ -17,7 +17,7 @@ Color levelColor(CompetitionLevel level) => switch (level) {
       CompetitionLevel.none => AppColors.muted,
     };
 
-/// «السنة» and the stages, one of them chosen. Long names scroll sideways.
+/// «الكل» and the stages, one of them chosen. Long names scroll sideways.
 class StageBar extends StatelessWidget {
   const StageBar({
     super.key,
@@ -28,7 +28,7 @@ class StageBar extends StatelessWidget {
 
   final List<CompetitionStage> stages;
 
-  /// Null is the whole year.
+  /// Null is all of them.
   final String? chosen;
   final ValueChanged<String?> onChoose;
 
@@ -41,7 +41,7 @@ class StageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final choices = <(String?, String)>[
-      (null, AppStrings.competitionYear),
+      (null, AppStrings.competitionAll),
       for (final s in stages) (s.id, _short(s.name)),
     ];
     return Container(
@@ -115,7 +115,7 @@ class NoMarksYet extends StatelessWidget {
       );
 }
 
-/// The children by their total, in the year so far or one stage, all classes
+/// The children by their total, in all of it so far or one stage, all classes
 /// or the chosen ones.
 class RankingTab extends StatelessWidget {
   const RankingTab({
@@ -132,7 +132,7 @@ class RankingTab extends StatelessWidget {
   final CompetitionBoard board;
   final AttendanceYear year;
 
-  /// Null is the whole year.
+  /// Null is all of them.
   final String? stageId;
 
   /// Empty is every class.
@@ -141,15 +141,15 @@ class RankingTab extends StatelessWidget {
   final ValueChanged<Set<String>> onClasses;
   final Future<void> Function() onRefresh;
 
-  /// «السنة لحد دلوقتي: 8 مسابقات من 30، الدرجة من 80»
+  /// «المسابقة لحد دلوقتي: 8 أوراق من 30، الدرجة من 80»
   String get _summary {
     final counted = board.countedIn(stageId);
     final stage = board.stages.where((s) => s.id == stageId).firstOrNull;
     return AppStrings.competitionRankingLine(
       stage?.name ??
           (year.isCurrent
-              ? AppStrings.competitionYearSoFar
-              : AppStrings.competitionWholeYear),
+              ? AppStrings.competitionSoFar
+              : AppStrings.competitionWhole),
       counted.length,
       board.papersOf(stageId).length,
       counted.fold(0, (sum, p) => sum + p.maxMark),
@@ -203,7 +203,7 @@ class RankingTab extends StatelessWidget {
                 ? NoMarksYet(
                     title: held
                         ? AppStrings.competitionNoneHandedIn
-                        : AppStrings.competitionNotYet)
+                        : AppStrings.noScoresYet)
                 : ListView.separated(
                     // Another choice starts from its first place.
                     key: ValueKey((stageId, classIds.join())),
@@ -312,7 +312,7 @@ class RankingRow extends StatelessWidget {
                       Text(
                         [
                           child.className,
-                          AppStrings.competitionsCountLabel(score.papers),
+                          AppStrings.papersCountLabel(score.papers),
                         ].join(' • '),
                         style: const TextStyle(
                             fontSize: 12, color: AppColors.muted),

@@ -18,9 +18,7 @@ import '../../data/services/competition_sheet.dart';
 import '../../data/services/file_service.dart';
 
 /// «استيراد من شيت الدرجات»: choose the grades sheet, see what will be saved,
-/// say who each unknown name is, then save it all at once.
-///
-/// Pops with the tab to show: 0 «المسابقات», 1 «الترتيب».
+/// say who each unknown name is, then save it all at once as a new مسابقة.
 class CompetitionImportScreen extends StatefulWidget {
   const CompetitionImportScreen({
     super.key,
@@ -45,16 +43,27 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
   /// Something was chosen, so leaving asks first.
   bool _dirty = false;
   SheetImport? _import;
-  ({int added, int kept})? _done;
+
+  /// How many marks were added, once saved.
+  int? _done;
+
+  final _name =
+      TextEditingController(text: AppStrings.competitionImportName);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   /// The year as it is on the server now.
-  Future<(CompetitionSetup, CompetitionBoard, Set<DateTime>)> _server() async {
+  Future<(CompetitionSetup, List<BoardChild>, Set<DateTime>)> _server() async {
     final setup = _repository.setup(widget.year.id);
-    final board = _repository.board(widget.year);
+    final year = _repository.year(widget.year);
     final blocked =
         _repository.blockedSaturdays(widget.year.id, outside: false);
-    await Future.wait([setup, board, blocked]);
-    return (await setup, await board, await blocked);
+    await Future.wait([setup, year, blocked]);
+    return (await setup, (await year).children, await blocked);
   }
 
   Future<void> _pick() async {
@@ -64,18 +73,18 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
       final file = await widget.pick();
       if (file == null) return;
       final sheet = CompetitionSheet.parse(file.bytes);
-      final (setup, board, blocked) = await _server();
+      final (setup, children, blocked) = await _server();
       if (!mounted) return;
       setState(() {
         _dirty = false;
         _import = SheetImport(
           sheet: sheet,
-          matches: matchSheet(sheet, board.children),
+          matches: matchSheet(sheet, children),
           setup: setup,
-          board: board,
+          children: children,
           blocked: blocked,
           today: AppDateUtils.dateOnly(DateTime.now()),
-        );
+        )..name = _name.text;
       });
     } catch (e) {
       if (mounted) Ui.error(context, e);
@@ -102,7 +111,7 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
       builder: (_) => _ChildSheet(
         match: match,
         children: [
-          for (final c in import.board.children)
+          for (final c in import.children)
             if (!taken.contains(c.id)) c,
         ],
       ),
@@ -134,7 +143,7 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
       context,
       title: AppStrings.competitionImportTitle,
       message: [
-        AppStrings.competitionImportWill(import.newMarks),
+        AppStrings.competitionImportWill(import.marks.length),
         if (deleted.isNotEmpty)
           AppStrings.competitionImportDeletes(deleted.length),
       ].join('\n'),
@@ -143,12 +152,11 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
     );
     if (!sure || !mounted) return;
 
-    ({int added, int kept})? result;
+    int? result;
     final saved = await Ui.runGuarded(context, () async {
       result = await _repository.importMarks(
         yearId: widget.year.id,
-        current: import.setup,
-        newSetup: import.newSetup,
+        setup: import.newSetup!,
         deleteIds: deleted,
         marks: import.marks,
       );
@@ -165,9 +173,9 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
     // Someone may have changed the year meanwhile: show it as it is now, with
     // every choice made here.
     try {
-      final (setup, board, blocked) = await _server();
+      final (setup, children, blocked) = await _server();
       if (!mounted) return;
-      setState(() => _import = import.on(setup, board, blocked));
+      setState(() => _import = import.on(setup, children, blocked));
     } catch (_) {
       // What is shown stays; saving again says what is wrong.
     }
@@ -183,7 +191,7 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
         appBar: AppBar(title: const Text(AppStrings.competitionImportTitle)),
         body: SafeArea(
           child: done != null
-              ? _Done(result: done)
+              ? _Done(added: done)
               : import == null
                   ? _start()
                   : _review(import),
@@ -225,9 +233,7 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
       );
 
   Widget _review(SheetImport import) {
-    final bad = [...import.sheet.bad, ...import.tooHigh];
-    final missing = import.missing;
-    final differences = import.differences;
+    final bad = import.sheet.bad;
     final ask = [
       for (final m in import.matches)
         if (!m.exact) m,
@@ -235,6 +241,13 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        TextField(
+          controller: _name,
+          decoration:
+              const InputDecoration(labelText: AppStrings.competitionName),
+          onChanged: (v) => _change(() => import.name = v),
+        ),
+        const SizedBox(height: 12),
         _summary(import),
         if (ask.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -258,36 +271,12 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
             ),
           ),
         ],
-        if (import.isNewYear) ...[
+        const SizedBox(height: 12),
+        _dates(import),
+        if (import.setup.unstaged.isNotEmpty) ...[
           const SizedBox(height: 12),
-          _dates(import),
-          if (import.setup.unstaged.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _oldPapers(import),
-          ],
+          _oldPapers(import),
         ],
-        if (missing.isNotEmpty)
-          _list(
-            Icons.playlist_remove_rounded,
-            AppStrings.competitionImportMissing,
-            AppStrings.competitionImportMissingHint,
-            [
-              for (final p in missing) p.title,
-              if (!import.setup.papers.any((p) => p.hasMarks))
-                AppStrings.competitionImportStartOver,
-            ],
-          ),
-        if (differences.isNotEmpty)
-          _list(
-            Icons.compare_arrows_rounded,
-            AppStrings.competitionImportDiffer,
-            AppStrings.competitionImportDifferHint,
-            [
-              for (final d in differences)
-                AppStrings.competitionImportDifference(
-                    d.child.name, d.paper, d.inSheet, d.inApp),
-            ],
-          ),
         if (bad.isNotEmpty)
           _list(
             Icons.error_outline_rounded,
@@ -295,16 +284,6 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
             AppStrings.competitionImportBadHint,
             [for (final b in bad) '${b.name} • ${b.paper}: «${b.text}»'],
           ),
-        if (import.waiting == 0 &&
-            !import.isNewYear &&
-            import.newMarks == 0) ...[
-          const SizedBox(height: 12),
-          const Text(
-            AppStrings.competitionImportNothing,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted),
-          ),
-        ],
       ],
     );
   }
@@ -366,14 +345,16 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
             trailing: const Icon(Icons.edit_calendar_outlined),
             onTap: _pickFirst,
           ),
-          if (ahead != null)
+          if (ahead != null || import.newSetup == null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                AppStrings.competitionImportAhead(
-                  ahead.paper.title,
-                  AppDateUtils.formatWeekdayMonth(ahead.date),
-                ),
+                ahead == null
+                    ? AppStrings.competitionImportNoRoom
+                    : AppStrings.competitionImportAhead(
+                        ahead.paper.title,
+                        AppDateUtils.formatWeekdayMonth(ahead.date),
+                      ),
                 style: const TextStyle(color: AppColors.danger),
               ),
             ),
@@ -389,7 +370,7 @@ class _CompetitionImportScreenState extends State<CompetitionImportScreen> {
   Widget _oldPapers(SheetImport import) => SectionCard(
         icon: Icons.delete_outline_rounded,
         accent: AppColors.danger,
-        title: AppStrings.competitionImportOld,
+        title: AppStrings.competitionsUnstaged,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -641,9 +622,9 @@ class _ChildSheetState extends State<_ChildSheet> {
 }
 
 class _Done extends StatelessWidget {
-  const _Done({required this.result});
+  const _Done({required this.added});
 
-  final ({int added, int kept}) result;
+  final int added;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -672,7 +653,7 @@ class _Done extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                AppStrings.competitionImportAdded(result.added, result.kept),
+                AppStrings.competitionImportAdded(added),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 4),
@@ -683,15 +664,9 @@ class _Done extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop(0),
+                onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.emoji_events_rounded),
                 label: const Text(AppStrings.competitionImportOpen),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(1),
-                icon: const Icon(Icons.leaderboard_rounded),
-                label: const Text(AppStrings.competitionImportRanking),
               ),
             ],
           ),

@@ -67,6 +67,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     String? tab,
+    String? year,
     Size size = const Size(700, 2600),
     double textScale = 1,
   }) async {
@@ -86,9 +87,15 @@ void main() {
       ),
     ));
     await settle(tester);
-    if (tab != null) {
-      await tap(tester, find.widgetWithText(Tab, tab));
+    // Long answers are read in another isolate, in real time.
+    for (var i = 0; i < 50 && find.byType(GroupCard).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
     }
+    if (year != null) await tap(tester, find.text(year));
+    await tap(tester, find.byType(GroupCard));
+    if (tab != null) await tap(tester, find.widgetWithText(Tab, tab));
   }
 
   /// «place name total percent level» of every row, in order.
@@ -124,29 +131,29 @@ void main() {
         (tester) async {
       fill();
       await open(tester, tab: AppStrings.competitionsRanking);
-      expect(find.text('السنة لحد دلوقتي: 3 مسابقات من 8، الدرجة من 30'),
+      expect(find.text('المسابقة لحد دلوقتي: 3 أوراق من 8، الدرجة من 30'),
           findsOneWidget);
       // أبانوب and توماس 18, then بيشوي 20 leads; نانسي handed in nothing.
       expect(ranked(tester),
           ['1 بيشوي 20', '2 أبانوب 18', '2 توماس 18', '4 مارينا 8']);
       expect(inside(rankRow('أبانوب'), '60%'), findsOneWidget);
       expect(inside(rankRow('أبانوب'), 'مستوى تانى'), findsOneWidget);
-      expect(inside(rankRow('أبانوب'), '3 ولاد • مسابقتين'), findsOneWidget);
+      expect(inside(rankRow('أبانوب'), '3 ولاد • ورقتين'), findsOneWidget);
 
       await tap(tester, find.text('الأولى'));
       expect(
-          find.text('المرحلة الأولى: مسابقتين، الدرجة من 20'), findsOneWidget);
+          find.text('المرحلة الأولى: ورقتين، الدرجة من 20'), findsOneWidget);
       expect(ranked(tester),
           ['1 أبانوب 18', '1 توماس 18', '3 بيشوي 10', '4 مارينا 8']);
       expect(inside(rankRow('أبانوب'), 'مستوى اول'), findsOneWidget);
 
       await tap(tester, find.text('التانية'));
-      expect(find.text('المرحلة التانية: مسابقة واحدة من 2، الدرجة من 10'),
+      expect(find.text('المرحلة التانية: ورقة واحدة من 2، الدرجة من 10'),
           findsOneWidget);
 
       await tap(tester, find.text('التالتة'));
       expect(find.byType(RankingRow), findsNothing);
-      expect(find.text(AppStrings.competitionNotYet), findsOneWidget);
+      expect(find.text(AppStrings.noScoresYet), findsOneWidget);
     });
 
     testWidgets('chosen classes are ranked among themselves', (tester) async {
@@ -185,22 +192,20 @@ void main() {
       expect(find.text(AppStrings.noScoresYet), findsOneWidget);
     });
 
-    testWidgets('another year starts with all its stages and classes',
-        (tester) async {
+    testWidgets('a past year, all of it', (tester) async {
       fill();
       server
         ..years = [testYear('y'), testYear('old', current: false, start: 2025)]
         ..stage('o', 'المرحلة الأولى', year: 'old')
         ..paper('o1', 'زمان', '2025-10-25',
             stage: 'o', year: 'old', marked: {'a': 4}, className: '2 ولاد');
-      await open(tester, tab: AppStrings.competitionsRanking);
-      await tap(tester, find.text('التانية'));
-      await tap(tester, find.text('2025 - 2026'));
+      await open(tester,
+          tab: AppStrings.competitionsRanking, year: '2025 - 2026');
       expect(
-          find.text('السنة كلها: مسابقة واحدة، الدرجة من 10'), findsOneWidget);
+          find.text('المسابقة كلها: ورقة واحدة، الدرجة من 10'), findsOneWidget);
       expect(ranked(tester), ['1 أبانوب 4']);
       expect(
-          inside(rankRow('أبانوب'), '2 ولاد • مسابقة واحدة'), findsOneWidget);
+          inside(rankRow('أبانوب'), '2 ولاد • ورقة واحدة'), findsOneWidget);
     });
   });
 
@@ -224,12 +229,12 @@ void main() {
       expect(handedRow('لوقا 2'), findsNothing);
 
       // The year lists every paper held, and only those.
-      await tap(tester, find.text(AppStrings.competitionYear));
+      await tap(tester, find.text(AppStrings.competitionAll));
       expect(find.byType(HandedInRow), findsNWidgets(3));
 
       await tap(tester, find.text('التالتة'));
       expect(find.byType(ClassLevelsRow), findsNothing);
-      expect(find.text(AppStrings.competitionNotYet), findsOneWidget);
+      expect(find.text(AppStrings.noScoresYet), findsOneWidget);
     });
 
     testWidgets('a class opens its ranking, in the stage being shown',
@@ -240,7 +245,7 @@ void main() {
       await tap(tester, classRow('3 ولاد'));
       expect(ranked(tester), ['1 أبانوب 18', '2 بيشوي 10']);
       expect(
-          find.text('المرحلة الأولى: مسابقتين، الدرجة من 20'), findsOneWidget);
+          find.text('المرحلة الأولى: ورقتين، الدرجة من 20'), findsOneWidget);
     });
   });
 
@@ -254,7 +259,7 @@ void main() {
       expect(find.text('مارينا'), findsOneWidget);
       expect(find.text('سلّمت 1 من 3'), findsOneWidget);
       expect(find.text('نانسي'), findsOneWidget);
-      expect(find.text('ماسلّمتش ولا مسابقة'), findsOneWidget);
+      expect(find.text('ماسلّمتش ولا ورقة'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing);
 
       await tap(tester, find.byType(BackButtonIcon).last);

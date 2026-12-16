@@ -14,8 +14,8 @@ import '../../data/services/competition_board.dart';
 import 'class_summary_tab.dart';
 import 'competition_detail_screen.dart';
 
-/// Who has no mark in one paper, and how many of the year's papers each of
-/// them handed in.
+/// Who has no mark in one paper, and how many of the competition's papers
+/// each of them handed in.
 class MissingChildrenScreen extends StatefulWidget {
   const MissingChildrenScreen({
     super.key,
@@ -45,7 +45,9 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
   Future<CompetitionBoard> _load() async {
     final given = _given;
     _given = null;
-    return given ?? await const CompetitionRepository().board(widget.year);
+    if (given != null) return given;
+    final year = await const CompetitionRepository().year(widget.year);
+    return year.boardWith(widget.paper);
   }
 
   void _openMarks() => Navigator.of(context).push<void>(

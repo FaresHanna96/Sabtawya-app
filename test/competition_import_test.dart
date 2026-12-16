@@ -1,8 +1,8 @@
 // What importing the grades sheet will do, worked out before saving anything.
 // Made-up names only.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/models/child.dart';
-import 'package:sabtawya/data/models/competition.dart';
 import 'package:sabtawya/data/models/competition_setup.dart';
 import 'package:sabtawya/data/services/competition_board.dart';
 import 'package:sabtawya/data/services/competition_import.dart';
@@ -30,9 +30,8 @@ void main() {
 
   SheetImport plan({
     List<GradeLine>? lines,
-    List<SetupStage> stages = const [],
+    List<SetupGroup> groups = const [],
     List<SetupPaper> unstaged = const [],
-    List<CompetitionMark> marks = const [],
     Set<DateTime> blocked = const {},
   }) {
     final sheet = CompetitionSheet.parse(gradesSheet(
@@ -49,16 +48,10 @@ void main() {
       matches: matchSheet(sheet, children),
       setup: CompetitionSetup(
         version: 'v1',
-        levels: const CompetitionLevels(),
-        stages: stages,
+        groups: groups,
         unstaged: unstaged,
       ),
-      board: CompetitionBoard(
-        stages: const [],
-        papers: const [],
-        marks: marks,
-        children: children,
-      ),
+      children: children,
       blocked: blocked,
       today: today,
     );
@@ -67,20 +60,9 @@ void main() {
   SetupPaper paper(String id, String title, DateTime date, {int marks = 0}) =>
       SetupPaper(id: id, title: title, date: date, marks: marks);
 
-  CompetitionMark mark(String paper, String child, int value) =>
-      CompetitionMark(
-        id: '$paper$child',
-        competitionId: paper,
-        childId: child,
-        mark: value,
-        markedBy: 'u',
-        markedAt: today,
-      );
-
-  group('a year not set up', () {
+  group('the sheet as a new competition', () {
     test('the last graded paper lands on the last Saturday', () {
       final p = plan();
-      expect(p.isNewYear, isTrue);
       expect([
         for (final d in p.dated) d.date
       ], [
@@ -93,8 +75,9 @@ void main() {
 
       final setup = p.newSetup!;
       expect(setup.version, 'v1');
-      expect(setup.levels.firstPct, 90);
-      expect(setup.stages.map((s) => s.name), ['الأولى', 'التانية']);
+      expect(setup.groups.single.name, AppStrings.competitionImportName);
+      expect(setup.groups.single.levels.firstPct, 90);
+      expect(setup.groups.single.stages.map((s) => s.name), ['الأولى', 'التانية']);
       expect(setup.papers.map((x) => x.title), ['مقدمة', 'لوقا 1', 'لوقا 2']);
       expect(p.marks, [
         (stage: 0, paper: 0, childId: 'a', mark: 9),
@@ -148,54 +131,30 @@ void main() {
     });
   });
 
-  group('a year already set up', () {
-    SheetImport again() => plan(
-          stages: [
-            SetupStage(id: 's1', name: 'الأولى', papers: [
-              // Reordered since, and one spelled differently.
-              paper('p2', 'لوقا  1', DateTime(2026, 10, 24), marks: 2),
-              paper('p1', 'مقدمه', DateTime(2026, 10, 31), marks: 1),
-            ]),
-            const SetupStage(id: 's2', name: 'التانية', papers: []),
-          ],
-          unstaged: [paper('t1', 'تجربة', DateTime(2026, 12, 5))],
-          marks: [mark('p1', 'a', 9), mark('p2', 'a', 6)],
-        );
-
-    test('marks go by the stage and the paper\'s name', () {
-      final p = again();
-      expect(p.isNewYear, isFalse);
-      expect(p.newSetup, isNull);
-      expect(p.deleteIds, isEmpty);
-      expect(p.dated, isEmpty);
-      expect(p.marks, [
-        (stage: 0, paper: 1, childId: 'a', mark: 9),
-        (stage: 0, paper: 0, childId: 'a', mark: 8),
-        (stage: 0, paper: 0, childId: 'b', mark: 7),
+  group('with other competitions in the year', () {
+    test('one still to come waits for it', () {
+      final p = plan(groups: [
+        SetupGroup(id: 'g', name: 'أعمال', stages: [
+          SetupStage(id: 's', name: 'الأولى', papers: [
+            paper('x', 'أعمال 1', DateTime(2026, 12, 19)),
+          ]),
+        ]),
       ]);
+      expect(p.newSetup!.groups.map((g) => g.id), [null, 'g']);
+      expect(p.newSetup!.papers.last.date, DateTime(2026, 12, 26));
       expect(p.ready, isTrue);
     });
 
-    test('lists what the app lacks, and where the marks differ', () {
-      final p = again();
-      expect(p.missing.map((x) => x.title), ['لوقا 2']);
-      final d = p.differences.single;
-      expect((d.child.name, d.paper, d.inSheet, d.inApp),
-          ('مينا جورج', 'لوقا 1', 8, 6));
-    });
-
-    test('a mark over the app\'s full mark is listed, not sent', () {
-      final p = plan(stages: [
-        SetupStage(id: 's1', name: 'الأولى', papers: [
-          SetupPaper(
-              id: 'p1',
-              title: 'مقدمة',
-              maxMark: 5,
-              date: DateTime(2026, 10, 24)),
+    test('marks already on those Saturdays: not twice', () {
+      final p = plan(groups: [
+        SetupGroup(id: 'g', name: 'لوقا', stages: [
+          SetupStage(id: 's', name: 'الأولى', papers: [
+            paper('x', 'مقدمة', DateTime(2026, 12, 5), marks: 2),
+            paper('y', 'لوقا 1', DateTime(2026, 12, 12), marks: 2),
+          ]),
         ]),
       ]);
-      expect(p.marks, isEmpty);
-      expect(p.tooHigh.single.text, '9');
+      expect(p.newSetup, isNull);
       expect(p.ready, isFalse);
     });
   });

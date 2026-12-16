@@ -111,11 +111,13 @@ class Ui {
   }
 
   /// Runs [action] behind a modal barrier, then reports success or failure.
-  /// Returns true only when [action] completed without throwing.
+  /// Returns true only when [action] completed without throwing. [changes] is
+  /// false for one that only reads, so nothing is loaded again after it.
   static Future<bool> runGuarded(
     BuildContext context,
     Future<void> Function() action, {
     String? successMessage,
+    bool changes = true,
   }) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     showDialog<void>(
@@ -130,7 +132,7 @@ class Ui {
     try {
       await action();
       navigator.pop();
-      if (context.mounted) {
+      if (changes && context.mounted) {
         try {
           context.read<SessionController>().markChanged();
         } catch (_) {}

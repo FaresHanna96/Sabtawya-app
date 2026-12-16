@@ -35,7 +35,12 @@ void main() {
       levels: sheet.levels,
       stages: [
         for (final (i, s) in sheet.stages.indexed)
-          CompetitionStage(id: '$i', yearId: 'y', name: s.name, position: i),
+          CompetitionStage(
+              id: '$i',
+              yearId: 'y',
+              groupId: 'g',
+              name: s.name,
+              position: i),
       ],
       papers: [
         for (final (n, (i, j, p)) in papers.indexed)

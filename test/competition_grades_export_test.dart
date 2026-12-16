@@ -47,7 +47,8 @@ BoardChild _child(String id, String name, String className) => BoardChild(
     );
 
 CompetitionStage _stage(String id, String name, int position) =>
-    CompetitionStage(id: id, yearId: 'y', name: name, position: position);
+    CompetitionStage(
+        id: id, yearId: 'y', groupId: 'g', name: name, position: position);
 
 /// Stage 1 held, stage 2 half held, stage 3 not yet.
 CompetitionBoard _board() => CompetitionBoard(
@@ -142,9 +143,9 @@ void main() {
           .skip(1)
           .toList();
       expect(rows, [
-        ['السنة لحد دلوقتي', '3 ولاد', '2', '0', '0', '2', '0'],
-        ['السنة لحد دلوقتي', '3 بنات', '1', '0', '0', '0', '1'],
-        ['السنة لحد دلوقتي', 'الإجمالي', '3', '0', '0', '2', '1'],
+        ['المسابقة لحد دلوقتي', '3 ولاد', '2', '0', '0', '2', '0'],
+        ['المسابقة لحد دلوقتي', '3 بنات', '1', '0', '0', '0', '1'],
+        ['المسابقة لحد دلوقتي', 'الإجمالي', '3', '0', '0', '2', '1'],
         ['المرحلة الأولى', '3 ولاد', '2', '1', '0', '1', '0'],
         ['المرحلة الأولى', '3 بنات', '1', '0', '0', '0', '1'],
         ['المرحلة الأولى', 'الإجمالي', '3', '1', '0', '1', '1'],
@@ -257,22 +258,22 @@ void main() {
       return picked;
     }
 
-    testWidgets('the year, one of its stages, or papers', (tester) async {
+    testWidgets('all of it, one of its stages, or papers', (tester) async {
       final picked = await open(tester, _board());
-      await tap(tester, find.text(AppStrings.competitionWholeYear));
+      await tap(tester, find.text(AppStrings.competitionWhole));
       await tap(tester, find.text('افتح'));
       await tap(tester, find.text(AppStrings.competitionExportStage));
       await tap(tester, find.text('المرحلة التانية'));
       await tap(tester, find.text('افتح'));
       await tap(tester, find.text(AppStrings.competitionExportPapers));
       expect(picked, const [
-        GradesExport.year(),
+        GradesExport.all(),
         GradesExport.stage('s2'),
         GradesExport.papers(),
       ]);
     });
 
-    testWidgets('a year without stages goes straight to its papers',
+    testWidgets('papers in no competition are picked one by one',
         (tester) async {
       server
         ..child('a', 'أبانوب')
