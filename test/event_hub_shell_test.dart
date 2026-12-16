@@ -788,7 +788,7 @@ void main() {
           ),
         );
 
-    Event conf({String? back}) => Event.fromMap({
+    Event conf({String? back, bool times = false}) => Event.fromMap({
           'id': 'c1',
           'title': 'مؤتمر الشتاء',
           'event_date': '2027-01-07',
@@ -797,6 +797,7 @@ void main() {
           'created_at': '2026-12-01T00:00:00Z',
           'kind': 'conference',
           if (back != null) 'return_date': back,
+          if (times) ...{'meet_time': '07:00', 'return_time': '18:00'},
         });
 
     test('reads the return day; none means the same day', () {
@@ -848,8 +849,23 @@ void main() {
     testWidgets('the facts card shows the return day and how many days',
         (t) async {
       await _pump(t, overview(conf(back: '2027-01-09')));
-      expect(find.text(AppStrings.eventReturnDayLabel), findsOneWidget);
-      expect(find.textContaining(AppStrings.eventDaysCount(3)), findsOneWidget);
+      expect(find.text(AppStrings.eventReturn), findsOneWidget);
+      expect(find.text('السبت 9 يناير'), findsOneWidget);
+      expect(find.text(AppStrings.eventDaysCount(3)), findsOneWidget);
+      expect(find.text(AppStrings.eventMeet), findsNothing);
+    });
+
+    testWidgets('meeting and coming back each have a line with day and time',
+        (t) async {
+      await _pump(t, overview(conf(back: '2027-01-09', times: true)));
+      expect(find.text('الخميس 7 يناير، 7:00 ص'), findsOneWidget);
+      expect(find.text('السبت 9 يناير، 6:00 م'), findsOneWidget);
+    });
+
+    testWidgets('a one-day trip gives the two times alone', (t) async {
+      await _pump(t, overview(conf(times: true)));
+      expect(find.text('7:00 ص'), findsOneWidget);
+      expect(find.text('6:00 م'), findsOneWidget);
     });
   });
 

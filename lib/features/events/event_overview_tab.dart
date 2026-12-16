@@ -523,10 +523,10 @@ class EventOverviewTab extends StatelessWidget {
                     children: [
                       Text(label,
                           style: const TextStyle(
-                              fontSize: 11.5, color: AppColors.muted)),
+                              fontSize: 12.5, color: AppColors.muted)),
                       Text(value,
                           style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w700)),
+                              fontSize: 15, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -535,6 +535,12 @@ class EventOverviewTab extends StatelessWidget {
             ),
           ),
         );
+
+    // The day only when there is more than one to tell apart.
+    String when(DateTime day, String? time) => [
+          if (event.isMultiDay) AppDateUtils.formatWeekdayMonth(day),
+          if (time != null) formatTime(time),
+        ].join('، ');
 
     final map = event.mapUrl;
     return [
@@ -561,24 +567,21 @@ class EventOverviewTab extends StatelessWidget {
                   ],
                 ),
         ),
-      if (event.isMultiDay)
+      if (event.meetTime != null)
+        row(Icons.groups_rounded, AppStrings.eventMeet,
+            when(event.eventDate, event.meetTime)),
+      if (event.isMultiDay || event.returnTime != null)
         row(
-          Icons.date_range_rounded,
-          AppStrings.eventReturnDayLabel,
-          '${AppDateUtils.formatDayDate(event.endDate)}'
-          ' • ${AppStrings.eventDaysCount(event.endDate.difference(event.eventDate).inDays + 1)}',
-        ),
-      if (event.meetTime != null || event.returnTime != null)
-        row(
-          Icons.schedule_rounded,
-          [
-            if (event.meetTime != null) AppStrings.eventMeet,
-            if (event.returnTime != null) AppStrings.eventReturn,
-          ].join(' / '),
-          [
-            if (event.meetTime != null) formatTime(event.meetTime),
-            if (event.returnTime != null) formatTime(event.returnTime),
-          ].join('  ←  '),
+          Icons.home_rounded,
+          AppStrings.eventReturn,
+          when(event.endDate, event.returnTime),
+          trailing: event.isMultiDay
+              ? EventChip(
+                  label: AppStrings.eventDaysCount(
+                      event.endDate.difference(event.eventDate).inDays + 1),
+                  color: AppColors.readable(event.kind.color),
+                )
+              : null,
         ),
       if (event.capacity != null)
         row(
