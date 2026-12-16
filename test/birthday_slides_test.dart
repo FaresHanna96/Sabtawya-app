@@ -35,7 +35,7 @@ void main() {
         containsAll(['أعياد ميلاد نوفمبر', 'المخدومين', '3 أعياد ميلاد']));
     expect(slides[1], containsAllInOrder(['3 ولاد', '5', 'أبانوب', '20']));
     expect(slides[2], containsAllInOrder(['3 بنات', '2', 'مارينا']));
-    expect(slides.last, contains(AppStrings.birthdaySlidesWish));
+    expect(slides.last, [AppStrings.birthdaySlidesWish]);
   });
 
   test('several months: a cover for each that has a birthday', () {

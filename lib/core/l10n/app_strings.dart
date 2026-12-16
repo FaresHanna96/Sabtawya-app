@@ -796,7 +796,6 @@ class AppStrings {
       'PowerPoint ملوّن ومتحرك بالأسماء واليوم';
   static String birthdaySlidesMonth(String month) => 'أعياد ميلاد $month';
   static const birthdaySlidesWish = 'كل سنة وإنتوا طيبين';
-  static const birthdaySlidesWishLine = 'ربنا يبارك في عمركم';
   static const birthdaysEmpty = 'مفيش أعياد ميلاد الشهر ده';
   static const birthdaysEmptyBody =
       'اختار شهر تاني أو ضيف تاريخ الميلاد للمخدومين.';
@@ -1657,7 +1656,6 @@ class AppStrings {
   static const celebrationNobody = 'لسه مفيش حد وصل لمستوى';
   static String celebrationTitle(String competition) => 'أبطال $competition';
   static const celebrationEnd = 'ألف مبروك';
-  static const celebrationEndLine = 'فخورين بيكم كلكم';
   static String championsCount(int n) => n == 1
       ? 'بطل واحد'
       : n == 2

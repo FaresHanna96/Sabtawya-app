@@ -91,7 +91,7 @@ void main() {
     expect(slides[5], containsAll(['3 ولاد', 'بيشوي']));
     expect(slides[6], contains('مستوى تالت'));
     expect(slides[7], containsAll(['3 بنات', 'يوستينا']));
-    expect(slides.last, contains(AppStrings.celebrationEnd));
+    expect(slides.last, [AppStrings.celebrationEnd]);
   });
 
   test('one stage counts only its own marks, and says which it is', () {

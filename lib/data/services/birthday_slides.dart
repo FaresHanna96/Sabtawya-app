@@ -160,12 +160,10 @@ class BirthdaySlides {
     SlideArt.rays(s, PptxSlide.width / 2, 2.6, _pink);
     _party(s, 99);
     _bunting(s);
-    _cake(s, PptxSlide.width / 2 - 1.5, 1.05, 3);
+    _cake(s, PptxSlide.width / 2 - 1.6, 1.15, 3.2);
     return s
-      ..text(AppStrings.birthdaySlidesWish, 0.75, 4.4, 8.5, 1.4,
-          size: 76, color: _yellow, title: true)
-      ..text(AppStrings.birthdaySlidesWishLine, 0.75, 5.85, 8.5, 0.8,
-          size: 38, color: _white);
+      ..text(AppStrings.birthdaySlidesWish, 0.75, 4.8, 8.5, 1.4,
+          size: 76, color: _yellow, title: true);
   }
 
   static void _pill(PptxSlide s, String words, double x, double y) => s

@@ -185,12 +185,10 @@ class CelebrationSlides {
     final s = PptxSlide(_navy);
     SlideArt.rays(s, PptxSlide.width / 2, 2.4, _blue);
     SlideArt.confetti(s, 99, const [_yellow, _coral, _sky, _white]);
-    _trophy(s, PptxSlide.width / 2 - 1.3, 0.9, 2.6);
+    _trophy(s, PptxSlide.width / 2 - 1.5, 1, 3);
     return s
-      ..text(AppStrings.celebrationEnd, 0.75, 4.25, 8.5, 1.4,
-          size: 100, color: _yellow, title: true)
-      ..text(AppStrings.celebrationEndLine, 0.75, 5.75, 8.5, 0.8,
-          size: 40, color: _white);
+      ..text(AppStrings.celebrationEnd, 0.75, 4.75, 8.5, 1.4,
+          size: 100, color: _yellow, title: true);
   }
 
   static void _trophy(PptxSlide s, double x, double y, double size) {
