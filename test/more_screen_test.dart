@@ -48,6 +48,29 @@ Future<List<MoreEntry>> _pump(
 }
 
 void main() {
+  testWidgets('the card says who you are and opens your page', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MoreView(
+          role: MoreRole.admin,
+          name: 'مينا فايز',
+          roleLabel: 'أمين الخدمة',
+          subtitle: '2026 - 2027',
+          counts: const {},
+          version: '',
+          onOpen: (_) {},
+          onSearch: () {},
+          onProfile: () => opened++,
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('أمين الخدمة • 2026 - 2027'), findsOneWidget);
+    await tester.tap(find.text('مينا فايز'));
+    expect(opened, 1);
+  });
+
   testWidgets('the page can always be pulled down to refresh', (tester) async {
     await _pump(tester);
     final list = tester.widget<ListView>(find.byType(ListView).first);
@@ -59,8 +82,7 @@ void main() {
     await _pump(tester);
     expect(find.text('مينا فايز'), findsOneWidget);
     expect(find.text('م'), findsOneWidget);
-    expect(find.text('أمين الخدمة'), findsOneWidget);
-    expect(find.text('2026 - 2027'), findsOneWidget);
+    expect(find.text('أمين الخدمة • 2026 - 2027'), findsOneWidget);
   });
 
   testWidgets('counts show as badges, and nothing at zero', (tester) async {

@@ -12,7 +12,6 @@ import '../../core/utils/avatar_initial.dart';
 import '../../state/session_controller.dart';
 import '../profile/my_profile_screen.dart';
 import '../search/open_search.dart';
-import '../settings/settings_screen.dart';
 import 'more_counts.dart';
 import 'more_entries.dart';
 import 'more_grid.dart';
@@ -94,7 +93,6 @@ class _MoreScreenState extends State<MoreScreen> {
         onProfile: () => Navigator.of(context).push<void>(
           MaterialPageRoute<void>(builder: (_) => const MyProfileScreen()),
         ),
-        onLogout: () => confirmLogout(context),
         onWhatsNew: notesBuild == null
             ? null
             : () => WhatsNewPopup.show(context, build: notesBuild),
@@ -133,7 +131,6 @@ class MoreView extends StatelessWidget {
     required this.onSearch,
     this.subtitle,
     this.onProfile,
-    this.onLogout,
     this.onWhatsNew,
   });
 
@@ -153,7 +150,6 @@ class MoreView extends StatelessWidget {
   /// The box opens the app's one search, the same as the top bar's.
   final VoidCallback onSearch;
   final VoidCallback? onProfile;
-  final VoidCallback? onLogout;
 
   /// Null when no build has notes to show.
   final VoidCallback? onWhatsNew;
@@ -162,20 +158,19 @@ class MoreView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final header = _ProfileHeader(
-      name: name,
-      roleLabel: roleLabel,
-      subtitle: subtitle,
-      onTap: onProfile,
-      onLogout: onLogout,
-    );
     return ListView(
       // Pull to refresh the badges, even when the page fits the screen.
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        header,
+        _ProfileCard(
+          name: name,
+          details: [roleLabel, subtitle ?? '']
+              .where((s) => s.isNotEmpty)
+              .join(' • '),
+          onTap: onProfile,
+        ),
         const SizedBox(height: 12),
         _SearchBox(onTap: onSearch),
         const SizedBox(height: 16),
@@ -217,12 +212,13 @@ class _SearchBox extends StatelessWidget {
         onTap: onTap,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           child: const InputDecorator(
             isEmpty: true,
             decoration: InputDecoration(
               hintText: AppStrings.searchEverything,
-              prefixIcon: Icon(Icons.search),
+              hintStyle: TextStyle(fontSize: 14, color: AppColors.muted),
+              prefixIcon: Icon(Icons.search_rounded, color: AppColors.navy),
             ),
           ),
         ),
@@ -231,128 +227,54 @@ class _SearchBox extends StatelessWidget {
 
 // --------------------------------------------------------------- header
 
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({
-    required this.name,
-    required this.roleLabel,
-    this.subtitle,
-    this.onTap,
-    this.onLogout,
-  });
+/// Who you are, in two lines; a tap opens your own page.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.name, required this.details, this.onTap});
 
   final String name;
-  final String roleLabel;
-  final String? subtitle;
+
+  /// The role, then the servant's classes or the admin's year.
+  final String details;
   final VoidCallback? onTap;
-  final VoidCallback? onLogout;
 
   @override
-  Widget build(BuildContext context) {
-    final sub = subtitle;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: AppGradients.navyHeader,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 4, 14),
-            child: Row(
-              children: [
-                // One big letter (the first name's), on a gold-to-olive disc
-                // with a white ring: two spaced letters read as noise in Arabic.
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [AppColors.gold, AppColors.olive],
-                    ),
-                    border: Border.all(color: Colors.white, width: 2.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    avatarInitial(name),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 26,
-                      height: 1.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (roleLabel.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.gold.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            roleLabel,
-                            style: const TextStyle(
-                              color: AppColors.navyDark,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (sub != null && sub.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          sub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          horizontalTitleGap: 12,
+          leading: CircleAvatar(
+            radius: 24,
+            backgroundColor: AppColors.navy,
+            child: Text(
+              avatarInitial(name),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
+          title: Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          subtitle: details.isEmpty
+              ? null
+              : Text(
+                  details,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+          trailing: const Icon(AppIcons.forward, color: AppColors.muted),
+          onTap: onTap,
         ),
-      ),
-    );
-  }
+      );
 }
 
 // --------------------------------------------------------------- groups
