@@ -273,6 +273,21 @@ void main() {
       ]);
     });
 
+    testWidgets('slides to celebrate with, all of it or a stage with marks',
+        (tester) async {
+      final picked = await open(tester, _board());
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      expect(find.text('المرحلة التالتة'), findsNothing);
+      await tap(tester, find.text(AppStrings.competitionWhole).last);
+      await tap(tester, find.text('افتح'));
+      await tap(tester, find.text(AppStrings.celebrationExport));
+      await tap(tester, find.text('المرحلة التانية'));
+      expect(picked, const [
+        GradesExport.slides(null),
+        GradesExport.slides('s2'),
+      ]);
+    });
+
     testWidgets('papers in no competition are picked one by one',
         (tester) async {
       server

@@ -18,6 +18,8 @@ class PickedWorkbook {
 class FileService {
   const FileService._();
 
+  static const _pptxMimeType =
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation';
   static const _xlsxMimeType =
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -50,6 +52,7 @@ class FileService {
     required String fileName,
     required List<int> bytes,
     String? shareText,
+    String mimeType = _xlsxMimeType,
   }) async {
     try {
       await SharePlus.instance.share(
@@ -58,7 +61,7 @@ class FileService {
             XFile.fromData(
               Uint8List.fromList(bytes),
               name: fileName,
-              mimeType: _xlsxMimeType,
+              mimeType: mimeType,
             ),
           ],
           // cross_file ignores the name of an in-memory file off the web.
@@ -72,6 +75,17 @@ class FileService {
       throw AppFailure.from(e);
     }
   }
+
+  /// Hands a PowerPoint to the share sheet.
+  static Future<void> saveAndSharePptx({
+    required String name,
+    required List<int> bytes,
+  }) =>
+      saveAndShare(
+        fileName: '${_safe(name)}.pptx',
+        bytes: bytes,
+        mimeType: _pptxMimeType,
+      );
 
   /// Hands a PDF to the share sheet (the browser downloads it).
   static Future<void> saveAndSharePdf({
@@ -119,8 +133,8 @@ class FileService {
   /// `اسم الملف.xlsx`, safe for every platform. No export date in the name
   /// (owner's choice): the name says what the file holds, and a Saturday or
   /// month in it is the data's own date.
-  static String xlsxName(String base) {
-    final safe = base.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-').trim();
-    return '$safe.xlsx';
-  }
+  static String xlsxName(String base) => '${_safe(base)}.xlsx';
+
+  static String _safe(String base) =>
+      base.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-').trim();
 }

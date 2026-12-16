@@ -9,36 +9,47 @@ import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/competition_repository.dart';
+import '../../data/services/celebration_slides.dart';
 import '../../data/services/competition_board.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
 
-/// What to export: all of it, one stage, or papers picked one by one.
+/// What to export: the marks of all of it, of one stage or of papers picked
+/// one by one, or the slides to celebrate with.
 @immutable
 class GradesExport {
   const GradesExport.all()
       : stageId = null,
-        papers = false;
-  const GradesExport.stage(String this.stageId) : papers = false;
+        papers = false,
+        slides = false;
+  const GradesExport.stage(String this.stageId)
+      : papers = false,
+        slides = false;
   const GradesExport.papers()
       : stageId = null,
-        papers = true;
+        papers = true,
+        slides = false;
+  const GradesExport.slides(this.stageId)
+      : papers = false,
+        slides = true;
 
   final String? stageId;
   final bool papers;
+  final bool slides;
 
   @override
   bool operator ==(Object other) =>
       other is GradesExport &&
       other.stageId == stageId &&
-      other.papers == papers;
+      other.papers == papers &&
+      other.slides == slides;
 
   @override
-  int get hashCode => Object.hash(stageId, papers);
+  int get hashCode => Object.hash(stageId, papers, slides);
 }
 
-/// Asks what to export of [group], then shares it as an Excel file.
+/// Asks what to export of [group], then shares it.
 Future<void> exportGrades(BuildContext context, CompetitionBoard board,
     CompetitionGroup group, AttendanceYear year) async {
   final papers = board.papersOf(null);
@@ -50,13 +61,26 @@ Future<void> exportGrades(BuildContext context, CompetitionBoard board,
   if (choice == null || !context.mounted) return;
   if (choice.papers) return exportPapers(context, group.name, papers);
   final stage = board.stages.where((s) => s.id == choice.stageId).firstOrNull;
+  String named(String what) => [
+        '$what ${group.name}',
+        if (stage != null) stage.name,
+        year.name,
+      ].join(' - ');
+  if (choice.slides) {
+    final bytes = CelebrationSlides.build(board,
+        competition: group.name, year: year.name, stageId: choice.stageId);
+    if (bytes == null) {
+      Ui.info(context, AppStrings.celebrationNobody);
+      return;
+    }
+    await FileService.saveAndSharePptx(
+        name: named(AppStrings.celebrationExport), bytes: bytes);
+    if (context.mounted) Ui.success(context, AppStrings.exportDone);
+    return;
+  }
   await _share(
     context,
-    [
-      '${AppStrings.xlsGrades} ${group.name}',
-      if (stage != null) stage.name,
-      year.name,
-    ].join(' - '),
+    named(AppStrings.xlsGrades),
     ExcelService.competitionGradesWorkbook(board, stageId: choice.stageId),
   );
 }
@@ -121,6 +145,7 @@ class _ExportSheet extends StatefulWidget {
 
 class _ExportSheetState extends State<_ExportSheet> {
   bool _stages = false;
+  bool _slides = false;
 
   void _choose(GradesExport export) => Navigator.of(context).pop(export);
 
@@ -161,12 +186,7 @@ class _ExportSheetState extends State<_ExportSheet> {
               if (_stages)
                 for (final s in widget.board.stages)
                   if (widget.board.papersOf(s.id).isNotEmpty)
-                    ListTile(
-                      contentPadding:
-                          const EdgeInsetsDirectional.only(start: 72, end: 16),
-                      title: Text(s.name),
-                      onTap: () => _choose(GradesExport.stage(s.id)),
-                    ),
+                    _part(s.name, GradesExport.stage(s.id)),
               _option(
                 Icons.checklist_rounded,
                 AppColors.gold,
@@ -174,9 +194,29 @@ class _ExportSheetState extends State<_ExportSheet> {
                 AppStrings.competitionExportPapersHint,
                 () => _choose(const GradesExport.papers()),
               ),
+              _option(
+                Icons.celebration_rounded,
+                AppColors.danger,
+                AppStrings.celebrationExport,
+                AppStrings.celebrationExportHint,
+                () => setState(() => _slides = !_slides),
+              ),
+              if (_slides) ...[
+                _part(AppStrings.competitionWhole,
+                    const GradesExport.slides(null)),
+                for (final s in widget.board.stages)
+                  if (widget.board.countedIn(s.id).isNotEmpty)
+                    _part(s.name, GradesExport.slides(s.id)),
+              ],
             ],
           ),
         ),
+      );
+
+  Widget _part(String name, GradesExport export) => ListTile(
+        contentPadding: const EdgeInsetsDirectional.only(start: 72, end: 16),
+        title: Text(name),
+        onTap: () => _choose(export),
       );
 
   Widget _option(IconData icon, Color color, String title, String hint,

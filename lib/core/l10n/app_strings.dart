@@ -1643,6 +1643,18 @@ class AppStrings {
   static const competitionExportStageHint = 'اختار المرحلة اللي محتاجها';
   static const competitionExportPapers = 'أجزاء بعينها';
   static const competitionExportPapersHint = 'صفحة لكل جزء والمجموع';
+  static const celebrationExport = 'عرض الاحتفال';
+  static const celebrationExportHint =
+      'PowerPoint ملوّن بأسماء الأبطال، كل مستوى بفصوله';
+  static const celebrationNobody = 'لسه مفيش حد وصل لمستوى';
+  static String celebrationTitle(String competition) => 'أبطال $competition';
+  static const celebrationEnd = 'ألف مبروك';
+  static const celebrationEndLine = 'فخورين بيكم كلكم';
+  static String championsCount(int n) => n == 1
+      ? 'بطل واحد'
+      : n == 2
+          ? 'بطلين'
+          : _count(n, 'أبطال', 'بطل');
   static const xlsGrades = 'الدرجات';
   static const xlsLevelsSummary = 'ملخص المستويات';
   static const xlsLevelFrom = 'من نسبة';

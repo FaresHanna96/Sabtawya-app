@@ -1,0 +1,315 @@
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
+
+/// One slide, drawn with plain PowerPoint shapes so it can still be edited.
+/// Places and sizes are in inches.
+class PptxSlide {
+  PptxSlide(this.background);
+
+  static const width = 13.333;
+  static const height = 7.5;
+
+  final String background;
+  final _shapes = StringBuffer();
+  int _lastId = 1;
+
+  static int _emu(double inches) => (inches * 914400).round();
+
+  static String _fill(String? color, [int opacity = 100]) => color == null
+      ? '<a:noFill/>'
+      : '<a:solidFill><a:srgbClr val="$color">'
+          '${opacity == 100 ? '' : '<a:alpha val="${opacity * 1000}"/>'}'
+          '</a:srgbClr></a:solidFill>';
+
+  static String _line(String? color, double points) => color == null
+      ? '<a:ln><a:noFill/></a:ln>'
+      : '<a:ln w="${(points * 12700).round()}" cap="rnd">${_fill(color)}'
+          '<a:round/></a:ln>';
+
+  void _add(
+    double x,
+    double y,
+    double w,
+    double h, {
+    required String geometry,
+    required String paint,
+    double turn = 0,
+    String kind = '',
+    String body = '',
+  }) {
+    final id = ++_lastId;
+    _shapes.write('<p:sp><p:nvSpPr><p:cNvPr id="$id" name="Shape $id"/>'
+        '<p:cNvSpPr/><p:nvPr>$kind</p:nvPr></p:nvSpPr><p:spPr>'
+        '<a:xfrm${turn == 0 ? '' : ' rot="${(turn * 60000).round()}"'}>'
+        '<a:off x="${_emu(x)}" y="${_emu(y)}"/>'
+        '<a:ext cx="${_emu(w)}" cy="${_emu(h)}"/></a:xfrm>'
+        '$geometry$paint</p:spPr>$body</p:sp>');
+  }
+
+  /// A ready-made PowerPoint [shape] such as `ellipse` or `star5`.
+  void shape(
+    String shape,
+    double x,
+    double y,
+    double w,
+    double h, {
+    required String color,
+    String? line,
+    double lineWidth = 2,
+    double turn = 0,
+    Map<String, int> adjust = const {},
+  }) {
+    final changes = [
+      for (final a in adjust.entries)
+        '<a:gd name="${a.key}" fmla="val ${a.value}"/>',
+    ].join();
+    _add(
+      x,
+      y,
+      w,
+      h,
+      turn: turn,
+      geometry: '<a:prstGeom prst="$shape"><a:avLst>$changes</a:avLst>'
+          '</a:prstGeom>',
+      paint: _fill(color) + _line(line, lineWidth),
+    );
+  }
+
+  /// A free drawing: [commands] are M, L, C and Z with whole numbers, on a
+  /// board of 100 by 100 stretched over the place.
+  void path(
+    String commands,
+    double x,
+    double y,
+    double w,
+    double h, {
+    String? color,
+    int opacity = 100,
+    String? line,
+    double lineWidth = 2,
+  }) {
+    final out = StringBuffer();
+    for (final m in RegExp('([MLCZ])([^MLCZ]*)').allMatches(commands)) {
+      final n = [for (final v in RegExp(r'\d+').allMatches(m[2]!)) v[0]!];
+      final points = [
+        for (var i = 0; i + 1 < n.length; i += 2)
+          '<a:pt x="${n[i]}" y="${n[i + 1]}"/>',
+      ].join();
+      out.write(switch (m[1]) {
+        'M' => '<a:moveTo>$points</a:moveTo>',
+        'L' => '<a:lnTo>$points</a:lnTo>',
+        'C' => '<a:cubicBezTo>$points</a:cubicBezTo>',
+        _ => '<a:close/>',
+      });
+    }
+    _add(
+      x,
+      y,
+      w,
+      h,
+      geometry: '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'
+          '<a:rect l="0" t="0" r="r" b="b"/><a:pathLst>'
+          '<a:path w="100" h="100"${color == null ? ' fill="none"' : ''}>'
+          '$out</a:path></a:pathLst></a:custGeom>',
+      paint: _fill(color, opacity) + _line(line, lineWidth),
+    );
+  }
+
+  /// Right-to-left words in the middle of their place. A [title] names the
+  /// slide for PowerPoint's outline and screen readers.
+  void text(
+    String words,
+    double x,
+    double y,
+    double w,
+    double h, {
+    required double size,
+    required String color,
+    bool title = false,
+  }) =>
+      _add(
+        x,
+        y,
+        w,
+        h,
+        kind: title ? '<p:ph type="title"/>' : '',
+        geometry: '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
+        paint: '<a:noFill/>',
+        body: '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" '
+            'bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+            '<a:p><a:pPr algn="ctr" rtl="1"/>'
+            '<a:r><a:rPr lang="ar-EG" sz="${(size * 100).round()}" b="1">'
+            '${_fill(color)}'
+            '<a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/></a:rPr>'
+            '<a:t>${_escape(words)}</a:t></a:r></a:p></p:txBody>',
+      );
+
+  static String _escape(String words) => const HtmlEscape(
+          HtmlEscapeMode(escapeLtGt: true, escapeQuot: true, escapeApos: true))
+      .convert(words.replaceAll(RegExp(r'[\x00-\x1F]'), ' '));
+
+  String get _xml => '$_head<p:sld $_names><p:cSld><p:bg><p:bgPr>'
+      '${_fill(background)}<a:effectLst/></p:bgPr></p:bg><p:spTree>$_group'
+      '$_shapes</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/>'
+      '</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition></p:sld>';
+}
+
+const _head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const _office = 'http://schemas.openxmlformats.org/officeDocument/2006';
+const _package = 'http://schemas.openxmlformats.org/package/2006';
+const _drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const _names = 'xmlns:a="$_drawing" xmlns:r="$_office/relationships" '
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+const _group = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/>'
+    '</p:nvGrpSpPr><p:grpSpPr/>';
+const _titleBox = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/>'
+    '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>'
+    '<p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm>'
+    '<a:off x="838200" y="457200"/><a:ext cx="10515600" cy="1005840"/>'
+    '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>'
+    '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ar-EG"/>'
+    '</a:p></p:txBody></p:sp>';
+
+/// Packs slides into a PowerPoint file.
+class PptxFile {
+  const PptxFile._();
+
+  static String _rel(String name) => '$_office/relationships/$name';
+
+  static String _links(List<(String type, String target)> to) {
+    final all = [
+      for (final (i, (type, target)) in to.indexed)
+        '<Relationship Id="rId${i + 1}" Type="$type" Target="$target"/>',
+    ].join();
+    return '$_head<Relationships xmlns="$_package/relationships">$all'
+        '</Relationships>';
+  }
+
+  /// [colors] are the theme's twelve, from `dk1` to `folHlink`.
+  static List<int> pack(
+    List<PptxSlide> slides, {
+    required String title,
+    required Map<String, String> colors,
+    String font = 'Arial',
+  }) {
+    final zip = Archive();
+    void add(String path, String xml) {
+      final bytes = utf8.encode(xml);
+      zip.addFile(ArchiveFile(path, bytes.length, bytes));
+    }
+
+    add('[Content_Types].xml', _contentTypes(slides.length));
+    add(
+        '_rels/.rels',
+        _links([
+          (_rel('officeDocument'), 'ppt/presentation.xml'),
+          (
+            '$_package/relationships/metadata/core-properties',
+            'docProps/core.xml'
+          ),
+        ]));
+    add(
+        'docProps/core.xml',
+        '$_head<cp:coreProperties '
+            'xmlns:cp="$_package/metadata/core-properties" '
+            'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+            '<dc:title>${PptxSlide._escape(title)}</dc:title>'
+            '</cp:coreProperties>');
+    add(
+        'ppt/_rels/presentation.xml.rels',
+        _links([
+          (_rel('slideMaster'), 'slideMasters/slideMaster1.xml'),
+          (_rel('theme'), 'theme/theme1.xml'),
+          for (var i = 1; i <= slides.length; i++)
+            (_rel('slide'), 'slides/slide$i.xml'),
+        ]));
+    final order = [
+      for (var i = 0; i < slides.length; i++)
+        '<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>',
+    ].join();
+    add(
+        'ppt/presentation.xml',
+        '$_head<p:presentation $_names rtl="1"><p:sldMasterIdLst>'
+            '<p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
+            '<p:sldIdLst>$order</p:sldIdLst>'
+            '<p:sldSz cx="${PptxSlide._emu(PptxSlide.width)}" '
+            'cy="${PptxSlide._emu(PptxSlide.height)}"/>'
+            '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
+    final accents =
+        [for (var i = 1; i <= 6; i++) 'accent$i="accent$i"'].join(' ');
+    add(
+        'ppt/slideMasters/slideMaster1.xml',
+        '$_head<p:sldMaster $_names><p:cSld><p:bg><p:bgRef idx="1001">'
+            '<a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>$_group'
+            '$_titleBox</p:spTree></p:cSld>'
+            '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" $accents '
+            'hlink="hlink" folHlink="folHlink"/>'
+            '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/>'
+            '</p:sldLayoutIdLst></p:sldMaster>');
+    add(
+        'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+        _links([
+          (_rel('slideLayout'), '../slideLayouts/slideLayout1.xml'),
+          (_rel('theme'), '../theme/theme1.xml'),
+        ]));
+    add(
+        'ppt/slideLayouts/slideLayout1.xml',
+        '$_head<p:sldLayout $_names type="titleOnly" preserve="1">'
+            '<p:cSld name="Title"><p:spTree>$_group$_titleBox</p:spTree>'
+            '</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>'
+            '</p:sldLayout>');
+    add('ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+        _links([(_rel('slideMaster'), '../slideMasters/slideMaster1.xml')]));
+    add('ppt/theme/theme1.xml', _theme(colors, font));
+    for (final (i, s) in slides.indexed) {
+      add('ppt/slides/slide${i + 1}.xml', s._xml);
+      add('ppt/slides/_rels/slide${i + 1}.xml.rels',
+          _links([(_rel('slideLayout'), '../slideLayouts/slideLayout1.xml')]));
+    }
+    return ZipEncoder().encode(zip)!;
+  }
+
+  static String _contentTypes(int slides) {
+    const part = 'application/vnd.openxmlformats-officedocument';
+    const show = '$part.presentationml';
+    const package = 'application/vnd.openxmlformats-package';
+    final parts = [
+      for (final (path, type) in [
+        ('ppt/presentation.xml', '$show.presentation.main+xml'),
+        ('ppt/slideMasters/slideMaster1.xml', '$show.slideMaster+xml'),
+        ('ppt/slideLayouts/slideLayout1.xml', '$show.slideLayout+xml'),
+        ('ppt/theme/theme1.xml', '$part.theme+xml'),
+        ('docProps/core.xml', '$package.core-properties+xml'),
+        for (var i = 1; i <= slides; i++)
+          ('ppt/slides/slide$i.xml', '$show.slide+xml'),
+      ])
+        '<Override PartName="/$path" ContentType="$type"/>',
+    ].join();
+    return '$_head<Types xmlns="$_package/content-types">'
+        '<Default Extension="rels" ContentType="$package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>$parts'
+        '</Types>';
+  }
+
+  static String _theme(Map<String, String> colors, String font) {
+    const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+    const effect = '<a:effectStyle><a:effectLst/></a:effectStyle>';
+    final fonts = '<a:latin typeface="$font"/><a:ea typeface=""/>'
+        '<a:cs typeface="$font"/>';
+    final scheme = [
+      for (final c in colors.entries)
+        '<a:${c.key}><a:srgbClr val="${c.value}"/></a:${c.key}>',
+    ].join();
+    return '$_head<a:theme xmlns:a="$_drawing" name="Celebration">'
+        '<a:themeElements><a:clrScheme name="Celebration">$scheme'
+        '</a:clrScheme><a:fontScheme name="Celebration">'
+        '<a:majorFont>$fonts</a:majorFont><a:minorFont>$fonts</a:minorFont>'
+        '</a:fontScheme><a:fmtScheme name="Celebration">'
+        '<a:fillStyleLst>${fill * 3}</a:fillStyleLst><a:lnStyleLst>'
+        '${'<a:ln w="9525">$fill</a:ln>' * 3}</a:lnStyleLst>'
+        '<a:effectStyleLst>${effect * 3}</a:effectStyleLst>'
+        '<a:bgFillStyleLst>${fill * 3}</a:bgFillStyleLst>'
+        '</a:fmtScheme></a:themeElements></a:theme>';
+  }
+}
