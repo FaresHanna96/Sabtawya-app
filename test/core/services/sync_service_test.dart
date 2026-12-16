@@ -98,6 +98,63 @@ void main() {
     expect(synced, 1);
   });
 
+  test('a mark whose paper is gone or changed fails alone', () async {
+    for (var i = 0; i < 3; i++) {
+      await queue('competition_marks', owner: 'user-a', body: '{"n":$i}');
+    }
+    answer = (i, _) => switch (i) {
+          0 => http.Response(
+              jsonEncode({'code': '23503', 'message': 'no such paper'}), 409),
+          1 => http.Response(
+              jsonEncode({'code': '23514', 'message': 'over the full mark'}),
+              400),
+          _ => http.Response('', 201),
+        };
+
+    await makeService().flush();
+
+    expect(sent, hasLength(3));
+    expect(OfflineStore.failedWrites(), hasLength(2));
+    expect(OfflineStore.pendingCount(), 0);
+  });
+
+  test('one refused mark does not hold back the others saved with it',
+      () async {
+    String marks(List<int> values) =>
+        jsonEncode([for (final v in values) {'child_id': 'c$v', 'mark': v}]);
+    await queue('competition_marks', owner: 'user-a', body: marks([7, 15, 9]));
+    await queue('classes', owner: 'user-a');
+    answer = (i, _) => sent[i].body.contains('15')
+        ? http.Response(
+            jsonEncode({'code': '23514', 'message': 'over the full mark'}), 400)
+        : http.Response('', 201);
+
+    await makeService().flush();
+
+    expect(sent.map((s) => s.body),
+        [marks([7, 15, 9]), marks([7]), marks([15]), marks([9]), '{}']);
+    final failed = OfflineStore.failedWrites().single;
+    expect(utf8.decode(base64Decode(failed.bodyBase64)), marks([15]));
+    expect(failed.error, '400 over the full mark');
+    expect(failed.user, 'user-a');
+    expect(OfflineStore.pendingCount(), 0);
+  });
+
+  test('marks split up and cut off again wait in their place', () async {
+    await queue('competition_marks',
+        owner: 'user-a', body: jsonEncode([{'mark': 15}, {'mark': 9}]));
+    await queue('classes', owner: 'user-a');
+    answer = (i, _) => i == 0 ? http.Response('{}', 400) : null;
+
+    await makeService().flush();
+
+    expect([
+      for (final w in OfflineStore.pendingWrites())
+        utf8.decode(base64Decode(w.bodyBase64)),
+    ], ['[{"mark":15}]', '[{"mark":9}]', '{}']);
+    expect(OfflineStore.failedWrites(), isEmpty);
+  });
+
   test('waiting writes are sent oldest first with the current token', () async {
     await queue('children', owner: 'user-a', body: '{"n":1}');
     await queue('event_payments', owner: 'user-a', body: '{"n":2}');

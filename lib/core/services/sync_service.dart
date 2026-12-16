@@ -98,7 +98,9 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     var sent = 0;
     try {
-      for (final write in OfflineStore.pendingWrites(forUser: me)) {
+      final waiting = OfflineStore.pendingWrites(forUser: me);
+      while (waiting.isNotEmpty) {
+        final write = waiting.removeAt(0);
         final request = http.Request(write.method, Uri.parse(write.url))
           ..headers.addAll(write.headers)
           ..headers['Authorization'] = 'Bearer $token'
@@ -114,6 +116,13 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
             // Sign-in expired, a timeout, rate limiting or server trouble:
             // not the write's fault, so try again later.
             break;
+          } else if (_marksOneByOne(write) case final ones
+              when ones.length > 1) {
+            for (final one in ones) {
+              await OfflineStore.enqueue(one);
+            }
+            await OfflineStore.removeWrite(write.id);
+            waiting.insertAll(0, ones);
           } else {
             await OfflineStore.markFailed(write, _reason(code, body));
           }
@@ -133,6 +142,31 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       ConnectivityService.instance.markOnline();
       onSynced?.call();
     }
+  }
+
+  /// A paper's marks are saved together, and the server refuses them together:
+  /// each is then sent alone, so only the wrong ones fail. Their ids keep them
+  /// in the same place in the queue.
+  List<QueuedRequest> _marksOneByOne(QueuedRequest write) {
+    if (write.method != 'POST' ||
+        !Uri.parse(write.url).path.endsWith('/competition_marks')) {
+      return const [];
+    }
+    final rows = jsonDecode(utf8.decode(base64Decode(write.bodyBase64)));
+    if (rows is! List) return const [];
+    return [
+      for (final (i, row) in rows.indexed)
+        QueuedRequest(
+          id: '${write.id}.${'$i'.padLeft(4, '0')}',
+          method: write.method,
+          url: write.url,
+          headers: write.headers,
+          bodyBase64: base64Encode(utf8.encode(jsonEncode([row]))),
+          label: write.label,
+          createdAt: write.createdAt,
+          user: write.user,
+        ),
+    ];
   }
 
   /// The row is on the server already (its own id is taken): an earlier send

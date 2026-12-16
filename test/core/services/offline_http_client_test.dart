@@ -418,6 +418,45 @@ void main() {
     expect(OfflineStore.pendingWrites(forUser: 'user-a'), hasLength(1));
   });
 
+  test('marks corrected and cleared offline show at once and queue in order',
+      () async {
+    final c = OfflineHttpClient(MockClient((request) async {
+      if (!online) throw http.ClientException('Failed to fetch');
+      return http.Response(
+          jsonEncode([
+            {'id': 'm1', 'competition_id': 'p', 'child_id': 'a', 'mark': 5},
+            {'id': 'm2', 'competition_id': 'p', 'child_id': 'b', 'mark': 6},
+          ]),
+          200,
+          headers: {'content-type': 'application/json'});
+    }));
+    final list = Uri.parse('$_base/competition_marks'
+        '?select=id,competition_id,child_id,mark&competition_id=eq.p&order=id');
+    Future<Map<String, int>> marks() async => {
+          for (final m in jsonDecode((await c.get(list)).body) as List)
+            m['child_id'] as String: m['mark'] as int,
+        };
+    expect(await marks(), {'a': 5, 'b': 6});
+
+    online = false;
+    await c.post(
+        Uri.parse('$_base/competition_marks'
+            '?on_conflict=competition_id%2Cchild_id'),
+        headers: {'Prefer': 'resolution=merge-duplicates'},
+        body: jsonEncode([
+          {'competition_id': 'p', 'child_id': 'a', 'mark': 8},
+          {'competition_id': 'p', 'child_id': 'd', 'mark': 0},
+        ]));
+    await c.delete(Uri.parse('$_base/competition_marks'
+        '?competition_id=eq.p&child_id=in.(%22b%22)'));
+
+    final kept = jsonDecode((await c.get(list)).body) as List;
+    expect(kept, hasLength(2), reason: 'the corrected mark is not doubled');
+    expect(await marks(), {'a': 8, 'd': 0});
+    expect(OfflineStore.pendingWrites().map((w) => w.method),
+        ['POST', 'DELETE']);
+  });
+
   // ── attendance saved offline ───────────────────────────────────────────────
 
   group('attendance saved offline', () {

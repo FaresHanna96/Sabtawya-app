@@ -94,9 +94,10 @@ class Db {
   // Tables – competitions (مسابقات)
   static const tCompetitions = 'competitions';
   static const tCompetitionMarks = 'competition_marks';
+  static const tCompetitionStages = 'competition_stages';
+  static const tCompetitionLevels = 'competition_levels';
 
   // Views – competitions
-  static const vChildCompScores = 'v_child_competition_scores';
 
   // Tables – events (فعاليات)
   static const tEvents = 'events';

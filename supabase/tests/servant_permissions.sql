@@ -197,10 +197,11 @@ begin
       assert false, format('case %s: marked under another name', v_case);
     exception when insufficient_privilege then null;
     end;
-    update public.competition_marks set mark = 3
+    -- (whoever enters marks corrects any mark, under their own name)
+    update public.competition_marks set mark = 3, marked_by = v_servant
      where competition_id = v_comp and child_id = v_mine;
     get diagnostics v_count = row_count;
-    assert v_count = 0, format('case %s: changed another''s mark', v_case);
+    assert (v_count = 1) = v_ok, format('case %s: correct another''s mark', v_case);
     delete from public.competitions where id = v_comp;
     get diagnostics v_count = row_count;
     assert v_count = 0, format('case %s: deleted a competition', v_case);

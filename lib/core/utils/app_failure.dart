@@ -69,6 +69,10 @@ class AppFailure implements Exception {
           if (error.message.contains('class_servants_one_class')) {
             return AppFailure(AppStrings.servantOneClass, code: error.code);
           }
+          if (error.message.contains('competitions_week_date')) {
+            return AppFailure(AppStrings.competitionDateTaken,
+                code: error.code);
+          }
           return AppFailure('هذه البيانات موجودة بالفعل.', code: error.code);
         case '23503': // foreign_key_violation
           return AppFailure(

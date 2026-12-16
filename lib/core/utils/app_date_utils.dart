@@ -44,6 +44,10 @@ class AppDateUtils {
   static String formatDayDate(DateTime date) =>
       '${weekdayName(date)}، ${formatDate(date)}';
 
+  /// `السبت 24 أكتوبر`
+  static String formatWeekdayMonth(DateTime date) =>
+      '${weekdayName(date)} ${date.day} ${monthName(date.month)}';
+
   /// `أكتوبر 2026`
   static String formatMonth(DateTime date) =>
       '${monthName(date.month)} ${date.year}';

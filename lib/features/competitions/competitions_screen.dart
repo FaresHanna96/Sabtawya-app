@@ -7,17 +7,37 @@ import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/pill_tabs.dart';
-import '../../core/widgets/date_cube.dart';
-import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
+import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/competition_repository.dart';
+import '../../data/services/competition_board.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
-import 'competition_detail_screen.dart';
-import 'competition_form_screen.dart';
+import 'class_summary_tab.dart';
+import 'competition_export_sheet.dart';
+import 'competition_import_screen.dart';
+import 'missing_children_screen.dart';
+import 'papers_tab.dart';
+import 'ranking_tab.dart';
+
+/// What the page shows: one year, read once.
+class _YearData {
+  const _YearData({
+    required this.years,
+    required this.year,
+    required this.board,
+    required this.blocked,
+  });
+
+  /// The years to choose from.
+  final List<AttendanceYear> years;
+  final AttendanceYear year;
+  final CompetitionBoard board;
+  final Set<DateTime> blocked;
+}
 
 class CompetitionsScreen extends StatefulWidget {
   const CompetitionsScreen({super.key});
@@ -28,7 +48,7 @@ class CompetitionsScreen extends StatefulWidget {
 
 class _CompetitionsScreenState extends State<CompetitionsScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+  late final TabController _tabs = TabController(length: 3, vsync: this);
 
   @override
   void dispose() {
@@ -39,42 +59,112 @@ class _CompetitionsScreenState extends State<CompetitionsScreen>
   static const _repository = CompetitionRepository();
   bool _exporting = false;
 
+  final _sectionKey = GlobalKey<AsyncSectionState<_YearData?>>();
+
+  /// The chosen year; null is the current one.
+  String? _yearId;
+
+  /// Nothing is added to a past year.
+  bool _pastYear = false;
+
+  /// The stage «الترتيب» and «ملخص الفصول» show; null is the whole year.
+  String? _stageId;
+
+  /// The classes «الترتيب» shows; empty is all of them.
+  Set<String> _classIds = {};
+
+  AttendanceYear? _shownOf(List<AttendanceYear> years) => years.isEmpty
+      ? null
+      : years.firstWhere(
+          (y) => _yearId == null ? y.isCurrent : y.id == _yearId,
+          orElse: () => years.first,
+        );
+
+  /// Null when there is no year at all.
+  Future<_YearData?> _load() async {
+    final years = await _repository.yearsWithPapers();
+    final year = _shownOf(years);
+    if (year == null) return null;
+    final board = _repository.board(year);
+    final blocked = _repository.blockedSaturdays(year.id);
+    // Together: one after the other is a long wait on a phone.
+    await Future.wait([board, blocked]);
+    return _YearData(
+      years: years,
+      year: year,
+      board: await board,
+      blocked: await blocked,
+    );
+  }
+
+  /// The chosen stage, unless it has been deleted since.
+  String? _stageIn(CompetitionBoard board) =>
+      board.stages.any((s) => s.id == _stageId) ? _stageId : null;
+
+  /// The chosen classes that still have children.
+  Set<String> _classesIn(CompetitionBoard board) =>
+      _classIds.intersection({for (final c in board.children) c.classId});
+
+  void _chooseYear(AttendanceYear year) {
+    setState(() {
+      // Its stages are its own, and a past one's classes too.
+      if (_yearId != year.id) {
+        _stageId = null;
+        _classIds = {};
+      }
+      _yearId = year.id;
+      _pastYear = !year.isCurrent;
+    });
+    _sectionKey.currentState?.reload();
+  }
+
+  /// Opens the import, then the tab it was left for.
+  Future<void> _import() async {
+    try {
+      final year = (await _repository.yearsWithPapers())
+          .where((y) => y.isCurrent)
+          .firstOrNull;
+      if (!mounted) return;
+      if (year == null) {
+        Ui.info(context, AppStrings.competitionsNoYear);
+        return;
+      }
+      final tab = await Navigator.of(context).push<int>(MaterialPageRoute(
+          builder: (_) => CompetitionImportScreen(year: year)));
+      if (tab == null || !mounted) return;
+      _chooseYear(year);
+      _tabs.animateTo(tab);
+    } catch (e) {
+      if (mounted) Ui.error(context, e);
+    }
+  }
+
   Future<void> _export() async {
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
-      final all = await _repository.listCompetitions();
+      final years = await _repository.yearsWithPapers();
+      final year = _shownOf(years);
+      final board = year == null ? null : await _repository.board(year);
       if (!mounted) return;
-      if (all.isEmpty) {
-        Ui.info(context, AppStrings.noCompetitions);
+      final choice = board == null
+          ? const GradesExport.papers()
+          : await chooseGradesExport(context, board);
+      if (choice == null || !mounted) return;
+      if (choice.papers) {
+        await _exportPapers();
         return;
       }
-      final picked = await showModalBottomSheet<List<Competition>>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => _ExportPickerSheet(competitions: all),
+      final stage =
+          board!.stages.where((s) => s.id == choice.stageId).firstOrNull;
+      await _share(
+        [
+          AppStrings.competitionsMarks,
+          if (stage != null) stage.name,
+          year!.name,
+        ].join(' - '),
+        ExcelService.competitionGradesWorkbook(board, stageId: choice.stageId),
       );
-      if (picked == null || picked.isEmpty || !mounted) return;
-
-      final session = context.read<SessionController>();
-      final names = {
-        for (final c in session.visibleClasses) c.classId: c.className,
-      };
-      final children = await const ChildRepository().all(includeInactive: true);
-      final marks = await _repository.marksFor([for (final c in picked) c.id]);
-      final bytes = ExcelService.competitionsWorkbook(
-        competitions: picked,
-        children: children,
-        marks: marks,
-        classNameOf: (id) => names[id] ?? AppStrings.unknown,
-      );
-      await FileService.saveAndShare(
-        fileName: FileService.xlsxName(AppStrings.exportCompetitions),
-        bytes: bytes,
-        shareText: AppStrings.exportCompetitions,
-      );
-      if (mounted) Ui.success(context, AppStrings.exportDone);
     } catch (e) {
       if (mounted) Ui.error(context, e);
     } finally {
@@ -82,13 +172,49 @@ class _CompetitionsScreenState extends State<CompetitionsScreen>
     }
   }
 
+  Future<void> _share(String name, List<int> bytes) async {
+    await FileService.saveAndShare(
+      fileName: FileService.xlsxName(name),
+      bytes: bytes,
+      shareText: name,
+    );
+    if (mounted) Ui.success(context, AppStrings.exportDone);
+  }
+
+  /// A sheet for each of the papers picked.
+  Future<void> _exportPapers() async {
+    final all = await _repository.listCompetitions();
+    if (!mounted) return;
+    if (all.isEmpty) {
+      Ui.info(context, AppStrings.noCompetitions);
+      return;
+    }
+    final picked = await showModalBottomSheet<List<Competition>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _ExportPickerSheet(competitions: all),
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+
+    final session = context.read<SessionController>();
+    final names = {
+      for (final c in session.visibleClasses) c.classId: c.className,
+    };
+    final children = await const ChildRepository().all(includeInactive: true);
+    final marks = await _repository.marksFor([for (final c in picked) c.id]);
+    final bytes = ExcelService.competitionsWorkbook(
+      competitions: picked,
+      children: children,
+      marks: marks,
+      classNameOf: (id) => names[id] ?? AppStrings.unknown,
+    );
+    await _share(AppStrings.exportCompetitions, bytes);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    // أمين الخدمة, خادم عام and a خادم given «المسابقة» add and edit them;
-    // only the admin deletes.
-    final canManage = session.canManageCompetitions;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.competitions),
@@ -104,27 +230,143 @@ class _CompetitionsScreenState extends State<CompetitionsScreen>
                   )
                 : const Icon(Icons.ios_share_rounded),
           ),
+          if (session.isAdmin && !_pastYear)
+            PopupMenuButton<VoidCallback>(
+              icon: const Icon(Icons.more_vert),
+              onSelected: (run) => run(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: _import,
+                  child: const Text(AppStrings.competitionImport),
+                ),
+              ],
+            ),
         ],
         bottom: pillTabs(
           controller: _tabs,
           onDark: true,
           tabs: const [
-            Tab(text: AppStrings.competitionsList),
-            Tab(text: AppStrings.cumulativeScores),
+            Tab(text: AppStrings.competitions),
+            Tab(text: AppStrings.competitionsRanking),
+            Tab(text: AppStrings.competitionsSummary),
           ],
         ),
       ),
       body: SafeArea(
-        child: TabBarView(
-          controller: _tabs,
-          children: [
-            _ListTab(canManage: canManage, canDelete: session.isAdmin),
-            const _ScoresTab(),
-          ],
+        child: AsyncSection<_YearData?>(
+          key: _sectionKey,
+          load: _load,
+          // Each tab pulls to refresh by itself.
+          enableRefresh: false,
+          builder: (context, data, reload) => Column(
+            children: [
+              if (data != null && data.years.length > 1)
+                _YearChips(
+                  years: data.years,
+                  chosen: data.year,
+                  onChoose: _chooseYear,
+                ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    if (data == null)
+                      for (var i = 0; i < 3; i++)
+                        const Center(
+                          child: EmptyState(
+                            icon: Icons.emoji_events_outlined,
+                            title: AppStrings.competitionsNoYear,
+                          ),
+                        )
+                    else ...[
+                      PapersTab(
+                        // Another year starts with its own stages open.
+                        key: ValueKey(data.year.id),
+                        year: data.year,
+                        board: data.board,
+                        blocked: data.blocked,
+                        // أمين الخدمة, خادم عام and a خادم given «المسابقة».
+                        canEdit: data.year.isCurrent &&
+                            session.canManageCompetitions,
+                        isAdmin: session.isAdmin,
+                        onRefresh: reload,
+                        onImport: _import,
+                      ),
+                      RankingTab(
+                        board: data.board,
+                        year: data.year,
+                        stageId: _stageIn(data.board),
+                        classIds: _classesIn(data.board),
+                        onStage: (id) => setState(() => _stageId = id),
+                        onClasses: (ids) => setState(() => _classIds = ids),
+                        onRefresh: reload,
+                      ),
+                      ClassSummaryTab(
+                        board: data.board,
+                        stageId: _stageIn(data.board),
+                        onStage: (id) => setState(() => _stageId = id),
+                        onClass: (id) {
+                          setState(() => _classIds = {id});
+                          _tabs.animateTo(1);
+                        },
+                        onPaper: (paper) => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => MissingChildrenScreen(
+                              year: data.year,
+                              paper: paper,
+                              board: data.board,
+                              canEdit: data.year.isCurrent &&
+                                  session.canManageCompetitions,
+                            ),
+                          ),
+                        ),
+                        onRefresh: reload,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _YearChips extends StatelessWidget {
+  const _YearChips({
+    required this.years,
+    required this.chosen,
+    required this.onChoose,
+  });
+
+  final List<AttendanceYear> years;
+  final AttendanceYear chosen;
+  final ValueChanged<AttendanceYear> onChoose;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: [
+              for (final y in years)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: ChoiceChip(
+                    label: Text(y.name),
+                    selected: y.id == chosen.id,
+                    selectedColor: AppColors.navy.withValues(alpha: 0.15),
+                    onSelected: (_) => onChoose(y),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _ExportPickerSheet extends StatefulWidget {
@@ -217,443 +459,3 @@ class _ExportPickerSheetState extends State<_ExportPickerSheet> {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Tab 1 — list of competitions
-// ---------------------------------------------------------------------------
-
-class _ListTab extends StatefulWidget {
-  const _ListTab({required this.canManage, required this.canDelete});
-
-  final bool canManage;
-  final bool canDelete;
-
-  @override
-  State<_ListTab> createState() => _ListTabState();
-}
-
-class _ListTabState extends State<_ListTab> with AutomaticKeepAliveClientMixin {
-  static const _repository = CompetitionRepository();
-
-  final _sectionKey = GlobalKey<AsyncSectionState<List<Competition>>>();
-
-  /// Whether there is at least one competition: the add button then floats
-  /// over the list (with none, the empty page has its own).
-  bool _hasAny = false;
-
-  Future<List<Competition>> _load() async {
-    final list = await _repository.listCompetitions();
-    if (mounted && _hasAny != list.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _hasAny = list.isNotEmpty);
-      });
-    }
-    return list;
-  }
-  Future<void> _reload() =>
-      _sectionKey.currentState?.reload() ?? Future.value();
-
-  Future<void> _add() async {
-    final added = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => const CompetitionFormScreen(),
-      ),
-    );
-    if (added == true) await _reload();
-  }
-
-  Future<void> _edit(Competition competition) async {
-    final edited = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => CompetitionFormScreen(competition: competition),
-      ),
-    );
-    if (edited == true) await _reload();
-  }
-
-  Future<void> _delete(Competition competition) async {
-    final confirmed = await Ui.confirm(
-      context,
-      title: AppStrings.deleteCompetition,
-      message: AppStrings.confirmDeleteCompetition,
-      destructive: true,
-    );
-    if (!confirmed || !mounted) return;
-
-    await Ui.runGuarded(
-      context,
-      () => _repository.deleteCompetition(competition.id),
-    );
-    if (mounted) await _reload();
-  }
-
-  Future<void> _openDetail(Competition competition) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CompetitionDetailScreen(competition: competition),
-      ),
-    );
-  }
-
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-
-    return Stack(
-      children: [
-        AsyncSection<List<Competition>>(
-          key: _sectionKey,
-          load: _load,
-          builder: (context, competitions, reload) {
-            if (competitions.isEmpty) {
-              return ListView(
-                children: [
-                  const SizedBox(height: 60),
-                  EmptyState(
-                    icon: Icons.emoji_events_outlined,
-                    title: AppStrings.noCompetitions,
-                    body: widget.canManage
-                        ? AppStrings.noCompetitionsBody
-                        : AppStrings.noCompetitionsViewer,
-                    action: widget.canManage
-                        ? FilledButton.icon(
-                            onPressed: _add,
-                            icon: const Icon(Icons.add),
-                            label: const Text(AppStrings.addCompetition),
-                          )
-                        : null,
-                  ),
-                ],
-              );
-            }
-
-            return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              itemCount: competitions.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final c = competitions[index];
-                return FadeSlideIn(
-                  index: index,
-                  child: _CompetitionTile(
-                    competition: c,
-                    canManage: widget.canManage,
-                    canDelete: widget.canDelete,
-                    onTap: () => _openDetail(c),
-                    onEdit: () => _edit(c),
-                    onDelete: () => _delete(c),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-        if (widget.canManage && _hasAny)
-          PositionedDirectional(
-            bottom: 24,
-            end: 16,
-            child: FloatingActionButton.extended(
-              onPressed: _add,
-              icon: const Icon(Icons.add),
-              label: const Text(AppStrings.addCompetition),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Tab 2 — cumulative scores across ALL competitions
-// ---------------------------------------------------------------------------
-
-class _ScoresTab extends StatelessWidget {
-  const _ScoresTab();
-
-  static const _repository = CompetitionRepository();
-
-  @override
-  Widget build(BuildContext context) {
-    return AsyncSection<List<ChildCompetitionScore>>(
-      load: () => _repository.cumulativeScores(),
-      builder: (context, scores, reload) {
-        if (scores.isEmpty) {
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: const [
-              SizedBox(height: 60),
-              EmptyState(
-                icon: Icons.leaderboard_outlined,
-                title: AppStrings.noScoresYet,
-                body: AppStrings.noScoresYetBody,
-              ),
-            ],
-          );
-        }
-
-        final best = scores.first.totalMarks;
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          itemCount: scores.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (context, index) => FadeSlideIn(
-            index: index,
-            child: _ScoreRow(
-              score: scores[index],
-              rank: index + 1,
-              share: best <= 0 ? 0 : scores[index].totalMarks / best,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// One child in the cumulative ranking: a medal for the first three, the
-/// name, a bar against the leader, and the total with how many competitions.
-class _ScoreRow extends StatelessWidget {
-  const _ScoreRow({
-    required this.score,
-    required this.rank,
-    required this.share,
-  });
-
-  final ChildCompetitionScore score;
-  final int rank;
-
-  /// 0-1: this child's total against the first place.
-  final double share;
-
-  static const _silver = Color(0xFF8A94A6);
-  static const _bronze = Color(0xFFB0703A);
-
-  @override
-  Widget build(BuildContext context) {
-    final medal = switch (rank) {
-      1 => AppColors.gold,
-      2 => _silver,
-      3 => _bronze,
-      _ => null,
-    };
-    final bar = medal ?? AppColors.navyLight;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: (medal ?? AppColors.muted).withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: medal == null
-                  ? Text(
-                      '$rank',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.muted,
-                      ),
-                    )
-                  : Icon(Icons.emoji_events_rounded, color: medal, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    score.childName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: share.clamp(0.0, 1.0),
-                      minHeight: 5,
-                      color: bar,
-                      backgroundColor: bar.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${AppStrings.avgMark}: ${score.avgMark.toStringAsFixed(1)}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${score.totalMarks}',
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-                Text(
-                  AppStrings.competitionsCountLabel(score.competitionsCount),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CompetitionTile extends StatelessWidget {
-  const _CompetitionTile({
-    required this.competition,
-    required this.canManage,
-    required this.canDelete,
-    required this.onTap,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final Competition competition;
-  final bool canManage;
-  final bool canDelete;
-  final VoidCallback onTap;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  /// «النهارده» / «جاية» for a competition not yet past; null once it is.
-  String? get _status {
-    final today = AppDateUtils.dateOnly(DateTime.now());
-    final day = AppDateUtils.dateOnly(competition.weekDate);
-    if (day.isAtSameMomentAs(today)) return AppStrings.competitionToday;
-    if (day.isAfter(today)) return AppStrings.competitionUpcoming;
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final status = _status;
-    final statusColor = status == null ? AppColors.navy : AppColors.olive;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              DateCube(date: competition.weekDate, color: statusColor),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      competition.title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        AppDateUtils.weekdayName(competition.weekDate),
-                        if (status != null) status,
-                      ].join(' • '),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: status == null
-                            ? AppColors.muted
-                            : AppColors.readable(statusColor),
-                        fontWeight:
-                            status == null ? FontWeight.w400 : FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.olive.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '/ ${competition.maxMark}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.oliveText,
-                  ),
-                ),
-              ),
-              if (canManage) ...[
-                const SizedBox(width: 4),
-                PopupMenuButton<_Action>(
-                  onSelected: (action) {
-                    if (action == _Action.edit) onEdit();
-                    if (action == _Action.delete) onDelete();
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: _Action.edit,
-                      child: ListTile(
-                        leading: Icon(Icons.edit_outlined),
-                        title: Text(AppStrings.editCompetition),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    if (canDelete)
-                      const PopupMenuItem(
-                        value: _Action.delete,
-                        child: ListTile(
-                          leading: Icon(
-                            Icons.delete_outline,
-                            color: AppColors.danger,
-                          ),
-                          title: Text(
-                            AppStrings.deleteCompetition,
-                            style: TextStyle(color: AppColors.danger),
-                          ),
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _Action { edit, delete }

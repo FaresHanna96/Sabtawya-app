@@ -1,3 +1,4 @@
+import '../../core/l10n/app_strings.dart';
 import 'parsers.dart';
 
 class Competition {
@@ -9,6 +10,7 @@ class Competition {
     required this.createdBy,
     required this.createdAt,
     this.yearId,
+    this.stageId,
   });
 
   final String id;
@@ -19,6 +21,9 @@ class Competition {
   final DateTime createdAt;
   final String? yearId;
 
+  /// Null for a paper outside the year's stages: it is in no total.
+  final String? stageId;
+
   factory Competition.fromMap(Map<String, dynamic> map) => Competition(
         id: asText(map['id']),
         title: asText(map['title']),
@@ -27,6 +32,7 @@ class Competition {
         createdBy: asText(map['created_by']),
         createdAt: asDate(map['created_at']),
         yearId: asTextOrNull(map['year_id']),
+        stageId: asTextOrNull(map['stage_id']),
       );
 
   Competition copyWith({
@@ -43,6 +49,7 @@ class Competition {
         createdBy: createdBy,
         createdAt: createdAt,
         yearId: yearId ?? this.yearId,
+        stageId: stageId,
       );
 }
 
@@ -54,6 +61,7 @@ class CompetitionMark {
     required this.mark,
     required this.markedBy,
     required this.markedAt,
+    this.className,
   });
 
   final String id;
@@ -63,6 +71,9 @@ class CompetitionMark {
   final String markedBy;
   final DateTime markedAt;
 
+  /// The child's class when the mark was entered.
+  final String? className;
+
   factory CompetitionMark.fromMap(Map<String, dynamic> map) => CompetitionMark(
         id: asText(map['id']),
         competitionId: asText(map['competition_id']),
@@ -70,33 +81,70 @@ class CompetitionMark {
         mark: asInt(map['mark']),
         markedBy: asText(map['marked_by']),
         markedAt: asDate(map['marked_at']).toLocal(),
+        className: asTextOrNull(map['class_name']),
       );
 }
 
-class ChildCompetitionScore {
-  const ChildCompetitionScore({
-    required this.childId,
-    required this.childName,
-    required this.classId,
-    required this.competitionsCount,
-    required this.totalMarks,
-    required this.avgMark,
+/// One of the year's stages (مرحلة): its papers follow each other by date.
+class CompetitionStage {
+  const CompetitionStage({
+    required this.id,
+    required this.yearId,
+    required this.name,
+    required this.position,
   });
 
-  final String childId;
-  final String childName;
-  final String classId;
-  final int competitionsCount;
-  final int totalMarks;
-  final double avgMark;
+  final String id;
+  final String yearId;
+  final String name;
+  final int position;
 
-  factory ChildCompetitionScore.fromMap(Map<String, dynamic> map) =>
-      ChildCompetitionScore(
-        childId: asText(map['child_id']),
-        childName: asText(map['child_name']),
-        classId: asText(map['class_id']),
-        competitionsCount: asInt(map['competitions_count']),
-        totalMarks: asInt(map['total_marks']),
-        avgMark: asDouble(map['avg_mark']),
+  factory CompetitionStage.fromMap(Map<String, dynamic> map) =>
+      CompetitionStage(
+        id: asText(map['id']),
+        yearId: asText(map['year_id']),
+        name: asText(map['name']),
+        position: asInt(map['position']),
       );
+}
+
+/// How a child did out of the papers so far.
+enum CompetitionLevel {
+  first(AppStrings.competitionLevelFirst),
+  second(AppStrings.competitionLevelSecond),
+  third(AppStrings.competitionLevelThird),
+  none(AppStrings.competitionLevelNone);
+
+  const CompetitionLevel(this.label);
+
+  final String label;
+}
+
+/// The percentage each level starts from, one set a year.
+class CompetitionLevels {
+  const CompetitionLevels({
+    this.firstPct = 85,
+    this.secondPct = 50,
+    this.thirdPct = 1,
+  });
+
+  final int firstPct;
+  final int secondPct;
+  final int thirdPct;
+
+  factory CompetitionLevels.fromMap(Map<String, dynamic> map) =>
+      CompetitionLevels(
+        firstPct: asInt(map['first_pct'], 85),
+        secondPct: asInt(map['second_pct'], 50),
+        thirdPct: asInt(map['third_pct'], 1),
+      );
+
+  /// In whole numbers, so exactly 85% is never lost to rounding.
+  CompetitionLevel of(int total, int max) {
+    bool from(int pct) => total * 100 >= pct * max;
+    if (from(firstPct)) return CompetitionLevel.first;
+    if (from(secondPct)) return CompetitionLevel.second;
+    if (from(thirdPct)) return CompetitionLevel.third;
+    return CompetitionLevel.none;
+  }
 }
