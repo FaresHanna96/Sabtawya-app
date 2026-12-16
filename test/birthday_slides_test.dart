@@ -71,7 +71,7 @@ void main() {
     expect(BirthdaySlides.build(const [], who: 'الخدام'), isNull);
   });
 
-  test('balloons and candles keep moving, and names come in one by one', () {
+  test('balloons and candles keep moving, and a click brings each name', () {
     final names = ['أبانوب', 'بيشوي', 'كيرلس'];
     final file = PptxReader(BirthdaySlides.build(
       [for (final (i, n) in names.indexed) _row(n, 11, i + 1, '3 ولاد')],
@@ -81,7 +81,8 @@ void main() {
     expect(file.stray, isEmpty);
     expect(file.size, 'cx="9144000" cy="6858000" type="screen4x3"');
     expect(file.comesIn(2), names);
-    expect(file.slide(2), contains('animMotion'));
+    // Moving before the first click, not waiting for it.
+    expect(file.slide(2).split('clickEffect').first, contains('animMotion'));
     expect(file.slide(1), contains('animMotion'));
     expect(file.slide(1), contains('animScale'));
     expect(file.slide(1), contains('repeatCount="indefinite"'));

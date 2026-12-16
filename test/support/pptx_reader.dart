@@ -48,21 +48,16 @@ class PptxReader {
   List<List<String>> get words =>
       [for (var n = 1; n <= _order.length; n++) _texts(slide(n))];
 
-  /// The last words of each piece that comes in on slide [n], by its time.
+  /// The last words of what each click on slide [n] brings in, in order.
   List<String> comesIn(int n) {
     final xml = slide(n);
     final groups = {
       for (final g in RegExp('<p:grpSp>.*?</p:grpSp>').allMatches(xml))
         RegExp('<p:cNvPr id="([0-9]+)"').firstMatch(g[0]!)![1]!: _texts(g[0]!),
     };
-    final steps = [
-      for (final step in xml.split('presetClass="entr"').skip(1))
-        (
-          int.parse(RegExp('delay="([0-9]+)"').firstMatch(step)![1]!),
-          groups[RegExp('spid="([0-9]+)"').firstMatch(step)![1]]!.last,
-        ),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    assert(steps.map((s) => s.$1).toSet().length == steps.length);
-    return [for (final s in steps) s.$2];
+    return [
+      for (final step in xml.split('nodeType="clickEffect"').skip(1))
+        groups[RegExp('spid="([0-9]+)"').firstMatch(step)![1]]!.last,
+    ];
   }
 }

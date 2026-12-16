@@ -138,7 +138,7 @@ void main() {
     expect(of.expand((s) => s).where(names.contains), names);
   });
 
-  test('the names come in one after another, by themselves', () {
+  test('each click brings in the next name', () {
     final names = [for (var i = 1; i <= 5; i++) 'بطل رقم $i'];
     final file = PptxReader(CelebrationSlides.build(
       _board([for (final n in names) (n, '3 ولاد', 10, 10)]),
@@ -147,7 +147,6 @@ void main() {
     )!);
     expect(file.stray, isEmpty);
     expect(file.comesIn(3), names);
-    expect(file.slide(3), isNot(contains('clickEffect')));
     for (final still in [1, 2, 4]) {
       expect(file.slide(still), isNot(contains('<p:timing>')));
     }

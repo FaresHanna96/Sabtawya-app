@@ -14,7 +14,6 @@ class PptxSlide {
   final String background;
   final _shapes = StringBuffer();
   final _motions = <_Motion>[];
-  int _comingIn = 0;
   int _lastId = 1;
 
   static int _emu(double inches) => (inches * 914400).round();
@@ -162,8 +161,8 @@ class PptxSlide {
     return id;
   }
 
-  /// What [draw] adds comes in as one piece, by itself, after the piece
-  /// before it: growing in place, or with [rise] up from the bottom.
+  /// What [draw] adds comes in as one piece at the next click: growing in
+  /// place, or with [rise] up from the bottom.
   void comeIn(double x, double y, double w, double h, void Function() draw,
       {bool rise = false}) {
     final length = rise ? 800 : 500;
@@ -173,7 +172,7 @@ class PptxSlide {
           ? 'presetID="37" presetSubtype="0"'
           : 'presetID="53" presetSubtype="16"',
       kind: 'entr',
-      start: 350 + _comingIn++ * 850,
+      start: 0,
       steps: [
         (
           '<p:set>',
@@ -263,14 +262,14 @@ class PptxSlide {
         ],
       ));
 
-  /// Every motion starts with the slide, each at its own time.
+  /// What keeps moving starts with the slide; each piece that comes in waits
+  /// for its own click.
   String get _timing {
     if (_motions.isEmpty) return '';
-    var id = 4;
-    final all = StringBuffer();
-    for (final m in _motions) {
-      all.write('<p:par><p:cTn id="${++id}" ${m.preset} '
-          'presetClass="${m.kind}" fill="hold" nodeType="withEffect">'
+    var id = 2;
+    String effect(_Motion m, String node) {
+      final all = StringBuffer('<p:par><p:cTn id="${++id}" ${m.preset} '
+          'presetClass="${m.kind}" fill="hold" nodeType="$node">'
           '<p:stCondLst><p:cond delay="${m.start}"/></p:stCondLst>'
           '<p:childTnLst>');
       for (final (open, time, names, close) in m.steps) {
@@ -284,18 +283,29 @@ class PptxSlide {
             '<p:tgtEl><p:spTgt spid="${m.shape}"/></p:tgtEl>$attributes'
             '</p:cBhvr>$close');
       }
-      all.write('</p:childTnLst></p:cTn></p:par>');
+      return '$all</p:childTnLst></p:cTn></p:par>';
     }
+
+    // One step of the slide: waiting for a click unless [begins] says when.
+    String step(String begins, String Function() effects) =>
+        '<p:par><p:cTn id="${++id}" fill="hold"><p:stCondLst>'
+        '<p:cond delay="indefinite"/>$begins</p:stCondLst><p:childTnLst>'
+        '<p:par><p:cTn id="${++id}" fill="hold"><p:stCondLst>'
+        '<p:cond delay="0"/></p:stCondLst><p:childTnLst>${effects()}'
+        '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
+
+    final moving = _motions.where((m) => m.kind != 'entr');
+    final steps = [
+      if (moving.isNotEmpty)
+        step('<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>',
+            () => [for (final m in moving) effect(m, 'withEffect')].join()),
+      for (final m in _motions)
+        if (m.kind == 'entr') step('', () => effect(m, 'clickEffect')),
+    ].join();
     return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" '
         'restart="never" nodeType="tmRoot"><p:childTnLst>'
         '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" '
-        'nodeType="mainSeq"><p:childTnLst><p:par>'
-        '<p:cTn id="3" fill="hold"><p:stCondLst>'
-        '<p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0">'
-        '<p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par>'
-        '<p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/>'
-        '</p:stCondLst><p:childTnLst>$all</p:childTnLst></p:cTn></p:par>'
-        '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn>'
+        'nodeType="mainSeq"><p:childTnLst>$steps</p:childTnLst></p:cTn>'
         '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/>'
         '</p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst>'
         '<p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl>'
