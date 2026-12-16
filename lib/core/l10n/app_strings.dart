@@ -759,7 +759,8 @@ class AppStrings {
   static String giftReceived(bool girl) =>
       girl ? 'استلمت الهدية' : 'استلم الهدية';
   static String giftNotReceived(bool girl) =>
-      girl ? 'لسه ما استلمتش' : 'لسه ما استلمش';
+      girl ? 'لسه ما استلمتش الهدية' : 'لسه ما استلمش الهدية';
+  static const giftMark = 'سجّل استلام الهدية';
   static const giftFilterNotYet = 'لسه';
   static const giftFilterReceived = 'استلموا الهدية';
   static const giftExportNotYet = 'لسه ما استلموش الهدية';
@@ -767,10 +768,11 @@ class AppStrings {
   static const giftNoneReceived = 'لسه محدش استلم هديته';
   static String giftSaved(String name, bool girl) =>
       '$name: ${giftReceived(girl)}';
-  static const giftUndoTitle = 'تشيل علامة الهدية؟';
-  static const giftUndoConfirm = 'شيل العلامة';
+  static String giftUndoTitle(bool girl) => '${giftNotReceived(girl)}؟';
+  static String giftUndoConfirm(bool girl) =>
+      girl ? 'أيوه، ما استلمتش' : 'أيوه، ما استلمش';
   static String giftMarkedBy(String? name, String? day) => [
-        'اتسجّلت',
+        'الهدية اتسجّلت',
         if (name != null) 'من $name',
         if (day != null) 'يوم $day',
       ].join(' ');

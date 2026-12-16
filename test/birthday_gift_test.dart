@@ -57,7 +57,7 @@ void main() {
   late int writeStatus;
 
   final gotIt = AppStrings.giftReceived(false);
-  final notYet = AppStrings.giftNotReceived(false);
+  const notYet = AppStrings.giftMark;
 
   setUp(() {
     writes = [];
@@ -199,7 +199,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text(gotIt));
     await settle(tester);
-    expect(find.text(AppStrings.giftUndoTitle), findsOneWidget);
+    expect(find.text(AppStrings.giftUndoTitle(false)), findsOneWidget);
     expect(find.textContaining('من بيتر'), findsOneWidget);
     await tester.tap(find.text(AppStrings.cancel));
     await settle(tester);
@@ -207,7 +207,7 @@ void main() {
 
     await tester.tap(find.text(gotIt));
     await settle(tester);
-    await tester.tap(find.text(AppStrings.giftUndoConfirm));
+    await tester.tap(find.text(AppStrings.giftUndoConfirm(false)));
     await settle(tester);
     expect(writes.single.method, 'DELETE');
     expect(writes.single.url.queryParameters['child_id'], 'eq.k2');
@@ -245,7 +245,8 @@ void main() {
       ServantPermission.viewAllClasses,
       ServantPermission.birthdaysAll,
     });
-    await tester.tap(find.text(AppStrings.giftNotReceived(true)));
+    // Her class comes last.
+    await tester.tap(find.text(notYet).last);
     await settle(tester);
     expect(jsonDecode(writes.single.body), {'child_id': 'k3', 'year_id': 'y'});
     expect(find.text(AppStrings.giftReceived(true)), findsOneWidget);
@@ -253,9 +254,10 @@ void main() {
 
   testWidgets('a general servant marks any class', (tester) async {
     await open(tester, role: AppRole.generalServant);
-    await tester.tap(find.text(AppStrings.giftNotReceived(true)));
+    // Her class comes last.
+    await tester.tap(find.text(notYet).last);
     await settle(tester);
-    expect(writes, hasLength(1));
+    expect(jsonDecode(writes.single.body), {'child_id': 'k3', 'year_id': 'y'});
   });
 
   test('the switch brings «كل الفصول», and goes with it', () {

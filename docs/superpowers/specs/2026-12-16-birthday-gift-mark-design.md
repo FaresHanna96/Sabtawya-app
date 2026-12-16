@@ -6,7 +6,7 @@ Approved 2026-12-16.
 missed and nobody gets two.
 
 **Design** («المزيد» ← «أعياد الميلاد», المخدومين tab)
-- Each child's card carries a button: «لسه ما استلمش» (outlined) or «استلم الهدية»
+- Each child's card carries a button: «سجّل استلام الهدية» (outlined) or «استلم الهدية»
   (green). A tap marks; a tap on a marked one asks first, says who
   marked it and when, then removes the mark.
 - Above the list, a filter that is also the count: «الكل», «لسه», «استلموا الهدية», for

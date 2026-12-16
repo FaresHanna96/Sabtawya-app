@@ -172,12 +172,12 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
     if (old != null) {
       final sure = await Ui.confirm(
         context,
-        title: AppStrings.giftUndoTitle,
+        title: AppStrings.giftUndoTitle(person.girl),
         message: '${person.name}\n${AppStrings.giftMarkedBy(
           old.giverName,
           old.givenAt == null ? null : AppDateUtils.formatDate(old.givenAt!),
         )}',
-        confirmLabel: AppStrings.giftUndoConfirm,
+        confirmLabel: AppStrings.giftUndoConfirm(person.girl),
         destructive: true,
       );
       if (!sure || !mounted) return;
@@ -1021,8 +1021,8 @@ class _GiftFilterBar extends StatelessWidget {
   }
 }
 
-/// «استلم الهدية» on green, or «لسه ما استلمش» outlined; a tap changes it when
-/// [onTap] is set, otherwise it only tells.
+/// «استلم الهدية» on green, or «سجّل استلام الهدية» outlined; a tap changes it when
+/// [onTap] is set, otherwise it only tells («لسه ما استلمش الهدية»).
 class _GiftButton extends StatelessWidget {
   const _GiftButton({required this.received, required this.girl, this.onTap});
 
@@ -1082,7 +1082,9 @@ class _GiftButton extends StatelessWidget {
                     Text(
                       received
                           ? AppStrings.giftReceived(girl)
-                          : AppStrings.giftNotReceived(girl),
+                          : onTap != null
+                              ? AppStrings.giftMark
+                              : AppStrings.giftNotReceived(girl),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
