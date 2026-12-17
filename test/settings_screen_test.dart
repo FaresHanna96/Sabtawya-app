@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/services/sync_service.dart';
 import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/repositories/auth_repository.dart';
@@ -13,6 +14,14 @@ class _NoAuth extends AuthRepository {
   const _NoAuth();
   @override
   Stream<AuthState> get authChanges => const Stream.empty();
+}
+
+class _NoSync extends ChangeNotifier implements SyncService {
+  @override
+  int get pendingCount => 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeSession extends SessionController {
@@ -59,27 +68,58 @@ Widget _app(SessionController session) => ChangeNotifierProvider.value(
     );
 
 void main() {
-  testWidgets('settings are grouped: profile, account, app', (tester) async {
+  testWidgets('settings are grouped: profile, calls, security, then logout', (tester) async {
     await tester.pumpWidget(_app(_FakeSession(admin: false)));
     await tester.pumpAndSettle();
 
     expect(find.text('مينا فادي'), findsOneWidget);
     expect(find.textContaining('mina@example.com'), findsOneWidget);
-    expect(find.text(AppStrings.account), findsOneWidget);
+    expect(find.text(AppStrings.callsGroup), findsOneWidget);
+    expect(find.text(AppStrings.securityGroup), findsOneWidget);
     expect(find.text(AppStrings.changePassword), findsOneWidget);
     expect(find.text(AppStrings.logout), findsOneWidget);
-    expect(find.text(AppStrings.moreApp), findsOneWidget);
-    // Always listed; on the website (the test) it is off, with the reason.
+    // Logout is the last row, away from the others.
+    expect(
+      tester.getTopLeft(find.text(AppStrings.logout)).dy,
+      greaterThan(tester.getTopLeft(find.text(AppStrings.changePassword)).dy),
+    );
+    // A group whose only row is hidden shows no empty card or title.
+    expect(find.text(AppStrings.moreApp), findsNothing);
     expect(find.text(AppStrings.callerIdSwitch), findsOneWidget);
     // The tour and the update check live in المزيد only (not repeated here).
     expect(find.text(AppStrings.tourMenu), findsNothing);
     expect(find.text(AppStrings.checkForUpdates), findsNothing);
     // The admin's groups are not shown to a servant.
     expect(find.text(AppStrings.absenceAlertSettings), findsNothing);
-    expect(find.text(AppStrings.maxPoints), findsNothing);
+    expect(find.text(AppStrings.adminGroup), findsNothing);
+    expect(find.textContaining(AppStrings.maxPoints), findsNothing);
   });
 
-  testWidgets('the admin also sees the alert and year groups', (tester) async {
+  testWidgets('logout still asks first', (tester) async {
+    await tester.pumpWidget(ChangeNotifierProvider<SyncService>(
+      create: (_) => _NoSync(),
+      child: _app(_FakeSession(admin: false)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(AppStrings.logout));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.logout));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.confirmLogout), findsOneWidget);
+  });
+
+  testWidgets('the rows fit a small phone with large text', (tester) async {
+    tester.view.physicalSize = const Size(320, 2400);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_app(_FakeSession(admin: true)));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the admin also sees the alert and year rows', (tester) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,9 +127,10 @@ void main() {
     await tester.pump();
 
     expect(find.text(AppStrings.absenceAlertSettings), findsOneWidget);
-    expect(find.text(AppStrings.maxPoints), findsOneWidget);
-    expect(find.text('20'), findsOneWidget);
+    expect(find.text(AppStrings.adminGroup), findsOneWidget);
+    expect(
+        find.textContaining('${AppStrings.maxPoints} 20'), findsOneWidget);
     // 26 Sep 2026 -> 25 Sep 2027 holds 53 Saturdays (both ends are Saturdays).
-    expect(find.text('53 سبت'), findsOneWidget);
+    expect(find.textContaining('53 سبت'), findsOneWidget);
   });
 }

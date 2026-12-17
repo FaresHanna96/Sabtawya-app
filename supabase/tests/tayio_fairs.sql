@@ -1,4 +1,4 @@
--- Checks 20261223001 (معارض الطايو tables) on a database with at least one active admin.
+-- Checks 20261223001 (معارض الطايو tables, with the rules of 20261225001) on a database with at least one active admin.
 -- Run on DEV only. It always ends with an error, so everything it did is rolled back:
 -- «ALL CHECKS PASSED» means it passed, any other message is the failed check.
 do $$
@@ -94,15 +94,15 @@ begin
   end;
   assert v_denied, 'an overlapping range was saved';
 
-  -- Moving the end before a recorded spend is refused.
+  -- من/لحد only say whose طايو counts, so the end can move before a recorded
+  -- spend, which stays.
   insert into public.tayio_spends (fair_id, child_id, class_id, amount, recorded_by, created_at)
   values (v_fair, v_child, v_class, 5, v_admin, timestamptz '2030-10-08 12:00+02');
-  v_denied := false;
-  begin
-    update public.tayio_fairs set ends_on = date '2030-10-05' where id = v_fair;
-  exception when raise_exception then v_denied := true;
-  end;
-  assert v_denied, 'the range moved past a spend';
+  update public.tayio_fairs set ends_on = date '2030-10-05' where id = v_fair;
+  assert (select ends_on from public.tayio_fairs where id = v_fair) = date '2030-10-05',
+    'the period did not move';
+  assert (select amount from public.tayio_spends where fair_id = v_fair) = 5,
+    'a spend was lost when the period moved';
 
   -- Close, then reopen, as the switch holder.
   perform set_config('request.jwt.claims',

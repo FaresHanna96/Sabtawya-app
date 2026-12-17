@@ -9,7 +9,7 @@ import '../../data/models/event_hub.dart';
 import 'event_look.dart';
 
 /// The nearest coming activity, big and navy at the top of the list: what and
-/// where, a countdown, how ready it is and how the bookings stand.
+/// where, what it costs, a countdown, how ready it is and how the bookings stand.
 class EventHeroCard extends StatelessWidget {
   const EventHeroCard({
     super.key,
@@ -86,7 +86,7 @@ class EventHeroCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              '${event.kind.label} • ${AppStrings.eventNext}',
+                              AppStrings.eventNext(event.kind.label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -115,6 +115,26 @@ class EventHeroCard extends StatelessWidget {
                         eventDateText(event),
                         style: const TextStyle(
                             fontSize: 12.5, color: Colors.white70),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.payments_rounded,
+                              size: 14, color: AppColors.gold),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              event.cost <= 0
+                                  ? AppStrings.eventFree
+                                  : AppStrings.costEach(
+                                      EventMoneyBadge._money(event.cost)),
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white),
+                            ),
+                          ),
+                        ],
                       ),
                       if (where.isNotEmpty) ...[
                         const SizedBox(height: 4),
@@ -318,9 +338,8 @@ class EventRow extends StatelessWidget {
   }
 }
 
-/// The money on an activity's row: «3 لسه ما دفعوش» (or «كله دفع ✓») over what
-/// has come in against what the booked children owe; the cost per child while
-/// nobody has booked.
+/// The money on an activity's row: «3 لسه ما دفعوش» (or «كله دفع ✓») over the
+/// price; the price alone while nobody has booked.
 class EventMoneyBadge extends StatelessWidget {
   const EventMoneyBadge({super.key, required this.event, this.summary});
 
@@ -332,17 +351,18 @@ class EventMoneyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = summary;
+    final price = '${_money(event.cost)} ج.م';
     // One marker: what needs doing, else what it costs.
     final (String text, Color color) = event.cost <= 0
         ? (AppStrings.eventFree, AppColors.olive)
         : s == null || s.booked == 0
-            ? ('${_money(event.cost)} ج.م', AppColors.olive)
+            ? (price, AppColors.olive)
             : s.allPaid
                 ? (AppStrings.everyonePaid, AppColors.success)
                 : s.notPaid > 0
                     ? (AppStrings.unpaidCount(s.notPaid), AppColors.coral)
                     : (AppStrings.startedCount(s.started), AppColors.gold);
-    return Container(
+    final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
@@ -356,6 +376,22 @@ class EventMoneyBadge extends StatelessWidget {
           color: AppColors.readable(color),
         ),
       ),
+    );
+    if (event.cost <= 0 || text == price) return badge;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        badge,
+        const SizedBox(height: 4),
+        Text(
+          price,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.muted,
+          ),
+        ),
+      ],
     );
   }
 }

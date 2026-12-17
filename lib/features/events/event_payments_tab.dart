@@ -258,13 +258,19 @@ class EventPaymentsTabState extends State<EventPaymentsTab>
 // ---------------------------------------------------------------------------
 
 /// The same sheet the event tab opens for a child: pay, see the payments, or
-/// reserve without paying. [onChanged] runs after any change.
+/// reserve without paying. [onChanged] runs after any change. [closeOnBook]
+/// closes it after booking or paying, done or refused (from the attendance
+/// list, where the servant goes on to the next child). What happened is said
+/// on [messages], the page under the sheet, when that page has its own place
+/// for messages.
 Future<void> showChildPaymentSheet(
   BuildContext context, {
   required Event event,
   required ChildEventBalance balance,
   required VoidCallback onChanged,
   bool canManage = false,
+  bool closeOnBook = false,
+  BuildContext? messages,
 }) =>
     showModalBottomSheet<void>(
       context: context,
@@ -276,6 +282,8 @@ Future<void> showChildPaymentSheet(
         event: event,
         balance: balance,
         canManage: canManage,
+        closeOnBook: closeOnBook,
+        messages: messages,
         onChanged: onChanged,
       ),
     );
@@ -286,12 +294,16 @@ class _PaymentHistorySheet extends StatefulWidget {
     required this.balance,
     required this.onChanged,
     this.canManage = false,
+    this.closeOnBook = false,
+    this.messages,
   });
 
   final Event event;
   final ChildEventBalance balance;
   final VoidCallback onChanged;
   final bool canManage;
+  final bool closeOnBook;
+  final BuildContext? messages;
 
   @override
   State<_PaymentHistorySheet> createState() => _PaymentHistorySheetState();
@@ -304,6 +316,11 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
   bool _loading = true;
   String? _error;
 
+  BuildContext get _messages {
+    final page = widget.messages;
+    return page != null && page.mounted ? page : context;
+  }
+
   /// Booked without paying; flips locally after reserve / cancel.
   late bool _reserved = widget.balance.reserved;
 
@@ -312,23 +329,29 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
       final yes = await Ui.confirm(
         context,
         title: AppStrings.cancelReservation,
-        message: AppStrings.cancelReservationBody,
+        message: AppStrings.cancelReservationBody(widget.event.kind.theLabel),
         destructive: true,
       );
       if (!yes || !mounted) return;
     }
     final cancel = _reserved;
     final ok = await Ui.runGuarded(
-      context,
+      _messages,
       () => cancel
           ? _repository.unreserve(widget.event.id, widget.balance.childId)
           : _repository.reserve(widget.event.id, widget.balance.childId),
-      successMessage:
-          cancel ? AppStrings.reservationCancelled : AppStrings.reservedSaved,
+      successMessage: cancel
+          ? AppStrings.reservationCancelled
+          : widget.messages == null
+              ? AppStrings.reservedSaved
+              // Away from the event's own page, so say which event.
+              : AppStrings.reservedIn(widget.event.title),
     );
-    if (!ok || !mounted) return;
-    setState(() => _reserved = !cancel);
-    widget.onChanged();
+    if (!mounted) return;
+    if (ok) setState(() => _reserved = !cancel);
+    // Refused: a co-servant may have booked it meanwhile, so read it again.
+    if (ok || widget.closeOnBook) widget.onChanged();
+    if (widget.closeOnBook && !cancel) Navigator.pop(context);
   }
 
   @override
@@ -385,7 +408,7 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
     if (result == null || !mounted) return;
 
     await Ui.runGuarded(
-      context,
+      _messages,
       () => _repository.addPayment(
         widget.event.id,
         widget.balance.childId,
@@ -395,6 +418,12 @@ class _PaymentHistorySheetState extends State<_PaymentHistorySheet> {
       ),
       successMessage: AppStrings.paymentSaved,
     );
+    if (!mounted) return;
+    if (widget.closeOnBook) {
+      widget.onChanged();
+      Navigator.pop(context);
+      return;
+    }
     await _load();
     widget.onChanged();
   }

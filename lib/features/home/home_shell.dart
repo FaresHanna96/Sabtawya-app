@@ -41,7 +41,7 @@ import '../servant_activities/shared_files_sheet.dart';
 import '../notifications/notification_router.dart';
 import '../notifications/notifications_bell.dart';
 import '../notifications/notifications_screen.dart';
-import '../search/app_search.dart';
+import '../search/open_search.dart';
 import 'app_nav_bar.dart';
 import 'launch_actions.dart';
 import 'more_entries.dart';
@@ -144,18 +144,12 @@ class _HomeShellState extends State<HomeShell>
     WidgetsBinding.instance.addPostFrameCallback((_) => _openLaunch());
   }
 
-  MoreRole _roleOf(SessionController session) => session.isAdmin
-      ? MoreRole.admin
-      : session.isGeneralServant
-          ? MoreRole.generalServant
-          : MoreRole.servant;
-
   /// How the website was opened: an icon shortcut, or files shared to it.
   Future<void> _openLaunch() async {
     if (!mounted || (_update?.forced ?? false)) return;
     final session = context.read<SessionController>();
     if (takeLaunchShared()) return _openShared(session);
-    final target = launchTarget(takeLaunchShortcut(), _roleOf(session));
+    final target = launchTarget(takeLaunchShortcut(), moreRoleOf(session));
     final home = _homeKey.currentContext;
     switch (target) {
       case LaunchTab():
@@ -177,7 +171,7 @@ class _HomeShellState extends State<HomeShell>
     final home = _homeKey.currentContext;
     if (files.isEmpty || home == null || !home.mounted) return;
     final classes = [for (final c in session.myClasses) c.classId];
-    if (_roleOf(session) != MoreRole.servant || classes.isEmpty) {
+    if (moreRoleOf(session) != MoreRole.servant || classes.isEmpty) {
       Ui.info(home, AppStrings.sharedNotForYou);
       return;
     }
@@ -516,13 +510,9 @@ class _HomeShellState extends State<HomeShell>
                   IconButton(
                     tooltip: AppStrings.search,
                     icon: const Icon(Icons.search),
-                    onPressed: () => showSearch<void>(
-                      context: context,
-                      delegate: AppSearchDelegate(
-                        classes: session.visibleClasses,
-                        isAdmin: session.isAdmin,
-                        childScope: session.homeClassScope,
-                      ),
+                    onPressed: () => openAppSearch(
+                      context,
+                      onUpdateFound: (u) => setState(() => _update = u),
                     ),
                   ),
                   const NotificationsBell(),

@@ -182,8 +182,8 @@ class _EventsScreenState extends State<EventsScreen>
   Future<void> _delete(Event event) async {
     final confirmed = await Ui.confirm(
       context,
-      title: AppStrings.deleteEvent,
-      message: AppStrings.confirmDeleteEvent,
+      title: AppStrings.deleteEvent(event.kind.theLabel),
+      message: AppStrings.confirmDeleteEvent(event.kind.theLabel),
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -390,29 +390,30 @@ class _EventsScreenState extends State<EventsScreen>
   Widget _menu(Event event, {required bool canDelete, bool onDark = false}) =>
       PopupMenuButton<_Action>(
         key: ValueKey('event-menu-${event.id}'),
-        tooltip: AppStrings.editEvent,
+        tooltip: AppStrings.editEvent(event.kind.theLabel),
         iconColor: onDark ? Colors.white : null,
         onSelected: (action) {
           if (action == _Action.edit) _edit(event);
           if (action == _Action.delete) _delete(event);
         },
         itemBuilder: (_) => [
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _Action.edit,
             child: ListTile(
-              leading: Icon(Icons.edit_outlined),
-              title: Text(AppStrings.editEvent),
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(AppStrings.editEvent(event.kind.theLabel)),
               contentPadding: EdgeInsets.zero,
             ),
           ),
           if (canDelete)
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _Action.delete,
               child: ListTile(
-                leading: Icon(Icons.delete_outline, color: AppColors.danger),
+                leading:
+                    const Icon(Icons.delete_outline, color: AppColors.danger),
                 title: Text(
-                  AppStrings.deleteEvent,
-                  style: TextStyle(color: AppColors.danger),
+                  AppStrings.deleteEvent(event.kind.theLabel),
+                  style: const TextStyle(color: AppColors.danger),
                 ),
                 contentPadding: EdgeInsets.zero,
               ),

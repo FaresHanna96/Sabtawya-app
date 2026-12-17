@@ -19,6 +19,7 @@ import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/servant_activities/admin_servant_activities_screen.dart';
 import 'package:sabtawya/features/servant_activities/servant_activity_detail_screen.dart';
 import 'package:sabtawya/features/servant_activities/servant_badges.dart';
+import 'package:sabtawya/features/servant_activities/servant_follow_widgets.dart';
 import 'package:sabtawya/features/servant_activities/servant_year.dart';
 import 'package:sabtawya/state/session_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -48,6 +49,8 @@ final _saturdays = [
 class _Database {
   final marks = <Map<String, dynamic>>[];
   final inserted = <Map<String, dynamic>>[];
+  final preps = <Map<String, dynamic>>[];
+  final updated = <Map<String, dynamic>>[];
   var _id = 0;
 
   void mark(String type, DateTime date, {String servant = 's1'}) => marks.add({
@@ -122,8 +125,30 @@ class _Database {
           if (_matches(m, query)) m,
       ]);
     }
+    if (table == 'servant_lesson_preps') {
+      if (request.method == 'PATCH') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        updated.add(body);
+        for (final p in preps) {
+          if (_matches(p, {'id': query['id'] ?? const []})) p.addAll(body);
+        }
+        return json([]);
+      }
+      return json(preps);
+    }
     return json([]);
   }
+
+  void prep(String id, DateTime date, {String status = 'pending'}) =>
+      preps.add({
+        'id': id,
+        'servant_id': 's1',
+        'session_id': 'ses-${_iso(date)}',
+        'status': status,
+        'servant_lesson_prep_photos': <Object>[],
+        'attendance_sessions': {'session_date': _iso(date)},
+        'profiles': {'full_name': 'مينا سمير'},
+      });
 }
 
 class _NoAuth extends AuthRepository {
@@ -255,11 +280,46 @@ void main() {
     );
 
     // 16 held Saturdays: the coming one is not counted yet.
-    expect(find.text('16/16'), findsOneWidget);
-    expect(find.textContaining(AppStrings.servantVisit), findsWidgets);
+    expect(find.text('16 من 16'), findsOneWidget);
+    expect(find.text(AppStrings.visitShort), findsWidgets);
     expect(find.text(AppStrings.servantBadgeVisit), findsOneWidget);
-    expect(find.text(AppStrings.servantBadgeVisitRule), findsOneWidget);
     expect(find.textContaining('قداس'), findsNothing);
+    // Nothing waits: no strip.
+    expect(find.text(AppStrings.prepsReview), findsNothing);
+
+    await tester.tap(find.text(AppStrings.servantBadgeVisit));
+    await settle(tester);
+    expect(find.textContaining(AppStrings.servantBadgeVisitRule),
+        findsOneWidget);
+  });
+
+  testWidgets('the waiting strip opens the prep, and goes once it is accepted',
+      (tester) async {
+    db
+      ..prep('p1', _lastSaturday)
+      // Years ago: not part of this year's page.
+      ..prep('old', DateTime(2020, 1, 4));
+    await open(
+      tester,
+      const ServantActivityDetailScreen(
+          servantId: 's1', servantName: 'مينا سمير'),
+    );
+    expect(find.text(AppStrings.prepsWaitingReview(1)), findsOneWidget);
+    expect(find.text('0 من 16'), findsNWidgets(5));
+
+    await tester.tap(find.text(AppStrings.prepsReview));
+    await settle(tester);
+    await tester.tap(find.text(AppStrings.acceptPrep));
+    await settle(tester);
+
+    expect(db.updated.single['status'], 'accepted');
+    expect(find.text(AppStrings.prepsReview), findsNothing);
+    expect(find.text('1 من 16'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ServantSaturdaysCard),
+            matching: find.byIcon(Icons.check_circle_rounded)),
+        findsOneWidget);
   });
 
   group('counts', () {

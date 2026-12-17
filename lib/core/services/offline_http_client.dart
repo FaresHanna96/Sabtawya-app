@@ -357,7 +357,9 @@ class OfflineHttpClient extends http.BaseClient {
           for (final row in rows) {
             if (!_matches(row, entryFilters)) continue;
             final id = row['id'];
-            final at = id == null ? -1 : list.indexWhere((r) => r['id'] == id);
+            final at = id != null
+                ? list.indexWhere((r) => r['id'] == id)
+                : _sameRow(list, row, url.queryParameters['on_conflict']);
             if (at >= 0) {
               list[at] = <String, dynamic>{...list[at], ...row};
             } else {
@@ -404,6 +406,17 @@ class OfflineHttpClient extends http.BaseClient {
         await OfflineStore.putCached(entry.key, data);
       }
     }
+  }
+
+  /// Where [list] already holds the row an upsert without an id writes over:
+  /// the one equal in every [onConflict] column. -1 when there is none, or the
+  /// kept list did not select those columns.
+  int _sameRow(List<Map<String, dynamic>> list, Map<String, dynamic> row,
+      String? onConflict) {
+    if (onConflict == null || onConflict.isEmpty) return -1;
+    final keys = onConflict.split(',');
+    return list.indexWhere((r) => keys
+        .every((k) => r.containsKey(k) && row[k] != null && r[k] == row[k]));
   }
 
   /// An attendance upsert changes the marks the sheet reads from the scores

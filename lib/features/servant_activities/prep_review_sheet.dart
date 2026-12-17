@@ -264,13 +264,12 @@ class _PrepReviewSheetState extends State<PrepReviewSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: _StorageImage(
                             storagePath: prep.photos[i].storagePath,
-                            // The stored name is a timestamp: call a PDF
-                            // «ملف PDF» (numbered when there are several).
-                            pdfLabel: prepFileLabel(
-                              prep.photos[i].storagePath,
-                              prep.photos.length > 1
-                                  ? '${AppStrings.pdfFile} ${i + 1}'
-                                  : AppStrings.pdfFile,
+                            downloadName: prepDownloadName(
+                              servantName: prep.servantName,
+                              day: prep.sessionDate,
+                              storagePath: prep.photos[i].storagePath,
+                              index: i,
+                              count: prep.photos.length,
                             ),
                           ),
                         ),
@@ -459,9 +458,11 @@ IconData prepStatusIcon(String status) => switch (status) {
     };
 
 class _StorageImage extends StatefulWidget {
-  const _StorageImage({required this.storagePath, required this.pdfLabel});
+  const _StorageImage({required this.storagePath, required this.downloadName});
   final String storagePath;
-  final String pdfLabel;
+
+  /// What a PDF is called, here and when it is downloaded.
+  final String downloadName;
 
   @override
   State<_StorageImage> createState() => _StorageImageState();
@@ -490,8 +491,15 @@ class _StorageImageState extends State<_StorageImage> {
         child: ListTile(
           leading: const Icon(Icons.picture_as_pdf_outlined,
               color: AppColors.danger),
-          title: Text(widget.pdfLabel, style: const TextStyle(fontSize: 13)),
-          trailing: const Icon(Icons.open_in_new, size: 18),
+          title:
+              Text(widget.downloadName, style: const TextStyle(fontSize: 13)),
+          subtitle: const Text(AppStrings.openFile,
+              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          trailing: IconButton(
+            tooltip: AppStrings.downloadFile,
+            icon: const Icon(Icons.download_rounded, color: AppColors.navy),
+            onPressed: () => downloadPrepFile(_url!, widget.downloadName),
+          ),
           onTap: () => launchUrl(Uri.parse(_url!)),
         ),
       );

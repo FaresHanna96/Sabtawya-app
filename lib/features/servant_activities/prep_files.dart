@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/utils/file_kind.dart';
 
 /// A file chosen for a lesson prep, not uploaded yet: its bytes (for the
@@ -35,27 +37,53 @@ String pickedSummary(List<PickedPrepFile> files) {
   return '${parts.join(' + ')} · ${sizeLabel(total)}';
 }
 
-/// What a prep file is stored as: "2026-12-06-مينا جورج" (the Saturday, then
-/// the servant), spaces as «_» and no characters a storage key dislikes.
-String prepFileBaseName(DateTime saturday, String servantName) {
-  final d = '${saturday.year}-${saturday.month.toString().padLeft(2, '0')}'
-      '-${saturday.day.toString().padLeft(2, '0')}';
-  final name = servantName
-      .replaceAll(RegExp(r'[\\/:*?"<>|#%&{}\[\]^`~]'), '')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), '_');
-  return name.isEmpty ? d : '$d-$name';
-}
+String _isoDay(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}'
+    '-${d.day.toString().padLeft(2, '0')}';
 
-/// A stored file's name for people ("2026-12-06-مينا جورج"), read back from
-/// its path; [fallback] for older files, whose name is only a timestamp.
-String prepFileLabel(String storagePath, String fallback) {
+/// What a prep file is stored as: "tahdir-2026-12-19". Storage refuses any
+/// key with Arabic letters, so the servant's name cannot be part of it; it is
+/// in the name of a download instead ([prepDownloadName]).
+String prepFileKey(DateTime? day) =>
+    day == null ? 'tahdir' : 'tahdir-${_isoDay(day)}';
+
+/// What a prep file is saved as on the phone or computer:
+/// "تحضير مينا جورج 2026-12-19.pdf", with «(2)» when the prep has several.
+/// Works for every stored file, also those stored under a bare number.
+String prepDownloadName({
+  required String servantName,
+  required DateTime day,
+  required String storagePath,
+  int index = 0,
+  int count = 1,
+}) {
   final last = storagePath.split('/').last;
   final dot = last.lastIndexOf('.');
-  final stem = dot < 0 ? last : last.substring(0, dot);
-  if (RegExp(r'^\d+$').hasMatch(stem)) return fallback;
-  return stem.replaceAll('_', ' ');
+  final name = servantName
+      .replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return [
+        AppStrings.prepFileWord,
+        if (name.isNotEmpty) name,
+        _isoDay(day),
+        if (count > 1) '(${index + 1})',
+      ].join(' ') +
+      (dot < 0 ? '' : last.substring(dot));
 }
+
+/// [signedUrl] as a link that downloads the file under [fileName] instead of
+/// opening it.
+Uri prepDownloadUri(String signedUrl, String fileName) => Uri.parse(
+      '$signedUrl${signedUrl.contains('?') ? '&' : '?'}'
+      'download=${Uri.encodeComponent(fileName)}',
+    );
+
+/// Saves a prep file under a name that says whose it is and for which
+/// Saturday.
+Future<void> downloadPrepFile(String signedUrl, String fileName) => launchUrl(
+      prepDownloadUri(signedUrl, fileName),
+      mode: LaunchMode.externalApplication,
+    );
 
 /// "2.1 ميجا" / "350 ك.ب".
 String sizeLabel(int bytes) {
@@ -105,7 +133,13 @@ Future<PrepUploadResult> uploadPrepFiles({
   ]);
   // Kept in the order they were picked.
   return PrepUploadResult(
-    [for (final p in paths) if (p != null) p],
-    [for (final f in files) if (failed.contains(f)) f],
+    [
+      for (final p in paths)
+        if (p != null) p
+    ],
+    [
+      for (final f in files)
+        if (failed.contains(f)) f
+    ],
   );
 }

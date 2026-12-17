@@ -11,10 +11,10 @@ import '../../core/widgets/motion.dart';
 import '../../core/utils/avatar_initial.dart';
 import '../../state/session_controller.dart';
 import '../profile/my_profile_screen.dart';
-import '../settings/settings_screen.dart';
+import '../search/open_search.dart';
 import 'more_counts.dart';
 import 'more_entries.dart';
-import 'update_check.dart';
+import 'more_grid.dart';
 import 'whats_new_popup.dart';
 
 /// The hub for everything that does not have its own tab: who you are at the
@@ -51,34 +51,6 @@ class _MoreScreenState extends State<MoreScreen> {
     );
   }
 
-  static MoreRole _roleOf(SessionController s) => s.isAdmin
-      ? MoreRole.admin
-      : s.isGeneralServant
-          ? MoreRole.generalServant
-          : MoreRole.servant;
-
-  bool _checking = false;
-
-  Future<void> _open(MoreEntry entry) async {
-    final screen = entry.open;
-    if (screen != null) {
-      return Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => screen()),
-      );
-    }
-    if (entry.id == MoreCatalog.updatesId && !_checking) {
-      _checking = true; // a second tap waits for the first answer
-      try {
-        await checkForUpdatesNow(
-          context,
-          onFound: (u) => widget.onUpdateFound?.call(u),
-        );
-      } finally {
-        _checking = false;
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
@@ -95,7 +67,7 @@ class _MoreScreenState extends State<MoreScreen> {
     }
 
     final profile = session.profile;
-    final role = _roleOf(session);
+    final role = moreRoleOf(session);
     final subtitle = role == MoreRole.servant
         ? session.myClasses.map((c) => c.className).join('، ')
         : session.currentYear?.name;
@@ -114,11 +86,13 @@ class _MoreScreenState extends State<MoreScreen> {
           MoreCount.failedSync: failed,
         },
         version: AppStrings.versionLabel(kAppVersion, kAppBuild),
-        onOpen: _open,
+        onOpen: (entry) =>
+            openMoreEntry(context, entry, onUpdateFound: widget.onUpdateFound),
+        onSearch: () =>
+            openAppSearch(context, onUpdateFound: widget.onUpdateFound),
         onProfile: () => Navigator.of(context).push<void>(
           MaterialPageRoute<void>(builder: (_) => const MyProfileScreen()),
         ),
-        onLogout: () => confirmLogout(context),
         onWhatsNew: notesBuild == null
             ? null
             : () => WhatsNewPopup.show(context, build: notesBuild),
@@ -144,7 +118,7 @@ class _MoreScreenState extends State<MoreScreen> {
 }
 
 /// The page itself, from plain values, so tests need no session or network.
-class MoreView extends StatefulWidget {
+class MoreView extends StatelessWidget {
   const MoreView({
     super.key,
     required this.role,
@@ -154,9 +128,9 @@ class MoreView extends StatefulWidget {
     required this.counts,
     required this.version,
     required this.onOpen,
+    required this.onSearch,
     this.subtitle,
     this.onProfile,
-    this.onLogout,
     this.onWhatsNew,
   });
 
@@ -172,390 +146,135 @@ class MoreView extends StatefulWidget {
   final Map<MoreCount, int> counts;
   final String version;
   final void Function(MoreEntry entry) onOpen;
+
+  /// The box opens the app's one search, the same as the top bar's.
+  final VoidCallback onSearch;
   final VoidCallback? onProfile;
-  final VoidCallback? onLogout;
 
   /// Null when no build has notes to show.
   final VoidCallback? onWhatsNew;
 
-  @override
-  State<MoreView> createState() => _MoreViewState();
-}
-
-class _MoreViewState extends State<MoreView> {
-  final _search = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  int _countOf(MoreEntry e) =>
-      e.count == null ? 0 : widget.counts[e.count] ?? 0;
+  int _countOf(MoreEntry e) => e.count == null ? 0 : counts[e.count] ?? 0;
 
   @override
   Widget build(BuildContext context) {
-    final searching = _query.trim().isNotEmpty;
-    final header = _ProfileHeader(
-      name: widget.name,
-      roleLabel: widget.roleLabel,
-      subtitle: widget.subtitle,
-      onTap: widget.onProfile,
-      onLogout: widget.onLogout,
-    );
-    final search = TextField(
-      controller: _search,
-      onChanged: (v) => setState(() => _query = v),
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: AppStrings.moreSearchHint,
-        prefixIcon: const Icon(Icons.search),
-        suffixIcon: searching
-            ? IconButton(
-                tooltip: AppStrings.close,
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() {
-                  _search.clear();
-                  _query = '';
-                }),
-              )
-            : null,
-      ),
-    );
-
     return ListView(
       // Pull to refresh the badges, even when the page fits the screen.
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        header,
+        _ProfileCard(
+          name: name,
+          details: [roleLabel, subtitle ?? '']
+              .where((s) => s.isNotEmpty)
+              .join(' • '),
+          onTap: onProfile,
+        ),
         const SizedBox(height: 12),
-        search,
+        _SearchBox(onTap: onSearch),
         const SizedBox(height: 16),
-        if (searching)
-          ..._results()
-        else ...[
-          ...staggerAll([
-            _Grid(
-              entries: MoreCatalog.topFor(widget.role,
-                  competitions: widget.competitions),
+        ...staggerAll([
+          MoreGrid(
+            entries: MoreCatalog.topFor(role, competitions: competitions),
+            countOf: _countOf,
+            onOpen: onOpen,
+          ),
+          for (final (group, rows)
+              in MoreCatalog.groupsFor(role, competitions: competitions)) ...[
+            const SizedBox(height: 16),
+            _GroupCard(
+              group: group,
+              rows: rows,
               countOf: _countOf,
-              onOpen: widget.onOpen,
+              onOpen: onOpen,
             ),
-            for (final (group, rows) in MoreCatalog.groupsFor(widget.role,
-                competitions: widget.competitions)) ...[
-              const SizedBox(height: 16),
-              _GroupCard(
-                group: group,
-                rows: rows,
-                countOf: _countOf,
-                onOpen: widget.onOpen,
-              ),
-            ],
-          ]),
-          const SizedBox(height: 24),
-          _Footer(version: widget.version, onWhatsNew: widget.onWhatsNew),
-        ],
+          ],
+        ]),
+        const SizedBox(height: 24),
+        _Footer(version: version, onWhatsNew: onWhatsNew),
       ],
     );
   }
+}
 
-  List<Widget> _results() {
-    final found = MoreCatalog.search(
-      MoreCatalog.listedFor(widget.role, competitions: widget.competitions),
-      _query,
-    );
-    if (found.isEmpty) {
-      return const [
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(
-            child: Text(
-              AppStrings.moreNoMatches,
-              style: TextStyle(color: AppColors.muted),
+/// Looks like a search field; a tap opens the search itself.
+class _SearchBox extends StatelessWidget {
+  const _SearchBox({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: AppStrings.searchEverything,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: const InputDecorator(
+            isEmpty: true,
+            decoration: InputDecoration(
+              hintText: AppStrings.searchEverything,
+              hintStyle: TextStyle(fontSize: 14, color: AppColors.muted),
+              prefixIcon: Icon(Icons.search_rounded, color: AppColors.navy),
             ),
           ),
         ),
-      ];
-    }
-    return [
-      Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-          child: Column(
-            children: [
-              for (final e in found)
-                _Row(entry: e, count: _countOf(e), onOpen: widget.onOpen),
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
+      );
 }
 
 // --------------------------------------------------------------- header
 
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({
-    required this.name,
-    required this.roleLabel,
-    this.subtitle,
-    this.onTap,
-    this.onLogout,
-  });
+/// Who you are, in two lines; a tap opens your own page.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.name, required this.details, this.onTap});
 
   final String name;
-  final String roleLabel;
-  final String? subtitle;
+
+  /// The role, then the servant's classes or the admin's year.
+  final String details;
   final VoidCallback? onTap;
-  final VoidCallback? onLogout;
 
   @override
-  Widget build(BuildContext context) {
-    final sub = subtitle;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: AppGradients.navyHeader,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          horizontalTitleGap: 12,
+          leading: CircleAvatar(
+            radius: 24,
+            backgroundColor: AppColors.navy,
+            child: Text(
+              avatarInitial(name),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          title: Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          subtitle: details.isEmpty
+              ? null
+              : Text(
+                  details,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+          trailing: const Icon(AppIcons.forward, color: AppColors.muted),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 4, 14),
-            child: Row(
-              children: [
-                // One big letter (the first name's), on a gold-to-olive disc
-                // with a white ring: two spaced letters read as noise in Arabic.
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [AppColors.gold, AppColors.olive],
-                    ),
-                    border: Border.all(color: Colors.white, width: 2.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    avatarInitial(name),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 26,
-                      height: 1.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (roleLabel.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.gold.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            roleLabel,
-                            style: const TextStyle(
-                              color: AppColors.navyDark,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (sub != null && sub.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          sub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
-      ),
-    );
-  }
-}
-
-// --------------------------------------------------------------- grid
-
-class _Grid extends StatelessWidget {
-  const _Grid({
-    required this.entries,
-    required this.countOf,
-    required this.onOpen,
-  });
-
-  final List<MoreEntry> entries;
-  final int Function(MoreEntry) countOf;
-  final void Function(MoreEntry) onOpen;
-
-  static const _perRow = 3;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var r = 0; r < entries.length; r += _perRow) ...[
-          if (r > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = r; i < r + _perRow; i++) ...[
-                  if (i > r) const SizedBox(width: 10),
-                  Expanded(
-                    child: i < entries.length
-                        ? _Tile(
-                            entry: entries[i],
-                            count: countOf(entries[i]),
-                            onOpen: onOpen,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({required this.entry, required this.count, required this.onOpen});
-
-  final MoreEntry entry;
-  final int count;
-  final void Function(MoreEntry) onOpen;
-
-  static const _titleSize = 12.5;
-  static const _titleHeight = 1.3;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = entry.color;
-    final openNow = entry.count == MoreCount.openFair && count > 0;
-    return Bounce(
-      onTap: () => onOpen(entry),
-      child: Material(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        elevation: 0,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => onOpen(entry),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: color.withValues(alpha: 0.18)),
-              color: color.withValues(alpha: 0.05),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _CountBadge(
-                  count: openNow ? 0 : count,
-                  color: color,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.4, end: 1),
-                      duration: const Duration(milliseconds: 650),
-                      curve: Curves.elasticOut,
-                      builder: (_, v, child) =>
-                          Transform.scale(scale: v, child: child),
-                      child: Icon(entry.icon, size: 22, color: color),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // Room for two lines on every tile, so a one-line name
-                // gives a tile (and its row) the same size as a two-line
-                // one. Never cut: a longer name still makes its row taller.
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight:
-                        MediaQuery.textScalerOf(context).scale(_titleSize) *
-                            _titleHeight *
-                            2,
-                  ),
-                  child: Center(
-                    child: Text(
-                      entry.title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: _titleSize,
-                        fontWeight: FontWeight.w700,
-                        height: _titleHeight,
-                      ),
-                    ),
-                  ),
-                ),
-                if (openNow) ...[
-                  const SizedBox(height: 4),
-                  const _OpenNow(),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+      );
 }
 
 // --------------------------------------------------------------- groups
@@ -589,28 +308,6 @@ class _GroupCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// «مفتوح» on the معارض tile while one is open.
-class _OpenNow extends StatelessWidget {
-  const _OpenNow();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration: BoxDecoration(
-          color: AppColors.success,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: const Text(
-          AppStrings.fairStatusOpen,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
-        ),
-      );
 }
 
 class _Row extends StatelessWidget {
@@ -656,31 +353,6 @@ class _Row extends StatelessWidget {
 }
 
 // --------------------------------------------------------------- badges
-
-/// A number on the corner of a tile's icon; nothing at zero.
-class _CountBadge extends StatelessWidget {
-  const _CountBadge({
-    required this.count,
-    required this.color,
-    required this.child,
-  });
-
-  final int count;
-  final Color color;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (count <= 0) return child;
-    return Badge(
-      label: Text(count > 99 ? '99+' : '$count'),
-      backgroundColor: color,
-      textColor: Colors.white,
-      offset: const Offset(6, -4),
-      child: child,
-    );
-  }
-}
 
 /// The count at the end of a row.
 class _Pill extends StatelessWidget {

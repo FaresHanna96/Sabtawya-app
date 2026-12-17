@@ -12,6 +12,22 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  82: [
+    WhatsNewItem(Icons.fact_check_rounded, 'كارت الحضور أوضح والحجز منه',
+        'تحت اسم كل طفل: مدارس الأحد وعشية وقداس واعتراف، وجنبهم زرار الحجز للرحلة أو المؤتمر. وزرار «احفظ» بيقولك كام حضور وكام غياب قبل ما تدوس.'),
+    WhatsNewItem(Icons.volunteer_activism_rounded, 'صفحة «خدمتي»',
+        '«تحضيراتي» بقى اسمها «خدمتي»: تقييمك من أول السنة، وكل سبت في سطر. وتحضير ناقص؟ دوس على السهم الأحمر وارفعه.'),
+    WhatsNewItem(Icons.search_rounded, 'بحث واحد لكل حاجة',
+        'دوس على العدسة فوق واكتب اسم طفل أو فصل أو خادم أو صفحة، وافتحها على طول.'),
+    WhatsNewItem(Icons.emoji_events_rounded, 'المسابقات بمراحل ومستويات',
+        'لأمين الخدمة والخادم العام: كل مسابقة بمراحلها وأجزائها، وتسجيل الدرجات، والترتيب، وملخص الفصول. وأمين الخدمة يقدر ينقل الدرجات القديمة من الشيت.'),
+    WhatsNewItem(Icons.card_giftcard_rounded, 'مين استلم هدية عيد ميلاده',
+        'في «أعياد الميلاد»: دوس «سجّل استلام الهدية» تحت اسم الطفل، و«لسه» فوق بتوريك مين لسه ما استلمش.'),
+    WhatsNewItem(Icons.slideshow_rounded, 'عروض للاحتفال وأعياد الميلاد',
+        'ملف PowerPoint جاهز بأبطال المسابقة أو بأعياد ميلاد الشهر، وكل ضغطة بتطلّع اسم.'),
+    WhatsNewItem(Icons.directions_bus_rounded, 'سعر الرحلة ومواعيدها أوضح',
+        'الاشتراك مكتوب على كارت الرحلة، والتجمع والرجوع كل واحد بيومه وساعته.'),
+  ],
   81: [
     WhatsNewItem(Icons.home_rounded, 'رئيسية وفصول أبسط',
         'الكارت اللي فوق أنحف وفيه الأعداد في سطر واحد، و«الفصول» قايمة مرتبة من ٣ لـ ٦، و«المزيد» المعارض فيه الأول وكل المربعات بنفس المقاس.'),

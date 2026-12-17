@@ -353,6 +353,21 @@ class Child {
   }
 }
 
+/// A birthday gift marked received: who marked it, and when.
+class BirthdayGift {
+  const BirthdayGift({this.giverName, this.givenAt});
+
+  factory BirthdayGift.fromMap(Map<String, dynamic> map) => BirthdayGift(
+        giverName: (map['giver'] as Map?)?['full_name'] as String?,
+        givenAt: DateTime.tryParse('${map['given_at']}')?.toLocal(),
+      );
+
+  /// Null when that account was removed or the reader may not see it, and
+  /// for a mark still waiting to be sent.
+  final String? giverName;
+  final DateTime? givenAt;
+}
+
 /// One entry in the pastoral visit log for a child.
 class ChildVisitLog {
   const ChildVisitLog({

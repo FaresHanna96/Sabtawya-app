@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/motion.dart';
+import '../../data/models/attendance.dart';
 
 /// The thin bar that fills with the share of children present.
 class AttendanceBar extends StatelessWidget {
@@ -38,144 +39,66 @@ class AttendanceBar extends StatelessWidget {
   }
 }
 
-/// «حضر 8 من 13» and the status over a thin bar.
-class AttendanceSummary extends StatelessWidget {
-  const AttendanceSummary({
-    super.key,
-    required this.present,
-    required this.recorded,
-    required this.total,
-    this.trailing,
-  });
-
-  final int present;
-  final int recorded;
-  final int total;
-  final Widget? trailing;
-
-  /// The status words and colour for [recorded] out of [total].
-  static (String, Color) status(int recorded, int total) => recorded == 0
-      ? (AppStrings.notTakenYet, AppColors.warning)
-      : recorded < total
-          ? (AppStrings.partlyTaken, AppColors.coral)
-          : (AppStrings.takenDone, AppColors.success);
-
-  @override
-  Widget build(BuildContext context) {
-    final ratio = total == 0 ? 0.0 : present / total;
-    final (statusText, statusColor) = status(recorded, total);
-    // Green from three quarters, gold from half, coral below: the bar says
-    // how the day is going before the number is read.
-    final barColor = total == 0 || recorded == 0
-        ? AppColors.muted
-        : ratio >= 0.75
-            ? AppColors.success
-            : ratio >= 0.5
-                ? AppColors.gold
-                : AppColors.coral;
-    final countDuration = reduceMotion(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 350);
-    final count = Text.rich(
-      TextSpan(
-        style: const TextStyle(fontSize: 14, color: AppColors.muted),
-        children: [
-          const TextSpan(text: '${AppStrings.presentOf} '),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: present.toDouble()),
-              duration: countDuration,
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) => Text(
-                '${v.round()}',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
-            ),
-          ),
-          TextSpan(text: ' ${AppStrings.ofWord} $total'),
-        ],
-      ),
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            // The status drops under the count on a narrow phone.
-            Expanded(
-              child: Wrap(
-                spacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: count),
-                  Text(
-                    statusText,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.readable(statusColor),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (trailing != null) trailing!,
-          ],
-        ),
-        const SizedBox(height: 2),
-        AttendanceBar(present: present, total: total, color: barColor),
-      ],
-    );
-  }
-}
-
 /// Which children the sheet lists, by whether any activity is ticked.
 enum AttendancePresence {
   all(AppStrings.all),
   attended(AppStrings.attendedChip),
-  absent(AppStrings.notAttendedChip);
+  absent(AppStrings.notAttendedChip),
+
+  /// No saved row and no mark: not absent, just not taken yet.
+  unmarked(AppStrings.notMarkedYetChip);
 
   const AttendancePresence(this.label);
 
   final String label;
+
+  /// Where a child stands by the marks on screen; never [all].
+  static AttendancePresence of(AttendanceEntry e) => e.isPresent
+      ? attended
+      : e.isRecorded
+          ? absent
+          : unmarked;
+
+  /// How many children stand in each: the last three always add up to [all].
+  static Map<AttendancePresence, int> countsOf(List<AttendanceEntry> entries) {
+    final counts = {for (final p in values) p: 0};
+    counts[all] = entries.length;
+    for (final e in entries) {
+      counts.update(of(e), (n) => n + 1);
+    }
+    return counts;
+  }
 }
 
-/// «الكل / حضر / ما حضرش» as one pill, each with how many it lists; the
-/// highlight slides to the chosen one.
+/// «الكل / حضور / غياب / لسه» as one pill, each with its number of children;
+/// the highlight slides to the chosen one. «غياب» and «لسه» show only while
+/// they have children (or are the one chosen).
 class AttendancePresenceBar extends StatelessWidget {
   const AttendancePresenceBar({
     super.key,
     required this.value,
     required this.counts,
     required this.onChanged,
-    this.notStarted = false,
   });
 
   final AttendancePresence value;
   final Map<AttendancePresence, int> counts;
   final ValueChanged<AttendancePresence> onChanged;
 
-  /// Nothing saved or ticked on the sheet yet: the children are not absent,
-  /// just not marked, so the last segment says «لسه» instead of «ما حضرش».
-  final bool notStarted;
-
-  String _label(AttendancePresence p) =>
-      notStarted && p == AttendancePresence.absent
-          ? AppStrings.notMarkedYetChip
-          : p.label;
+  List<AttendancePresence> get _shown => [
+        for (final p in AttendancePresence.values)
+          if (p == value ||
+              p == AttendancePresence.all ||
+              p == AttendancePresence.attended ||
+              (counts[p] ?? 0) > 0)
+            p,
+      ];
 
   @override
   Widget build(BuildContext context) {
-    const all = AttendancePresence.values;
+    final all = _shown;
     // -1 is the first segment's side, 1 the last's (mirrored in Arabic).
-    final side = value.index * 2 / (all.length - 1) - 1;
+    final side = all.indexOf(value) * 2 / (all.length - 1) - 1;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -239,7 +162,7 @@ class AttendancePresenceBar extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  '${_label(p)}  ${counts[p] ?? 0}',
+                  '${p.label}  ${counts[p] ?? 0}',
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 13,
@@ -256,7 +179,7 @@ class AttendancePresenceBar extends StatelessWidget {
   }
 }
 
-/// One thing «اختصارات» offers.
+/// One thing «خيارات» offers.
 class AttendanceAction {
   const AttendanceAction({
     required this.key,
@@ -275,14 +198,26 @@ class AttendanceAction {
   final bool danger;
 }
 
-/// The bar fixed under the list, «اختصارات» and «حفظ الحضور»: it covers no
-/// child.
+/// What the save button says: before the tap what it will write, after it
+/// what was written.
+class SaveLabel {
+  const SaveLabel(this.title, {this.detail, this.saved = false});
+
+  final String title;
+  final String? detail;
+
+  /// Everything on screen is saved: green, and nothing to press.
+  final bool saved;
+}
+
+/// The bar fixed under the list, «خيارات» and the save: it covers no child.
 class AttendanceDock extends StatelessWidget {
   const AttendanceDock({
     super.key,
     required this.actions,
     required this.showSave,
     this.onSave,
+    this.save = const SaveLabel(AppStrings.saveNow),
     this.note,
   });
 
@@ -293,6 +228,7 @@ class AttendanceDock extends StatelessWidget {
 
   /// Null while there is nothing to save.
   final VoidCallback? onSave;
+  final SaveLabel save;
 
   /// Lines to read under the choices (the recorded count and points).
   final String? note;
@@ -362,23 +298,31 @@ class AttendanceDock extends StatelessWidget {
                 )
               else ...[
                 if (actions.isNotEmpty) ...[
-                  IconButton.outlined(
+                  OutlinedButton(
                     key: toggle,
-                    tooltip: AppStrings.sheetActions,
-                    style: IconButton.styleFrom(fixedSize: height),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(64, 52),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
                     onPressed: () => _open(context),
-                    icon: const Icon(Icons.more_horiz_rounded),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.more_horiz_rounded, size: 20),
+                        Text(
+                          AppStrings.sheetActions,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 10),
                 ],
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: height),
-                    onPressed: onSave,
-                    icon: const Icon(Icons.save_outlined),
-                    label: const Text(AppStrings.saveAttendance),
-                  ),
-                ),
+                Expanded(child: _saveButton(height)),
               ],
             ],
           ),
@@ -386,29 +330,59 @@ class AttendanceDock extends StatelessWidget {
       ),
     );
   }
-}
 
-/// Colour spreading from the middle of a pill: [progress] 0 shows none of it,
-/// 1 covers it to the corners.
-class AttendanceRipple extends CustomPainter {
-  const AttendanceRipple({required this.progress, required this.color});
-
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-    final area = Offset.zero & size;
-    canvas.clipRRect(
-      RRect.fromRectAndRadius(area, Radius.circular(size.height / 2)),
+  Widget _saveButton(Size height) {
+    final detail = save.detail;
+    return FilledButton(
+      key: const ValueKey('saveAttendance'),
+      style: FilledButton.styleFrom(
+        minimumSize: height,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        // Saved is an answer, not a button that is off.
+        disabledBackgroundColor: save.saved ? AppColors.successTint : null,
+        disabledForegroundColor:
+            save.saved ? AppColors.readable(AppColors.success) : null,
+      ),
+      onPressed: onSave,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (save.saved) ...[
+                  const Icon(Icons.done_all_rounded, size: 18),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  save.title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    height: 1.3,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (detail != null)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                detail,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
-    // Half the diagonal reaches the corners.
-    final full = area.bottomRight.distance / 2;
-    canvas.drawCircle(area.center, full * progress, Paint()..color = color);
   }
-
-  @override
-  bool shouldRepaint(AttendanceRipple old) =>
-      old.progress != progress || old.color != color;
 }

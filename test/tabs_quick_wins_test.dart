@@ -127,10 +127,6 @@ void main() {
       expect(g.missed.map((s) => s.id), ['nov7', 'oct10']);
     });
 
-    test('the other past ones are newest first', () {
-      expect(g.past.map((s) => s.id), ['nov14', 'oct17', 'oct3']);
-    });
-
     test('the rest of the year follows', () {
       expect(g.later.map((s) => s.id), ['nov28']);
     });

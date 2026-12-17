@@ -584,7 +584,6 @@ void main() {
         body: SecurityGroup(
           web: true,
           passkeys: passkeys,
-          title: const Text(AppStrings.securityGroup),
         ),
       )));
       await tester.pumpAndSettle();
@@ -592,7 +591,6 @@ void main() {
 
     testWidgets('both rows, each with its own icon', (tester) async {
       await show(tester);
-      expect(find.text(AppStrings.securityGroup), findsOneWidget);
       expect(find.byType(SwitchListTile), findsNWidgets(2));
       expect(find.byIcon(Icons.fingerprint_rounded), findsOneWidget);
       expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
@@ -602,7 +600,7 @@ void main() {
         (tester) async {
       browser.supported = false;
       await show(tester);
-      expect(find.text(AppStrings.securityGroup), findsNothing);
+      expect(find.byType(Divider), findsNothing);
       expect(find.byType(SwitchListTile), findsNothing);
     });
 

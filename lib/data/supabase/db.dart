@@ -94,9 +94,10 @@ class Db {
   // Tables – competitions (مسابقات)
   static const tCompetitions = 'competitions';
   static const tCompetitionMarks = 'competition_marks';
+  static const tCompetitionStages = 'competition_stages';
+  static const tCompetitionGroups = 'competition_groups';
 
   // Views – competitions
-  static const vChildCompScores = 'v_child_competition_scores';
 
   // Tables – events (فعاليات)
   static const tEvents = 'events';
@@ -113,6 +114,7 @@ class Db {
   // Tables – pastoral visits
   static const tChildVisitLogs = 'child_visit_logs';
   static const tChildPrivateNotes = 'child_private_notes';
+  static const tChildBirthdayGifts = 'child_birthday_gifts';
   static const tLessons = 'lessons';
   static const tLessonExtras = 'lesson_extras';
   static const tLessonBreaks = 'lesson_breaks';

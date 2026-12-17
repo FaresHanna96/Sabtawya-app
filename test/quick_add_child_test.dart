@@ -240,7 +240,7 @@ void main() {
     expect(cards.first.entry.sundaySchool, isTrue);
     expect(cards.first.entry.vespers, isFalse);
     expect(cards.last.entry.mass, isTrue, reason: 'unsaved mark kept');
-    expect(find.text(AppStrings.saveAttendance), findsOneWidget);
+    expect(find.byKey(const ValueKey('saveAttendance')), findsOneWidget);
     await close(tester);
   });
 
@@ -267,7 +267,7 @@ void main() {
     final card = tester
         .widget<AttendanceEntryCard>(find.byType(AttendanceEntryCard));
     expect(card.entry.sundaySchool, isTrue);
-    expect(find.text(AppStrings.saveAttendance), findsOneWidget);
+    expect(find.byKey(const ValueKey('saveAttendance')), findsOneWidget);
     await close(tester);
   });
 
@@ -298,7 +298,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Opens «اختصارات», when the sheet offers it.
+/// Opens «خيارات», when the sheet offers it.
 Future<void> _openActions(WidgetTester tester) async {
   final toggle = find.byKey(const ValueKey('attendanceActions'));
   if (toggle.evaluate().isEmpty) return;

@@ -78,7 +78,7 @@ void main() {
     });
   });
 
-  group('the booking chip on a card', () {
+  group('the booking column on a card', () {
     Future<void> pump(
       WidgetTester tester,
       EntryBooking? booking,
@@ -92,15 +92,16 @@ void main() {
         enabled: true,
         onToggle: (_) {},
         booking: booking,
+        eventKind: EventKind.trip,
         onBook: onBook,
       )));
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    testWidgets('no upcoming event: no chip', (tester) async {
+    testWidgets('no upcoming event: no column', (tester) async {
       await pump(tester, null, null);
       for (final t in [
-        AppStrings.bookShort,
+        AppStrings.bookKind(EventKind.trip.label),
         AppStrings.bookedShort,
         AppStrings.bookedPaidShort,
       ]) {
@@ -108,22 +109,32 @@ void main() {
       }
     });
 
-    testWidgets('not booked: says حجز and a tap books', (tester) async {
+    testWidgets('not booked: says حجز رحلة and a tap books', (tester) async {
       var taps = 0;
       await pump(tester, EntryBooking.none, () => taps++);
-      await tester.tap(find.text(AppStrings.bookShort));
+      await tester.tap(find.text('حجز رحلة'));
       expect(taps, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('booked: says محجوز and a tap reports it', (tester) async {
+    for (final kind in EventKind.values) {
+      test('the button names the kind: ${kind.label}', () {
+        expect(EntryBooking.none.label(kind), 'حجز ${kind.label}');
+        expect(EntryBooking.reserved.label(kind), 'حاجز');
+        expect(EntryBooking.partPaid.label(kind), 'دفع جزء');
+        expect(EntryBooking.paid.label(kind), 'مدفوع');
+      });
+    }
+
+    testWidgets('booked: says حاجز and a tap reports it', (tester) async {
       var taps = 0;
       await pump(tester, EntryBooking.reserved, () => taps++);
       await tester.tap(find.text(AppStrings.bookedShort));
       expect(taps, 1);
     });
 
-    testWidgets('paid: says دفع and a tap opens the sheet too', (tester) async {
+    testWidgets('paid: says مدفوع and a tap opens the sheet too',
+        (tester) async {
       var taps = 0;
       await pump(tester, EntryBooking.paid, () => taps++);
       await tester.tap(find.text(AppStrings.bookedPaidShort));
@@ -154,10 +165,11 @@ void main() {
           enabled: true,
           onToggle: (_) {},
           booking: EntryBooking.none,
+          eventKind: EventKind.trip,
           onBook: () => taps++,
         ),
       )));
-      await tester.tap(find.byTooltip(AppStrings.bookShort));
+      await tester.tap(find.byTooltip('حجز رحلة'));
       expect(taps, 1);
       expect(tester.takeException(), isNull);
 
@@ -169,7 +181,7 @@ void main() {
           onToggle: (_) {},
         ),
       )));
-      expect(find.byTooltip(AppStrings.bookShort), findsNothing);
+      expect(find.byTooltip('حجز رحلة'), findsNothing);
     });
 
     testWidgets('paid: a tap still reports', (tester) async {

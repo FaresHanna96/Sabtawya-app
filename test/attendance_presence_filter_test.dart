@@ -1,4 +1,4 @@
-// «الكل / حضر / ما حضرش» on the attendance sheet: lists the children by
+// «الكل / حضور / غياب / لسه» on the attendance sheet: lists the children by
 // whether any of the four activities is ticked. It only narrows the list.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -62,7 +62,7 @@ class _Session extends SessionController {
       );
 }
 
-/// Came to قداس only (not مدارس الأحد): still «حضر».
+/// Came to قداس only (not مدارس الأحد): still «حضور».
 const _came = 'بيشوي سمير';
 
 /// Saved as absent.
@@ -208,7 +208,7 @@ void main() {
       .widget<AttendancePresenceBar>(find.byType(AttendancePresenceBar))
       .value;
 
-  /// The number each segment shows: all, attended, absent.
+  /// The number of each: all, attended, absent, not marked yet.
   List<int?> counts(WidgetTester tester) {
     final bar = tester
         .widget<AttendancePresenceBar>(find.byType(AttendancePresenceBar));
@@ -243,7 +243,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('«حضر» lists a child ticked in any activity', (tester) async {
+  testWidgets('«حضور» lists a child ticked in any activity', (tester) async {
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.attended);
 
@@ -251,18 +251,20 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('«ما حضرش» lists the saved absent and the unrecorded',
+  testWidgets('«غياب» lists the saved absent, «لسه» the unrecorded',
       (tester) async {
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.absent);
 
-    expect(listed(tester), [_absent, _unrecorded]);
+    expect(listed(tester), [_absent]);
+    await pick(tester, AttendancePresence.unmarked);
+    expect(listed(tester), [_unrecorded]);
     await pick(tester, AttendancePresence.all);
     expect(listed(tester), [_came, _absent, _unrecorded]);
     await close(tester);
   });
 
-  testWidgets('a child ticked in «ما حضرش» stays until saved', (tester) async {
+  testWidgets('a child ticked in «غياب» stays until saved', (tester) async {
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.absent);
 
@@ -271,17 +273,18 @@ void main() {
     // Still there for the second activity.
     await tester.tap(mark(_absent, AppStrings.massShort));
     await _settle(tester);
-    expect(listed(tester), [_absent, _unrecorded]);
+    expect(listed(tester), [_absent]);
 
-    await tester.tap(find.text(AppStrings.saveAttendance));
+    await tester.tap(find.byKey(const ValueKey('saveAttendance')));
     await _settle(tester);
 
     expect(saved['s-new']!['k2'], containsPair('mass', true));
+    // The one nobody ticked was written as absent by the same save.
     expect(listed(tester), [_unrecorded]);
     await close(tester);
   });
 
-  testWidgets('a child unticked in «حضر» stays until saved', (tester) async {
+  testWidgets('a child unticked in «حضور» stays until saved', (tester) async {
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.attended);
 
@@ -328,32 +331,38 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('a Saturday nobody marked yet says «لسه», not «ما حضرش»',
+  testWidgets('a Saturday nobody marked yet says «لسه», not «غياب»',
       (tester) async {
     await pumpSheet(tester);
-    expect(find.text('${AppStrings.notAttendedChip}  2'), findsOneWidget);
+    expect(find.text('${AppStrings.notAttendedChip}  1'), findsOneWidget);
 
     await tester.tap(find.byTooltip(AppStrings.attendanceDate).first);
     await _settle(tester);
 
     expect(find.text('${AppStrings.notMarkedYetChip}  3'), findsOneWidget);
-    expect(find.textContaining(AppStrings.notAttendedChip), findsNothing);
+    expect(segment(AttendancePresence.absent), findsNothing);
     await close(tester);
   });
 
   testWidgets('says when there is nobody left who did not come',
       (tester) async {
     saved['s-new'] = {
-      for (final id in ['k1', 'k2', 'k3']) id: {'sunday_school': true},
+      for (final id in ['k1', 'k3']) id: {'sunday_school': true},
+      'k2': <String, dynamic>{},
     };
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.absent);
+    await tester.tap(mark(_absent, AppStrings.massShort));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('saveAttendance')));
+    await _settle(tester);
 
     expect(find.text(AppStrings.everyoneAttended), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('«تحضير الجميع» only marks the children listed', (tester) async {
+  testWidgets('«علّم الكل حضور» only marks the children listed',
+      (tester) async {
     await pumpSheet(tester);
     await pick(tester, AttendancePresence.absent);
 
@@ -366,32 +375,37 @@ void main() {
 
     final cards = tester
         .widgetList<AttendanceEntryCard>(find.byType(AttendanceEntryCard));
-    expect(cards.map((c) => c.entry.sundaySchool), [false, true, true]);
+    expect(cards.map((c) => c.entry.sundaySchool), [false, true, false]);
     await close(tester);
   });
 
-  testWidgets('each segment counts what it lists, whatever is searched',
+  testWidgets('the counters always add up, whatever is searched',
       (tester) async {
     await pumpSheet(tester);
-    expect(counts(tester), [3, 1, 2]);
+    expect(counts(tester), [3, 1, 1, 1]);
 
     await tester.tap(find.byKey(const ValueKey('searchToggle')));
     await _settle(tester);
     final search = find.byKey(const ValueKey('headerSearch'));
     await tester.enterText(search, 'مينا');
     await _settle(tester);
-    expect(counts(tester), [3, 1, 2]);
+    expect(counts(tester), [3, 1, 1, 1]);
     await tester.enterText(search, '');
     await _settle(tester);
 
-    // Ticked and not saved yet: in both lists until the save.
+    // Ticked and not saved yet: counted once, though the line stays where it
+    // is until the save.
+    await pick(tester, AttendancePresence.absent);
     await tester.tap(mark(_absent, AppStrings.massShort));
     await _settle(tester);
-    expect(counts(tester), [3, 2, 2]);
+    expect(counts(tester), [3, 2, 0, 1]);
+    expect(listed(tester), [_absent]);
     await pick(tester, AttendancePresence.attended);
-    expect(listed(tester), hasLength(2));
-    await pick(tester, AttendancePresence.absent);
-    expect(listed(tester), hasLength(2));
+    expect(listed(tester), [_came, _absent]);
+
+    await tester.tap(find.byKey(const ValueKey('saveAttendance')));
+    await _settle(tester);
+    expect(counts(tester), [3, 2, 1, 0]);
     await close(tester);
   });
 
@@ -501,9 +515,9 @@ void main() {
         expect(dock.top - message.bottom, lessThan(24), reason: 'no big gap');
       }
 
-      // «تحضير الجميع» with its undo, then the message after saving.
+      // «علّم الكل حضور» with its undo, then the message after saving.
       aboveTheBar();
-      await tester.tap(find.text(AppStrings.saveAttendance));
+      await tester.tap(find.byKey(const ValueKey('saveAttendance')));
       await _settle(tester);
       expect(find.text(AppStrings.attendanceSaved), findsOneWidget);
       aboveTheBar();
@@ -574,7 +588,11 @@ void main() {
         for (var x = 0; x < 360; x += 4) {
           final at = (y * image.width + x) * 4;
           expect(
-            [bytes.getUint8(at), bytes.getUint8(at + 1), bytes.getUint8(at + 2)],
+            [
+              bytes.getUint8(at),
+              bytes.getUint8(at + 1),
+              bytes.getUint8(at + 2)
+            ],
             [255, 0, 0],
             reason: 'covered at $x,$y',
           );
@@ -619,7 +637,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Opens «اختصارات», when the sheet offers it.
+/// Opens «خيارات», when the sheet offers it.
 Future<void> _openActions(WidgetTester tester) async {
   final toggle = find.byKey(const ValueKey('attendanceActions'));
   if (toggle.evaluate().isEmpty) return;

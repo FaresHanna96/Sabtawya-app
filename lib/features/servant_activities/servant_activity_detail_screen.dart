@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'prep_review_sheet.dart';
-import 'servant_summary_card.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
-import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../data/models/profile.dart';
 import '../../data/models/servant_activity.dart';
@@ -17,7 +13,7 @@ import '../../data/repositories/servant_repository.dart';
 import '../../data/repositories/servant_activity_repository.dart';
 import '../../state/session_controller.dart';
 import 'servant_badges.dart';
-import 'servant_day_widgets.dart' show ActivityDayTag, ServantReportEntryCard;
+import 'servant_follow_widgets.dart';
 import 'servant_year.dart';
 
 /// Admin view of one servant's activities: lesson preps + two attendance types.
@@ -146,13 +142,7 @@ class _ServantActivityDetailScreenState
 
   ServantYear _year(_DetailData data) => ServantYear(
         heldSaturdays: data.dates,
-        marks: [
-          ...data.sundaySchool,
-          ...data.servantMeeting,
-          ...data.visit,
-          ...data.confession,
-          ...data.prepMarks,
-        ],
+        marks: data.marks,
         preps: data.preps,
         today: DateTime.now(),
         classServantIds: {if (data.isClassServant) widget.servantId},
@@ -193,31 +183,6 @@ class _ServantActivityDetailScreenState
     );
   }
 
-  Widget _summary(_DetailData data) {
-    // The Saturdays already held (one per date).
-    final held = data.dates.length;
-    // The list below keeps every prep; the counts are this year's only.
-    final year = context.read<SessionController>().currentYear;
-    final preps = year == null
-        ? data.preps
-        : data.preps.where((p) => year.contains(p.sessionDate)).toList();
-    return ServantSummaryCard(
-      sundaySchool: data.sundaySchool.length,
-      servantMeeting: data.servantMeeting.length,
-      visit: data.visit.length,
-      confession: data.confession.length,
-      // Accepted, or ticked by the admin: once per Saturday.
-      preps: prepSaturdays(
-        preps: preps,
-        marks: data.prepMarks,
-        dates: data.yearDates,
-      ),
-      pendingPreps: preps.where((p) => p.isPending).length,
-      heldSessions: held,
-      prepSessions: data.dates.where((d) => !data.isActivityDay(d)).length,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -228,296 +193,57 @@ class _ServantActivityDetailScreenState
           load: _load,
           builder: (context, data, reload) {
             _shown = data;
+            // This year only, like the Saturdays they are counted against.
+            final year = context.read<SessionController>().currentYear;
+            final preps = year == null
+                ? data.preps
+                : data.preps.where((p) => year.contains(p.sessionDate)).toList();
+            // The oldest first: it has waited the longest.
+            final waiting = preps.where((p) => p.isPending).toList()
+              ..sort((a, b) => a.sessionDate.compareTo(b.sessionDate));
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
               children: [
-                _summary(data),
-                const SizedBox(height: 12),
-                ServantReportEntryCard(onTap: _openReport),
-                const SizedBox(height: 12),
-                ServantBadgesCard(
-                  badges: _year(data).badges(widget.servantId),
+                if (waiting.isNotEmpty) ...[
+                  PrepStrip.waiting(
+                    count: waiting.length,
+                    onTap: () => _reviewPrep(waiting.first),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                ServantYearCard(
+                  sundaySchool: data.sundaySchool.length,
+                  servantMeeting: data.servantMeeting.length,
+                  visit: data.visit.length,
+                  confession: data.confession.length,
+                  // Accepted, or ticked by the admin: once per Saturday.
+                  preps: prepSaturdays(
+                    preps: preps,
+                    marks: data.prepMarks,
+                    dates: data.yearDates,
+                  ),
+                  heldSessions: data.dates.length,
+                  prepSessions:
+                      data.dates.where((d) => !data.isActivityDay(d)).length,
+                  onReport: _openReport,
                 ),
                 const SizedBox(height: 12),
-                // ------------------------------------------------- Lesson Prep
-                _SectionHeader(title: AppStrings.lessonPrep),
-                const SizedBox(height: 8),
-                if (data.preps.isEmpty)
-                  const EmptyState(
-                    icon: Icons.assignment_outlined,
-                    title: AppStrings.noLessonPreps,
-                    body: AppStrings.noLessonPrepsBody,
-                  )
-                else
-                  ...data.preps.map(
-                    (p) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _PrepRow(prep: p, onTap: () => _reviewPrep(p)),
-                    ),
+                ServantSaturdaysCard(
+                  saturdays: ServantSaturday.listOf(
+                    held: data.dates,
+                    marks: data.marks,
+                    preps: preps,
+                    activityDays: data.activityDays,
                   ),
-                const SizedBox(height: 4),
-                // ------------------------------------------ Attendance sessions
-                _SectionHeader(title: AppStrings.attendanceTitle),
-                const SizedBox(height: 8),
-                if (data.dates.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text(
-                      AppStrings.noAttendanceRecords,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  )
-                else
-                  for (final date in data.dates)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _AttendanceSessionCard(
-                        date: date,
-                        activity: data.isActivityDay(date),
-                        sundaySchoolPresent: data.sundaySchoolFor(date) != null,
-                        servantMeetingPresent:
-                            data.servantMeetingFor(date) != null,
-                        visitPresent: data.visitFor(date) != null,
-                        confessionPresent: data.confessionFor(date) != null,
-                      ),
-                    ),
+                  onOpenPrep: _reviewPrep,
+                ),
+                const SizedBox(height: 12),
+                ServantBadgeStrip(
+                  badges: _year(data).badges(widget.servantId),
+                ),
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: AppColors.muted,
-          letterSpacing: 0.3,
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-class _PrepRow extends StatelessWidget {
-  const _PrepRow({required this.prep, required this.onTap});
-
-  final LessonPrep prep;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _statusColor(prep.status);
-    return Card(
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(_statusIcon(prep.status), size: 22, color: color),
-        ),
-        title: Text(
-          AppDateUtils.formatDayDate(prep.sessionDate),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Text(
-            _statusLabel(prep.status),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: AppColors.readable(color)),
-          ),
-        ),
-        trailing: const Icon(AppIcons.forward, color: AppColors.muted),
-      ),
-    );
-  }
-
-  static String _statusLabel(String status) => prepStatusLabel(status);
-
-  static IconData _statusIcon(String status) => prepStatusIcon(status);
-
-  static Color _statusColor(String status) => prepStatusColor(status);
-}
-
-// ---------------------------------------------------------------------------
-
-class _AttendanceSessionCard extends StatelessWidget {
-  const _AttendanceSessionCard({
-    required this.date,
-    this.activity = false,
-    required this.sundaySchoolPresent,
-    required this.servantMeetingPresent,
-    required this.visitPresent,
-    required this.confessionPresent,
-  });
-
-  final DateTime date;
-
-  /// A نشاط ترفيهي: tagged, servants are marked as usual.
-  final bool activity;
-  final bool sundaySchoolPresent;
-  final bool servantMeetingPresent;
-  final bool visitPresent;
-  final bool confessionPresent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.navy.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.calendar_today_outlined,
-                    size: 20,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    AppDateUtils.formatDayDate(date),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (activity) ...[
-                  const SizedBox(width: 8),
-                  const ActivityDayTag(),
-                ],
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _ActivityMark(
-                    label: AppStrings.chipService,
-                    present: sundaySchoolPresent,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ActivityMark(
-                    label: AppStrings.servantMeetingShort,
-                    present: servantMeetingPresent,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _ActivityMark(
-                    label: AppStrings.visitShort,
-                    present: visitPresent,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ActivityMark(
-                    label: AppStrings.confessionShort,
-                    present: confessionPresent,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-
-/// One activity of a Saturday, to read: marking is done on «متابعة الخدام»,
-/// so it neither looks nor acts like a button.
-class _ActivityMark extends StatelessWidget {
-  const _ActivityMark({required this.label, required this.present});
-
-  final String label;
-  final bool present;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = present ? AppColors.success : AppColors.muted;
-    return Semantics(
-      label: '$label: ${present ? AppStrings.logPresent : AppStrings.quickAbsent}',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: present ? 0.12 : 0.05),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              present ? Icons.check_rounded : Icons.remove_rounded,
-              size: 16,
-              color: color,
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.readable(color),
-                ),
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -564,20 +290,14 @@ class _DetailData {
   /// The Saturdays held so far, the latest first (one per date).
   final List<DateTime> dates;
 
-  ServantAttendance? sundaySchoolFor(DateTime date) =>
-      _find(sundaySchool, date);
-  ServantAttendance? servantMeetingFor(DateTime date) =>
-      _find(servantMeeting, date);
-  ServantAttendance? visitFor(DateTime date) => _find(visit, date);
-  ServantAttendance? confessionFor(DateTime date) => _find(confession, date);
-
-  ServantAttendance? _find(List<ServantAttendance> list, DateTime date) {
-    final key = _key(date);
-    for (final a in list) {
-      if (_key(a.date) == key) return a;
-    }
-    return null;
-  }
+  /// Every mark of the year, the hand-ticked preps included.
+  List<ServantAttendance> get marks => [
+        ...sundaySchool,
+        ...servantMeeting,
+        ...visit,
+        ...confession,
+        ...prepMarks,
+      ];
 
   static String _key(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

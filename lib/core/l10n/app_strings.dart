@@ -13,6 +13,7 @@ class AppStrings {
   static const churchName =
       'كنيسة السيدة العذراء مريم و القديس اثناسيوس الرسولي بمدينة نصر';
   static const save = 'حفظ';
+  static const rename = 'تغيير الاسم';
   static const cancel = 'إلغاء';
   static const delete = 'حذف';
   static const edit = 'تعديل';
@@ -23,6 +24,34 @@ class AppStrings {
   static const notificationsOn = 'الإشعارات شغّالة على الجهاز ده';
   static const notificationsDenied =
       'الإشعارات مقفولة. افتحها من إعدادات الموبايل أو المتصفح للموقع ده.';
+  static const notificationsPillOn = 'شغّالة';
+  static const notificationsPillOff = 'مقفولة';
+  static const notificationsPillNone = 'مش متاحة';
+  static const notificationsHowTo = 'دوس عشان تعرف تفتحها إزاي';
+  static const notificationsTapToEnable = 'دوس عشان تفعّلها';
+  static const notificationsBlockedTitle = 'افتح الإشعارات في 3 خطوات';
+  static const notificationsNoneTitle = 'الإشعارات مش متاحة هنا';
+  static const notificationsNoneBody =
+      'المتصفح ده مش بيوصّل إشعارات. ضيف التطبيق للشاشة الرئيسية وافتحه من '
+      'الأيقونة.';
+  static const notificationsStepsIos = [
+    'افتح إعدادات الآيفون ودوس «الإشعارات»',
+    'اختار «سبتاوية»',
+    'فعّل «السماح بالإشعارات» وارجع افتح التطبيق',
+  ];
+  static const notificationsStepsInstalled = [
+    'دوس مطوّل على أيقونة التطبيق واختار «معلومات التطبيق»',
+    'دوس «الإشعارات»',
+    'فعّلها وارجع افتح التطبيق',
+  ];
+  static const notificationsStepsBrowser = [
+    'دوس على العلامة اللي جنب عنوان الموقع فوق',
+    'افتح «الأذونات» أو «إعدادات الموقع» واختار «الإشعارات»',
+    'اختار «سماح» وافتح الموقع من تاني',
+  ];
+  static const notificationsDiagnostics = 'تشخيص الإشعارات';
+  static const notificationsDiagnosticsHelp =
+      'مفتوحة ومش بتوصل؟ افتحها وابعتلنا النص';
   static const installTitle = 'ضيف التطبيق للشاشة الرئيسية';
   static const installSteps =
       'من سفاري دوس على زر المشاركة ⬆️ تحت، واختار «إضافة إلى الشاشة الرئيسية» '
@@ -42,8 +71,7 @@ class AppStrings {
   static const filterStatus = 'حالة المخدوم';
   static const filterActive = 'النشطين';
   static String filterRemove(String label) => 'شيل فلتر $label';
-  static String filterShowing(int shown, int total) =>
-      'ظاهر $shown من $total';
+  static String filterShowing(int shown, int total) => 'ظاهر $shown من $total';
   static const quickAbsent = 'محتاج افتقاد';
   static const quickBirthdayMonth = 'عيد ميلاده الشهر ده';
   static const quickMissingInfo = 'بيانات ناقصة';
@@ -165,6 +193,7 @@ class AppStrings {
   static const classNeedsServant = 'محتاج خادم';
   static const allChildren = 'كل المخدومين';
   static const allChildrenHint = 'كل الفصول، بالفلاتر والبحث';
+
   /// Children absent two Saturdays or more in a row. Not «محتاجين افتقاد»:
   /// that name belongs to the follow-up list on the home, a different rule.
   static String needFollowUpCount(int n) => '$n غابوا سبتين أو أكتر';
@@ -306,8 +335,11 @@ class AppStrings {
   static const viewOnly = 'للعرض بس';
   static const permissionCreateEvent = 'إضافة رحلة أو نشاط';
   static const permissionCreateEventHint = 'يضيف رحلة أو نشاط جديد للخدمة';
-  static const permissionTayioFairs = 'إدارة معارض الطايو';
-  static const permissionTayioFairsHint = 'يعمل معارض الطايو ويعدّلها ويقفلها';
+  static const permissionTayioFairs = 'إضافة معرض الطايو';
+  static const permissionTayioFairsHint = 'يضيف معرض طايو جديد ويعدّله ويقفله';
+  static const permissionBirthdays = 'أعياد ميلاد كل الفصول';
+  static const permissionBirthdaysHint =
+      'يتابع أعياد ميلاد كل المخدومين ويسجّل مين استلم هديته';
   static const fairNeedsConnection = 'محتاج نت عشان تسجّل في المعرض';
 
   // ── معارض الطايو
@@ -511,11 +543,11 @@ class AppStrings {
   static const homeAddChildHint = 'طفل جديد؟ سجّله في فصله من هنا';
 
   // «+ طفل جديد» on the attendance sheet.
-  static const sheetNewChild = 'طفل جديد';
+  static const sheetNewChild = 'مخدوم جديد';
   static const motherMobileRequired = 'اكتب موبايل الأم';
   static const similarMarkPresent = 'علّمه حاضر';
   static String quickAdded(String name) =>
-      '$name اتعلّم حاضر. دوس «حفظ الحضور» عشان يتسجّل';
+      '$name اتعلّم حضور. دوس «احفظ» عشان يتسجّل';
   static const editChild = 'تعديل بيانات المخدوم';
   static const childProfile = 'ملف المخدوم';
   static const childName = 'اسم المخدوم';
@@ -531,6 +563,7 @@ class AppStrings {
   static const birthDate = 'تاريخ الميلاد';
   static const age = 'السن';
   static const years = 'سنة';
+  static String yearsCount(int n) => n >= 3 && n <= 10 ? '$n سنين' : '$n سنة';
   static const pickDateTitle = 'اختر التاريخ';
   static const pickDateChooseToday = 'اختار النهارده';
   static const pickDateTodayOutside = 'النهارده برّه الفترة المتاحة';
@@ -623,8 +656,14 @@ class AppStrings {
       'هنا بتظهر الحالات اللي حضورها قلّ بوضوح في آخر 4 سبوت عن الـ 4 اللي قبلهم';
   static String decliningLine(int recent, int previous) =>
       'كان $previous٪ وبقى $recent٪';
-  static const searchEverything = 'ابحث عن مخدوم أو فصل أو خادم';
+  static const searchEverything = 'ابحث عن مخدوم أو فصل أو صفحة';
   static const searchHint = 'اكتب حرفين على الأقل';
+  static const searchPages = 'صفحات';
+  static const searchQuickPages = 'صفحات سريعة';
+  static String searchNothing(String query) => 'مفيش نتايج لـ «$query»';
+  static const searchNothingHint =
+      'جرّب اسم مخدوم أو فصل، أو اسم صفحة زي «أعياد الميلاد» أو «الرحلات»';
+  static String searchShowAll(int n) => 'عرض الكل ($n)';
   static const recentChildren = 'آخر مخدومين فتحتهم';
   static const recentChildrenClear = 'مسح';
   static const activityReport = 'الممارسات الروحية';
@@ -668,6 +707,11 @@ class AppStrings {
   static const logCall = 'سجّل افتقاد';
   static const firstVisitNote = 'افتقاد بعد أول مرة حضور';
   static const absenceAlertSettings = 'تنبيهات الغياب';
+  static const absenceAlertNotLoaded = 'ما اتحمّلتش. دوس وجرّب تاني';
+  static String absenceAlertSummary(List<int> levels) =>
+      levels.length == 1 && levels.first == 1
+          ? 'بعد سبت غياب واحد'
+          : 'بعد ${levels.join(' و')} سبوت متتالية';
   static const followUpPhone = 'مكالمة تليفون';
   static const followUpWhatsApp = 'رسالة واتساب';
   static const followUpHome = 'زيارة منزلية';
@@ -712,6 +756,26 @@ class AppStrings {
   static const done = 'تم';
   static String monthsCount(int n) => n <= 10 ? '$n شهور' : '$n شهر';
   static const birthdayPassed = 'عدّى السنة دي';
+  static String giftReceived(bool girl) =>
+      girl ? 'استلمت الهدية' : 'استلم الهدية';
+  static String giftNotReceived(bool girl) =>
+      girl ? 'لسه ما استلمتش الهدية' : 'لسه ما استلمش الهدية';
+  static const giftMark = 'سجّل استلام الهدية';
+  static const giftFilterNotYet = 'لسه';
+  static const giftFilterReceived = 'استلموا الهدية';
+  static const giftExportNotYet = 'لسه ما استلموش الهدية';
+  static const giftNoneLeft = 'كلهم استلموا هداياهم 🎉';
+  static const giftNoneReceived = 'لسه محدش استلم هديته';
+  static String giftSaved(String name, bool girl) =>
+      '$name: ${giftReceived(girl)}';
+  static String giftUndoTitle(bool girl) => '${giftNotReceived(girl)}؟';
+  static String giftUndoConfirm(bool girl) =>
+      girl ? 'أيوه، ما استلمتش' : 'أيوه، ما استلمش';
+  static String giftMarkedBy(String? name, String? day) => [
+        'الهدية اتسجّلت',
+        if (name != null) 'من $name',
+        if (day != null) 'يوم $day',
+      ].join(' ');
   static const birthdayTomorrow = 'بكرة';
   static const todayShort = 'اليوم';
   static String birthdayInDays(int days) =>
@@ -782,6 +846,11 @@ class AppStrings {
   static const neverAttended = 'لم يحضر بعد';
   static const attendanceRate = 'نسبة الحضور';
   static const birthdaysTitle = 'أعياد الميلاد';
+  static const birthdayExportList = 'قائمة الأسماء';
+  static const birthdayExportShow = 'عرض الأسماء';
+  static const birthdayExportSlides = 'عرض أعياد الميلاد';
+  static String birthdaySlidesMonth(String month) => 'أعياد ميلاد $month';
+  static const birthdaySlidesWish = 'كل سنة وإنتوا طيبين';
   static const birthdaysEmpty = 'مفيش أعياد ميلاد الشهر ده';
   static const birthdaysEmptyBody =
       'اختار شهر تاني أو ضيف تاريخ الميلاد للمخدومين.';
@@ -798,22 +867,24 @@ class AppStrings {
   static const sessionLocked = 'جلسة مغلقة';
   static const sessionLockedBody =
       'أمين الخدمة قفل الجلسة دي وما ينفعش تتعدّل.';
-  static const markAllPresent = 'تحضير الجميع';
-  static const sheetActions = 'اختصارات';
-  static const clearAll = 'مسح الكل';
+  static const markAllPresent = 'علّم الكل حضور';
+  static const sheetActions = 'خيارات';
+  static const clearAll = 'امسح كل العلامات';
 
   // The attendance roster: finding a child, compact rows, unsaved marks.
   static const attendanceSearchHint = 'ابحث باسم المخدوم';
-  static const attendedChip = 'حضر';
-  static const notAttendedChip = 'ما حضرش';
+  static const attendedChip = 'حضور';
+  static const notAttendedChip = 'غياب';
   static const notMarkedYetChip = 'لسه';
   static const nobodyAttended = 'لسه مفيش حد حضر';
   static const everyoneAttended = 'كله حضر، مفيش حد غايب';
+  static const nobodyAbsentYet = 'لسه مفيش غياب متسجّل';
+  static const everyoneMarked = 'كله اتسجّل، مفيش حد ناقص';
   static const compactView = 'عرض مختصر';
   static const fullView = 'عرض كامل';
-  static const markAllWhich = 'الكل حضروا في:';
+  static const markAllWhich = 'علّم الكل حضور في:';
   static const allActivities = 'كل الممارسات';
-  static const markedAllPresent = 'اتعلّم الكل حاضر';
+  static const markedAllPresent = 'اتعلّموا كلهم';
   static const markedAllCleared = 'اتمسحت العلامات';
   static String followedUpProgress(int done, int total) =>
       'تم افتقاد $done من $total غايبين';
@@ -831,6 +902,9 @@ class AppStrings {
   static const attnInvites = 'طلبات انضمام';
   static const swipeAllPresent = 'حاضر في الكل';
   static const swipeClear = 'مسح العلامات';
+  static const swipeSunday = 'حضور مدارس الأحد';
+  static const swipeSundayOff = 'شيل العلامة';
+  static const swipeTip = 'أسرع: اسحب الاسم شمال يتعلّم حضور مدارس الأحد';
   static const messageSentAgain = 'اتبعتت، ابعتها تاني';
   static const previousSaturday = 'السبت اللي قبله';
   static const nextSaturday = 'السبت اللي بعده';
@@ -876,8 +950,8 @@ class AppStrings {
   static String prepsWaitingReview(int n) =>
       n == 1 ? 'تحضير مستني مراجعة' : '$n تحضيرات مستنية مراجعة';
   static const generalServantShort = 'خادم عام';
-  static String trendUp(int points) => 'الشهر ده أحسن بـ $points%';
-  static String trendDown(int points) => 'الشهر ده أقل بـ $points%';
+  static String trendUp(int points) => 'الحضور الشهر ده أحسن بـ $points%';
+  static String trendDown(int points) => 'الحضور الشهر ده أقل بـ $points%';
 
   // Servant badges and the monthly report.
   static const servantBadgeFaithful = 'خادم أمين';
@@ -892,8 +966,28 @@ class AppStrings {
   static const servantBadgeVisitRule = 'افتقاد كل شهر، 3 شهور ورا بعض';
   static const badgeEarnedShort = 'اتاخد ✓';
   static const monthReportTitle = 'تقرير الشهر';
-  static const monthReportHint =
-      'ملخّص حضور الشهر وتحضيراته، وابعته للخادم على واتساب';
+  static const sendMonthReport = 'ابعت تقرير الشهر';
+
+  // One servant's year: the admin's page of them and their own «خدمتي».
+  static const thisYear = 'السنة دي';
+  static String outOfSaturdays(int n) =>
+      n >= 3 && n <= 10 ? 'من $n سبوت' : 'من $n سبت';
+  static const everySaturday = 'كل سبت';
+  static const markDone = 'تم';
+  static const markNotDone = 'لأ';
+  static String prepsCommentedCount(int n) => n == 1
+      ? 'تحضير عليه تعليق'
+      : n == 2
+          ? 'تحضيرين عليهم تعليق'
+          : '$n ${n <= 10 ? 'تحضيرات' : 'تحضير'} عليهم تعليق';
+  static const openComment = 'افتح';
+  static String missingPrepsHint(int n) => n == 1
+      ? 'ناقصك تحضير واحد، دوس على السهم وارفعه'
+      : n == 2
+          ? 'ناقصك تحضيرين، دوس على السهم وارفعهم'
+          : 'ناقصك $n ${n <= 10 ? 'تحضيرات' : 'تحضير'}، '
+              'دوس على السهم وارفعهم';
+  static const badgeTapHint = 'دوس على الوسام تعرف بيتاخد إزاي';
   static String reportHeader(String month, String name) =>
       'تقرير $month لـ $name:';
   static String reportPreps(int n) => 'تحضير $n';
@@ -1001,9 +1095,9 @@ class AppStrings {
       'كل حاجة للخدمة في مكان واحد: الحضور، المخدومين، المتابعة والتحضير. خلّينا نوريك أهم حاجات في دقيقة.';
   static const tourAttendanceTitle = 'الحضور في ثواني';
   static const tourAttendanceBody =
-      'اضغط على الممارسة تحت اسم كل طفل، أو اسحب السطر شمال يبقى حاضر في الكل ويمين تمسحه. وفي الآخر «حفظ الحضور». شغال من غير نت كمان.';
+      'دوس على الممارسة تحت اسم كل مخدوم، أو اسحب الاسم شمال يتعلّم حضور مدارس الأحد ويمين تشيلها. وفي الآخر دوس «احفظ». شغال من غير نت كمان.';
   static const tourAttendanceGeneralBody =
-      'تقدر تسجّل الحضور لأي فصل: اضغط على الممارسة تحت اسم الطفل، أو اسحب السطر شمال يبقى حاضر في الكل. وفي الآخر «حفظ الحضور».';
+      'تقدر تسجّل الحضور لأي فصل: دوس على الممارسة تحت اسم المخدوم، أو اسحب الاسم شمال يتعلّم حضور مدارس الأحد. وفي الآخر دوس «احفظ».';
   static const tourFollowUpTitle = 'محدش يفوتك';
   static const tourFollowUpServantBody =
       'في صفحة فصلك هتلاقي «متابعة الفصل»: الغايبين والبيانات الناقصة وأعياد الميلاد، وعدد كل واحدة جنبها. اضغط على أي طفل تكلّم أهله أو تبعتلهم واتساب.';
@@ -1013,7 +1107,7 @@ class AppStrings {
       '«محتاج متابعة» في الرئيسية: الغايبين، البيانات الناقصة، التحضيرات اللي مستنية مراجعة وطلبات الانضمام، كل واحدة بعددها.';
   static const tourPrepTitle = 'ارفع تحضيرك';
   static const tourPrepBody =
-      'من «تحضيراتي» ارفع تحضير الدرس قبل السبت، وتحت كل درس هتلاقي وسائل إيضاح وأفكار من خدام تانيين.';
+      'من «خدمتي» ارفع تحضير الدرس قبل السبت، وتحت كل درس هتلاقي وسائل إيضاح وأفكار من خدام تانيين.';
   static const tourMoreTitle = 'التقارير والتقويم';
   static const tourMoreBody =
       'في «المزيد»: معارض الطايو، أعياد الميلاد، الرحلات والتقويم. وفيه بحث يوصلك لأي حاجة بسرعة.';
@@ -1041,7 +1135,7 @@ class AppStrings {
   static const breakHoliday = 'إجازة';
   static const breakActivity = 'رحلة أو نشاط';
   static const breakNone = 'يوم درس عادي';
-  static const markNoLesson = 'إجازة / رحلة أو نشاط';
+  static const markNoLesson = 'السبت ده إجازة أو رحلة';
   static const breakSheetTitle = 'فيه درس السبت ده؟';
   static const breakNoneHint = 'السبت ده فيه درس زي العادة';
   static const breakActivityHint = 'رحلة، حفلة أو يوم نشاط';
@@ -1086,6 +1180,31 @@ class AppStrings {
       'لو حفظت دلوقتي، الـ $n مخدوم كلهم هيتسجّلوا غياب. لو مكانش فيه درس '
       'النهارده ماتحفظش.';
   static const saveAsAbsent = 'سجّلهم غياب';
+  static const nobodyCame = 'محدش حضر السبت ده';
+  static const nobodyCameTitle = 'محدش حضر السبت ده؟';
+  static String nobodyCameBody(int n, {required bool admin}) =>
+      'الـ $n مخدوم كلهم هيتسجّلوا غياب. لو مكانش فيه درس أصلًا، '
+      '${admin ? 'اختار «$markNoLesson» من «$sheetActions».' : 'قول لأمين الخدمة يعلّمه إجازة.'}';
+
+  // The save button says what it will write.
+  static String saveCounts(int came, int absent) =>
+      'احفظ: $came حضور، $absent غياب';
+  static const saveRestAbsent = 'اللي من غير علامة هيتسجّل غياب';
+  static String saveOnly(String classes) => '$classes بس، الباقي مش هيتسجّل';
+  static const savedShort = 'اتحفظ';
+  static String countsLine(int came, int absent) => '$came حضور، $absent غياب';
+  static const markWhoCame = 'علّم على اللي حضر';
+  static String classesWord(int n) => switch (n) {
+        1 => 'فصل واحد',
+        2 => 'فصلين',
+        <= 10 => '$n فصول',
+        _ => '$n فصل',
+      };
+  static String confirmSaveTitle(String classes) => 'نحفظ حضور $classes؟';
+  static String confirmSaveBody(String day) =>
+      '$day. اللي من غير علامة هيتسجّل غياب.';
+  static const classesNotSaved = 'فصول لسه من غير علامات، مش هتتسجّل';
+  static const saveNow = 'احفظ';
   static const attendanceSaved = 'اتسجّل الحضور';
   static const attendanceSavedOffline =
       'اتحفظ على الموبايل • هيتبعت لما النت يرجع';
@@ -1124,21 +1243,20 @@ class AppStrings {
   static const syncRetry = 'إعادة المحاولة';
   static const syncDiscard = 'تجاهل';
   static const needsConnection = 'الإجراء ده محتاج نت';
-  static const saveAttendance = 'حفظ الحضور';
   static const noSessionsTitle = 'مفيش جلسات حضور';
   static const noSessionsBody =
       'لسه ما اتعملتش جلسات للفصل ده. راجع سنة الحضور من إعدادات أمين الخدمة.';
   static const recordedCount = 'تم تسجيلهم';
   static const presentOf = 'حضر';
   static String showMoreCount(int n) => 'عرض المزيد ($n)';
-  static const pastSaturdays = 'السبوت السابقة';
   static const upcomingSaturdays = 'باقي السنة';
-  static const prepMissing = 'التحضير ما اترفعش';
   static const searchServantHint = 'ابحث باسم الخادم';
   static const servantDirectory = 'دليل الخدام';
   static const noServantMobile = 'مفيش رقم';
   static const callerIdTitle = 'اسم المتصل';
   static const callerIdSwitch = 'إظهار اسم المتصل من المخدومين';
+  static const callerIdHelp = 'يظهر اسمه وفصله وهو بيتصل. دوس تعرف أكتر';
+  static const callerIdAndroidOnly = 'في تطبيق الأندرويد بس';
   static const callerIdBody =
       'لما حد من أهالي مخدومينك يتصل بيك، يظهر اسمه وفصله حتى لو رقمه مش '
       'محفوظ عندك. الأرقام بتتحفظ على موبايلك بس وتتمسح لما تقفل الخاصية '
@@ -1183,8 +1301,6 @@ class AppStrings {
   static const showLess = 'عرض أقل';
   static const ofWord = 'من';
   static const notTakenYet = 'لسه ما اتسجّلش';
-  static const partlyTaken = 'تسجيل جزئي';
-  static const takenDone = 'اتسجّل';
   static const upcomingSaturday = 'سبت قادم';
   static const clearAllConfirm = 'مسح كل العلامات لهذا السبت؟';
   static const clearAllConfirmBody =
@@ -1267,14 +1383,17 @@ class AppStrings {
   static const exportDone = 'اتعمل الملف';
 
   // -------------------------------------------------------- servant activities
-  static const myActivities = 'تحضيراتي';
-  static const activitiesNav = 'متابعة الخدام';
+  static const myActivities = 'خدمتي';
+  static const activitiesNav = 'تقييم الخدام';
   static const exportServantMonthly = 'تقرير شهري - الخدام';
   static const exportServantYearly = 'تقرير سنوي - الخدام';
-  static const servantActivities = 'متابعة الخدام';
-  static const servantActivityReport = 'تقرير متابعة الخدام';
+  static const servantActivities = 'تقييم الخدام';
+
+  /// The same card on the servant's own page, where the numbers are theirs.
+  static const myActivityReport = 'تقييمي';
   static const lessonPrep = 'تحضير الدرس';
   static const servantMeetingShort = 'اجتماع الخدمة';
+  static const servantMeetingOneWord = 'اجتماع';
   static const submitLessonPrep = 'رفع تحضير الدرس';
   static const noSessionForLesson = 'مفيش جلسة للفصل ده في السبت ده.';
   static const prepPending = 'قيد المراجعة';
@@ -1284,7 +1403,7 @@ class AppStrings {
   static const prepCommented = 'يوجد تعليق';
 
   // نشاط الخدام (admin): the tabs and the chips on each servant's row.
-  static const servantsTab = 'ملخص الخدام';
+  static const servantsTab = 'متابعة الخدام';
   static const servantAttendanceTab = 'حضور الخدام';
   static const chipService = 'خدمة';
   static const chipMeeting = 'اجتماع';
@@ -1300,8 +1419,10 @@ class AppStrings {
   static const allServantsCame = 'الكل حضروا';
   static String prepRate(int sent, int held) => 'تحضير $sent/$held';
   static String prepCount(int sent) => 'تحضير $sent';
+  static const prepOneWord = 'تحضير';
+  static String prepsWaiting(int n) =>
+      n == 1 ? 'تحضير مستني مراجعة' : '$n تحضيرات مستنية مراجعة';
   static const prepNotSent = 'ما بعتش تحضير';
-  static const missedPrepsTitle = 'التحضيرات اللي ما اتبعتتش';
   static const prepMarkedByHand = 'تحضير اتسجّل يدوي';
   static const acceptPrep = 'قبول';
   static const noLessonPreps = 'مفيش تحضيرات مرفوعة';
@@ -1311,6 +1432,10 @@ class AppStrings {
   static const pickPdf = 'اختيار PDF';
   static const pdfFile = 'ملف PDF';
   static const openFile = 'افتح الملف';
+  static const downloadFile = 'نزّل الملف';
+
+  /// The first word of a downloaded prep's name.
+  static const prepFileWord = 'تحضير';
   static const pickAPdfFile = 'اختر ملف بصيغة PDF';
   static const submittedSuccessfully = 'التحضير اترفع';
   static const reviewedSuccessfully = 'اتراجع';
@@ -1320,7 +1445,7 @@ class AppStrings {
   static const lessonPrepTitle = 'تحضير الدرس';
 
   // The prep page: fixing after a comment, sending back, uploading.
-  static const prepTimelineTitle = 'التعليقات والمتابعة';
+  static const prepTimelineTitle = 'التعليقات';
   static String prepComments(int n) => 'التعليقات ($n)';
   static const prepEventComment = 'تعليق للتعديل';
   static const prepEventResent = 'اتبعت تاني للمراجعة';
@@ -1342,8 +1467,6 @@ class AppStrings {
   static const prepTodoTitle = 'تحضير السبت القادم';
   static const prepTodoNotSent = 'لسه ما اتبعتش';
   static const prepTodoUpload = 'ارفع التحضير';
-  static const myAttendanceTitle = 'حضوري';
-  static String myAttendanceOf(int came, int held) => 'حضرت $came من $held';
   static const removeFileTitle = 'حذف هذا الملف من التحضير؟';
   static const couldNotLoad = 'ما قدرناش نحمّل';
   static const uploadNeedsInternet =
@@ -1355,40 +1478,283 @@ class AppStrings {
 
   // -------------------------------------------------------------- competitions
   static const competitions = 'المسابقات';
-  static const competitionsList = 'قائمة المسابقات';
-  static const weeklyCompetition = 'المسابقة الأسبوعية';
-  static const addCompetition = 'إضافة مسابقة';
-  static const editCompetition = 'تعديل المسابقة';
+  static const competitionNew = 'مسابقة جديدة';
+  static const competitionName = 'اسم المسابقة';
+  static const competitionNameHint = 'مثلاً: إنجيل لوقا';
+  static const competitionNameRequired = 'اكتب اسم المسابقة';
   static const deleteCompetition = 'حذف المسابقة';
-  static const competitionTitle = 'عنوان المسابقة';
-  static const competitionWeekDate = 'تاريخ الأسبوع';
-  static const competitionMaxMark = 'العلامة القصوى';
+  static const competitionGone = 'المسابقة دي اتحذفت';
+  static const competitionsEmptyYear = 'لسه مفيش مسابقات السنة دي';
+  static const competitionsNoYear = 'مفيش سنة حالية';
+  static const competitionsRanking = 'الترتيب';
+  static const competitionsSummary = 'ملخص الفصول';
   static const cumulativeScores = 'المجموع التراكمي';
-  static const noCompetitions = 'مفيش مسابقات';
-  static const noCompetitionsBody = 'ضيف مسابقة أسبوعية علشان تبدأ.';
-  static const noCompetitionsViewer = 'لسه مفيش مسابقات اتسجلت.';
+  static const totalMarks = 'مجموع الدرجات';
   static const noScoresYet = 'لسه مفيش درجات';
-  static const noScoresYetBody = 'الترتيب بيظهر بعد ما تتسجل درجات أول مسابقة.';
+  static const noScoresYetBody = 'الترتيب بيظهر بعد ما تتسجل درجات أول جزء.';
+
+  // Stages and papers.
+  static const competitionStage = 'المرحلة';
+  static const competitionAddStage = 'مرحلة كمان';
+  static const competitionNewStage = 'مرحلة جديدة';
+  static const competitionStageName = 'اسم المرحلة';
+  static const competitionStageNameRequired = 'اكتب اسم المرحلة';
+  static const deleteStage = 'حذف المرحلة';
+  static String competitionStageNumber(int n) =>
+      '$competitionStage ${switch (n) {
+        1 => 'الأولى',
+        2 => 'التانية',
+        3 => 'التالتة',
+        4 => 'الرابعة',
+        5 => 'الخامسة',
+        6 => 'السادسة',
+        7 => 'السابعة',
+        8 => 'التامنة',
+        9 => 'التاسعة',
+        10 => 'العاشرة',
+        _ => '$n',
+      }}';
+  /// The names of one or two stages, else how many.
+  static String stagesNamed(List<String> names) =>
+      names.length <= 2 ? names.join(' و') : stagesCountLabel(names.length);
+  static String stagesCountLabel(int n) => switch (n) {
+        0 => 'مفيش مراحل',
+        1 => 'مرحلة واحدة',
+        2 => 'مرحلتين',
+        _ => _count(n, 'مراحل', 'مرحلة'),
+      };
+  static const competitionPapers = 'الأجزاء';
+  static const competitionPaper = 'جزء';
+  static const competitionNewPaper = 'جزء جديد';
+  static const competitionEditPaper = 'تعديل الجزء';
+  static const competitionDeletePaper = 'حذف الجزء';
+  static const competitionInStage = 'جزء في المرحلة دي';
+  static const paperName = 'اسم الجزء';
+  static const paperNameRequired = 'اكتب اسم الجزء';
+  static const paperDay = 'يوم الجزء';
+  static String competitionPaperNumber(int n) => 'جزء $n';
+  static String papersCountLabel(int n) => switch (n) {
+        0 => 'مفيش أجزاء',
+        1 => 'جزء واحد',
+        2 => 'جزئين',
+        _ => _count(n, 'أجزاء', 'جزء'),
+      };
+  static const competitionMaxMark = 'الدرجة من';
+  static String competitionOutOf(int max) => '$competitionMaxMark $max';
+  static const competitionFirstSaturday = 'أول سبت';
+  static const competitionPapersNumber = 'عدد الأجزاء';
+  static const competitionMorePapers = 'زوّد جزء';
+  static const competitionFewerPapers = 'شيل جزء';
+  static const competitionPaperDays = 'الأسماء والأيام';
+  static const competitionPaperDaysHint = 'اضغط على جزء علشان تغيّر اسمه';
+  static String competitionCreate(int papers) =>
+      'اعمل المسابقة (${papersCountLabel(papers)})';
+  static String competitionCreateStage(int papers) =>
+      'ضيف المرحلة (${papersCountLabel(papers)})';
+  static const competitionCreated = 'المسابقة اتعملت';
+  static String competitionsFromTo(String from, String to) => '$from لـ $to';
+
+  // Their Saturdays.
+  static const postponeWeek = 'تأجيل أسبوع';
+  static const advanceWeek = 'تقديم أسبوع';
+  static const competitionDateLocked =
+      'يومه ما يتغيرش علشان ليه درجات متسجلة.';
+  static const competitionNoRoom =
+      'مفيش سبت فاضي قبل الأجزاء اللي ليها درجات. اختار يوم تاني.';
+  static const competitionWeekTaken = 'السبت اللي قبله مش فاضي';
+  static const competitionWillMove = 'هيتأخر كمان:';
+  static String competitionsMore(int n) => 'و$n كمان';
+  static const competitionAfterYearStart = 'آخر جزء هيبقى';
+  static String competitionAfterYear(String day, String end) =>
+      '$competitionAfterYearStart $day، بعد آخر السنة ($end).';
+  static const competitionOnBreak = 'السبت ده إجازة';
+  static const competitionNext = 'الجزء الجاي';
   static const competitionToday = 'النهارده';
-  static const competitionUpcoming = 'جاية';
-  static String competitionsCountLabel(int n) =>
-      n == 1 ? 'مسابقة واحدة' : '$n مسابقات';
-  static const markSaved = 'اتحفظت العلامات';
-  static const totalMarks = 'مجموع العلامات';
-  static const avgMark = 'متوسط العلامة';
-  static const exportCompetitions = 'تصدير درجات المسابقات';
-  static const exportCompetitionsHint = 'اختر المسابقات المطلوبة';
+  static const competitionThisSaturday = 'السبت الجاي';
+  static const competitionAwaitingMarks = 'مستني الدرجات';
+  static String competitionPostpone(
+          String title, String day, bool others, List<String> pushed) =>
+      'يوم «$title» هيبقى $day'
+      '${others ? '، وكل اللي بعده هيتأخر أسبوع' : ''}.'
+      '${pushed.isEmpty ? '' : ' ده هيأخر كمان '
+          '${pushed.map((n) => '«$n»').join(' و')}.'}';
+  static String competitionAdvance(String title, String day, bool others) =>
+      'يوم «$title» هيبقى $day'
+      '${others ? '، وكل اللي بعده هيتقدم أسبوع' : ''}.';
+
+  // Deleting.
+  static const competitionMarkedDelete =
+      'فيه درجات متسجلة. أمين الخدمة بس يقدر يحذف.';
+  static const competitionPaperGone = 'الجزء ده اتغير أو اتحذف';
+  static String _withMarks(int marks) => marks == 0
+      ? ''
+      : '\nفيه ${marksCountLabel(marks)}. '
+          '${marks == 1 ? 'هتتحذف ومش هترجع' : 'هتتحذف كلها ومش هترجع'}.';
+  static String competitionDeletePaperAsk(String title, int marks) =>
+      'تحذف «$title»؟${_withMarks(marks)}';
+  static String competitionDeleteStageAsk(String name, int papers) =>
+      papers == 0
+          ? 'تحذف «$name»؟'
+          : 'تحذف «$name» و${papersCountLabel(papers)} فيها؟';
+  static String competitionDeleteAsk(String name, int papers, int marks) =>
+      '${competitionDeleteStageAsk(name, papers)}${_withMarks(marks)}';
+
+  // Marks, and who handed in.
+  static const markSaved = 'الدرجات اتحفظت';
+  static const competitionEnterMarks = 'سجّل الدرجات';
+  static String competitionHandedIn(int n, int of) => 'سلّموا $n من $of';
+  static const competitionWhoHandedIn = 'اللي سلّموا';
+  static String competitionOf(int n, int of) => '$n من $of';
+  static const competitionMissing = 'لسه ماسلّموش';
+  static const competitionAllHandedIn = 'كلهم سلّموا';
+  static const competitionNobodyInLevel = 'مفيش حد في المستوى ده';
+  static const competitionNoneHandedIn = 'محدش سلّم من الفصول دي';
+  static String competitionChildHandedIn(int n, int of, {required bool girl}) =>
+      n == 0
+          ? '${girl ? 'ماسلّمتش' : 'ماسلّمش'} ولا جزء'
+          : '${girl ? 'سلّمت' : 'سلّم'} $n من $of';
+  static const competitionsUnstaged = 'أجزاء قديمة';
+  static const competitionsUnstagedHint =
+      'مش تبع مسابقة، فمش محسوبة في الترتيب.';
+
+  // Ranking.
+  static const competitionAllOf = 'كل';
+  static const competitionAll = 'المراحل';
+  static const competitionSoFar = 'المسابقة لحد دلوقتي';
+  static const competitionWhole = 'المسابقة كلها';
+  static String competitionRankingLine(
+          String what, int held, int papers, int max) =>
+      '$what: ${papersCountLabel(held)}'
+      '${held < papers ? ' من $papers' : ''}، الدرجة من $max';
+  static const competitionLevelWord = 'مستوى';
+  static String competitionLevelOf(String level) =>
+      level == competitionLevelNone
+          ? '$level $competitionLevelWord'
+          : '$competitionLevelWord $level';
+
+  // Importing the grades sheet.
+  static const competitionSheetWrong = 'ده مش شيت الدرجات';
+  static const competitionImport = 'استيراد من شيت الدرجات';
+  static const competitionImportTitle = 'استيراد الدرجات';
+  static const competitionImportName = 'إنجيل لوقا';
+  static const competitionImportHint =
+      'نزّل الشيت من جوجل كملف Excel واختاره هنا. '
+      'مفيش حاجة هتتحفظ قبل ما تراجعها.';
+  static const competitionImportPick = 'اختيار الشيت';
+  static const competitionImportBefore = 'قبل ما نحفظ';
+  static String marksCountLabel(int n) => switch (n) {
+        0 => 'مفيش درجات',
+        1 => 'درجة واحدة',
+        2 => 'درجتين',
+        _ => _count(n, 'درجات', 'درجة'),
+      };
+  static String competitionImportIn(int papers, String? stage) => papers == 0
+      ? 'الشيت لسه فاضي'
+      : 'في ${papersCountLabel(papers)}'
+          '${stage == null ? '' : ' من $stage'}';
+  static String competitionImportMatched(int n) => switch (n) {
+        0 => 'مفيش اسم مطابق',
+        1 => 'اسم واحد مطابق',
+        2 => 'اسمين مطابقين',
+        _ => '${_count(n, 'أسماء', 'اسم')} ${n > 10 ? 'مطابق' : 'مطابقة'}',
+      };
+  static const competitionImportMatchedHint =
+      'نفس الاسم ونفس الفصل في التطبيق';
+  static String competitionImportWaiting(int n) => switch (n) {
+        1 => 'اسم واحد محتاج قرارك',
+        2 => 'اسمين محتاجين قرارك',
+        _ => '${_count(n, 'أسماء', 'اسم')} '
+            '${n > 10 ? 'محتاج' : 'محتاجة'} قرارك',
+      };
+  static const competitionImportWaitingHint = 'اربطهم بمخدوم أو سيبهم';
+  static const competitionImportUnknown = 'أسماء مش لاقيينها';
+  static const competitionImportLink = 'اربط';
+  static const competitionImportSkip = 'سيبه';
+  static const competitionImportSkipped = 'مش هيتاخد';
+  static const competitionImportChange = 'غيّر الاختيار';
+  static String competitionImportLinked(String name) => 'اتربط بـ «$name»';
+  static String competitionImportAhead(String title, String day) =>
+      '«$title» ليه درجات ويومه لسه ما جاش ($day). اختار سبت أقدم.';
+  static const competitionImportNoRoom =
+      'فيه أجزاء ليها درجات في نفس الأيام. اختار سبت تاني، أو لو الشيت '
+      'اتنقل قبل كده احذف المسابقة القديمة الأول.';
+  static const competitionImportOldHint =
+      'اللي عليه علامة هيتحذف بدرجاته. شيل العلامة لو عايز تسيبه.';
+  static const competitionImportBad = 'خانات مش مفهومة';
+  static const competitionImportBadHint = 'مش هتتاخد. سجّلها بإيدك بعد كده:';
+  static String competitionImportWill(int marks) => marks == 0
+      ? 'هننقل المراحل والأجزاء. الشيت لسه مفيهوش درجات.'
+      : 'هننقل ${marksCountLabel(marks)} للتطبيق.';
+  static String competitionImportDeletes(int papers) =>
+      'وهنحذف ${papersCountLabel(papers)} من الأجزاء القديمة '
+      'بكل درجاتها، ومش هترجع.';
+  static const competitionImportConfirm = 'استيراد';
+  static const competitionImportDone = 'الدرجات اتنقلت';
+  static String competitionImportAdded(int added) => added == 0
+      ? 'الشيت كان مفيهوش درجات'
+      : 'اتضافت ${marksCountLabel(added)}';
+  static const competitionImportFromNow =
+      'من النهارده سجّلوا الدرجات من التطبيق';
+  static const competitionImportOpen = 'افتح المسابقات';
+  static const competitionLevelFirstFrom = 'اول من';
+  static const competitionLevelSecondFrom = 'تانى من';
+  static const competitionLevelThirdFrom = 'تالت من';
+  static const competitionLevelsOrder =
+      'كل نسبة لازم تبقى أقل من اللي قبلها، من 1 لـ 100';
+  static const competitionLevelsHint =
+      'النسبة = مجموع الدرجات ÷ درجات الأجزاء اللي اتعملت';
+  static const competitionLevelFirst = 'اول';
+  static const competitionLevelSecond = 'تانى';
+  static const competitionLevelThird = 'تالت';
+  static const competitionLevelNone = 'بدون';
+  static const competitionExportTitle = 'تصدير الدرجات';
+  static const gradesExportSheet = 'شيت الدرجات';
+  static const competitionExportPapers = 'أجزاء أختارها';
+
+  // The sheet that asks which file to make.
+  static const exportPickFile = 'عايز تعمل إيه؟';
+  static const exportWhich = 'لأنهي مرحلة؟';
+  static const exportStageNoMarks = 'لسه مفيش درجات في اللي اخترته';
+  static const exportManyStages = 'ممكن تختار أكتر من مرحلة';
+  static const exportContents = 'هيتعمل لمين؟';
+  static const exportMakeSheet = 'اعمل الشيت';
+  static const exportMakeSlides = 'اعمل العرض';
+  static String namesCount(int n) => switch (n) {
+        1 => 'اسم واحد',
+        2 => 'اسمين',
+        _ => _count(n, 'أسماء', 'اسم'),
+      };
+  static const celebrationExport = 'عرض الاحتفال';
+  static const celebrationNobody = 'لسه مفيش حد وصل لمستوى';
+  static String celebrationTitle(String competition) => 'أبطال $competition';
+  static const celebrationEnd = 'ألف مبروك';
+  static String championsCount(int n) => n == 1
+      ? 'بطل واحد'
+      : n == 2
+          ? 'بطلين'
+          : _count(n, 'أبطال', 'بطل');
+  static const xlsGrades = 'الدرجات';
+  static const xlsLevelsSummary = 'ملخص المستويات';
+  static const xlsLevelFrom = 'من نسبة';
+  static const xlsChosenStages = 'المراحل المختارة';
+  static const xlsOverallLevel = 'المستوى العام';
+  static String xlsStageTotal(String stage, int max) =>
+      'مجموع $stage\n(من $max)';
+  static String xlsStageLevel(String stage) => 'مستوى $stage';
+  static String xlsYearTotal(int max) => 'المجموع الكلي\n(من $max)';
+  static String xlsYearPercent(int max) => 'النسبة %\n(من $max)';
+  static const exportCompetitionsHint = 'اختار الأجزاء';
   static const selectAll = 'تحديد الكل';
   static const clearSelection = 'إلغاء التحديد';
   static const exportSelected = 'تصدير المحدد';
   static const mark = 'الدرجة';
-  static const competitionTitleRequired = 'عنوان المسابقة مطلوب';
-  static const confirmDeleteCompetition = 'تحذف المسابقة دي وكل علاماتها؟';
+  static const competitionDateTaken =
+      'فيه جزء تاني في نفس اليوم. اختار يوم تاني';
 
   // ------------------------------------------------------------------- events
   static const events = 'الرحلات والأنشطة';
   static const addEvent = 'إضافة رحلة أو نشاط';
-  static const eventNew = 'رحلة جديدة';
+  static const eventNew = 'رحلة أو نشاط جديد';
 
   // The tabs of an activity's page, and its overview.
   static const eventTabOverview = 'الملخص';
@@ -1413,7 +1779,7 @@ class AppStrings {
   static const eventsNoneMineBody =
       'هنا الرحلات اللي إنت جاي فيها أو قائدها أو عليك فيها مهمة أو تحضير.';
   static const eventsNoMatch = 'مفيش نتايج للبحث ده';
-  static const eventNext = 'أقرب رحلة';
+  static String eventNext(String kind) => 'أقرب $kind';
   static const eventToday = 'النهارده!';
   static const eventOngoing = 'شغّال دلوقتي';
   static const eventTomorrow = 'بكرة';
@@ -1453,7 +1819,7 @@ class AppStrings {
   static const eventCapacityLabel = 'عدد الأماكن (اختياري)';
   static const eventCapacityHint = 'سيبها فاضية لو مفيش حد';
   static const eventCapacityInvalid = 'عدد الأماكن لازم يكون رقم أكبر من صفر';
-  static const eventSaveNew = 'ضيف الرحلة';
+  static String eventSaveNew(String theKind) => 'ضيف $theKind';
   static const eventSaveEdit = 'احفظ التعديلات';
   static const eventStepsTitle = 'خطوات التجهيز';
   static const eventStepLeader = 'اختيار القائد';
@@ -1477,8 +1843,7 @@ class AppStrings {
   static String busesOnOther(int n) => 'على أتوبيس $n';
   static String busesClassesMissing(List<String> names) =>
       'فصول لسه من غير أتوبيس: ${names.join('، ')}';
-  static const busesOfMyClass =
-      'شوف أتوبيس فصلك، ويوم الرحلة سجّل ركوب أطفالك';
+  static const busesOfMyClass = 'شوف أتوبيس فصلك، ويوم الرحلة سجّل ركوب أطفالك';
   static String busesMine(int n) => 'إنت مسؤول ${busName(n)}';
   static const busesNotMine = 'فصلك لسه ما اتحطش على أتوبيس';
   static const busReady = 'جاهز';
@@ -1655,19 +2020,19 @@ class AppStrings {
       n == 1 ? 'تحضير مستني مراجعتك' : '$n تحضيرات مستنية مراجعتك';
   static String jobsUnassigned(int n) =>
       n == 1 ? 'مهمة مفيش حد عليها' : '$n مهام مفيش حد عليها';
-  static const editEvent = 'تعديل النشاط';
-  static const deleteEvent = 'حذف النشاط';
-  static const eventTitleLabel = 'اسم النشاط';
-  static const eventDateLabel = 'تاريخ النشاط';
+  static String editEvent(String theKind) => 'تعديل $theKind';
+  static String deleteEvent(String theKind) => 'حذف $theKind';
+
+  /// [theKind] is «الرحلة», «المؤتمر»… (EventKind.theLabel).
+  static String eventTitleLabel(String theKind) => 'اسم $theKind';
+  static String eventDateLabel(String theKind) => 'تاريخ $theKind';
   static const eventCost = 'التكلفة (ج.م)';
   static const eventDescription = 'وصف (اختياري)';
-  static const eventMoreDetails =
-      'تفاصيل أكتر: الخريطة، الأماكن، ميعاد الدفع، الوصف';
-  static const eventLessDetails = 'تفاصيل أقل';
-  static const eventTitleRequired = 'اسم النشاط مطلوب';
+  static String eventTitleRequired(String theKind) => 'اسم $theKind مطلوب';
   static const eventCostRequired = 'التكلفة مطلوبة';
-  static const eventCostFreeHint = 'اكتب 0 لو النشاط مجاني';
-  static const confirmDeleteEvent = 'تحذف النشاط ده وكل مدفوعاته؟';
+  static const eventCostFreeHint = 'اكتب 0 لو مجاني';
+  static String confirmDeleteEvent(String theKind) =>
+      'تحذف $theKind؟ الحجوزات والمدفوعات هتتحذف كمان.';
   static const addPayment = 'سجّل الدفعة';
   static const deletePayment = 'حذف الدفعة';
   static const paymentAmount = 'المبلغ المدفوع (ج.م)';
@@ -1677,14 +2042,25 @@ class AppStrings {
   static const exportEventHint = 'اختر الحالات المطلوبة في الملف';
   static const reserveWithoutPay = 'احجز من غير دفع';
   static const cancelReservation = 'إلغاء الحجز';
-  static const cancelReservationBody =
-      'حجز المخدوم ده في الرحلة هيتلغى. المدفوعات ما بتتأثرش.';
+  static String cancelReservationBody(String theKind) =>
+      'حجز المخدوم ده في $theKind هيتلغى. المدفوعات ما بتتأثرش.';
   static const reservedSaved = 'اتحجز';
+  static String reservedIn(String title) => 'اتحجز في «$title»';
+
+  /// Several events are coming: which one is this child booking?
+  static const bookWhich = 'يحجز في إيه؟';
+  static const bookWhichFailed = 'ما قدرناش نجيب حجوزات المخدوم ده.';
   static const reservationCancelled = 'الحجز اتلغى';
   static const reservedUnpaidStatus = 'حاجز (لسه ما دفعش)';
-  static const bookShort = 'احجزله';
-  static const bookedShort = 'محجوز ✓';
-  static const bookedPaidShort = 'دفع';
+
+  /// «حجز رحلة», «حجز يوم روحي»: the button says what is being booked.
+  static String bookKind(String kind) => 'حجز $kind';
+
+  /// Several events are coming: the button asks which one.
+  static const bookAny = 'حجز';
+  static const bookedShort = 'حاجز';
+  static const bookedPartShort = 'دفع جزء';
+  static const bookedPaidShort = 'مدفوع';
   static const pickEvent = 'اختر النشاط';
   static String updateRequiredWeb(String v) =>
       'لازم تحدّث للنسخة $v عشان تكمّل. دوس «$updateReload».';
@@ -1725,7 +2101,10 @@ class AppStrings {
   static const passkeyRetry = 'جرّب تاني';
   static const passkeySheetClose = 'تمام';
   static const passkeyOn = 'متفعّلة';
-  static const securityGroup = 'الأمان';
+  static const securityGroup = 'الدخول والأمان';
+  static const callsGroup = 'المكالمات';
+  static const notificationsAndCallsGroup = 'الإشعارات والمكالمات';
+  static const adminGroup = 'لأمين الخدمة';
   static const passkeyAdded = 'البصمة اتضافت';
   static const passkeyRemoved = 'البصمة اتشالت';
   static const passkeyNotThisOne =
@@ -1739,8 +2118,8 @@ class AppStrings {
       n == 1 ? 'الملف ده تحضير لأنهي سبت؟' : 'الملفات دي ($n) تحضير لأنهي سبت؟';
   static const sharedNotForYou = 'رفع التحضير لخدام الفصول بس.';
   static const sharedNoDates = 'مفيش سبت قريب ترفع له التحضير.';
-  static String bookingFor(String title) => 'حجز: $title';
-  static String bookedOf(int n, int m) => 'محجوز $n من $m';
+  static String bookingFor(String title) => 'حجز $title';
+  static String bookedOf(int n, int m) => 'حاجز $n من $m';
   static const paymentStatus = 'الحالة';
   static const serialNo = 'م';
   static const remaining = 'المتبقي';
@@ -1817,8 +2196,6 @@ class AppStrings {
   static const moreService = 'الخدمة';
   static const moreAdmin = 'الإدارة';
   static const moreApp = 'التطبيق';
-  static const moreSearchHint = 'ابحث في المزيد…';
-  static const moreNoMatches = 'مفيش حاجة بالاسم ده';
   static const whatsNewTitle = 'جديد في سبتاوية';
   static String versionLabel(String version, int build) =>
       'الإصدار $version ($build)';
@@ -2048,9 +2425,10 @@ class AppStrings {
   static const healthPrep = 'التحضيرات اللي اتبعتت';
   static const healthFollowUp = 'الغايبين اللي اتسأل عليهم';
   static String outOf(int a, int b) => '$a من $b';
-  static const healthGood = 'ماشيين كويس';
-  static const healthToFollow = 'محتاجين متابعة';
-  static const healthNeedsSupport = 'محتاجين دعم';
+  static const healthGood = 'ماشي كويس';
+  static const healthToFollow = 'ممكن أحسن';
+  static const healthNeedsSupport = 'محتاج دعم';
+  static const healthFrom = 'الدرجة محسوبة من الأربع حاجات دي:';
   static const healthNoAbsent = 'مفيش غياب متكرر';
   static const openClass = 'فتح الفصل';
 

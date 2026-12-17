@@ -22,6 +22,7 @@ class AttendanceDraft {
 
   static const _boxName = 'attendance_drafts';
   static const _compactKey = 'pref:compact';
+  static const _swipeTipKey = 'pref:swipeTip';
 
   /// A draft older than this is stale (that Saturday has long been dealt
   /// with) and is dropped instead of restored.
@@ -66,6 +67,13 @@ class AttendanceDraft {
 
   Future<void> setCompact(bool on) => _put(_compactKey, on);
 
+  // ── the swipe tip ───────────────────────────────────────────────────────────
+
+  /// The tip about swiping a name was shown on this phone already.
+  Future<bool> swipeTipShown() async => await _get(_swipeTipKey) == true;
+
+  Future<void> setSwipeTipShown() => _put(_swipeTipKey, true);
+
   // ── drafts ──────────────────────────────────────────────────────────────────
 
   /// The draft of [sessionId] (child id -> "before>after"), or empty.
@@ -108,7 +116,7 @@ class AttendanceDraft {
       ].map((on) => on ? '1' : '0').join();
 
   /// Every entry's four marks right now, to put back with [restoreSnapshot]
-  /// (the undo after «تحضير الجميع»).
+  /// (the undo after «علّم الكل حضور»).
   static List<String> snapshot(List<AttendanceEntry> entries) =>
       [for (final e in entries) marksOf(e)];
 

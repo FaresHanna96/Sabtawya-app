@@ -14,10 +14,11 @@ Future<bool> runOnline(
   BuildContext context,
   Future<void> Function() action, {
   required String offlineMessage,
+  bool changes = true,
 }) async {
   if (!ConnectivityService.instance.isOnline) {
     Ui.info(context, offlineMessage);
     return false;
   }
-  return Ui.runGuarded(context, action);
+  return Ui.runGuarded(context, action, changes: changes);
 }

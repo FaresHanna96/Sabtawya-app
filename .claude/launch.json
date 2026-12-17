@@ -22,6 +22,19 @@
       "autoPort": false
     },
     {
+      "name": "sabtawya-web-dev",
+      "runtimeExecutable": "D:\\dev\\flutter\\bin\\flutter.bat",
+      "runtimeArgs": [
+        "run",
+        "-d", "web-server",
+        "--web-port", "8083",
+        "--dart-define=SUPABASE_URL=https://atusdmohomycgqmhoovh.supabase.co",
+        "--dart-define=SUPABASE_ANON_KEY=sb_publishable_NxbpowUI1dV9Rl9e6hpLDA_mjBAgSlN"
+      ],
+      "port": 8083,
+      "autoPort": false
+    },
+    {
       "name": "web-pages",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8093", "--directory", "D:\\Projects\\sabtawya\\web"],

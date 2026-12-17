@@ -29,7 +29,6 @@ abstract final class ClassHealthSection {
       };
 }
 
-
 /// A class's whole picture: what to look at, then each measure as a bar, and
 /// its page. In a sheet on tap, or straight in «متابعة فصلي» for a servant
 /// with one class.
@@ -81,7 +80,7 @@ class ClassHealthDetail extends StatelessWidget {
                 ),
                 if (c.score != null)
                   Text(
-                    '${c.score}/100',
+                    '${c.score}%',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontSize: 14,
@@ -140,7 +139,16 @@ class ClassHealthDetail extends StatelessWidget {
         if (c.reasons.isNotEmpty && !inClass) const Divider(height: 24),
         // On the class page the verdict and reasons are enough at a glance;
         // the four measures open under «التفاصيل».
-        if (inClass) _Fold(children: _bars(c)) else ..._bars(c),
+        if (inClass)
+          _Fold(children: _bars(c))
+        else ...[
+          const Text(
+            AppStrings.healthFrom,
+            style: TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+          const SizedBox(height: 8),
+          ..._bars(c),
+        ],
         if (onOpenClass != null) ...[
           const SizedBox(height: 8),
           OutlinedButton.icon(

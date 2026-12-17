@@ -169,11 +169,10 @@ void main() {
     expect(quickAdd, findsNothing);
     // Only the way the list looks is on offer, and nothing to save.
     expect(compact, findsOneWidget);
-    await tester.tapAt(const Offset(400, 100));
-    await _settle(tester);
+    expect(find.byKey(const ValueKey('attendanceActions')), findsNothing);
     await tester.tap(find.text('مارك سامي'));
     await _settle(tester);
-    expect(find.text(AppStrings.saveAttendance), findsNothing);
+    expect(find.byKey(const ValueKey('saveAttendance')), findsNothing);
     await close(tester);
     expect(writes, isEmpty);
   });
@@ -209,7 +208,7 @@ void main() {
   });
 }
 
-/// Opens «اختصارات», when the sheet offers it.
+/// Opens «خيارات», when the sheet offers it.
 Future<void> _openActions(WidgetTester tester) async {
   final toggle = find.byKey(const ValueKey('attendanceActions'));
   if (toggle.evaluate().isEmpty) return;

@@ -20,6 +20,7 @@ class BirthdayWhatsAppButton extends StatelessWidget {
     this.child,
     this.girl = false,
     this.compact = false,
+    this.tinted = false,
   });
 
   final String name;
@@ -35,6 +36,9 @@ class BirthdayWhatsAppButton extends StatelessWidget {
   /// The smaller button of the home page's rows.
   final bool compact;
 
+  /// On a soft green disc, beside other buttons of the same shape.
+  final bool tinted;
+
   @override
   Widget build(BuildContext context) {
     final target = WhatsApp.birthdayTarget(ownMobile: ownMobile, child: child);
@@ -42,6 +46,12 @@ class BirthdayWhatsAppButton extends StatelessWidget {
     return IconButton(
       tooltip: AppStrings.whatsappBirthday,
       icon: WhatsAppIcon(size: compact ? 18 : 20),
+      style: tinted
+          ? IconButton.styleFrom(
+              backgroundColor: WhatsAppIcon.green.withValues(alpha: 0.14),
+              fixedSize: const Size.square(44),
+            )
+          : null,
       padding: compact ? EdgeInsets.zero : null,
       constraints:
           compact ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,

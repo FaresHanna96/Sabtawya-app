@@ -165,6 +165,14 @@ class SessionController extends ChangeNotifier {
   /// Whether a معرض's page offers every class.
   bool get seesAllForFairs => canManageFairs || hasExtraView;
 
+  /// Marking the birthday gift of a child of [classId]. [serves], not
+  /// [isOutsideClass]: a trip's leader reads every child without the switch.
+  bool canMarkGifts(String classId) =>
+      isAdmin ||
+      isGeneralServant ||
+      can(ServantPermission.birthdaysAll) ||
+      serves(classId);
+
   /// Seeing everyone's answer to «جاي معانا؟» on an event.
   bool get canAskEvents =>
       canCreateEvents || can(ServantPermission.eventsAll);

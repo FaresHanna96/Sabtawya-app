@@ -4,43 +4,32 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/app_failure.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
+import '../../core/widgets/unsaved_changes_guard.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/competition_repository.dart';
 import '../../state/session_controller.dart';
+import 'competition_actions.dart';
+import 'competition_form_screen.dart';
 
-class CompetitionDetailScreen extends StatelessWidget {
+/// One جزء: its marks, and changing it from ⋮.
+class CompetitionDetailScreen extends StatefulWidget {
   const CompetitionDetailScreen({super.key, required this.competition});
 
   final Competition competition;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(competition.title)),
-      body: SafeArea(child: _MarksTab(competition: competition)),
-    );
-  }
+  State<CompetitionDetailScreen> createState() =>
+      _CompetitionDetailScreenState();
 }
 
-// ---------------------------------------------------------------------------
-// Marks entry for a single competition
-// ---------------------------------------------------------------------------
-
-class _MarksTab extends StatefulWidget {
-  const _MarksTab({required this.competition});
-
-  final Competition competition;
-
-  @override
-  State<_MarksTab> createState() => _MarksTabState();
-}
-
-class _MarksTabState extends State<_MarksTab> {
+class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
   static const _repository = CompetitionRepository();
 
   final _sectionKey =
@@ -48,6 +37,15 @@ class _MarksTabState extends State<_MarksTab> {
 
   // childId -> controller
   final _controllers = <String, TextEditingController>{};
+
+  /// childId -> the mark on the server, as last read or saved from here.
+  final _saved = <String, int>{};
+
+  /// How many marks differ from [_saved] right now.
+  final _changes = ValueNotifier<int>(0);
+
+  /// As it is after a change from here.
+  late Competition _paper = widget.competition;
 
   String _query = '';
 
@@ -59,78 +57,154 @@ class _MarksTabState extends State<_MarksTab> {
     for (final c in _controllers.values) {
       c.dispose();
     }
+    _changes.dispose();
     super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final rows = await _repository.childrenWithMarks(widget.competition.id);
+    final rows = await _repository.childrenWithMarks(_paper.id);
+    if (!mounted) return rows;
     for (final row in rows) {
       final id = row['id'] as String;
-      final mark = row['mark'];
-      if (!_controllers.containsKey(id)) {
-        _controllers[id] = TextEditingController(
-          text: mark != null ? '$mark' : '',
-        );
+      final mark = (row['mark'] as num?)?.toInt();
+      final text = mark == null ? '' : '$mark';
+      final controller = _controllers[id];
+      if (controller == null) {
+        _controllers[id] = TextEditingController(text: text)
+          ..addListener(_count);
+        _setSaved(id, mark);
       } else {
-        final text = mark != null ? '$mark' : '';
-        if (_controllers[id]!.text != text) {
-          _controllers[id]!.text = text;
-        }
+        // What was typed here and not saved yet stays.
+        final typing = _changed(id);
+        _setSaved(id, mark);
+        if (!typing && controller.text != text) controller.text = text;
       }
     }
+    _count();
     return rows;
   }
+
+  void _setSaved(String id, int? mark) =>
+      mark == null ? _saved.remove(id) : _saved[id] = mark;
+
+  bool _changed(String id) =>
+      int.tryParse(_controllers[id]!.text.trim()) != _saved[id];
+
+  void _count() => _changes.value = _controllers.keys.where(_changed).length;
 
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
 
+  Future<void> _edit() async {
+    if (!Ui.requireOnline(context)) return;
+    final edited = await Navigator.of(context).push<Competition>(
+      MaterialPageRoute(
+        builder: (_) => CompetitionFormScreen(
+          yearId: _paper.yearId!,
+          stageId: _paper.stageId!,
+          paper: _paper,
+        ),
+      ),
+    );
+    if (edited != null && mounted) setState(() => _paper = edited);
+  }
+
+  Future<void> _shift({required bool later}) async {
+    final moved = await shiftPaper(context, _paper, later: later);
+    if (moved != null && mounted) setState(() => _paper = moved);
+  }
+
+  Future<void> _delete() async {
+    final gone = await deletePaper(context, _paper, _saved.length);
+    if (gone && mounted) Navigator.of(context).pop();
+  }
+
+  /// An old paper outside the competitions can only be deleted, and one with
+  /// marks keeps its day. Only the admin deletes marks.
+  List<CompetitionMenuItem> _menu({required bool isAdmin}) {
+    final staged = _paper.stageId != null;
+    final marked = _saved.isNotEmpty;
+    return [
+      if (staged) (Icons.edit_outlined, AppStrings.edit, _edit),
+      if (staged && !marked) ...[
+        (
+          Icons.event_repeat_rounded,
+          AppStrings.postponeWeek,
+          () => _shift(later: true),
+        ),
+        (
+          Icons.undo_rounded,
+          AppStrings.advanceWeek,
+          () => _shift(later: false),
+        ),
+      ],
+      if (isAdmin || (staged && !marked))
+        (Icons.delete_outline, AppStrings.delete, _delete),
+    ];
+  }
+
   Future<void> _saveAll(List<Map<String, dynamic>> rows) async {
     FocusScope.of(context).unfocus();
 
-    final updates = <String, int>{};
-    final deletes = <String>[];
-
+    final changed = <String, int>{};
+    final removed = <String>{};
     for (final row in rows) {
       final id = row['id'] as String;
-      final text = _controllers[id]?.text.trim() ?? '';
-      if (text.isEmpty) {
-        if (row['mark_id'] != null) deletes.add(id);
+      if (!_changed(id)) continue;
+      final mark = int.tryParse(_controllers[id]!.text.trim());
+      if (mark == null) {
+        removed.add(id);
+      } else if (mark > _paper.maxMark) {
+        Ui.error(
+          context,
+          AppFailure('${row['full_name']}: ${AppStrings.competitionMaxMark} '
+              '${_paper.maxMark}'),
+        );
+        return;
       } else {
-        final val = int.tryParse(text);
-        if (val != null) {
-          if (val > widget.competition.maxMark) {
-            Ui.error(
-              context,
-              Exception(
-                '${row['full_name']}: ${AppStrings.competitionMaxMark} ${widget.competition.maxMark}',
-              ),
-            );
-            return;
-          }
-          updates[id] = val;
-        }
+        changed[id] = mark;
       }
     }
 
     final saved = await Ui.runGuarded(
       context,
-      () async {
-        for (final entry in updates.entries) {
-          await _repository.upsertMark(
-              widget.competition.id, entry.key, entry.value);
-        }
-        for (final childId in deletes) {
-          await _repository.deleteMark(widget.competition.id, childId);
-        }
-      },
+      () => _repository.saveMarks(_paper.id,
+          changed: changed, removed: removed),
       successMessage: AppStrings.markSaved,
     );
 
-    if (saved && mounted) await _reload();
+    if (!saved || !mounted) return;
+    _saved
+      ..addAll(changed)
+      ..removeWhere((id, _) => removed.contains(id));
+    _count();
+    await _reload();
   }
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<SessionController>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_paper.title),
+        actions: [
+          if (session.canManageCompetitions &&
+              (session.isAdmin || _paper.stageId != null))
+            CompetitionMenu(items: () => _menu(isAdmin: session.isAdmin)),
+        ],
+      ),
+      body: SafeArea(
+        child: ValueListenableBuilder<int>(
+          valueListenable: _changes,
+          builder: (context, changes, child) =>
+              UnsavedChangesGuard(dirty: changes > 0, child: child!),
+          child: _section(),
+        ),
+      ),
+    );
+  }
+
+  Widget _section() {
     return AsyncSection<List<Map<String, dynamic>>>(
       key: _sectionKey,
       load: _load,
@@ -177,6 +251,17 @@ class _MarksTabState extends State<_MarksTab> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '${AppDateUtils.formatWeekdayMonth(_paper.weekDate)} • '
+                  '${AppStrings.competitionOutOf(_paper.maxMark)}',
+                  style: const TextStyle(fontSize: 14, color: AppColors.muted),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 onChanged: (value) => setState(() => _query = value),
                 decoration: const InputDecoration(
@@ -230,7 +315,7 @@ class _MarksTabState extends State<_MarksTab> {
                           rowIndex++,
                           _MarkRow(
                             row: row,
-                            maxMark: widget.competition.maxMark,
+                            maxMark: _paper.maxMark,
                             controller: _controllers[row['id'] as String]!,
                           ),
                         )),
@@ -241,10 +326,15 @@ class _MarksTabState extends State<_MarksTab> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: FilledButton.icon(
-                onPressed: () => _saveAll(rows),
-                icon: const Icon(Icons.save_outlined),
-                label: const Text(AppStrings.save),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _changes,
+                builder: (context, changes, _) => FilledButton.icon(
+                  onPressed: changes == 0 ? null : () => _saveAll(rows),
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(changes == 0
+                      ? AppStrings.save
+                      : '${AppStrings.save} ($changes)'),
+                ),
               ),
             ),
           ],

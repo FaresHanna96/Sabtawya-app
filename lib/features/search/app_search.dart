@@ -3,7 +3,6 @@ import '../../core/utils/phone.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/arabic_sort.dart';
 import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
 import '../../data/models/school_class.dart';
@@ -11,15 +10,22 @@ import '../../data/repositories/child_repository.dart';
 import '../../data/repositories/servant_repository.dart';
 import '../children/child_profile_screen.dart';
 import '../classes/class_detail_screen.dart';
+import '../home/more_entries.dart';
+import '../home/more_grid.dart';
 import 'recent_children.dart';
+import 'search_match.dart';
 
-/// Search from the top bar: children (name, mobile, code), classes and, for
-/// an admin, servants. Spelling variants are ignored (أ/ا, ى/ي, ة/ه).
+/// The app's one search, opened from the top bar and from المزيد: pages,
+/// classes, children (name, mobile, code) and, for an admin, servants. Words
+/// match in any order and spelling variants are ignored (أ/ا, ى/ي, ة/ه).
 class AppSearchDelegate extends SearchDelegate<void> {
   AppSearchDelegate({
     required this.classes,
     required this.isAdmin,
     this.childScope,
+    this.role = MoreRole.servant,
+    this.competitions = false,
+    this.onOpenPage,
     RecentChildren? recent,
   })  : recent = recent ?? RecentChildren.instance,
         super(searchFieldLabel: AppStrings.searchEverything);
@@ -29,6 +35,13 @@ class AppSearchDelegate extends SearchDelegate<void> {
 
   /// The classes whose children are searched; null for every visible one.
   final Set<String>? childScope;
+
+  /// Whose pages are found.
+  final MoreRole role;
+
+  /// A خادم given «المسابقة».
+  final bool competitions;
+  final void Function(BuildContext context, MoreEntry entry)? onOpenPage;
 
   /// The children opened last, listed while the box is empty.
   final RecentChildren recent;
@@ -89,105 +102,143 @@ class AppSearchDelegate extends SearchDelegate<void> {
   }
 
   Widget _results(BuildContext context) {
-    final q = ArabicSort.key(query);
-    if (query.trim().isEmpty) {
+    final text = query.trim();
+    if (text.isEmpty) {
       return _Recent(
         recent: recent,
         children: () async => (await _data).$1,
-        tile: (c) => _childTile(context, c),
+        tile: (c) => _childTile(context, c, const []),
+        pages: MoreCatalog.topFor(role, competitions: competitions),
+        onOpenPage: (e) => onOpenPage?.call(context, e),
       );
     }
-    if (q.length < 2) {
+    final words = searchWords(text);
+    if (text.length < 2 || words.isEmpty) {
       return const _Hint(text: AppStrings.searchHint);
     }
-    bool hit(String? s) => s != null && ArabicSort.key(s).contains(q);
+    // Also the pages المزيد leaves to the home page («افتقاد الغايبين»).
+    final pages = MoreCatalog.search(
+      MoreCatalog.entriesFor(role, competitions: competitions),
+      text,
+    );
+    final cls = [
+      for (final c in classes)
+        if (matchesWords(c.className, words) ||
+            matchesWords(c.patronName, words))
+          c,
+    ];
 
     return FutureBuilder<(List<Child>, List<Profile>)>(
       future: _data,
       builder: (context, snap) {
-        if (!snap.hasData) {
-          return snap.hasError
-              ? const _Hint(text: AppStrings.somethingWentWrong)
-              : const Center(child: CircularProgressIndicator());
-        }
-        final (children, servants) = snap.data!;
-        final kids = children
-            .where((c) =>
-                hit(c.fullName) ||
-                c.matchesCode(query) ||
+        final (children, servants) =
+            snap.data ?? (const <Child>[], const <Profile>[]);
+        final kids = [
+          for (final c in children)
+            if (matchesWords(c.fullName, words) ||
+                c.matchesCode(text) ||
                 [c.mobile, c.motherMobile, c.fatherMobile]
-                    .any((m) => (m ?? '').contains(q)))
-            .take(30)
-            .toList();
-        final cls = classes
-            .where((c) => hit(c.className) || hit(c.patronName))
-            .toList();
-        final serv = servants
-            .where((s) => hit(s.fullName) || (s.mobile ?? '').contains(q))
-            .take(15)
-            .toList();
+                    .any((m) => (m ?? '').contains(text)))
+              c,
+        ];
+        final serv = [
+          for (final s in servants)
+            if (matchesWords(s.fullName, words) ||
+                (s.mobile ?? '').contains(text))
+              s,
+        ];
+        final found = pages.length + cls.length + kids.length + serv.length;
+        if (snap.hasData && found == 0) return _Nothing(query: text);
 
-        if (kids.isEmpty && cls.isEmpty && serv.isEmpty) {
-          return const _Hint(text: AppStrings.noResults);
-        }
         return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          // A new search starts from the top, with its lists short again.
+          key: ValueKey(text),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            if (cls.isNotEmpty) ...[
-              const _Section(title: AppStrings.classesNav),
-              for (final c in cls)
-                ListTile(
-                  leading:
-                      const Icon(Icons.class_outlined, color: AppColors.navy),
-                  title: Text(c.className),
-                  subtitle: c.patronName == null ? null : Text(c.patronName!),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ClassDetailScreen(classId: c.classId),
+            _Found(
+              title: AppStrings.searchPages,
+              rows: [for (final e in pages) _pageTile(context, e, words)],
+            ),
+            _Found(
+              title: AppStrings.classesNav,
+              rows: [for (final c in cls) _classTile(context, c, words)],
+            ),
+            _Found(
+              title: '${AppStrings.childrenNav} (${kids.length})',
+              rows: [for (final c in kids) _childTile(context, c, words)],
+            ),
+            _Found(
+              title: AppStrings.servantsTitle,
+              rows: [for (final s in serv) _servantTile(s, words)],
+            ),
+            // Pages and classes are here already; the people are on the way.
+            if (!snap.hasData)
+              snap.hasError
+                  ? const _Hint(text: AppStrings.somethingWentWrong)
+                  : const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                  ),
-                ),
-            ],
-            if (kids.isNotEmpty) ...[
-              _Section(title: '${AppStrings.childrenNav} (${kids.length})'),
-              for (final c in kids) _childTile(context, c),
-            ],
-            if (serv.isNotEmpty) ...[
-              const _Section(title: AppStrings.servantsTitle),
-              for (final s in serv)
-                ListTile(
-                  leading: const Icon(Icons.volunteer_activism_outlined,
-                      color: AppColors.olive),
-                  title: Text(s.fullName),
-                  subtitle: Text(s.roleLabel),
-                  trailing: (s.mobile ?? '').isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: AppStrings.call,
-                          icon: const Icon(Icons.call_rounded),
-                          color: AppColors.success,
-                          onPressed: () => callNumber(s.mobile!.trim()),
-                        ),
-                ),
-            ],
           ],
         );
       },
     );
   }
 
-  Widget _childTile(BuildContext context, Child c) => ListTile(
-        leading: Icon(
-          c.gender == Gender.boy ? Icons.boy : Icons.girl,
-          color: c.gender == Gender.boy ? AppColors.sky : AppColors.coral,
+  Widget _pageTile(BuildContext context, MoreEntry e, List<String> words) =>
+      _Tile(
+        icon: e.icon,
+        color: e.color,
+        title: e.title,
+        words: words,
+        subtitle: MoreCatalog.groupTitle(e.group),
+        onTap: () => onOpenPage?.call(context, e),
+      );
+
+  Widget _classTile(
+    BuildContext context,
+    ClassOverview c,
+    List<String> words,
+  ) =>
+      _Tile(
+        icon: Icons.class_outlined,
+        color: AppColors.navy,
+        title: c.className,
+        words: words,
+        subtitle: c.patronName,
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => ClassDetailScreen(classId: c.classId),
+          ),
         ),
-        title: Text(c.fullName),
-        subtitle: Text(
-          [
-            _className(c.classId),
-            if ((c.code ?? '').isNotEmpty) c.code,
-          ].whereType<String>().join(' • '),
-        ),
+      );
+
+  Widget _servantTile(Profile s, List<String> words) => _Tile(
+        icon: Icons.volunteer_activism_outlined,
+        color: AppColors.olive,
+        title: s.fullName,
+        words: words,
+        subtitle: s.roleLabel,
+        trailing: (s.mobile ?? '').isEmpty
+            ? null
+            : IconButton(
+                tooltip: AppStrings.call,
+                icon: const Icon(Icons.call_rounded),
+                color: AppColors.success,
+                onPressed: () => callNumber(s.mobile!.trim()),
+              ),
+      );
+
+  Widget _childTile(BuildContext context, Child c, List<String> words) => _Tile(
+        icon: c.gender == Gender.boy ? Icons.boy : Icons.girl,
+        color: c.gender == Gender.boy ? AppColors.sky : AppColors.coral,
+        title: c.fullName,
+        words: words,
+        subtitle: [
+          _className(c.classId),
+          if ((c.code ?? '').isNotEmpty) c.code,
+        ].whereType<String>().join(' • '),
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => ChildProfileScreen(childId: c.id),
@@ -196,18 +247,144 @@ class AppSearchDelegate extends SearchDelegate<void> {
       );
 }
 
+/// One result: what it is, its name with the matched part marked, and where
+/// it belongs.
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.words,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final List<String> words;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = this.subtitle;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, color: color, size: 22),
+      ),
+      title: Text.rich(
+        TextSpan(
+          children: [
+            for (final (piece, hit) in matchedPieces(title, words))
+              TextSpan(
+                text: piece,
+                style: hit
+                    ? TextStyle(
+                        backgroundColor: AppColors.gold.withValues(alpha: 0.35),
+                      )
+                    : null,
+              ),
+          ],
+        ),
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+      subtitle: subtitle == null || subtitle.isEmpty ? null : Text(subtitle),
+      trailing: trailing ??
+          (onTap == null
+              ? null
+              : const Icon(AppIcons.forward, color: AppColors.muted)),
+      onTap: onTap,
+    );
+  }
+}
+
+/// Results of one kind in a card: the first five, then «عرض الكل».
+class _Found extends StatefulWidget {
+  const _Found({required this.title, required this.rows});
+
+  final String title;
+  final List<Widget> rows;
+
+  static const _first = 5;
+
+  @override
+  State<_Found> createState() => _FoundState();
+}
+
+class _FoundState extends State<_Found> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.rows;
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final cut = !_all && rows.length > _Found._first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(title: widget.title),
+        _Rows(
+          rows: [
+            ...cut ? rows.take(_Found._first) : rows,
+            if (cut)
+              TextButton(
+                onPressed: () => setState(() => _all = true),
+                child: Text(AppStrings.searchShowAll(rows.length)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Rows in one card, with a line between them.
+class _Rows extends StatelessWidget {
+  const _Rows({required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) const Divider(height: 1),
+              row,
+            ],
+          ],
+        ),
+      );
+}
+
 /// What the empty search shows: the children opened last, with a way to clear
-/// them. With none (or none this person can still see) it is the usual hint.
+/// them, then the pages this role uses most.
 class _Recent extends StatefulWidget {
   const _Recent({
     required this.recent,
     required this.children,
     required this.tile,
+    required this.pages,
+    required this.onOpenPage,
   });
 
   final RecentChildren recent;
   final Future<List<Child>> Function() children;
   final Widget Function(Child) tile;
+  final List<MoreEntry> pages;
+  final void Function(MoreEntry) onOpenPage;
 
   @override
   State<_Recent> createState() => _RecentState();
@@ -249,25 +426,33 @@ class _RecentState extends State<_Recent> {
         future: _listed,
         builder: (context, snap) {
           final list = snap.data ?? const <Child>[];
-          if (list.isEmpty) return const _Hint(text: AppStrings.searchHint);
           return ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: _Section(title: AppStrings.recentChildren),
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8, top: 8),
-                    child: TextButton(
-                      onPressed: widget.recent.clear,
-                      child: const Text(AppStrings.recentChildrenClear),
+              if (list.isNotEmpty) ...[
+                Row(
+                  children: [
+                    const Expanded(
+                      child: _Section(title: AppStrings.recentChildren),
                     ),
-                  ),
-                ],
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 8),
+                      child: TextButton(
+                        onPressed: widget.recent.clear,
+                        child: const Text(AppStrings.recentChildrenClear),
+                      ),
+                    ),
+                  ],
+                ),
+                _Rows(rows: [for (final c in list) widget.tile(c)]),
+              ],
+              const _Section(title: AppStrings.searchQuickPages),
+              MoreGrid(
+                entries: widget.pages,
+                countOf: (_) => 0,
+                onOpen: widget.onOpenPage,
               ),
-              for (final c in list) widget.tile(c),
             ],
           );
         },
@@ -281,7 +466,7 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
         child: Text(
           title,
           style: const TextStyle(
@@ -305,6 +490,39 @@ class _Hint extends StatelessWidget {
           text,
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppColors.muted),
+        ),
+      );
+}
+
+/// Nothing found: says so, and what can be searched for.
+class _Nothing extends StatelessWidget {
+  const _Nothing({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.search_off_rounded,
+              size: 40,
+              color: AppColors.muted,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              AppStrings.searchNothing(query),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              AppStrings.searchNothingHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted),
+            ),
+          ],
         ),
       );
 }

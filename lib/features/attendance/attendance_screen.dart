@@ -39,9 +39,11 @@ import '../children/child_profile_screen.dart';
 import 'attendance_draft.dart';
 import 'entry_booking.dart';
 
-export 'entry_booking.dart' show EntryBooking;
+export 'entry_booking.dart' show EntryBooking, EntryBookingLook;
 import 'attendance_header_widgets.dart';
+import 'attendance_save_sheet.dart';
 import 'attendance_swipe.dart';
+import 'booking_event_sheet.dart';
 import 'break_sheet.dart';
 import '../../core/widgets/search_field.dart';
 
@@ -127,7 +129,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   final _search = TextEditingController();
   String _query = '';
 
-  /// «الكل / حضر / ما حضرش»; kept across classes and Saturdays.
+  /// «الكل / حضور / غياب / لسه»; kept across classes and Saturdays.
   AttendancePresence _presence = AttendancePresence.all;
 
   /// Fades the listed children in when the filter changes.
@@ -139,6 +141,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   /// One line per child instead of a card (remembered on this phone).
   bool _compact = false;
+
+  /// The tip about swiping a name: once per phone, after the third مدارس
+  /// الأحد ticked by hand (taken as shown until the phone says otherwise).
+  bool _swipeTipShown = true;
+  int _sundayTaps = 0;
 
   /// Inside the sheet's own messenger, so its messages sit above the bottom
   /// bar: the app's one would lay them over it (this tab is nested in the
@@ -227,18 +234,45 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   List<Event> _upcoming = const <Event>[];
   Event? _bookingEvent;
 
+  /// The event the servant chose from the list; until they do, the nearest
+  /// one is booked.
+  String? _pickedEventId;
+
   /// Each child's booking line for [_bookingEvent] (childId -> balance).
   Map<String, ChildEventBalance> _booking = const <String, ChildEventBalance>{};
 
   Future<void> _loadUpcoming() async {
     try {
       final list = await _events.upcomingEvents();
-      if (!mounted || list.isEmpty) return;
+      if (!mounted) return;
       setState(() => _upcoming = list);
-      _syncBooking();
+      if (!_syncBooking() && _bookingEvent != null) unawaited(_loadBooking());
     } catch (_) {
       // Without them there is just no booking button.
     }
+  }
+
+  /// Whether this screen is in front, and the last change it knows about.
+  bool _inFront = true;
+  int _seenVersion = 0;
+
+  /// The tab stays alive while hidden, so a trip added, changed or deleted
+  /// meanwhile is read when it comes back, and on the refresh button.
+  void _refreshUpcoming() {
+    if (!_inFront || _session.dataVersion == _seenVersion) return;
+    _seenVersion = _session.dataVersion;
+    unawaited(_loadUpcoming());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final inFront = TickerMode.valuesOf(context).enabled;
+    if (inFront == _inFront) return;
+    _inFront = inFront;
+    if (!inFront) return;
+    _seenVersion = _session.dataVersion;
+    unawaited(_loadUpcoming());
   }
 
   /// The upcoming events that are not already past on the Saturday on
@@ -253,15 +287,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     ];
   }
 
-  /// Keeps the event being booked among [_bookable] (none: the booking bar and
-  /// buttons go away).
+  /// The event being booked: the one picked while it is still [_bookable],
+  /// else the nearest (none: the booking bar and buttons go away).
   /// Returns true when the event changed and its lines are being loaded.
   bool _syncBooking() {
     final list = _bookable;
-    final keep = list.where((e) => e.id == _bookingEvent?.id);
+    final picked = list.where((e) => e.id == _pickedEventId);
     final next =
-        keep.isNotEmpty ? keep.first : (list.isEmpty ? null : list.first);
-    if (next?.id == _bookingEvent?.id) return false;
+        picked.isNotEmpty ? picked.first : (list.isEmpty ? null : list.first);
+    if (next?.id == _bookingEvent?.id) {
+      // The same event, perhaps renamed or moved.
+      if (next != _bookingEvent) setState(() => _bookingEvent = next);
+      return false;
+    }
     setState(() {
       _bookingEvent = next;
       _booking = const <String, ChildEventBalance>{};
@@ -310,7 +348,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         ),
       ),
     );
-    if (picked == null || !mounted || picked.id == _bookingEvent?.id) return;
+    if (picked == null || !mounted) return;
+    _pickedEventId = picked.id;
+    if (picked.id == _bookingEvent?.id) return;
     setState(() {
       _bookingEvent = picked;
       _booking = const <String, ChildEventBalance>{};
@@ -325,26 +365,59 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!_session.canHandleEvents(entry.child.classId)) return null;
     final line = _booking[entry.child.id];
     if (line == null) return null;
-    if (line.isPaid) return EntryBooking.paid;
+    if (line.isPaid) {
+      return line.remaining > 0 ? EntryBooking.partPaid : EntryBooking.paid;
+    }
     return line.reserved ? EntryBooking.reserved : EntryBooking.none;
   }
 
-  /// Opens the event tab's own sheet for the child: pay, or reserve without
-  /// paying. It is not an attendance mark, so it ignores the lock and the
-  /// unsaved marks.
+  /// What «حجز» names: the event's type, or nothing when it asks which of
+  /// several events.
+  EventKind? get _bookingKind =>
+      _bookable.length > 1 ? null : _bookingEvent?.kind;
+
+  /// A second tap must not open the window twice.
+  bool _bookingOpen = false;
+
+  /// The payment window. Not booked yet: book without paying or pay some,
+  /// and it closes back to the list. Booked or paid: pay more or cancel.
+  /// With several events coming, it asks which one first; the event shown on
+  /// the screen stays the same.
+  /// It is not an attendance mark, so it ignores the lock and the unsaved
+  /// marks.
   Future<void> _toggleBooking(AttendanceEntry entry) async {
-    final event = _bookingEvent;
-    final line = _booking[entry.child.id];
-    if (event == null || line == null) return;
-    await showChildPaymentSheet(
-      context,
-      event: event,
-      balance: line,
-      onChanged: _loadBooking,
-    );
+    final child = entry.child;
+    var event = _bookingEvent;
+    var line = _booking[child.id];
+    if (event == null || line == null || _bookingOpen) return;
+    _bookingOpen = true;
+    try {
+      final events = _bookable;
+      if (events.length > 1) {
+        final picked = await showBookingEventSheet(
+          context,
+          childId: child.id,
+          childName: child.fullName,
+          events: events,
+        );
+        if (picked == null || !mounted) return;
+        event = picked.event;
+        line = picked.line;
+      }
+      await showChildPaymentSheet(
+        context,
+        event: event,
+        balance: line,
+        closeOnBook: !line.isBooked,
+        messages: _messages,
+        onChanged: _loadBooking,
+      );
+    } finally {
+      _bookingOpen = false;
+    }
   }
 
-  /// "حجز: رحلة — السبت ٥/١٢" and how many of the children shown are booked.
+  /// "حجز رحلة • 21 ديسمبر" and how many of the children shown are booked.
   Widget _bookingBar() {
     final event = _bookingEvent!;
     // Only the children whose bookings this person sees.
@@ -375,7 +448,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     Flexible(
                       child: Text(
                         '${AppStrings.bookingFor(event.title)} • '
-                        '${AppDateUtils.formatDayDate(event.eventDate)}',
+                        '${event.eventDate.day} '
+                        '${AppDateUtils.monthName(event.eventDate.month)}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -432,14 +506,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     _drafts.compact().then((on) {
       if (mounted && on) setState(() => _compact = true);
     });
+    _drafts.swipeTipShown().then((shown) => _swipeTipShown = shown);
     _loadBreaks();
     _loadUpcoming();
+    _seenVersion = _session.dataVersion;
+    _session.addListener(_refreshUpcoming);
   }
 
   @override
   void dispose() {
     _flashTimer?.cancel();
     // Whatever was marked in the last moment is kept too.
+    _session.removeListener(_refreshUpcoming);
     if (_draftTimer?.isActive ?? false) unawaited(_writeDrafts());
     _draftTimer?.cancel();
     _filterFade.dispose();
@@ -892,12 +970,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// stays where it is until the save, so the other activities can still be
   /// marked on it.
   bool _matches(int i, AttendancePresence presence) {
-    final now = _entries[i].isPresent;
+    final entry = _entries[i];
+    final now = entry.isPresent;
     final saved = _original[i].isPresent;
     return switch (presence) {
       AttendancePresence.all => true,
       AttendancePresence.attended => now || saved,
-      AttendancePresence.absent => !now || !saved,
+      AttendancePresence.absent => entry.isRecorded && (!now || !saved),
+      AttendancePresence.unmarked => !entry.isRecorded,
     };
   }
 
@@ -951,14 +1031,37 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       }
     });
     _queueDraft();
+    if (activity == AttendanceActivity.sundaySchool && entry.sundaySchool) {
+      _maybeSwipeTip();
+    }
   }
 
-  /// One child present at all four activities, or with every mark cleared
-  /// (the swipe). Kept as a draft like any tap; nothing is saved yet.
-  void _setAllMarks(AttendanceEntry entry, bool present) {
+  /// After a few taps on مدارس الأحد: there is a faster way. Once per phone.
+  void _maybeSwipeTip() {
+    if (_swipeTipShown || ++_sundayTaps < 3) return;
+    _swipeTipShown = true;
+    unawaited(_drafts.setSwipeTipShown());
+    ScaffoldMessenger.of(_messages).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            Icon(Icons.swipe_left_rounded, color: Colors.white),
+            SizedBox(width: 10),
+            Expanded(child: Text(AppStrings.swipeTip)),
+          ],
+        ),
+        duration: Duration(seconds: 8),
+      ),
+    );
+  }
+
+  /// The swipe: came to مدارس الأحد, or that mark taken off. Kept as a draft
+  /// like any tap; nothing is saved yet.
+  void _setSunday(AttendanceEntry entry, bool came) {
     final i = _entries.indexOf(entry);
     if (i < 0 || !_canEditSheet(_entrySheet[i])) return;
-    setState(() => setEntryMarks(entry, present: present));
+    if (entry.sundaySchool == came) return;
+    setState(() => entry.sundaySchool = came);
     _queueDraft();
   }
 
@@ -1009,7 +1112,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// "تحضير الجميع": which activity, or all of them.
+  /// «علّم الكل حضور»: which activity, or all of them.
   Future<void> _pickMarkAll() async {
     final picked = await showModalBottomSheet<int>(
       context: context,
@@ -1063,7 +1166,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     ];
   }
 
-  /// «+ طفل جديد»: the short child form, then the child is on this sheet,
+  /// «مخدوم جديد»: the short child form, then the child is on this sheet,
   /// ticked مدارس الأحد and not saved yet. The sheet is not read again, so
   /// the other unsaved marks stay.
   Future<void> _addChild() async {
@@ -1134,8 +1237,72 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     return '';
   }
 
-  Future<void> _save() async {
+  /// What the next save writes: only the classes where a mark changed here.
+  /// One tick on «كل الفصول» must not store the other classes as absent.
+  List<AttendanceSheet> get _toSave => [
+        for (final sheet in sheetsToSave(_entrySheet, _entries, _original))
+          if (_canEditSheet(sheet)) sheet,
+      ];
+
+  List<AttendanceEntry> _entriesOf(List<AttendanceSheet> sheets) => [
+        for (var i = 0; i < _entries.length; i++)
+          if (sheets.contains(_entrySheet[i])) _entries[i],
+      ];
+
+  /// The classes on screen that the save of [saving] leaves untaken.
+  List<AttendanceSheet> _leftOut(List<AttendanceSheet> saving) => [
+        for (final s in _sheets)
+          if (!saving.contains(s) &&
+              _canEditSheet(s) &&
+              s.entries.any((e) => !e.isRecorded))
+            s,
+      ];
+
+  /// What the save button says: before it, what it will write; after it, what
+  /// is written.
+  SaveLabel get _saveLabel {
+    final saving = _toSave;
+    if (saving.isNotEmpty) {
+      final list = _entriesOf(saving);
+      final came = list.where((e) => e.isPresent).length;
+      final classes = saving.length == 1
+          ? _className(saving.single)
+          : AppStrings.classesWord(saving.length);
+      return SaveLabel(
+        AppStrings.saveCounts(came, list.length - came),
+        detail: !_allClasses
+            ? AppStrings.saveRestAbsent
+            : _leftOut(saving).isEmpty
+                ? classes
+                : AppStrings.saveOnly(classes),
+      );
+    }
+    final recorded = _entries.where((e) => e.isRecorded).toList();
+    if (recorded.isEmpty) return const SaveLabel(AppStrings.markWhoCame);
+    final came = recorded.where((e) => e.isPresent).length;
+    return SaveLabel(
+      AppStrings.savedShort,
+      detail: AppStrings.countsLine(came, recorded.length - came),
+      saved: true,
+    );
+  }
+
+  String _className(AttendanceSheet sheet) =>
+      _classNameOfSession(sheet.session.id);
+
+  /// «محدش حضر السبت ده» is on offer: one class, nothing marked, and somebody
+  /// with no saved row.
+  bool get _canSayNobodyCame =>
+      _canEdit &&
+      !_allClasses &&
+      !_hasChanges &&
+      nobodyPresent(_entries) &&
+      _entries.any((e) => !e.isRecorded);
+
+  /// [nobodyCame]: the class on screen is saved with everybody absent.
+  Future<void> _save({bool nobodyCame = false}) async {
     if (_sheets.isEmpty || !_canEdit) return;
+    final saving = nobodyCame ? _sheets.where(_canEditSheet).toList() : _toSave;
 
     // Per class session: the marks changed here, plus an absent row for any
     // child who has none yet, so an absence is stored as a zero rather than
@@ -1144,7 +1311,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         <String, (List<AttendanceEntry>, List<AttendanceEntry>)>{};
     for (var i = 0; i < _entries.length; i++) {
       final sheet = _entrySheet[i];
-      if (!_canEditSheet(sheet)) continue;
+      if (!saving.contains(sheet)) continue;
       final lists = bySession[sheet.session.id] ??=
           (<AttendanceEntry>[], <AttendanceEntry>[]);
       lists.$1.add(_entries[i]);
@@ -1168,18 +1335,36 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     // Saving writes an absence for everyone left unticked, which breaks
-    // their runs (ملتزمين) and can send absence alerts: on a Saturday with no
-    // lesson, or with nobody ticked at all, ask first.
-    final editable = [
-      for (var i = 0; i < _entries.length; i++)
-        if (_canEditSheet(_entrySheet[i])) _entries[i],
-    ];
+    // their runs (ملتزمين) and can send absence alerts: with several classes
+    // on screen, say which are written; with nobody ticked at all, ask.
+    final written = _entriesOf(saving);
     if (!mounted) return;
-    if (nobodyPresent(editable) &&
+    if (_allClasses) {
+      final yes = await showAttendanceSaveSheet(
+        context,
+        day: _date == null ? '' : AppDateUtils.formatDayDate(_date!),
+        saving: [
+          for (final s in saving)
+            (
+              name: _className(s),
+              came: s.entries.where((e) => e.isPresent).length,
+              absent: s.entries.where((e) => !e.isPresent).length,
+            ),
+        ],
+        notSaved: [for (final s in _leftOut(saving)) _className(s)],
+      );
+      if (!yes || !mounted) return;
+    }
+    final nobody = nobodyPresent(written);
+    if (nobody &&
         !await Ui.confirm(
           context,
-          title: AppStrings.nobodyPresentTitle,
-          message: AppStrings.nobodyPresentBody(editable.length),
+          title: nobodyCame
+              ? AppStrings.nobodyCameTitle
+              : AppStrings.nobodyPresentTitle,
+          message: nobodyCame
+              ? AppStrings.nobodyCameBody(written.length, admin: _isAdmin)
+              : AppStrings.nobodyPresentBody(written.length),
           confirmLabel: AppStrings.saveAsAbsent,
           destructive: true,
         )) {
@@ -1242,11 +1427,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         unawaited(_drafts.clear(id));
       }
       HapticFeedback.mediumImpact();
-      if (!isOffline) Celebration.show(context);
+      if (!isOffline && !nobody) Celebration.show(context);
       if (isOffline) {
         // Scores are DB-computed; skip reload while offline.
-        // Commit local state so the unsaved-changes flag clears.
+        // Commit local state so the unsaved-changes flag clears, and the
+        // children saved as absent stop reading «لسه».
         setState(() {
+          for (final e in written) {
+            e.isRecorded = true;
+          }
           _original = _entries.map((e) => e.clone()).toList();
         });
       } else {
@@ -1327,6 +1516,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   actions: actions,
                   showSave: canWrite,
                   onSave: unsaved && !_saving ? _save : null,
+                  save: _saveLabel,
                   note: _sheetNote,
                 ),
         ),
@@ -1334,7 +1524,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// The recorded count and points, read under «اختصارات».
+  /// The recorded count and points, read under «خيارات».
   String? get _sheetNote {
     if (_sheet == null) return null;
     final recorded = _entries.where((e) => e.isRecorded).length;
@@ -1343,7 +1533,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         '${AppStrings.totalPoints}: ${_totalScore()}/$maxScore';
   }
 
-  /// What «اختصارات» offers now: only what this person may do on this sheet.
+  /// What «خيارات» offers now: only what this person may do on this sheet.
   List<AttendanceAction> get _actions {
     if (_year == null || _classes.isEmpty || _loading || _error != null) {
       return const [];
@@ -1364,14 +1554,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           label: AppStrings.sheetNewChild,
           onTap: _addChild,
         ),
-      if (listed)
+      if (listed && _canSayNobodyCame)
         AttendanceAction(
-          key: const ValueKey('compactToggle'),
-          icon: _compact
-              ? Icons.view_agenda_outlined
-              : Icons.view_headline_rounded,
-          label: _compact ? AppStrings.fullView : AppStrings.compactView,
-          onTap: _toggleCompact,
+          key: const ValueKey('nobodyCame'),
+          icon: Icons.person_off_outlined,
+          label: AppStrings.nobodyCame,
+          onTap: () => _save(nobodyCame: true),
         ),
       if (_sheet != null && _canEdit)
         AttendanceAction(
@@ -1433,7 +1621,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     // Built lazily: with "كل الفصول" the roster is ~200 cards, and building
     // them all up front made the screen slow to open. Rows are: the header,
     // the locked banner, then per class an optional header and its cards.
-    // The search and «حضر / ما حضرش» only narrow what is listed; saving still
+    // The search and the counters only narrow what is listed; saving still
     // covers every child.
     final shown = [
       for (var i = 0; i < _entries.length; i++)
@@ -1491,9 +1679,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               icon: Icons.search_off_rounded,
               title: _query.trim().isNotEmpty
                   ? AppStrings.noSearchMatch
-                  : _presence == AttendancePresence.attended
-                      ? AppStrings.nobodyAttended
-                      : AppStrings.everyoneAttended,
+                  : switch (_presence) {
+                      AttendancePresence.attended => AppStrings.nobodyAttended,
+                      AttendancePresence.unmarked => AppStrings.everyoneMarked,
+                      _ => _entries.every((e) => e.isPresent)
+                          ? AppStrings.everyoneAttended
+                          : AppStrings.nobodyAbsentYet,
+                    },
               action: OutlinedButton.icon(
                 onPressed: _clearFinder,
                 icon: const Icon(Icons.filter_alt_off_outlined),
@@ -1510,13 +1702,17 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         final booking = _bookingOf(_entries[i]);
         final VoidCallback? onBook =
             booking == null ? null : () => _toggleBooking(_entries[i]);
-        // Swipe the line: present at everything, or cleared; long press for
-        // the child's profile.
+        // Swipe the line: مدارس الأحد on or off; long press for the child's
+        // profile.
         Widget swipe(Widget line) => AttendanceSwipe(
               id: '${_entrySheet[i].session.id}-${_entries[i].child.id}',
               enabled: enabled,
-              onAllPresent: () => _setAllMarks(_entries[i], true),
-              onClear: () => _setAllMarks(_entries[i], false),
+              // Not all four: few come to everything, and a slip would
+              // write طايو nobody earned.
+              presentLabel: AppStrings.swipeSunday,
+              clearLabel: AppStrings.swipeSundayOff,
+              onPresent: () => _setSunday(_entries[i], true),
+              onClear: () => _setSunday(_entries[i], false),
               onLongPress: () => _openProfile(_entries[i]),
               child: line,
             );
@@ -1531,6 +1727,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               enabled: enabled,
               onToggle: onToggle,
               booking: booking,
+              eventKind: _bookingKind,
               onBook: onBook,
             )),
           ));
@@ -1545,6 +1742,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               enabled: enabled,
               onToggle: onToggle,
               booking: booking,
+              eventKind: _bookingKind,
               onBook: onBook,
             )),
           ),
@@ -1586,7 +1784,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// without going back up. Tapping the date line goes back to the top.
   Widget _stickyBar() {
     final total = _entries.length;
-    final present = _entries.where((e) => e.sundaySchool).length;
+    final present = _entries.where((e) => e.isPresent).length;
     final searching = _stickySearchOpen || _query.isNotEmpty;
     return Material(
       color: AppColors.card,
@@ -1707,20 +1905,30 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// «الكل / حضر / ما حضرش», under the search. The numbers are of the whole
-  /// list: what each lists before any search.
-  Widget _presenceBar() {
-    return AttendancePresenceBar(
-      value: _presence,
-      counts: {
-        for (final p in AttendancePresence.values)
-          p: [
-            for (var i = 0; i < _entries.length; i++)
-              if (_matches(i, p)) i,
-          ].length,
-      },
-      onChanged: _choosePresence,
-      notStarted: !_entries.any((e) => e.isRecorded || e.isPresent),
+  /// «الكل / حضور / غياب / لسه», with the short view and the search beside it.
+  /// The numbers are of the marks on screen, whatever is searched.
+  Widget _finder(bool searching) {
+    return Row(
+      children: [
+        Expanded(
+          child: AttendancePresenceBar(
+            value: _presence,
+            counts: AttendancePresence.countsOf(_entries),
+            onChanged: _choosePresence,
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('compactToggle'),
+          visualDensity: VisualDensity.compact,
+          tooltip: _compact ? AppStrings.fullView : AppStrings.compactView,
+          color: AppColors.navy,
+          icon: Icon(_compact
+              ? Icons.view_agenda_outlined
+              : Icons.view_headline_rounded),
+          onPressed: _toggleCompact,
+        ),
+        _searchToggle(searching),
+      ],
     );
   }
 
@@ -1730,7 +1938,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         .firstWhere((c) => c.classId == sheet.session.classId,
             orElse: () => _classes.first)
         .className;
-    final present = sheet.entries.where((e) => e.sundaySchool).length;
+    final present = sheet.entries.where((e) => e.isPresent).length;
     // The same header as every other list grouped by class, with this
     // class's lock and present count on the end.
     return ClassGroupHeader(
@@ -1761,8 +1969,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// The class and the Saturday, the count over its bar with the search
-  /// icon, and the filter. A day with no lesson and a trip being booked add
+  /// The class and the Saturday, then the counters with the short view and the
+  /// search. A day with no lesson and a trip being booked add
   /// one slim line each.
   Widget _header() {
     final sheet = _sheet;
@@ -1774,8 +1982,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _classAndDate(),
-          if (sheet != null) ...[
-            _progress(listed ? _searchToggle(searching) : null),
+          if (listed) ...[
+            const SizedBox(height: 8),
+            _finder(searching),
           ],
           if (_isBreakDay || _break != null) ...[
             const SizedBox(height: 8),
@@ -1802,8 +2011,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     )
                   : const SizedBox(width: double.infinity),
             ),
-            const SizedBox(height: 4),
-            _presenceBar(),
           ],
         ],
       ),
@@ -2039,14 +2246,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// "حضر 8 من 13" and the status over a thin bar.
-  Widget _progress(Widget? trailing) => AttendanceSummary(
-        present: _entries.where((e) => e.sundaySchool).length,
-        recorded: _entries.where((e) => e.isRecorded).length,
-        total: _entries.length,
-        trailing: trailing,
-      );
-
   /// Clearing wipes every mark on screen in one tap, so ask first.
   Future<void> _confirmClearAll() async {
     final yes = await Ui.confirm(
@@ -2168,14 +2367,19 @@ enum AttendanceActivity {
       };
 }
 
-/// Sets all four activities of [entry] to [present] (the swipe on a line).
+/// The sheets holding a mark that differs from what was opened, in the order
+/// they are shown. [sheetOf], [entries] and [originals] run side by side.
 @visibleForTesting
-void setEntryMarks(AttendanceEntry entry, {required bool present}) {
-  entry
-    ..sundaySchool = present
-    ..vespers = present
-    ..mass = present
-    ..confession = present;
+List<AttendanceSheet> sheetsToSave(
+  List<AttendanceSheet> sheetOf,
+  List<AttendanceEntry> entries,
+  List<AttendanceEntry> originals,
+) {
+  if (entries.length != originals.length) return const <AttendanceSheet>[];
+  return {
+    for (var i = 0; i < entries.length; i++)
+      if (!entries[i].sameMarksAs(originals[i])) sheetOf[i],
+  }.toList();
 }
 
 /// Nobody among [entries] has any activity ticked (and there is someone).
@@ -2217,6 +2421,7 @@ class AttendanceEntryRow extends StatelessWidget {
     required this.onToggle,
     this.highlight = false,
     this.booking,
+    this.eventKind,
     this.onBook,
   });
 
@@ -2227,6 +2432,7 @@ class AttendanceEntryRow extends StatelessWidget {
 
   /// The booking mark shows only when an upcoming event is being booked.
   final EntryBooking? booking;
+  final EventKind? eventKind;
   final VoidCallback? onBook;
 
   @override
@@ -2256,7 +2462,8 @@ class AttendanceEntryRow extends StatelessWidget {
                 enabled: enabled,
                 onTap: () => onToggle(a),
               ),
-            if (booking != null) BookMark(state: booking!, onTap: onBook),
+            if (booking != null)
+              BookMark(state: booking!, kind: eventKind, onTap: onBook),
           ],
         ),
       ),
@@ -2279,8 +2486,9 @@ class _RoundMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const on = AppColors.success;
-    final off = AppColors.muted.withValues(alpha: enabled ? 0.55 : 0.25);
+    final on = AppColors.readable(AppColors.success)
+        .withValues(alpha: enabled ? 1 : 0.55);
+    final off = AppColors.muted.withValues(alpha: enabled ? 1 : 0.4);
     return Semantics(
       button: true,
       toggled: selected,
@@ -2302,13 +2510,10 @@ class _RoundMark extends StatelessWidget {
                 height: 34,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: selected
-                      ? on.withValues(alpha: 0.16)
-                      : Colors.transparent,
+                  color: selected ? on : Colors.transparent,
                   border: Border.all(
-                    color: selected
-                        ? on.withValues(alpha: 0.6)
-                        : AppColors.muted.withValues(alpha: 0.25),
+                    color:
+                        selected ? on : AppColors.muted.withValues(alpha: 0.3),
                     width: 1.4,
                   ),
                 ),
@@ -2317,7 +2522,7 @@ class _RoundMark extends StatelessWidget {
                   child: Icon(
                     activity.icon,
                     size: 17,
-                    color: selected ? on : off,
+                    color: selected ? Colors.white : off,
                   ),
                 ),
               ),
@@ -2329,20 +2534,24 @@ class _RoundMark extends StatelessWidget {
   }
 }
 
-/// One child's line: four toggles and the score they add up to.
+/// One child's card: the name with the طايو earned, then one column for each
+/// activity and one for the booking, at the same place on every card.
 @visibleForTesting
 class AttendanceEntryCard extends StatelessWidget {
   const AttendanceEntryCard({
+    super.key,
     required this.entry,
     required this.enabled,
     required this.onToggle,
     this.highlight = false,
     this.booking,
+    this.eventKind,
     this.onBook,
   });
 
-  /// The booking chip shows only when an upcoming event is being booked.
+  /// The booking column shows only when an upcoming event is being booked.
   final EntryBooking? booking;
+  final EventKind? eventKind;
   final VoidCallback? onBook;
 
   final AttendanceEntry entry;
@@ -2352,37 +2561,67 @@ class AttendanceEntryCard extends StatelessWidget {
   final bool highlight;
   final ValueChanged<AttendanceActivity> onToggle;
 
+  /// «5 طايو» for who came, «غياب» for who was saved without a mark, and
+  /// nothing while the child is not marked yet.
+  Widget? _status() {
+    if (!entry.isPresent && !entry.isRecorded) return null;
+    final came = entry.isPresent;
+    final status = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: came
+            ? AppColors.successTint
+            : AppColors.navy.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        came ? AppStrings.logPoints(entry.score) : AppStrings.notAttendedChip,
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.4,
+          fontWeight: FontWeight.w800,
+          color: came ? AppColors.readable(AppColors.success) : AppColors.muted,
+        ),
+      ),
+    );
+    final editor = entry.updatedByName;
+    if (editor == null) return status;
+    final at = entry.updatedAt;
+    // Who changed the line last is a tap away.
+    return Tooltip(
+      triggerMode: TooltipTriggerMode.tap,
+      message: '${AppStrings.lastModifiedBy}: $editor'
+          '${at == null ? '' : ' • ${AppDateUtils.formatDateTime(at)}'}',
+      child: status,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final editor = entry.updatedByName;
-    final at = entry.updatedAt;
-    Widget score =
-        ScoreChip(score: entry.score, maxScore: entry.maxScore, compact: true);
-    // Who changed the line last is a tap on the score away.
-    if (editor != null) {
-      score = Tooltip(
-        triggerMode: TooltipTriggerMode.tap,
-        message: '${AppStrings.lastModifiedBy}: $editor'
-            '${at == null ? '' : ' • ${AppDateUtils.formatDateTime(at)}'}',
-        child: score,
-      );
-    }
+    final status = _status();
+    final booking = this.booking;
+    final line = AppColors.navy.withValues(alpha: 0.08);
     return Material(
       color: highlight ? AppColors.skyTint : AppColors.card,
-      borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: line),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       entry.child.fullName,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 15,
@@ -2390,42 +2629,42 @@ class AttendanceEntryCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Not saved for this Saturday yet. Words, not the «NEW»
-                  // icon, which read as a new child, and in English.
-                  if (!entry.isRecorded)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.only(end: 6),
-                      child: Text(
-                        AppStrings.notRecordedShort,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ),
-                  score,
+                  if (status != null) ...[const SizedBox(width: 8), status],
                 ],
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Row(
               children: [
                 for (final a in AttendanceActivity.values)
-                  _MarkToggle(
-                    activity: a,
-                    selected: a.on(entry),
-                    enabled: enabled,
-                    onTap: () => onToggle(a),
+                  Expanded(
+                    // The longest name gets the widest column.
+                    flex: a == AttendanceActivity.sundaySchool ? 12 : 10,
+                    child: _MarkCell(
+                      icon: a.icon,
+                      label: a.label,
+                      on: a.on(entry),
+                      color: AppColors.readable(AppColors.success),
+                      idle: AppColors.muted,
+                      onTap: enabled ? () => onToggle(a) : null,
+                    ),
                   ),
+                if (booking != null) ...[
+                  Container(width: 1, height: 36, color: line),
+                  Expanded(
+                    flex: 12,
+                    child: _MarkCell(
+                      icon: booking.icon,
+                      label: booking.label(eventKind),
+                      on: booking.on,
+                      color: booking.color,
+                      idle: booking.color,
+                      onTap: onBook,
+                    ),
+                  ),
+                ],
               ],
             ),
-            if (booking != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: BookChip(state: booking!, onTap: onBook),
-              ),
-            ],
           ],
         ),
       ),
@@ -2433,134 +2672,82 @@ class AttendanceEntryCard extends StatelessWidget {
   }
 }
 
-/// One activity on a card: a slim button with its icon and name. Once given,
-/// green spreads over it from the middle and it bounces; the icon stays.
-class _MarkToggle extends StatelessWidget {
-  const _MarkToggle({
-    required this.activity,
-    required this.selected,
-    required this.enabled,
+/// One column of a card: an icon over its name. Given, the icon sits in a
+/// solid pill of [color]; [idle] is its colour until then.
+class _MarkCell extends StatelessWidget {
+  const _MarkCell({
+    required this.icon,
+    required this.label,
+    required this.on,
+    required this.color,
+    required this.idle,
     required this.onTap,
   });
 
-  final AttendanceActivity activity;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
+  final IconData icon;
+  final String label;
+  final bool on;
+  final Color color;
+  final Color idle;
+
+  /// Null when it cannot be pressed (a locked Saturday).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    // The darker green, so white reads on it.
-    final green = AppColors.readable(AppColors.success)
-        .withValues(alpha: enabled ? 1 : 0.55);
-    final waiting =
-        enabled ? AppColors.navy : AppColors.muted.withValues(alpha: 0.4);
-    final radius = BorderRadius.circular(22);
-    return Expanded(
-      // The longest name gets the widest button.
-      flex: activity == AttendanceActivity.sundaySchool ? 13 : 9,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        toggled: selected,
-        label: activity.label,
-        excludeSemantics: true,
-        // Presses in under the finger, like a real button.
-        child: Bounce(
-          onTap: enabled ? onTap : null,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: enabled ? onTap : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: PopOnIncrease(
-                value: selected ? 1 : 0,
+    final alpha = onTap == null ? 0.5 : 1.0;
+    final ink = (on ? color : idle).withValues(alpha: alpha);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      toggled: on,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PopOnIncrease(
+                value: on ? 1 : 0,
                 peak: 1.1,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: selected ? 1 : 0),
+                child: AnimatedContainer(
                   duration: reduceMotion(context)
                       ? Duration.zero
-                      : const Duration(milliseconds: 350),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, fill, _) {
-                    // White once the colour has passed under the words.
-                    final ink = Color.lerp(
-                      waiting,
-                      Colors.white,
-                      (fill * 1.6).clamp(0.0, 1.0),
-                    )!;
-                    return AnimatedContainer(
-                      duration: reduceMotion(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      constraints: const BoxConstraints(minHeight: 44),
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        color: enabled
-                            ? AppColors.card
-                            : AppColors.navy.withValues(alpha: 0.04),
-                        border: Border.all(
-                          color: selected
-                              ? green
-                              : AppColors.navy
-                                  .withValues(alpha: enabled ? 0.25 : 0.08),
-                        ),
-                        // Lifted off the card: something to press.
-                        boxShadow: [
-                          if (enabled)
-                            BoxShadow(
-                              color: (selected ? green : AppColors.navy)
-                                  .withValues(alpha: selected ? 0.3 : 0.14),
-                              blurRadius: selected ? 7 : 4,
-                              offset: const Offset(0, 2),
-                            ),
-                        ],
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: AttendanceRipple(
-                                progress: fill,
-                                color: green,
-                              ),
-                            ),
-                          ),
-                          // Never cut: it shrinks a little on very narrow
-                          // screens.
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(activity.icon, size: 15, color: ink),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    activity.label,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.35,
-                                      fontWeight: selected
-                                          ? FontWeight.w800
-                                          : FontWeight.w700,
-                                      color: ink,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                      : const Duration(milliseconds: 180),
+                  width: 40,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: on ? alpha : 0),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, size: 20, color: on ? Colors.white : ink),
                 ),
               ),
-            ),
+              const SizedBox(height: 1),
+              // Never cut: it shrinks a little on very narrow screens.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

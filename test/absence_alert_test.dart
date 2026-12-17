@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
+import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/data/models/app_notification.dart';
 import 'package:sabtawya/features/settings/absence_alert_tile.dart';
 
@@ -80,6 +82,57 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(saved, '2,3');
+  });
+
+  testWidgets('the settings row says the choice, and changes it in a sheet',
+      (tester) async {
+    var stored = '2,3';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: AbsenceAlertRow(
+            load: () async => stored,
+            save: (v) async => stored = v,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('بعد 2 و3 سبوت متتالية'), findsOneWidget);
+
+    await tester.tap(find.byType(AbsenceAlertRow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, '4 سبوت'));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(stored, '2,3,4');
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('بعد 2 و3 و4 سبوت متتالية'), findsOneWidget);
+  });
+
+  testWidgets('a row that did not load says so and can try again',
+      (tester) async {
+    var offline = true;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AbsenceAlertRow(
+          load: () async => offline ? throw Exception('offline') : '1',
+          save: (_) async {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.absenceAlertNotLoaded), findsOneWidget);
+
+    offline = false;
+    await tester.tap(find.byType(AbsenceAlertRow));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('بعد سبت غياب واحد'), findsOneWidget);
   });
 
   testWidgets('at most four levels, and at least one', (tester) async {

@@ -1,39 +1,49 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../../core/widgets/unsaved_changes_guard.dart';
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/app_date_utils.dart';
-import '../../core/utils/ui.dart';
+import '../../core/services/connectivity_service.dart';
+import '../../core/utils/app_failure.dart';
+import '../../core/utils/online_action.dart';
+import '../../core/widgets/async_section.dart';
+import '../../core/widgets/unsaved_changes_guard.dart';
+import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/competition_repository.dart';
-import '../../core/widgets/date_picker.dart';
+import '../../data/services/competition_planner.dart';
+import 'competition_create_screen.dart';
+import 'competition_plan_notes.dart';
 
+/// Adds a paper at the end of a stage, or edits [paper]: its name, day and
+/// full mark, all filled already. Pops with the edited paper.
 class CompetitionFormScreen extends StatefulWidget {
-  const CompetitionFormScreen({super.key, this.competition});
+  const CompetitionFormScreen({
+    super.key,
+    required this.yearId,
+    required this.stageId,
+    this.paper,
+  });
 
-  final Competition? competition;
-
-  bool get isEdit => competition != null;
+  final String yearId;
+  final String stageId;
+  final Competition? paper;
 
   @override
   State<CompetitionFormScreen> createState() => _CompetitionFormScreenState();
 }
 
 class _CompetitionFormScreenState extends State<CompetitionFormScreen> {
-  /// Something was changed and not saved yet: leaving asks first.
-  bool _dirty = false;
-
   static const _repository = CompetitionRepository();
 
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _title =
-      TextEditingController(text: widget.competition?.title ?? '');
-  late final TextEditingController _maxMark =
-      TextEditingController(text: '${widget.competition?.maxMark ?? 10}');
+  final _sectionKey = GlobalKey<AsyncSectionState<_Loaded>>();
+  late final _title = TextEditingController(text: widget.paper?.title);
+  late final _maxMark =
+      TextEditingController(text: '${widget.paper?.maxMark ?? 10}');
 
-  late DateTime _weekDate = widget.competition?.weekDate ?? AppDateUtils.nextSaturday();
+  DateTime? _day;
+  bool _dirty = false;
+
+  String? get _id => widget.paper?.id;
 
   @override
   void dispose() {
@@ -42,159 +52,149 @@ class _CompetitionFormScreenState extends State<CompetitionFormScreen> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
-    final picked = await pickDate(
-      context: context,
-      initialDate: _weekDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      helpText: AppStrings.competitionWeekDate,
+  Future<_Loaded> _load() async {
+    final planner = _repository.planner(widget.yearId);
+    final years = _repository.yearsWithPapers();
+    await Future.wait([planner, years]);
+    final loaded = (
+      planner: await planner,
+      year: (await years).firstWhere((y) => y.id == widget.yearId),
     );
-    if (picked != null) {
-      setState(() {
-        _dirty = true;
-        _weekDate = picked;
-      });
+    final group = loaded.planner.setup.groups
+        .where((g) => g.stages.any((s) => s.id == widget.stageId))
+        .firstOrNull;
+    if (group == null || (_id != null && loaded.planner.paper(_id) == null)) {
+      throw AppFailure(AppStrings.competitionPaperGone);
     }
+    if (_title.text.isEmpty && !_dirty) {
+      _title.text =
+          AppStrings.competitionPaperNumber(group.papers.length + 1);
+    }
+    return loaded;
   }
 
-  Future<void> _save() async {
+  bool _canHold(CompetitionPlanner planner, DateTime day) =>
+      planner.canHold(day, stageId: widget.stageId, paperId: _id);
+
+  /// The chosen day, unless someone took it since.
+  DateTime _dayIn(CompetitionPlanner planner) {
+    final chosen = _day;
+    return chosen != null && _canHold(planner, chosen)
+        ? chosen
+        : planner.dayFor(stageId: widget.stageId, paperId: _id);
+  }
+
+  PlannedChange? _plan(CompetitionPlanner planner) => planner.putPaper(
+        paperId: _id,
+        stageId: widget.stageId,
+        title: _title.text,
+        maxMark: int.tryParse(_maxMark.text.trim()) ?? 0,
+        day: _dayIn(planner),
+      );
+
+  Future<void> _save(CompetitionPlanner planner) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
-
-    final title = _title.text.trim();
-    final maxMark = int.tryParse(_maxMark.text.trim()) ?? 10;
-
-    final saved = await Ui.runGuarded(
+    final planned = _plan(planner);
+    final saved = await runOnline(
       context,
       () async {
-        if (widget.isEdit) {
-          await _repository.updateCompetition(
-            widget.competition!.id,
-            title: title,
-            weekDate: _weekDate,
-            maxMark: maxMark,
-          );
-        } else {
-          await _repository.createCompetition(
-            title: title,
-            weekDate: _weekDate,
-            maxMark: maxMark,
-          );
-        }
+        if (planned == null) throw AppFailure(AppStrings.competitionNoRoom);
+        await _repository.saveSetup(widget.yearId, planned.setup);
       },
+      offlineMessage: AppStrings.needsConnection,
     );
-
-    if (saved && mounted) {
-      Navigator.of(context).pop(true);
+    if (!mounted) return;
+    if (saved) {
+      final put = planned!.added.single;
+      Navigator.of(context).pop(widget.paper?.copyWith(
+          title: put.title, maxMark: put.maxMark, weekDate: put.date));
+    } else if (ConnectivityService.instance.isOnline) {
+      // Someone may have changed the year: what is typed stays, and the day
+      // is checked again.
+      await _sectionKey.currentState?.reload();
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return UnsavedChangesGuard(
-      dirty: _dirty,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.isEdit
-              ? AppStrings.editCompetition
-              : AppStrings.addCompetition),
-        ),
-        body: SafeArea(
-          child: Form(
-            key: _formKey,
-            onChanged: () {
-              if (!_dirty) setState(() => _dirty = true);
-            },
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                TextFormField(
-                  controller: _title,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.competitionTitle,
-                    prefixIcon: Icon(Icons.emoji_events_outlined),
-                  ),
-                  validator: (v) => (v?.trim().isEmpty ?? true)
-                      ? AppStrings.competitionTitleRequired
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                InkWell(
-                  onTap: _pickDate,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: AppStrings.competitionWeekDate,
-                      prefixIcon: Icon(Icons.calendar_today_outlined),
-                      suffixIcon: Icon(Icons.edit_calendar_outlined, size: 20),
-                    ),
-                    child: Text(
-                      AppDateUtils.formatDate(_weekDate),
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _maxMark,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.competitionMaxMark,
-                    prefixIcon: Icon(Icons.star_border_outlined),
-                    helperText: '1 – 100',
-                  ),
-                  validator: (v) {
-                    final n = int.tryParse(v?.trim() ?? '');
-                    if (n == null || n < 1 || n > 100) {
-                      return '${AppStrings.competitionMaxMark}: 1–100';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 24),
-                _MaxMarkPresets(
-                  current: int.tryParse(_maxMark.text) ?? 10,
-                  onSelect: (v) => setState(() => _maxMark.text = '$v'),
-                ),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.check),
-                  label: const Text(AppStrings.save),
-                ),
-              ],
+  Widget build(BuildContext context) => UnsavedChangesGuard(
+        dirty: _dirty,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(_id == null
+                ? AppStrings.competitionNewPaper
+                : AppStrings.competitionEditPaper),
+          ),
+          body: SafeArea(
+            child: AsyncSection<_Loaded>(
+              key: _sectionKey,
+              load: _load,
+              enableRefresh: false,
+              builder: (context, loaded, _) =>
+                  _form(loaded.planner, loaded.year),
             ),
           ),
         ),
+      );
+
+  Widget _form(CompetitionPlanner planner, AttendanceYear year) {
+    final locked = planner.paper(_id)?.hasMarks ?? false;
+    return Form(
+      key: _formKey,
+      onChanged: () => setState(() => _dirty = true),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextFormField(
+            controller: _title,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: AppStrings.paperName),
+            validator: (v) => (v?.trim().isEmpty ?? true)
+                ? AppStrings.paperNameRequired
+                : null,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: SaturdayField(
+                  label: AppStrings.paperDay,
+                  day: _dayIn(planner),
+                  year: year,
+                  selectable: (d) => _canHold(planner, d),
+                  onPick: locked
+                      ? null
+                      : (day) => setState(() {
+                            _dirty = true;
+                            _day = day;
+                          }),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: MaxMarkField(controller: _maxMark)),
+            ],
+          ),
+          if (locked)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                AppStrings.competitionDateLocked,
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
+          PlanNotes(planned: _plan(planner), year: year),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => _save(planner),
+            icon: const Icon(Icons.check),
+            label: const Text(AppStrings.save),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _MaxMarkPresets extends StatelessWidget {
-  const _MaxMarkPresets({required this.current, required this.onSelect});
-
-  final int current;
-  final void Function(int) onSelect;
-
-  static const _presets = [5, 10, 20, 50, 100];
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      children: _presets.map((v) {
-        final selected = current == v;
-        return ChoiceChip(
-          label: Text('$v'),
-          selected: selected,
-          selectedColor: AppColors.navy.withValues(alpha: 0.15),
-          onSelected: (_) => onSelect(v),
-        );
-      }).toList(),
-    );
-  }
-}
+typedef _Loaded = ({CompetitionPlanner planner, AttendanceYear year});

@@ -14,6 +14,7 @@ import '../models/competition.dart';
 import '../models/event.dart';
 import '../models/reports.dart';
 import '../models/servant_activity.dart';
+import 'competition_board.dart';
 
 /// What the importer decided to do with one spreadsheet row.
 enum ImportAction { insert, update, skip }
@@ -1121,7 +1122,7 @@ class ExcelService {
     final usedNames = <String>{};
     String sheetName(Competition c) {
       var base = c.title.replaceAll(RegExp(r'[\\/*?:\[\]]'), ' ').trim();
-      if (base.isEmpty) base = AppStrings.weeklyCompetition;
+      if (base.isEmpty) base = AppStrings.competitionPaper;
       if (base.length > 28) base = base.substring(0, 28);
       var name = base;
       for (var i = 2; !usedNames.add(name); i++) {
@@ -1155,7 +1156,7 @@ class ExcelService {
           ? const <String>[]
           : <String>[
               '${AppStrings.xlsCount(ranked.length)}   •   '
-                  '${ordered.length} مسابقة   •   '
+                  '${AppStrings.papersCountLabel(ordered.length)}   •   '
                   'الأول: ${ranked.first.fullName} (${totals[ranked.first.id]} من $totalMax)',
             ],
     );
@@ -1236,6 +1237,155 @@ class ExcelService {
 
     if (book.tables.containsKey('Sheet1')) book.delete('Sheet1');
     return _encode(book);
+  }
+
+  /// The grades laid out like the Google sheet they replaced, which the app's
+  /// import reads back: every paper of the year or of [stageIds], then how many
+  /// of each class are in each level, then what each level starts from. A
+  /// level and a percentage are out of the papers held so far.
+  static List<int> competitionGradesWorkbook(CompetitionBoard board,
+      {Set<String> stageIds = const {}}) {
+    final all = board.papersIn(stageIds);
+    final held = [
+      for (final p in all)
+        if (board.hasMarks(p.id)) p,
+    ];
+    // One stage alone is its own total.
+    final together = stageIds.length != 1;
+    final stages = [
+      for (final s in board.stages)
+        if ((stageIds.isEmpty || stageIds.contains(s.id)) &&
+            board.papersOf(s.id).isNotEmpty)
+          s,
+    ];
+    int full(List<Competition> papers) =>
+        papers.fold(0, (sum, p) => sum + p.maxMark);
+    CellValue? level(BoardScore score) => score.level == null
+        ? null
+        : _text(AppStrings.competitionLevelOf(score.level!.label));
+
+    final book = Excel.createExcel();
+    final grades = book[AppStrings.xlsGrades];
+    book.setDefaultSheet(AppStrings.xlsGrades);
+    final over = <CellValue?>[null, null, null];
+    final header = <CellValue?>[
+      _text('#'),
+      _text(AppStrings.personName),
+      _text(AppStrings.classLabel),
+    ];
+    final spans = <(int, int)>[];
+    for (final s in stages) {
+      final papers = board.papersOf(s.id);
+      spans.add((header.length, header.length + papers.length + 1));
+      header.addAll([
+        for (final p in papers) _text(p.title),
+        _text(AppStrings.xlsStageTotal(s.name, full(papers))),
+        _text(AppStrings.xlsStageLevel(s.name)),
+      ]);
+      over.addAll([
+        _text(s.name),
+        ...List.filled(papers.length + 1, null),
+      ]);
+    }
+    if (together) {
+      spans.add((header.length, header.length + 2));
+      over.addAll([
+        _text(stageIds.isEmpty
+            ? AppStrings.competitionWhole
+            : AppStrings.xlsChosenStages),
+        null,
+        null,
+      ]);
+      header.addAll([
+        _text(AppStrings.xlsYearTotal(full(all))),
+        _text(AppStrings.xlsYearPercent(full(held))),
+        _text(AppStrings.xlsOverallLevel),
+      ]);
+    }
+    grades
+      ..appendRow(over)
+      ..appendRow(header);
+    for (final (i, child) in board.children.indexed) {
+      final year = board.scoreIn(child.id, held);
+      grades.appendRow(<CellValue?>[
+        IntCellValue(i + 1),
+        _text(child.name),
+        _text(child.className),
+        for (final s in stages) ...[
+          for (final p in board.papersOf(s.id))
+            switch (board.markOf(child.id, p.id)) {
+              null => null,
+              final mark => IntCellValue(mark),
+            },
+          ...switch (board.scoreOf(child.id, stageId: s.id)) {
+            BoardScore(level: null) => const [null, null],
+            final score => [IntCellValue(score.total), level(score)],
+          },
+        ],
+        if (together)
+          ...year.level == null
+              ? const [null, null, null]
+              : [IntCellValue(year.total), _pct(year.percent), level(year)],
+      ]);
+    }
+    for (final (from, to) in spans) {
+      grades.merge(
+        CellIndex.indexByColumnRow(columnIndex: from, rowIndex: 0),
+        CellIndex.indexByColumnRow(columnIndex: to, rowIndex: 0),
+      );
+    }
+
+    final summary = book[AppStrings.xlsLevelsSummary];
+    _banner(summary, AppStrings.xlsLevelsSummary);
+    summary.appendRow(<CellValue?>[
+      _text(AppStrings.competitionStage),
+      _text(AppStrings.classLabel),
+      _text(AppStrings.childrenCount),
+      for (final l in CompetitionLevel.values) _text(l.label),
+    ]);
+    final soFar = stageIds.isNotEmpty
+        ? AppStrings.xlsChosenStages
+        : held.length == all.length
+            ? AppStrings.competitionWhole
+            : AppStrings.competitionSoFar;
+    for (final (counted, name) in [
+      if (together) (held, soFar),
+      for (final s in stages) (board.countedIn(s.id), s.name),
+    ]) {
+      if (counted.isEmpty) continue;
+      final classes = board.classLevelsIn(counted);
+      void line(String className, List<int> counts) => summary.appendRow([
+            _text(name),
+            _text(className),
+            for (final n in counts) IntCellValue(n),
+          ]);
+      final totals = List.filled(5, 0);
+      for (final c in classes) {
+        final counts = [c.children, c.first, c.second, c.third, c.none];
+        for (final (i, n) in counts.indexed) {
+          totals[i] += n;
+        }
+        line(c.className, counts);
+      }
+      line(AppStrings.total, totals);
+    }
+
+    final levels = book[AppStrings.levelsTitle];
+    levels.appendRow(
+        [_text(AppStrings.xlsLevel), _text(AppStrings.xlsLevelFrom)]);
+    for (final (l, pct) in [
+      (CompetitionLevel.first, board.levels.firstPct),
+      (CompetitionLevel.second, board.levels.secondPct),
+      (CompetitionLevel.third, board.levels.thirdPct),
+    ]) {
+      levels.appendRow([
+        _text(AppStrings.competitionLevelOf(l.label)),
+        DoubleCellValue(pct / 100),
+      ]);
+    }
+
+    if (book.tables.containsKey('Sheet1')) book.delete('Sheet1');
+    return _encode(book, headerRows: const {AppStrings.xlsGrades: 1});
   }
 
   // ------------------------------------------------------------ event export
@@ -1793,6 +1943,7 @@ class ExcelService {
     Excel book, {
     double minColumnWidth = 10,
     double? bodyRowHeight,
+    Map<String, int> headerRows = const {},
   }) {
     final ranges = <String, String>{};
     final border = Border(
@@ -1865,7 +2016,10 @@ class ExcelService {
       bool filled(Data? c) => c?.value != null && '${c!.value}'.isNotEmpty;
       // The header is the first row that has more than one filled cell; rows
       // before it are titles and stay as they are.
-      final headerRow = rows.indexWhere((r) => r.where(filled).length > 1);
+      // One named in [headerRows] has headings over its header instead.
+      final given = headerRows[entry.key];
+      final headerRow =
+          given ?? rows.indexWhere((r) => r.where(filled).length > 1);
       if (headerRow < 0) continue;
 
       final columns = rows.fold<int>(0, (m, r) => r.length > m ? r.length : m);
@@ -1875,6 +2029,15 @@ class ExcelService {
       // lines, each spread over the table's full width.
       for (var r = 0; r < headerRow; r++) {
         if (!rows[r].any(filled)) continue;
+        if (given != null) {
+          for (var c = 0; c < columns; c++) {
+            sheet
+                .cell(
+                    CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r))
+                .cellStyle = headerStyle;
+          }
+          continue;
+        }
         final cell =
             sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r));
         cell.cellStyle = r == 0
@@ -1950,8 +2113,11 @@ class ExcelService {
             }
             cell.cellStyle = special ?? body((r - headerRow).isEven);
           }
+          // A heading on two lines is as wide as its longer one.
           final length = c < cells.length && filled(cells[c])
-              ? '${cells[c]!.value}'.length
+              ? '${cells[c]!.value}'
+                  .split('\n')
+                  .fold(0, (w, line) => line.length > w ? line.length : w)
               : 0;
           if (!isGroupRow && length + 4 > widths[c]) {
             widths[c] = (length + 4).toDouble();
@@ -1979,11 +2145,13 @@ class ExcelService {
     Excel book, {
     double minColumnWidth = 10,
     double? bodyRowHeight,
+    Map<String, int> headerRows = const {},
   }) {
     final ranges = _formatAsTable(
       book,
       minColumnWidth: minColumnWidth,
       bodyRowHeight: bodyRowHeight,
+      headerRows: headerRows,
     );
     final bytes = book.encode();
     if (bytes == null) {

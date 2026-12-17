@@ -14,8 +14,7 @@ import '../../data/supabase/db.dart';
 import '../../state/session_controller.dart';
 import 'lesson_prep_screen.dart';
 import 'prep_review_sheet.dart';
-import 'servant_badges.dart';
-import 'servant_summary_card.dart';
+import 'servant_follow_widgets.dart';
 import 'servant_year.dart';
 
 class MyActivitiesScreen extends StatefulWidget {
@@ -102,9 +101,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
   /// of «عرض المزيد», and «عرض أقل» folds them back once all are shown.
   int _upcomingShown = _firstShown;
 
-  /// The same for the past Saturdays (newest first).
-  int _pastShown = _firstShown;
-
   /// The count after one tap: ten more, or back to three when all are shown.
   static int _next(int shown, int total) =>
       shown >= total
@@ -123,17 +119,19 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
 
-  Future<void> _openSession(AttendanceSession session) async {
+  Future<void> _open(String sessionId, DateTime date) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => LessonPrepScreen(
-          sessionId: session.id,
-          sessionDate: session.sessionDate,
-        ),
+        builder: (_) =>
+            LessonPrepScreen(sessionId: sessionId, sessionDate: date),
       ),
     );
     await _reload();
   }
+
+  Future<void> _openSession(AttendanceSession s) => _open(s.id, s.sessionDate);
+
+  Future<void> _openPrep(LessonPrep p) => _open(p.sessionId, p.sessionDate);
 
   @override
   Widget build(BuildContext context) {
@@ -166,16 +164,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
             final held = data.sessions
                 .where((s) => !s.sessionDate.isAfter(today))
                 .toList();
-            // Done: accepted, or ticked by the admin.
-            final done = prepSaturdays(
-              preps: data.preps,
-              marks: data.marks,
-              dates: [for (final s in held) s.sessionDate],
-            );
-            final waiting = held
-                .where((s) => data.prepFor(s.id)?.status == 'pending')
-                .length;
-            final total = held.length;
 
             // The Saturdays the servant's attendance counts: the class's
             // lesson days plus the whole year's (a نشاط ترفيهي has no lesson
@@ -193,28 +181,22 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
               today: today,
             );
             final current = g.current;
-            final missed = g.missed;
-            final past = g.past;
-            final later = g.later;
-            final pastShown = past.take(_pastShown).toList();
+            // This week's prep has its own card on top; one sent early for a
+            // later Saturday is a line of the table, not of «باقي السنة».
+            final preps = [
+              for (final p in data.preps)
+                if (p.sessionId != current?.id || !p.sessionDate.isAfter(today))
+                  p,
+            ];
+            final commented = [
+              for (final p in data.preps)
+                if (p.isCommented && p.sessionId != current?.id) p,
+            ]..sort((a, b) => b.sessionDate.compareTo(a.sessionDate));
+            final later = [
+              for (final s in g.later)
+                if (data.prepFor(s.id) == null) s,
+            ];
             final laterShown = later.take(_upcomingShown).toList();
-
-            var n = 0;
-            Widget card(AttendanceSession s, {bool highlight = false}) =>
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: staggered(
-                    n++,
-                    _SessionCard(
-                      session: s,
-                      prep: data.prepFor(s.id),
-                      missed: s.sessionDate.isBefore(today) &&
-                          data.prepFor(s.id) == null,
-                      highlight: highlight,
-                      onTap: () => _openSession(s),
-                    ),
-                  ),
-                );
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -230,18 +212,17 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                // How the preparations stand, right under this week's one.
+                if (commented.isNotEmpty) ...[
+                  PrepStrip.commented(
+                    count: commented.length,
+                    onTap: () => _openPrep(commented.first),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 FadeSlideIn(
                   index: 1,
-                  child: _ProgressHeader(
-                    accepted: done,
-                    waiting: waiting,
-                    total: total,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FadeSlideIn(
-                  child: ServantSummaryCard(
+                  child: ServantYearCard(
+                    title: AppStrings.myActivityReport,
                     sundaySchool: data.sundaySchool,
                     servantMeeting: data.servantMeeting,
                     visit: data.visit,
@@ -255,8 +236,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                         for (final s in data.sessions) s.sessionDate,
                       ],
                     ),
-                    pendingPreps:
-                        data.preps.where((p) => p.status == 'pending').length,
                     heldSessions: heldDays.length,
                     prepSessions: heldDays
                         .where((d) => !data.activityDays.any((a) => dayOf(a) == d))
@@ -264,13 +243,21 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                MyAttendanceCard(
-                  held: heldDays,
-                  marks: data.marks,
-                  activityDays: data.activityDays,
+                ServantSaturdaysCard(
+                  saturdays: ServantSaturday.listOf(
+                    held: heldDays,
+                    marks: data.marks,
+                    preps: preps,
+                    activityDays: data.activityDays,
+                    prepDays: [for (final s in g.missed) s.sessionDate],
+                  ),
+                  onOpenPrep: _openPrep,
+                  onUpload: (day) => _openSession(
+                    g.missed.firstWhere((s) => dayOf(s.sessionDate) == dayOf(day)),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                ServantBadgesCard(
+                ServantBadgeStrip(
                   badges: ServantYear(
                     heldSaturdays: [
                       ...data.yearDates,
@@ -285,60 +272,41 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
                     noPrepDays: data.activityDays,
                   ).badges(Db.userId ?? ''),
                 ),
-                const SizedBox(height: 20),
-                if (missed.isNotEmpty) ...[
-                  _GroupTitle(
-                    icon: Icons.error_outline_rounded,
-                    text: '${AppStrings.missedPrepsTitle} (${missed.length})',
-                  ),
-                  for (final s in missed) card(s),
-                  const SizedBox(height: 10),
-                ],
-                if (past.isNotEmpty) ...[
-                  _GroupTitle(
-                    icon: Icons.history_rounded,
-                    text: '${AppStrings.pastSaturdays} (${past.length})',
-                  ),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: Column(
-                      children: [for (final s in pastShown) card(s)],
-                    ),
-                  ),
-                  if (past.length > _firstShown)
-                    _moreButton(
-                      pastShown.length,
-                      past.length,
-                      () => setState(
-                        () => _pastShown = _next(pastShown.length, past.length),
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                ],
                 if (later.isNotEmpty) ...[
-                  _GroupTitle(
-                    icon: Icons.upcoming_rounded,
-                    text: '${AppStrings.upcomingSaturdays} (${later.length})',
-                  ),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
+                  const SizedBox(height: 12),
+                  // Folded: preparing ahead is the exception.
+                  SectionCard(
+                    title: '${AppStrings.upcomingSaturdays} (${later.length})',
+                    collapsible: true,
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Column(
-                      children: [for (final s in laterShown) card(s)],
+                      children: [
+                        for (final s in laterShown)
+                          ListTile(
+                            onTap: () => _openSession(s),
+                            title: Text(
+                              AppDateUtils.formatDayDate(s.sessionDate),
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                            trailing: const Icon(
+                              Icons.upload_rounded,
+                              color: AppColors.navy,
+                              semanticLabel: AppStrings.submitLessonPrep,
+                            ),
+                          ),
+                        if (later.length > _firstShown)
+                          _moreButton(
+                            laterShown.length,
+                            later.length,
+                            () => setState(
+                              () => _upcomingShown =
+                                  _next(laterShown.length, later.length),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (later.length > _firstShown)
-                    _moreButton(
-                      laterShown.length,
-                      later.length,
-                      () => setState(
-                        () => _upcomingShown =
-                            _next(laterShown.length, later.length),
-                      ),
-                    ),
                 ],
               ],
             );
@@ -348,341 +316,6 @@ class _MyActivitiesScreenState extends State<MyActivitiesScreen> {
     );
   }
 }
-
-/// Small heading above each group of Saturdays.
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, right: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.navy),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Progress header
-
-class _ProgressHeader extends StatelessWidget {
-  const _ProgressHeader({
-    required this.accepted,
-    required this.waiting,
-    required this.total,
-  });
-
-  final int accepted;
-  final int waiting;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = total > 0 ? accepted / total : 0.0;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: AppGradients.navyHeader,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.assignment_outlined,
-                  color: Colors.white70, size: 16),
-              const SizedBox(width: 6),
-              Text(
-                AppStrings.lessonPrep,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                // The percentage counts up when the screen opens.
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: progress),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, v, __) => Text(
-                    '$accepted / $total  ·  ${(v * 100).round()}%',
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: progress),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) => LinearProgressIndicator(
-                value: v,
-                minHeight: 7,
-                backgroundColor: Colors.white.withValues(alpha: 0.15),
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(AppColors.success),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _MiniBadge(
-                icon: Icons.check_circle_outline,
-                label: AppStrings.prepAccepted,
-                value: '$accepted',
-                color: AppColors.success,
-              ),
-              const SizedBox(width: 8),
-              _MiniBadge(
-                icon: Icons.hourglass_empty_outlined,
-                label: AppStrings.prepPending,
-                value: '$waiting',
-                color: AppColors.warning,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniBadge extends StatelessWidget {
-  const _MiniBadge({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    // Sits on the dark navy header, so the badge is a light pill: the status
-    // colour alone is too dim against the gradient.
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(
-            '$label: $value',
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.readable(color),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Session card
-
-class _SessionCard extends StatelessWidget {
-  const _SessionCard({
-    required this.session,
-    required this.prep,
-    required this.onTap,
-    this.missed = false,
-    this.highlight = false,
-  });
-
-  final AttendanceSession session;
-  final LessonPrep? prep;
-  final VoidCallback onTap;
-
-  /// A Saturday already gone with nothing uploaded.
-  final bool missed;
-
-  /// The next Saturday: the one to prepare now.
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasPrep = prep != null;
-    final status = prep?.status ?? '';
-    final color = hasPrep
-        ? _statusColor(status)
-        : missed
-            ? AppColors.coral
-            : AppColors.navy;
-    final icon = hasPrep
-        ? _statusIcon(status)
-        : missed
-            ? Icons.error_outline_rounded
-            : Icons.upload_outlined;
-    final label = hasPrep
-        ? _statusLabel(status)
-        : missed
-            ? AppStrings.prepMissing
-            : AppStrings.submitLessonPrep;
-
-    return Card(
-      color: highlight
-          ? Color.alphaBlend(
-              AppColors.gold.withValues(alpha: 0.08),
-              Colors.white,
-            )
-          : null,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: highlight
-            ? BorderSide(
-                color: AppColors.gold.withValues(alpha: 0.7), width: 1.4)
-            : BorderSide.none,
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Row(
-          children: [
-            // Color accent bar
-            Container(
-              width: 4,
-              height: 68,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(14),
-                  bottomRight: Radius.circular(14),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 18, color: color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppDateUtils.formatDayDate(session.sessionDate),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.readable(color),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (prep?.isShared ?? false)
-              const Padding(
-                padding: EdgeInsets.only(left: 4),
-                child: Tooltip(
-                  message: AppStrings.prepSharedAsExample,
-                  child:
-                      Icon(Icons.star_rounded, size: 18, color: AppColors.gold),
-                ),
-              ),
-            if (prep?.adminComment != null && prep!.adminComment!.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Icon(
-                  Icons.chat_bubble_rounded,
-                  size: 15,
-                  color: AppColors.sky,
-                ),
-              ),
-            const Padding(
-              padding: EdgeInsets.only(left: 4, right: 12),
-              child: Icon(AppIcons.forward, size: 18, color: AppColors.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static String _statusLabel(String status) => prepStatusLabel(status);
-
-  static IconData _statusIcon(String status) => prepStatusIcon(status);
-
-  static Color _statusColor(String status) => prepStatusColor(status);
-}
-
-// ---------------------------------------------------------------------------
 
 class _ActivitiesData {
   const _ActivitiesData({
@@ -708,7 +341,7 @@ class _ActivitiesData {
   final List<AttendanceSession> sessions;
   final List<LessonPrep> preps;
 
-  /// This servant's own marks this year (for «حضوري»).
+  /// This servant's own marks this year.
   final List<ServantAttendance> marks;
   final int sundaySchool;
   final int servantMeeting;
@@ -724,19 +357,16 @@ class _ActivitiesData {
 }
 
 /// A servant's Saturdays in the order «نشاطي» shows them: the next one (to
-/// prepare), past ones with no prep sent (a to-do), the other past ones
-/// newest first, then the rest of the year.
+/// prepare), past ones with no prep sent (a to-do), then the rest of the year.
 class PrepGroups {
   const PrepGroups({
     required this.current,
     required this.missed,
-    required this.past,
     required this.later,
   });
 
   final AttendanceSession? current;
   final List<AttendanceSession> missed;
-  final List<AttendanceSession> past;
   final List<AttendanceSession> later;
 
   factory PrepGroups.of(
@@ -757,10 +387,6 @@ class PrepGroups {
       missed: [
         for (final s in earlier)
           if (!hasPrep(s.id)) s,
-      ],
-      past: [
-        for (final s in earlier)
-          if (hasPrep(s.id)) s,
       ],
       later: next.length > 1 ? next.sublist(1) : const [],
     );
@@ -843,172 +469,6 @@ class PrepTodoCard extends StatelessWidget {
                   label: const Text(AppStrings.prepTodoUpload),
                 ),
         ],
-      ),
-    );
-  }
-}
-
-/// «حضوري»: this servant's own Saturdays, month by month (newest first),
-/// four small icons each, so "which Saturdays did I miss?" has an answer.
-@visibleForTesting
-class MyAttendanceCard extends StatelessWidget {
-  const MyAttendanceCard({
-    super.key,
-    required this.held,
-    required this.marks,
-    this.activityDays = const [],
-  });
-
-  /// The Saturdays held so far.
-  final List<DateTime> held;
-
-  /// The نشاط ترفيهي ones among them (tagged).
-  final List<DateTime> activityDays;
-  final List<ServantAttendance> marks;
-
-  static const _activities = <(String, IconData, Color, String)>[
-    (
-      'sunday_school',
-      AppIcons.sundaySchool,
-      AppColors.success,
-      AppStrings.chipService
-    ),
-    (
-      'servant_meeting',
-      AppIcons.servantMeeting,
-      AppColors.olive,
-      AppStrings.servantMeetingShort
-    ),
-    ('visit', AppIcons.visit, AppColors.gold, AppStrings.visitShort),
-    (
-      'confession',
-      AppIcons.confession,
-      AppColors.coral,
-      AppStrings.confessionShort
-    ),
-  ];
-
-  static String _day(DateTime d) => '${d.year}-${d.month}-${d.day}';
-
-  @override
-  Widget build(BuildContext context) {
-    final byDay = <String, Set<String>>{};
-    for (final m in marks) {
-      (byDay[_day(m.date)] ??= {}).add(m.activityType);
-    }
-    final days = [...held]..sort((a, b) => b.compareTo(a));
-    final came = days.where((d) => (byDay[_day(d)] ?? const {}).isNotEmpty);
-
-    return SectionCard(
-      title: AppStrings.myAttendanceTitle,
-      icon: Icons.event_available_rounded,
-      accent: AppColors.success,
-      collapsible: true,
-      initiallyExpanded: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            AppStrings.myAttendanceOf(came.length, days.length),
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
-          ),
-          const SizedBox(height: 6),
-          // The key, once.
-          Wrap(
-            spacing: 10,
-            children: [
-              for (final a in _activities)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(a.$2, size: 14, color: a.$3),
-                    const SizedBox(width: 3),
-                    Text(a.$4,
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.muted)),
-                  ],
-                ),
-            ],
-          ),
-          const Divider(height: 16),
-          for (final d in days)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 96,
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '${d.day} ${AppDateUtils.monthName(d.month)}',
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        if (activityDays.any((a) => _day(a) == _day(d)))
-                          const Padding(
-                            padding: EdgeInsetsDirectional.only(start: 4),
-                            child: Icon(Icons.celebration_rounded,
-                                size: 14, color: AppColors.gold),
-                          ),
-                      ],
-                    ),
-                  ),
-                  for (final a in _activities)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: _Dot(
-                        icon: a.$2,
-                        color: a.$3,
-                        on: byDay[_day(d)]?.contains(a.$1) ?? false,
-                        label: a.$4,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({
-    required this.icon,
-    required this.color,
-    required this.on,
-    required this.label,
-  });
-
-  final IconData icon;
-  final Color color;
-  final bool on;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: on ? color.withValues(alpha: 0.16) : Colors.transparent,
-          border: Border.all(
-            color: on
-                ? color.withValues(alpha: 0.5)
-                : AppColors.muted.withValues(alpha: 0.2),
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: 15,
-          color: on ? color : AppColors.muted.withValues(alpha: 0.35),
-        ),
       ),
     );
   }

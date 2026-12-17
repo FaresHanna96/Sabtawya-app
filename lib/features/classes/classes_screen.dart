@@ -162,6 +162,28 @@ class _ClassesScreenState extends State<ClassesScreen> {
     if (added == true) await _reload();
   }
 
+  /// What the class's score is made of, and its page.
+  Future<void> _showHealth(ClassHealth health) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useRootNavigator: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: ClassHealthDetail(
+              health: health,
+              onOpenClass: () {
+                Navigator.of(sheet).pop();
+                _push(ClassDetailScreen(classId: health.classId));
+              },
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
@@ -244,6 +266,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   ? () => _record(c.classId, data.saturday)
                   : null,
               onTap: () => _push(ClassDetailScreen(classId: c.classId)),
+              onHealth: switch (data.facts[c.classId]?.health) {
+                final health? => () => _showHealth(health),
+                null => null,
+              },
               servantsKnown: !session.isOutsideClass(c.classId),
             );
 
@@ -330,6 +356,7 @@ class ClassCardFacts {
     this.level,
     this.prepSent,
     this.absent,
+    this.health,
   });
 
   /// This Saturday's session; null when the class did not meet then.
@@ -345,6 +372,9 @@ class ClassCardFacts {
 
   /// Children absent two Saturdays or more in a row; null when not known.
   final int? absent;
+
+  /// What the score is made of, for the sheet under the ring.
+  final ClassHealth? health;
 }
 
 /// Puts the loaded parts together per class. [prepClasses] null means the
@@ -366,6 +396,7 @@ Map<String, ClassCardFacts> classCardFacts({
         score: byHealth[id]?.score,
         level: byHealth[id]?.level,
         absent: byHealth[id]?.absent2plus,
+        health: byHealth[id],
         prepSent: prepClasses == null || noLesson || weeks[id] == null
             ? null
             : prepClasses.contains(id),
@@ -459,6 +490,7 @@ class ClassCard extends StatelessWidget {
     required this.facts,
     required this.onRecord,
     required this.onTap,
+    this.onHealth,
     this.servantsKnown = true,
   });
 
@@ -472,6 +504,9 @@ class ClassCard extends StatelessWidget {
   /// reported as having none.
   final bool servantsKnown;
   final VoidCallback onTap;
+
+  /// The ring tapped: what the score is made of.
+  final VoidCallback? onHealth;
 
   @override
   Widget build(BuildContext context) {
@@ -600,8 +635,12 @@ class ClassCard extends StatelessWidget {
                 ),
               ),
               if (active && facts.score != null && facts.level != null) ...[
-                const SizedBox(width: 10),
-                HealthRing(score: facts.score!, level: facts.level!),
+                const SizedBox(width: 6),
+                HealthRing(
+                  score: facts.score!,
+                  level: facts.level!,
+                  onTap: onHealth,
+                ),
               ],
             ],
           ),
@@ -611,14 +650,20 @@ class ClassCard extends StatelessWidget {
   }
 }
 
-/// The health score in a small ring, in the colour of its level; the words
-/// («ماشيين كويس») are for screen readers and the tooltip.
+/// The health score in a small ring, in the colour of its level, with the
+/// level in words under it.
 @visibleForTesting
 class HealthRing extends StatelessWidget {
-  const HealthRing({super.key, required this.score, required this.level});
+  const HealthRing({
+    super.key,
+    required this.score,
+    required this.level,
+    this.onTap,
+  });
 
   final int score;
   final HealthLevel level;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -627,37 +672,64 @@ class HealthRing extends StatelessWidget {
     return Tooltip(
       message: '$label · ${AppStrings.healthChipTooltip(score)}',
       child: Semantics(
-        label: '${AppStrings.healthShort}: $label، $score/100',
+        label: '${AppStrings.healthShort}: $label، $score%',
+        button: onTap != null,
+        onTap: onTap,
         excludeSemantics: true,
-        child: Container(
-          width: 36,
-          height: 36,
-          padding: const EdgeInsets.all(3),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned.fill(
-                child: CircularProgressIndicator(
-                  value: score.clamp(0, 100) / 100,
-                  strokeWidth: 3.5,
-                  color: color,
-                  backgroundColor: AppColors.navy.withValues(alpha: 0.08),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            width: 72,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 44,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: CircularProgressIndicator(
+                            value: score.clamp(0, 100) / 100,
+                            strokeWidth: 4,
+                            color: color,
+                            backgroundColor:
+                                AppColors.navy.withValues(alpha: 0.08),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$score%',
+                        textDirection: TextDirection.ltr,
+                        // The ring does not grow with the text.
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.readable(color),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Text(
-                '$score',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.readable(color),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.readable(color),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

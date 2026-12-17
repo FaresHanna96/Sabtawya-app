@@ -5,6 +5,7 @@ import 'package:sabtawya/data/models/class_health.dart';
 import 'package:sabtawya/data/models/reports.dart';
 import 'package:sabtawya/data/models/school_class.dart';
 import 'package:sabtawya/features/classes/classes_screen.dart';
+import 'package:sabtawya/features/dashboard/class_health_section.dart';
 
 ClassOverview _class({
   String id = 'c1',
@@ -158,10 +159,59 @@ void main() {
       testWidgets('the health ring for $level fits the card', (tester) async {
         await _pump(tester, _class(), ClassCardFacts(score: 38, level: level));
         expect(find.byType(HealthRing), findsOneWidget);
-        expect(find.text('38'), findsOneWidget);
+        expect(find.text('38%'), findsOneWidget);
+        expect(find.text(ClassHealthSection.labelOf(level)), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('the ring opens the score, the rest of the card the class',
+        (tester) async {
+      var score = 0, opened = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: ClassCard(
+              overview: _class(),
+              accent: Colors.blue,
+              saturday: DateTime(2026, 11, 21),
+              facts: const ClassCardFacts(score: 60, level: HealthLevel.amber),
+              onRecord: () {},
+              onTap: () => opened++,
+              onHealth: () => score++,
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.byType(HealthRing));
+      expect((score, opened), (1, 0));
+      await tester.tap(find.text('6 بنات'));
+      expect((score, opened), (1, 1));
+    });
+
+    testWidgets('the score sheet says what the number is made of',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: ClassHealthDetail(health: _health('a', absent: 2)),
+            ),
+          ),
+        ),
+      ));
+      expect(find.text(AppStrings.healthFrom), findsOneWidget);
+      for (final part in [
+        AppStrings.healthPresent,
+        AppStrings.healthTaken,
+        AppStrings.healthPrep,
+        AppStrings.healthFollowUp,
+      ]) {
+        expect(find.text(part), findsOneWidget);
+      }
+    });
 
     testWidgets('absences: «N غايب», none: «✓ تمام», unknown: nothing',
         (tester) async {

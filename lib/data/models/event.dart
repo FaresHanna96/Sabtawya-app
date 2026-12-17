@@ -2,14 +2,17 @@ import 'parsers.dart';
 
 /// What sort of activity it is; drives its icon, colour and wording.
 enum EventKind {
-  trip('trip', 'رحلة'),
-  activity('activity', 'نشاط'),
-  conference('conference', 'مؤتمر'),
-  spiritual('spiritual', 'يوم روحي');
+  trip('trip', 'رحلة', 'الرحلة'),
+  activity('activity', 'نشاط', 'النشاط'),
+  conference('conference', 'مؤتمر', 'المؤتمر'),
+  spiritual('spiritual', 'يوم روحي', 'اليوم الروحي');
 
-  const EventKind(this.code, this.label);
+  const EventKind(this.code, this.label, this.theLabel);
   final String code;
   final String label;
+
+  /// With «ال»: «ضيف المؤتمر».
+  final String theLabel;
 
   static EventKind of(String? code) => EventKind.values.firstWhere(
         (k) => k.code == code,
