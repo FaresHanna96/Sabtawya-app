@@ -45,6 +45,22 @@
   h2{font-size:14px;margin:18px 4px 8px;color:var(--muted);font-weight:700}
   .card{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 
+  /* Who really runs the published version. */
+  .updated{border-top:4px solid var(--up);border-radius:18px;margin-bottom:14px;padding:14px}
+  .updated .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .updated .top b{font-size:32px;line-height:1.2;color:var(--up)}
+  .updated .top span{font-size:13.5px;font-weight:700}
+  .updated .top small{font-size:12px;color:var(--muted);margin-inline-start:auto}
+  .updated .fbar{background:#2e7d4f14;margin:8px 0 6px}
+  .updated .fbar div{background:var(--up)}
+  .updated .g{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .updated .g small{display:block;font-size:12px;color:var(--muted)}
+  .updated .g b{font-size:16px}
+
+  /* Website errors, folded at the very bottom (admin only). */
+  .errs{margin-top:16px}
+  .errs summary{cursor:pointer;font-size:14px;font-weight:700;padding:4px 0}
+
   /* Funnel */
   .fn{display:flex;align-items:center;gap:8px}
   .fn .st{flex:1;text-align:center}
@@ -55,9 +71,15 @@
   .fbar{height:8px;border-radius:5px;background:#2b7bb914;overflow:hidden;margin-top:10px}
   .fbar div{height:100%;width:0;background:linear-gradient(90deg,var(--sky),var(--maroon));border-radius:5px;transition:width .8s var(--ease)}
 
-  .devs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .d .n{font-size:13.5px;font-weight:700}
-  .d .v{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6}
+  .more{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+  .more b{color:var(--navy)}
+  .dv+.dv{margin-top:14px}
+  .dv .l{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:700}
+  .dv .l b{font-size:18px}
+  .dv .l small{font-size:12px;font-weight:400;color:var(--muted)}
+  .dv .l div:first-child small{display:block}
+  .dv .fbar{background:#f4f1eb;margin-top:6px}
+  .dv .fbar .k-b{background:var(--sky)}.dv .fbar .k-c{background:var(--olive)}.dv .fbar .k-a{background:var(--maroon)}
 
   /* Hours (today) */
   .hrs{display:flex;align-items:flex-end;gap:2px;height:90px;direction:ltr}
@@ -110,6 +132,8 @@
     <span id="upd"></span>
   </header>
 
+  <div class="card updated" id="up" hidden></div>
+
   <div class="seg" id="seg"><div class="pill" id="pill"></div></div>
   <div class="err" id="err"></div>
 
@@ -121,11 +145,11 @@
 
   <div class="cmp" id="cmp"></div>
 
-  <h2>من الزيارة إلى التحميل</h2>
+  <h2>صفحة التحميل على أندرويد</h2>
   <div class="card" id="funnel"></div>
 
-  <h2>الأجهزة</h2>
-  <div class="devs" id="devs"></div>
+  <h2>بيفتحوا التطبيق منين</h2>
+  <div class="card" id="devs"></div>
 
   <div id="hoursBox" hidden>
     <h2>كل ساعة اليوم</h2>
@@ -148,7 +172,12 @@
     <div id="whoList" hidden></div>
   </div>
 
-  <p class="note">«بدأ التحميل» = زيارة بدأ فيها تحميل التطبيق (مرة واحدة لكل زيارة، من 12 نوفمبر 2026؛ قبلها كانت كل ضغطة تُحسب)، ويشمل التحديث اللي التطبيق بيحمّله بنفسه (من الإصدار اللي بعد 1.0.60، مرة لكل تشغيل). مسار الزيارة إلى التحميل بيحسب تحميلات الصفحة بس. «زيارة صفحة التحميل» = فتح رابط apk.html من أي جهاز. «فتح التطبيق/الموقع» = تشغيل التطبيق أو فتح الموقع نفسه، ويشمل المستخدمين القدامى، لذلك لا يُحسب كتثبيت جديد. الأسهم تقارن بالفترة السابقة بنفس الطول. الأوقات بتوقيت القاهرة.</p>
+  <p class="note">«بدأ التحميل» = زيارة بدأ فيها تحميل التطبيق (مرة واحدة لكل زيارة، من 12 نوفمبر 2026؛ قبلها كانت كل ضغطة تُحسب)، ويشمل التحديث اللي التطبيق بيحمّله بنفسه (من الإصدار اللي بعد 1.0.60، مرة لكل تشغيل). «صفحة التحميل على أندرويد» بتحسب زيارات وتحميلات أندرويد من الصفحة بس. «زيارة صفحة التحميل» = فتح رابط apk.html من أي جهاز. «فتح التطبيق/الموقع» = تشغيل التطبيق أو فتح الموقع نفسه، ويشمل المستخدمين القدامى، لذلك لا يُحسب كتثبيت جديد. الأسهم تقارن بالفترة السابقة بنفس الطول. الأوقات بتوقيت القاهرة. «حدّثوا فعلاً» = مستخدمين نشطين فتحوا آخر نسخة وهم داخلين بحسابهم، كل واحد مرة واحدة على آخر جهاز استخدمه.</p>
+
+  <details class="card errs" id="errs" hidden>
+    <summary id="errsTitle"></summary>
+    <div id="errsList"></div>
+  </details>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -177,8 +206,6 @@
   var days = 1;
   var TABS = [[1, 'اليوم'], [7, 'أسبوع'], [30, 'شهر'], [90, '3 شهور']];
   var PREV = {1: 'عن أمس', 7: 'عن الأسبوع السابق', 30: 'عن الشهر السابق', 90: 'عن الـ3 شهور السابقة'};
-  var PLAT = {android: 'أندرويد', ios: 'آيفون', web: 'الموقع', other: 'كمبيوتر', update: 'تحديث من التطبيق'};
-  var ORDER = ['android', 'ios', 'web', 'other', 'update'];
   var KINDS = [['apk_download', 'k-a'], ['apk_page', 'k-b'], ['app_open', 'k-c']];
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -275,10 +302,43 @@
     });
   }
 
+  // ---------------------------------------------------------------- updates
+  // People on the published version, whatever period is chosen.
+  var lastUp = '';
+  async function loadUpdates() {
+    var r = await sb.rpc('update_counts');
+    if (r.error || !r.data) return;
+    var sig = JSON.stringify(r.data);
+    if (sig === lastUp) return;
+    lastUp = sig;
+    var u = r.data, n = {};
+    (u.by || []).forEach(function (x) {
+      var k = x.via === 'web'
+        ? (x.device === 'ios' ? 'ios' : 'web')
+        : (x.device === 'android' && (x.via === 'inapp' || x.via === 'link') ? x.via : 'other');
+      n[k] = (n[k] || 0) + x.n;
+    });
+    var row = function (k, name, how) {
+      return '<div class="g"><div>' + name + '<small>' + how + '</small></div><b>' + (n[k] || 0) + '</b></div>';
+    };
+    var pct = u.total ? Math.round(u.updated / u.total * 100) : 0;
+    $('up').innerHTML =
+      '<div class="top"><b>' + u.updated + '</b><span>حدّثوا فعلاً من ' + u.total + '</span><small>نسخة ' + esc(u.version) + '</small></div>' +
+      '<div class="fbar"><div data-w="' + pct + '"></div></div>' +
+      row('ios', 'آيفون', 'من الموقع') +
+      row('inapp', 'أندرويد', 'من جوه التطبيق') +
+      row('link', 'أندرويد', 'من صفحة التحميل') +
+      row('web', 'الموقع', 'من أندرويد أو كمبيوتر') +
+      (n.other ? row('other', 'غير معروف', 'الطريقة مش متسجلة') : '');
+    $('up').hidden = false;
+    grow($('up'), 'width');
+  }
+
   // ---------------------------------------------------------------- load
   var reqId = 0, lastSig = '';
   async function load(tabChanged) {
     var my = ++reqId;
+    loadUpdates();
     markTab();
     if (tabChanged) $('tot').classList.add('loading');
 
@@ -327,32 +387,52 @@
     $('cmp').textContent = 'الأسهم: الفرق ' + PREV[days];
 
     $('updNote').textContent = updates ? 'منهم ' + updates + ' تحديث من جوه التطبيق' : '';
-    renderFunnel(tot, updates, animate);
-    renderDevices(dev, animate);
+    renderFunnel(dev, animate);
+    renderDevices(dev, updates, animate);
     renderHours(hourly, animate);
     renderDays(byDay, animate);
     loadWho();
   }
 
-  function renderFunnel(tot, updates, animate) {
-    // Visit to download is about the page, so updates made by the app are out.
-    var got = tot.apk_download - updates;
-    var pct = tot.apk_page ? Math.min(100, Math.round(got / tot.apk_page * 100)) : 0;
-    $('funnel').innerHTML =
-      '<div class="fn' + (animate ? rise(0) : '') + '">' +
-        '<div class="st"><b style="color:var(--sky)">' + tot.apk_page + '</b><span>زيارة الصفحة</span></div>' +
-        '<div class="ar"><i>←</i>' + (tot.apk_page ? pct + '%' : '—') + '</div>' +
-        '<div class="st"><b style="color:var(--maroon)">' + got + '</b><span>بدأ التحميل من الصفحة</span></div>' +
-      '</div><div class="fbar"><div data-w="' + pct + '"' + (animate ? '' : ' style="width:' + pct + '%"') + '></div></div>';
+  // Only Android installs a file, so only its visits can become a download.
+  function renderFunnel(dev, animate) {
+    var of = function (p) { return dev[p] || blank(); };
+    var seen = of('android').apk_page, got = of('android').apk_download;
+    var pct = seen ? Math.min(100, Math.round(got / seen * 100)) : 0;
+    var rest = [];
+    if (of('ios').apk_page) rest.push('آيفون <b>' + of('ios').apk_page + '</b>');
+    if (of('other').apk_page) rest.push('كمبيوتر <b>' + of('other').apk_page + '</b>');
+    var h = seen || got
+      ? '<div class="fn">' +
+          '<div class="st"><b style="color:var(--sky)">' + seen + '</b><span>زاروا الصفحة</span></div>' +
+          '<div class="ar"><i>←</i>' + (seen ? pct + '%' : '—') + '</div>' +
+          '<div class="st"><b style="color:var(--maroon)">' + got + '</b><span>بدأوا التحميل</span></div>' +
+        '</div><div class="fbar"><div data-w="' + pct + '"' + (animate ? '' : ' style="width:' + pct + '%"') + '></div></div>'
+      : '<div class="empty" style="padding:8px">مفيش زيارات من أندرويد في الفترة دي</div>';
+    if (rest.length) h += '<div class="more">زيارات تانية من غير تثبيت: ' + rest.join(' • ') + '</div>';
+    $('funnel').innerHTML = h;
     if (animate) grow($('funnel'), 'width');
   }
 
-  function renderDevices(dev, animate) {
-    var h = '', n = 0;
-    ORDER.filter(function (p) { return dev[p]; }).forEach(function (p) {
-      h += '<div class="card d' + (animate ? rise(n++) : '') + '"><div class="n">' + PLAT[p] + '</div><div class="v">' + nums(dev[p]) + '</div></div>';
+  // Where the app is opened: the Android app or the website.
+  function renderDevices(dev, updates, animate) {
+    var app = 0, site = 0, other = 0;
+    Object.keys(dev).forEach(function (p) {
+      var n = dev[p].app_open;
+      if (p === 'android') app += n; else if (p === 'web') site += n; else other += n;
     });
-    $('devs').innerHTML = h || '<div class="empty" style="grid-column:1/-1">لا توجد بيانات</div>';
+    var all = app + site + other;
+    if (!all && !updates) { $('devs').innerHTML = '<div class="empty">لا توجد بيانات</div>'; return; }
+    var row = function (name, how, n, color) {
+      var w = all ? Math.round(n / all * 100) : 0;
+      return '<div class="dv"><div class="l"><div>' + name + '<small>' + how + '</small></div><div><b>' + n + '</b> <small>' + w + '%</small></div></div>' +
+        '<div class="fbar"><div class="' + color + '" data-w="' + w + '"' + (animate ? '' : ' style="width:' + w + '%"') + '></div></div></div>';
+    };
+    $('devs').innerHTML =
+      row('تطبيق أندرويد', updates ? 'وبدأ التحديث من جواه ' + updates + ' مرة' : 'التطبيق المتثبت', app, 'k-c') +
+      row('الموقع', 'آيفون أو أي متصفح', site, 'k-b') +
+      (other ? row('أجهزة تانية', 'غير معروفة', other, 'k-a') : '');
+    if (animate) grow($('devs'), 'width');
   }
 
   function renderHours(rows, animate) {
@@ -405,7 +485,7 @@
   }
   function whoFail(msg) {
     $('whoErr').textContent = msg;
-    $('whoList').hidden = true; $('whoLogin').hidden = false; isAdmin = false;
+    $('whoList').hidden = true; $('whoLogin').hidden = false; $('errs').hidden = true; isAdmin = false;
   }
   async function loadWho() {
     if (!isAdmin) return;
@@ -424,17 +504,6 @@
     if (!rows.length) h += '<div class="empty">لا أحد في هذه الفترة</div>';
     h += '<p class="hint" style="margin-top:8px">«تعديل» = تغييرات سجّلها التطبيق باسم الشخص. الوقت = آخر نشاط بتوقيت القاهرة.</p>';
 
-    // Errors from the website version (Android ones are in Firebase Crashlytics).
-    var e = await sb.rpc('admin_recent_errors', {p_limit: 20});
-    if (!e.error) {
-      var errs = e.data || [];
-      h += '<div class="p" style="font-weight:700;margin-top:6px"><span>أخطاء الموقع (' + errs.length + ')</span></div>';
-      if (!errs.length) h += '<div class="empty">لا توجد أخطاء مسجلة</div>';
-      errs.forEach(function (x) {
-        h += '<div class="p"><div style="min-width:0"><span style="display:block;overflow-wrap:anywhere">' + esc(x.message) +
-             '</span><small>' + esc(x.who || '—') + ' • ' + esc(x.app_version || '') + '</small></div><span class="tm">' + hm(x.created_at) + '</span></div>';
-      });
-    }
     // Who is on the published version and how they got it; then who is not yet.
     var u = await sb.rpc('admin_update_status');
     if (!u.error) {
@@ -469,7 +538,19 @@
       });
     }
     $('whoList').innerHTML = h; $('whoList').hidden = false; $('whoLogin').hidden = true;
-    $('out').onclick = async function () { await sb.auth.signOut(); isAdmin = false; $('whoList').hidden = true; $('whoLogin').hidden = false; };
+    $('out').onclick = async function () { await sb.auth.signOut(); isAdmin = false; $('whoList').hidden = true; $('whoLogin').hidden = false; $('errs').hidden = true; };
+
+    // Errors from the website version (Android ones are in Firebase Crashlytics).
+    var e = await sb.rpc('admin_recent_errors', {p_limit: 20});
+    if (!e.error && isAdmin) {
+      var errs = e.data || [];
+      $('errsTitle').textContent = 'أخطاء الموقع (' + errs.length + ')';
+      $('errsList').innerHTML = errs.map(function (x) {
+        return '<div class="p"><div style="min-width:0"><span style="display:block;overflow-wrap:anywhere">' + esc(x.message) +
+               '</span><small>' + esc(x.who || '—') + ' • ' + esc(x.app_version || '') + '</small></div><span class="tm">' + hm(x.created_at) + '</span></div>';
+      }).join('') || '<div class="empty">لا توجد أخطاء مسجلة</div>';
+      $('errs').hidden = false;
+    }
   }
   $('go').onclick = async function () {
     var btn = $('go');
