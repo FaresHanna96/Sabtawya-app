@@ -26,12 +26,16 @@ class StageBar extends StatelessWidget {
     required this.board,
     required this.chosen,
     required this.onChoose,
+    this.showAll = true,
   });
 
   final CompetitionBoard board;
 
   /// Null is all of them.
   final String? chosen;
+
+  /// Whether «كل المراحل» is offered.
+  final bool showAll;
   final ValueChanged<String?> onChoose;
 
   /// «المرحلة الأولى» on two lines: four of them share the width.
@@ -45,7 +49,8 @@ class StageBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cells = [
-      _cell(null, (AppStrings.competitionAllOf, AppStrings.competitionAll)),
+      if (showAll)
+        _cell(null, (AppStrings.competitionAllOf, AppStrings.competitionAll)),
       for (final s in board.stages) _cell(s.id, _lines(s.name)),
     ];
     return Container(

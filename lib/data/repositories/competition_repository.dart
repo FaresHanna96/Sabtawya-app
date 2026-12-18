@@ -346,6 +346,57 @@ class CompetitionRepository {
   }
 
   /// Every mark of the given competitions, paged so more than 1000 rows work.
+  /// «قفل المرحلة», or opening it again. The gift marks stay either way.
+  Future<void> setStageClosed(String stageId, bool closed) async {
+    try {
+      await Db.client.rpc('set_competition_stage_closed',
+          params: {'p_stage': stageId, 'p_closed': closed});
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Child → their marked gift, for one stage.
+  Future<Map<String, StageGift>> stageGifts(String stageId) async {
+    try {
+      final data = await allRows((from, to) =>
+          Db.from(Db.tCompetitionStageGifts)
+              .select('child_id, stage_id, given_at, giver:profiles(full_name)')
+              .eq('stage_id', stageId)
+              .order('child_id')
+              .range(from, to));
+      return {
+        for (final r in data) r['child_id'].toString(): StageGift.fromMap(r),
+      };
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Marks the gift received. A mark someone else already made stays theirs.
+  Future<void> markStageGift(String childId, String stageId) async {
+    try {
+      await Db.from(Db.tCompetitionStageGifts).upsert(
+        <String, dynamic>{'child_id': childId, 'stage_id': stageId},
+        onConflict: 'child_id,stage_id',
+        ignoreDuplicates: true,
+      );
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  Future<void> unmarkStageGift(String childId, String stageId) async {
+    try {
+      await Db.from(Db.tCompetitionStageGifts)
+          .delete()
+          .eq('child_id', childId)
+          .eq('stage_id', stageId);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
   Future<List<CompetitionMark>> marksFor(List<String> competitionIds) async {
     if (competitionIds.isEmpty) return const [];
     try {

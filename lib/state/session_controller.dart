@@ -173,6 +173,11 @@ class SessionController extends ChangeNotifier {
       can(ServantPermission.birthdaysAll) ||
       serves(classId);
 
+  /// Marking a مرحلة's gift for a child of [classId]: whoever runs the
+  /// competitions, and the child's own class servants.
+  bool canMarkStageGifts(String classId) =>
+      canManageCompetitions || serves(classId);
+
   /// Seeing everyone's answer to «جاي معانا؟» on an event.
   bool get canAskEvents =>
       canCreateEvents || can(ServantPermission.eventsAll);

@@ -16,11 +16,13 @@ import 'competition_actions.dart';
 import 'competition_create_screen.dart';
 import 'competition_export_sheet.dart';
 import 'competition_levels_sheet.dart';
+import 'gifts_tab.dart';
 import 'missing_children_screen.dart';
 import 'papers_tab.dart';
 import 'ranking_tab.dart';
 
-/// One مسابقة: its papers, its ranking and its classes' summary.
+/// One مسابقة: its papers, its ranking, its classes' summary and who received
+/// each stage's gift.
 class CompetitionGroupScreen extends StatefulWidget {
   const CompetitionGroupScreen({
     super.key,
@@ -39,7 +41,7 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
     with SingleTickerProviderStateMixin {
   static const _repository = CompetitionRepository();
 
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 4, vsync: this);
 
   /// As last read; null once someone has deleted it.
   late CompetitionGroup? _group = widget.group;
@@ -140,10 +142,20 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
         bottom: pillTabs(
           controller: _tabs,
           onDark: true,
-          tabs: const [
-            Tab(text: AppStrings.competitionPapers),
-            Tab(text: AppStrings.competitionsRanking),
-            Tab(text: AppStrings.competitionsSummary),
+          // All four in sight on a small phone: a long name gets smaller.
+          tabs: [
+            for (final name in const [
+              AppStrings.competitionPapers,
+              AppStrings.competitionsRanking,
+              AppStrings.competitionsSummary,
+              AppStrings.competitionGifts,
+            ])
+              Tab(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(name)),
+                ),
+              ),
           ],
         ),
       ),
@@ -226,6 +238,7 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
           ),
           onRefresh: reload,
         ),
+        GiftsTab(board: board, canClose: canEdit, onRefresh: reload),
       ],
     );
   }

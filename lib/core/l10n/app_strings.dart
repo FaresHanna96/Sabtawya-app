@@ -1485,9 +1485,46 @@ class AppStrings {
   static const deleteCompetition = 'حذف المسابقة';
   static const competitionGone = 'المسابقة دي اتحذفت';
   static const competitionsEmptyYear = 'لسه مفيش مسابقات السنة دي';
+  static const competitionsOfYear = 'مسابقات السنة';
+  static const competitionNewHint =
+      'مسابقة جديدة = كتاب أو موضوع جديد بمراحله وأجزاءه';
+  static String competitionNowIn(String stage) => 'دلوقتي: $stage';
+  static const competitionNotStarted = 'لسه ما بدأتش';
+  static const competitionFinished = 'خلصت 🎉';
+  static String competitionMarkedOf(int held, int total) => held == 0
+      ? 'لسه مفيش درجات متسجلة'
+      : 'اتسجّلت درجات $held من $total جزء';
+  static String competitionPaperOf(int n, int total) => 'جزء $n من $total';
+  static String competitionStageOf(String stage, int total) =>
+      total > 1 ? '$stage من $total' : stage;
+  static String competitionEnterMarksOf(String title) => 'سجّل درجات $title';
   static const competitionsNoYear = 'مفيش سنة حالية';
   static const competitionsRanking = 'الترتيب';
   static const competitionsSummary = 'ملخص الفصول';
+  static const competitionGifts = 'الهدايا';
+  static const competitionGiftsWho =
+      'هدية المرحلة للي وصلوا لمستوى أول أو تاني أو تالت فيها.';
+  static const competitionGiftsNoStages = 'لسه مفيش مراحل';
+  static const competitionGiftsNoLevel = 'محدش وصل لمستوى في المرحلة دي';
+  static String competitionProgress(int held, int total) => held == 0
+      ? 'لسه مفيش درجات متسجلة'
+      : 'اتسجّلت درجات $held من $total جزء';
+  static const competitionStageDone = 'خلصت';
+  static const competitionCloseStage = 'قفل المرحلة';
+  static const competitionReopenStage = 'افتح المرحلة تاني';
+  static const competitionStageClosed = 'مقفولة';
+  static String competitionCloseStageAsk(String stage) =>
+      'تقفل $stage؟ بعدها تقدر تسجّل مين استلم هديتها.';
+  static String competitionReopenStageAsk(String stage) =>
+      'تفتح $stage تاني؟ الهدايا اللي اتسجّلت هتفضل زي ما هي، بس مش هتقدر تسجّل غيرها لحد ما تقفلها.';
+  static const competitionGiftsStageOpen = 'المرحلة دي لسه مفتوحة';
+  static const competitionGiftsStageOpenBody =
+      'اقفل المرحلة لما تخلص، وبعدها تسجّل مين استلم هديته.';
+  static const competitionGiftsStageOpenWait =
+      'الهدايا بتتسجّل بعد ما المسؤول عن المسابقة يقفل المرحلة.';
+  static const competitionStageNow = 'دلوقتي';
+  static const competitionStageLater = 'لسه';
+  static String competitionCountedOf(int held, int total) => '$held/$total';
   static const cumulativeScores = 'المجموع التراكمي';
   static const totalMarks = 'مجموع الدرجات';
   static const noScoresYet = 'لسه مفيش درجات';
