@@ -95,11 +95,19 @@ class GiftFilterBar extends StatelessWidget {
 /// «استلم الهدية» on green, or «سجّل استلام الهدية» outlined; a tap changes it when
 /// [onTap] is set, otherwise it only tells («لسه ما استلمش الهدية»).
 class GiftButton extends StatelessWidget {
-  const GiftButton(
-      {super.key, required this.received, required this.girl, this.onTap});
+  const GiftButton({
+    super.key,
+    required this.received,
+    required this.girl,
+    this.onTap,
+    this.compact = false,
+  });
 
   final bool received;
   final bool girl;
+
+  /// Short words, to sit at the end of a row: «سلّم» / «استلم الهدية» / «لسه».
+  final bool compact;
   final VoidCallback? onTap;
 
   @override
@@ -155,8 +163,12 @@ class GiftButton extends StatelessWidget {
                       received
                           ? AppStrings.giftReceived(girl)
                           : onTap != null
-                              ? AppStrings.giftMark
-                              : AppStrings.giftNotReceived(girl),
+                              ? (compact
+                                  ? AppStrings.giftHandOver
+                                  : AppStrings.giftMark)
+                              : (compact
+                                  ? AppStrings.giftNotYetShort
+                                  : AppStrings.giftNotReceived(girl)),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,

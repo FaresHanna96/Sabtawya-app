@@ -1506,6 +1506,14 @@ class AppStrings {
       'هدية المرحلة للي وصلوا لمستوى أول أو تاني أو تالت فيها.';
   static const competitionGiftsNoStages = 'لسه مفيش مراحل';
   static const competitionGiftsNoLevel = 'محدش وصل لمستوى في المرحلة دي';
+  static String competitionGiftsProgress(int n, int of) =>
+      'اتسلّمت $n من $of هدية';
+  static const competitionGiftsHow =
+      'للي وصلوا لمستوى في المرحلة دي. دوس «سلّم» أول ما الطفل ياخد هديته.';
+  static const competitionGiftsSearch = 'دوّر بالاسم';
+  static const competitionGiftsNoName = 'مفيش حد بالاسم ده';
+  static const giftHandOver = 'سلّم';
+  static const giftNotYetShort = 'لسه';
   static String competitionProgress(int held, int total) => held == 0
       ? 'لسه مفيش درجات متسجلة'
       : 'اتسجّلت درجات $held من $total جزء';
@@ -1513,6 +1521,11 @@ class AppStrings {
   static const competitionCloseStage = 'قفل المرحلة';
   static const competitionReopenStage = 'افتح المرحلة تاني';
   static const competitionStageClosed = 'مقفولة';
+  static const competitionStageClosedHint =
+      'المرحلة مقفولة: سجّل مين استلم هديتها.';
+  static const competitionStageReadyHint =
+      'كل أجزاء المرحلة اتسجّلت درجاتها. اقفلها عشان تبدأ تسجّل الهدايا.';
+  static const competitionGiveGifts = 'سجّل الهدايا';
   static String competitionCloseStageAsk(String stage) =>
       'تقفل $stage؟ بعدها تقدر تسجّل مين استلم هديتها.';
   static String competitionReopenStageAsk(String stage) =>

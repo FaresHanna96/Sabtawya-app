@@ -40,6 +40,7 @@ class PapersTab extends StatefulWidget {
     required this.onRefresh,
     required this.onPaper,
     required this.onNewStage,
+    required this.onGifts,
   });
 
   final CompetitionBoard board;
@@ -49,6 +50,9 @@ class PapersTab extends StatefulWidget {
   final Future<void> Function() onRefresh;
   final ValueChanged<Competition> onPaper;
   final VoidCallback onNewStage;
+
+  /// Opens «الهدايا» on a closed stage.
+  final ValueChanged<CompetitionStage> onGifts;
 
   @override
   State<PapersTab> createState() => _PapersTabState();
@@ -153,6 +157,7 @@ class _PapersTabState extends State<PapersTab>
         status: _statusOf(stage, current),
         counted: _board.countedIn(stage.id).length,
         papers: _board.papersOf(stage.id),
+        footer: _footer(stage, _statusOf(stage, current)),
         open: open,
         onToggle: () => setState(() => _open[stage.id] = !open),
         menu: widget.canEdit
@@ -179,6 +184,34 @@ class _PapersTabState extends State<PapersTab>
             ),
         ],
       );
+
+  /// What to do with a stage now: close it once it is over, then give its
+  /// gifts. Null while it goes on.
+  Widget? _footer(CompetitionStage stage, StageStatus status) {
+    if (stage.isClosed) {
+      return _StageStrip(
+        icon: Icons.lock_rounded,
+        colour: AppColors.success,
+        tint: AppColors.successTint,
+        text: AppStrings.competitionStageClosedHint,
+        action: AppStrings.competitionGiveGifts,
+        actionIcon: Icons.card_giftcard_rounded,
+        onAction: () => widget.onGifts(stage),
+      );
+    }
+    if (status == StageStatus.done && widget.canEdit) {
+      return _StageStrip(
+        icon: Icons.flag_rounded,
+        colour: AppColors.navy,
+        tint: AppColors.navyTint,
+        text: AppStrings.competitionStageReadyHint,
+        action: AppStrings.competitionCloseStage,
+        actionIcon: Icons.lock_rounded,
+        onAction: () => setStageClosed(context, stage, closed: true),
+      );
+    }
+    return null;
+  }
 
   StageStatus _statusOf(CompetitionStage stage, bool current) {
     if (stage.isClosed) return StageStatus.closed;
@@ -260,6 +293,69 @@ class _Progress extends StatelessWidget {
   }
 }
 
+/// A coloured line on a stage card: what it means, and the one thing to do.
+class _StageStrip extends StatelessWidget {
+  const _StageStrip({
+    required this.icon,
+    required this.colour,
+    required this.tint,
+    required this.text,
+    required this.action,
+    required this.actionIcon,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final Color colour;
+  final Color tint;
+  final String text;
+  final String action;
+  final IconData actionIcon;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 18, color: colour),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.readable(colour),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: colour,
+                minimumSize: const Size.fromHeight(44),
+              ),
+              onPressed: onAction,
+              icon: Icon(actionIcon, size: 20),
+              label: Text(action),
+            ),
+          ],
+        ),
+      );
+}
+
 /// Where a stage is: all its papers marked, the one going on, ahead, or
 /// closed by «قفل المرحلة».
 enum StageStatus { done, now, later, closed }
@@ -289,7 +385,11 @@ class StageCard extends StatelessWidget {
     required this.onToggle,
     required this.menu,
     required this.children,
+    this.footer,
   });
+
+  /// Shown open or closed, under the name: what to do with the stage now.
+  final Widget? footer;
 
   final CompetitionStage stage;
 
@@ -451,6 +551,11 @@ class StageCard extends StatelessWidget {
               ),
             ),
           ),
+          if (footer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: footer,
+            ),
           if (open)
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 4, 8),

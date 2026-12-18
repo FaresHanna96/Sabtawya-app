@@ -10,6 +10,8 @@ import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/gift_widgets.dart';
 import '../../core/widgets/motion.dart';
+import '../../core/widgets/search_field.dart';
+import '../../core/utils/arabic_sort.dart';
 import '../../data/models/child.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/competition_repository.dart';
@@ -26,7 +28,11 @@ class GiftsTab extends StatefulWidget {
     required this.board,
     required this.canClose,
     required this.onRefresh,
+    this.stageId,
   });
+
+  /// The stage asked for from «سجّل الهدايا» on its card.
+  final String? stageId;
 
   final CompetitionBoard board;
 
@@ -54,6 +60,14 @@ class _GiftsTabState extends State<GiftsTab>
 
   GiftFilter _filter = GiftFilter.all;
   Set<String> _classIds = {};
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   /// Marks made or taken back here, so a load that began before one does not
   /// bring the old state back.
@@ -76,12 +90,18 @@ class _GiftsTabState extends State<GiftsTab>
   @override
   void initState() {
     super.initState();
+    _chosen = widget.stageId;
     _load();
   }
 
   @override
   void didUpdateWidget(GiftsTab old) {
     super.didUpdateWidget(old);
+    if (widget.stageId != null && widget.stageId != old.stageId) {
+      _chosen = widget.stageId;
+      _gifts = null;
+      _failed = false;
+    }
     if (_stageId != _giftsOf) _load();
   }
 
@@ -184,26 +204,37 @@ class _GiftsTabState extends State<GiftsTab>
     final classes = {for (final c in _board.children) c.classId: c.className};
     final classIds = _classIds.intersection(classes.keys.toSet());
 
-    // Who has a level in the stage, in class order and then by name.
+    // Who has a level in the stage: by class, the best level first, then by
+    // name.
     final levelOf = {
       for (final r in _board.ranking(stageId: stageId, classIds: classIds))
         if ((r.score.level ?? CompetitionLevel.none) != CompetitionLevel.none)
           r.child.id: r.score.level!,
     };
+    final classOrder = classes.keys.toList();
     final winners = [
       for (final c in _board.children)
         if (levelOf.containsKey(c.id)) c,
-    ];
+    ]..sort((a, b) {
+        final byClass = classOrder
+            .indexOf(a.classId)
+            .compareTo(classOrder.indexOf(b.classId));
+        if (byClass != 0) return byClass;
+        final byLevel = levelOf[a.id]!.index.compareTo(levelOf[b.id]!.index);
+        return byLevel != 0 ? byLevel : ArabicSort.compare(a.name, b.name);
+      });
+    final query = ArabicSort.key(_query.trim());
     final gifts = _gifts;
     final received =
         gifts == null ? 0 : winners.where((c) => gifts.containsKey(c.id)).length;
-    final shown = gifts == null || _filter == GiftFilter.all
-        ? winners
-        : [
-            for (final c in winners)
-              if (gifts.containsKey(c.id) == (_filter == GiftFilter.received))
-                c,
-          ];
+    final shown = [
+      for (final c in winners)
+        if ((gifts == null ||
+                _filter == GiftFilter.all ||
+                gifts.containsKey(c.id) == (_filter == GiftFilter.received)) &&
+            (query.isEmpty || ArabicSort.key(c.name).contains(query)))
+          c,
+    ];
 
     final Widget body;
     if (!held) {
@@ -231,14 +262,58 @@ class _GiftsTabState extends State<GiftsTab>
               ],
             )
           : const Center(child: CircularProgressIndicator());
-    } else if (shown.isEmpty) {
-      body = NoMarksYet(
-        title: _filter == GiftFilter.notYet
-            ? AppStrings.giftNoneLeft
-            : AppStrings.giftNoneReceived,
-      );
     } else {
-      body = _list(shown, levelOf, classes, stageId);
+      body = _list(shown, levelOf, classes, classIds, stageId,
+          header: [
+            _GiftsSummary(received: received, of: winners.length),
+            const SizedBox(height: 10),
+            GiftFilterBar(
+              selected: _filter,
+              all: winners.length,
+              received: received,
+              onChanged: (f) => setState(() => _filter = f),
+            ),
+            const SizedBox(height: 8),
+            if (winners.length > 8 || classes.length > 1)
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: SearchField(
+                      controller: _search,
+                      hint: AppStrings.competitionGiftsSearch,
+                      onChanged: (q) => setState(() => _query = q),
+                    ),
+                  ),
+                  if (classes.length > 1) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: ClassFilterChips(
+                        classes: [
+                          for (final c in classes.entries)
+                            ClassFilterOption(id: c.key, name: c.value),
+                        ],
+                        selectedIds: classIds,
+                        onChanged: (ids) => setState(() => _classIds = ids),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: EmptyState(
+                  icon: Icons.card_giftcard_rounded,
+                  title: query.isNotEmpty
+                      ? AppStrings.competitionGiftsNoName
+                      : _filter == GiftFilter.notYet
+                          ? AppStrings.giftNoneLeft
+                          : AppStrings.giftNoneReceived,
+                ),
+              ),
+          ]);
     }
 
     return Column(
@@ -251,38 +326,9 @@ class _GiftsTabState extends State<GiftsTab>
             chosen: stageId,
             onChoose: _choose,
             showAll: false,
+            locks: true,
           ),
         ),
-        if (classes.length > 1)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: ClassFilterChips(
-              classes: [
-                for (final c in classes.entries)
-                  ClassFilterOption(id: c.key, name: c.value),
-              ],
-              selectedIds: classIds,
-              onChanged: (ids) => setState(() => _classIds = ids),
-            ),
-          ),
-        if (held && stage.isClosed && winners.isNotEmpty && gifts != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: GiftFilterBar(
-              selected: _filter,
-              all: winners.length,
-              received: received,
-              onChanged: (f) => setState(() => _filter = f),
-            ),
-          ),
-        if (held && stage.isClosed && winners.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              AppStrings.competitionGiftsWho,
-              style: TextStyle(fontSize: 13, color: AppColors.muted),
-            ),
-          ),
         Expanded(
           child: RefreshIndicator(onRefresh: _refresh, child: body),
         ),
@@ -291,26 +337,38 @@ class _GiftsTabState extends State<GiftsTab>
   }
 
   /// By class when there are several, each child with their level and gift.
-  Widget _list(List<BoardChild> shown, Map<String, CompetitionLevel> levelOf,
-      Map<String, String> classes, String stageId) {
+  Widget _list(
+      List<BoardChild> shown,
+      Map<String, CompetitionLevel> levelOf,
+      Map<String, String> classes,
+      Set<String> classIds,
+      String stageId,
+      {required List<Widget> header}) {
     final session = context.read<SessionController>();
     final gifts = _gifts!;
     final groups =
         groupByClass(shown, (c) => c.classId, classes.keys.toList());
     final items = <Object>[
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: header,
+      ),
       for (final (classId, children) in groups) ...[
         if (groups.length > 1) (classId, children.length),
         ...children,
       ],
     ];
     return ListView.separated(
-      key: ValueKey((stageId, _filter, _classIds.join())),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      key: ValueKey((stageId, _filter, classIds.join())),
+      physics: const AlwaysScrollableScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
       itemCount: items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) => FadeSlideIn(
         index: i,
         child: switch (items[i]) {
+          final Widget header => header,
           (final String classId, final int count) => ClassGroupHeader(
               name: classes[classId] ?? '',
               count: count,
@@ -319,7 +377,6 @@ class _GiftsTabState extends State<GiftsTab>
           final BoardChild child => _GiftRow(
               child: child,
               level: levelOf[child.id]!,
-              showClass: groups.length == 1 && classes.length > 1,
               received: gifts.containsKey(child.id),
               onTap: session.canMarkStageGifts(child.classId)
                   ? () => _toggle(child, stageId)
@@ -365,19 +422,85 @@ class _StageOpen extends StatelessWidget {
       );
 }
 
-/// A child's name, level and class, and the gift button below.
+/// «اتسلّمت 12 من 66 هدية» and a bar, with who gets one.
+class _GiftsSummary extends StatelessWidget {
+  const _GiftsSummary({required this.received, required this.of});
+
+  final int received;
+  final int of;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = of > 0 && received == of;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: done ? AppColors.successTint : AppColors.coralTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: Colors.white, shape: BoxShape.circle),
+            child: Icon(
+              done ? Icons.check_circle_rounded : Icons.card_giftcard_rounded,
+              color: done ? AppColors.success : AppColors.coral,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  done
+                      ? AppStrings.giftNoneLeft
+                      : AppStrings.competitionGiftsProgress(received, of),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: done ? AppColors.success : AppColors.navyDark,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: of == 0 ? 0 : received / of,
+                    minHeight: 7,
+                    color: done ? AppColors.success : AppColors.coral,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  AppStrings.competitionGiftsHow,
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line: the level, the name, and the gift button at the end.
 class _GiftRow extends StatelessWidget {
   const _GiftRow({
     required this.child,
     required this.level,
-    required this.showClass,
     required this.received,
     required this.onTap,
   });
 
   final BoardChild child;
   final CompetitionLevel level;
-  final bool showClass;
   final bool received;
   final VoidCallback? onTap;
 
@@ -386,31 +509,32 @@ class _GiftRow extends StatelessWidget {
     final colour = levelColor(level);
     return Card(
       margin: EdgeInsets.zero,
+      color: received ? AppColors.successTint.withValues(alpha: 0.5) : null,
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        child: Row(
           children: [
-            Text(
-              child.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            Container(
+              width: 6,
+              height: 40,
+              decoration: BoxDecoration(
+                color: colour,
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: colour.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    child.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700),
                   ),
-                  child: Text(
+                  Text(
                     AppStrings.competitionLevelOf(level.label),
                     style: TextStyle(
                       fontSize: 12,
@@ -418,20 +542,18 @@ class _GiftRow extends StatelessWidget {
                       color: AppColors.readable(colour),
                     ),
                   ),
-                ),
-                if (showClass)
-                  Text(
-                    child.className,
-                    style:
-                        const TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            GiftButton(
-              received: received,
-              girl: child.gender == Gender.girl,
-              onTap: onTap,
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 112, maxWidth: 150),
+              child: GiftButton(
+                received: received,
+                girl: child.gender == Gender.girl,
+                compact: true,
+                onTap: onTap,
+              ),
             ),
           ],
         ),

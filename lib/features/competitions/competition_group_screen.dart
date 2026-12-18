@@ -57,6 +57,9 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
   /// The level «الترتيب» shows; null is all of them.
   CompetitionLevel? _level;
 
+  /// The stage «سجّل الهدايا» last asked «الهدايا» for.
+  String? _giftStage;
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -196,6 +199,10 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
             board: board,
             canEdit: canEdit,
           ),
+          onGifts: (stage) {
+            setState(() => _giftStage = stage.id);
+            _tabs.animateTo(3);
+          },
           onNewStage: () => Navigator.of(context).push<void>(
             MaterialPageRoute(
               builder: (_) =>
@@ -238,7 +245,12 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
           ),
           onRefresh: reload,
         ),
-        GiftsTab(board: board, canClose: canEdit, onRefresh: reload),
+        GiftsTab(
+          board: board,
+          canClose: canEdit,
+          stageId: _giftStage,
+          onRefresh: reload,
+        ),
       ],
     );
   }
