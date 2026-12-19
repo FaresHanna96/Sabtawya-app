@@ -45,8 +45,8 @@ const _answers = [
   AnnouncementAnswer(userId: '4', fullName: 'كيرلس عادل'),
 ];
 
-Finder _chipIn(String name) => find.ancestor(
-    of: find.text(name), matching: find.byType(PersonChip));
+Finder _chipIn(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(PersonChip));
 
 void main() {
   group('«الردود»', () {
@@ -120,5 +120,59 @@ void main() {
     }
     expect(find.text('${AppStrings.rsvpNoAnswer} (1)'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  group('«كل الخدام» by class', () {
+    const people = [
+      RsvpPerson(fullName: 'أمين الخدمة', choice: 0),
+      RsvpPerson(
+          fullName: 'مينا', choice: 0, className: '3 ولاد', classOrder: 3),
+      RsvpPerson(
+          fullName: 'بيتر', choice: 0, className: '1 بنات', classOrder: 1),
+      RsvpPerson(
+          fullName: 'كيرلس', choice: 0, className: '3 ولاد', classOrder: 3),
+    ];
+
+    test('in the classes\' order, no class last, names kept in order', () {
+      expect([for (final p in byClass(people)) p.fullName],
+          ['بيتر', 'مينا', 'كيرلس', 'أمين الخدمة']);
+    });
+
+    testWidgets('each answer shows its classes, in order', (t) async {
+      await _pump(
+        t,
+        const RsvpPeopleSheet(
+            title: AppStrings.rsvpAllServants, people: people),
+      );
+      double y(String text) => t.getTopLeft(find.text(text)).dy;
+      expect(y('1 بنات') < y('3 ولاد'), isTrue);
+      expect(y('3 ولاد') < y(AppStrings.rsvpNoClass), isTrue);
+      expect(y('بيتر') < y('مينا'), isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('one class only: no class names', (t) async {
+      await _pump(
+        t,
+        const RsvpPeopleSheet(title: AppStrings.rsvpMyClass, people: [
+          RsvpPerson(fullName: 'مينا', choice: 0, className: '3 ولاد'),
+          RsvpPerson(fullName: 'كيرلس', className: '3 ولاد'),
+        ]),
+      );
+      expect(find.text('3 ولاد'), findsNothing);
+      expect(find.text(AppStrings.rsvpNoClass), findsNothing);
+    });
+
+    test('reads the class from the list', () {
+      final p = RsvpPerson.fromMap({
+        'full_name': 'مينا',
+        'choice': 2,
+        'class_name': '3 ولاد',
+        'class_order': 3
+      });
+      expect(p.className, '3 ولاد');
+      expect(p.classOrder, 3);
+      expect(RsvpPerson.fromMap({'full_name': 'x'}).className, isNull);
+    });
   });
 }
