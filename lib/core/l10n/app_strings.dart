@@ -393,7 +393,9 @@ class AppStrings {
   static const fairChildPage = 'صفحة المخدوم';
   static String fairAlsoOn(String days) => 'واتعمل كمان يوم $days';
   static String fairSpent(int n) => '✓ استخدم $n';
-  static const fairRecord = 'سجّل';
+  static const fairRecord = '🪙 اصرف طايو';
+  static const fairHowTo =
+      'دوّر على المخدوم ودوس «اصرف طايو» جنبه، واكتب صرف كام.';
   static const fairDidntCome = 'ما حضرش';
   static const fairRecordSpend = '🪙 سجّل استخدام طايو';
   static const fairCloseNow = 'قفل المعرض دلوقتي';
@@ -1496,7 +1498,7 @@ class AppStrings {
       : 'اتسجّلت درجات $held من $total جزء';
   static String competitionPaperOf(int n, int total) => 'جزء $n من $total';
   static String competitionStageOf(String stage, int total) =>
-      total > 1 ? '$stage من $total' : stage;
+      total > 1 ? '$stage من ${stagesCountLabel(total)}' : stage;
   static String competitionEnterMarksOf(String title) => 'سجّل درجات $title';
   static const competitionsNoYear = 'مفيش سنة حالية';
   static const competitionsRanking = 'الترتيب';
@@ -1509,10 +1511,10 @@ class AppStrings {
   static String competitionGiftsProgress(int n, int of) =>
       'اتسلّمت $n من $of هدية';
   static const competitionGiftsHow =
-      'للي وصلوا لمستوى في المرحلة دي. دوس «سلّم» أول ما الطفل ياخد هديته.';
+      'للي وصلوا لمستوى في المرحلة دي. دوس «سلّم الهدية» أول ما المخدوم ياخدها.';
   static const competitionGiftsSearch = 'دوّر بالاسم';
   static const competitionGiftsNoName = 'مفيش حد بالاسم ده';
-  static const giftHandOver = 'سلّم';
+  static const giftHandOver = 'سلّم الهدية';
   static const giftNotYetShort = 'لسه';
   static String competitionProgress(int held, int total) => held == 0
       ? 'لسه مفيش درجات متسجلة'
@@ -1619,6 +1621,11 @@ class AppStrings {
       '$competitionAfterYearStart $day، بعد آخر السنة ($end).';
   static const competitionOnBreak = 'السبت ده إجازة';
   static const competitionNext = 'الجزء الجاي';
+  static const competitionTodayPaper = 'جزء النهارده';
+  static const competitionNextSaturday = 'جزء السبت الجاي';
+  static const competitionLatePaper = 'جزء مستني درجاته';
+  static const competitionLateHint =
+      'يومه عدّى ولسه درجاته ما اتسجلتش.';
   static const competitionToday = 'النهارده';
   static const competitionThisSaturday = 'السبت الجاي';
   static const competitionAwaitingMarks = 'مستني الدرجات';

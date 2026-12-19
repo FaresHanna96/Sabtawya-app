@@ -191,9 +191,10 @@ void main() {
     testWidgets('the next جزء, one tap from its marks', (tester) async {
       fill();
       await open(tester);
-      expect(find.text(AppStrings.competitionNext), findsOneWidget);
-      expect(find.text('إنجيل لوقا • جزء 3 من 4'), findsOneWidget);
-      expect(find.text('التانية من 2'), findsOneWidget);
+      expect(find.text(nextHeading(_sat(0))), findsOneWidget);
+      expect(find.text('إنجيل لوقا'), findsWidgets);
+      expect(find.text('جزء 3 من 4'), findsOneWidget);
+      expect(find.text('التانية من مرحلتين'), findsOneWidget);
       expect(find.text('لوقا 2'), findsOneWidget);
       expect(find.text(AppStrings.postponeWeek), findsNothing);
       await tap(tester, button(AppStrings.competitionEnterMarksOf('لوقا 2')));

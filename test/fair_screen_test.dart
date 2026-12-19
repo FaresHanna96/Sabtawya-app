@@ -156,7 +156,7 @@ void main() {
   tearDown(() => Db.testClient = null);
 
   Future<void> open(WidgetTester tester, SessionController s) async {
-    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(s, FairScreen(fairId: 'f1', today: _today)));
@@ -183,7 +183,9 @@ void main() {
         heights.add(tester.getSize(box).height);
       }
       expect(heights, hasLength(1));
-      expect(find.text('🪙 سجّل استخدام طايو'), findsOneWidget);
+      // One way to record: beside each child, said in one line.
+      expect(find.text('🪙 سجّل استخدام طايو'), findsNothing);
+      expect(find.text(AppStrings.fairHowTo), findsOneWidget);
 
       double y(String name) => tester.getTopLeft(find.text(name)).dy;
       expect(y('مارك') < y('مينا') && y('مينا') < y('بيتر'), isTrue);

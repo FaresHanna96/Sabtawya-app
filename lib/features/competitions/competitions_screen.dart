@@ -168,7 +168,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
           const SizedBox(height: 12),
         ],
         if (next != null && stage != null) ...[
-          const _Heading(AppStrings.competitionNext),
+          _Heading(nextHeading(next.weekDate)),
           _NextPaper(
             paper: next,
             board: all.boardOf(stage.groupId),
@@ -333,6 +333,52 @@ class _YearChips extends StatelessWidget {
       );
 }
 
+/// What the card above says: «جزء النهارده», «جزء مستني درجاته» (its day is
+/// gone) or «الجزء الجاي».
+String nextHeading(DateTime date) {
+  final day = AppDateUtils.dateOnly(date);
+  final now = AppDateUtils.dateOnly(DateTime.now());
+  if (day == now) return AppStrings.competitionTodayPaper;
+  if (day.isBefore(now)) return AppStrings.competitionLatePaper;
+  return day == AppDateUtils.nextSaturday(now)
+      ? AppStrings.competitionNextSaturday
+      : AppStrings.competitionNext;
+}
+
+/// A small grey label with an icon: where a جزء is in its مسابقة.
+class _Tag extends StatelessWidget {
+  const _Tag({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.navyTint,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: AppColors.navy),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 /// The جزء whose marks come next, one tap away.
 class _NextPaper extends StatelessWidget {
   const _NextPaper({
@@ -361,8 +407,18 @@ class _NextPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     final papers = board.papersOf(null);
     final number = papers.indexWhere((p) => p.id == paper.id) + 1;
+    final day = AppDateUtils.dateOnly(paper.weekDate);
+    final now = AppDateUtils.dateOnly(DateTime.now());
+    final today = day == now;
+    final late = day.isBefore(now);
     return Card(
       margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: today
+            ? const BorderSide(color: AppColors.coral, width: 1.5)
+            : BorderSide.none,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -370,49 +426,66 @@ class _NextPaper extends StatelessWidget {
           children: [
             Row(
               children: [
-                DateCube(date: paper.weekDate, color: AppColors.gold),
+                DateCube(
+                  date: paper.weekDate,
+                  color: today
+                      ? AppColors.coral
+                      : late
+                          ? AppColors.danger
+                          : AppColors.gold,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        paperWhen(paper.weekDate) ?? AppStrings.competitionNext,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.readable(AppColors.gold),
-                        ),
-                      ),
-                      Text(
                         paper.title,
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: 19,
                           fontWeight: FontWeight.w800,
                           color: AppColors.navy,
                         ),
                       ),
                       Text(
-                        [
-                          groupName,
-                          if (number > 0)
-                            AppStrings.competitionPaperOf(
-                                number, papers.length),
-                        ].join(' • '),
+                        groupName,
                         style: const TextStyle(
                             fontSize: 13, color: AppColors.muted),
                       ),
-                      Text(
-                        AppStrings.competitionStageOf(
-                            stage.name, board.stages.length),
-                        style: const TextStyle(
-                            fontSize: 13, color: AppColors.muted),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          _Tag(
+                            icon: Icons.flag_rounded,
+                            text: AppStrings.competitionStageOf(
+                                stage.name, board.stages.length),
+                          ),
+                          if (number > 0)
+                            _Tag(
+                              icon: Icons.description_outlined,
+                              text: AppStrings.competitionPaperOf(
+                                  number, papers.length),
+                            ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ],
             ),
+            if (late && !onBreak) ...[
+              const SizedBox(height: 10),
+              const Text(
+                AppStrings.competitionLateHint,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
             if (onBreak)
               Row(
                 children: [

@@ -163,20 +163,10 @@ class _FairScreenState extends State<FairScreen> {
       builder: (context, data, reload) {
         final fair = data.fair;
         final status = fair.statusOn(_today);
-        final canRecord = status == FairStatus.open;
         return Scaffold(
           appBar: AppBar(
             title: Text(fair.name),
           ),
-          floatingActionButton: canRecord &&
-                  (session.canManageFairs || session.myClasses.isNotEmpty)
-              ? FloatingActionButton.extended(
-                  onPressed: () => _record(fair),
-                  backgroundColor: AppColors.gold,
-                  foregroundColor: AppColors.navyDark,
-                  label: const Text(AppStrings.fairRecordSpend),
-                )
-              : null,
           body: RefreshIndicator(
             onRefresh: reload,
             child: _body(context, session, data, status),
@@ -298,6 +288,10 @@ class _FairScreenState extends State<FairScreen> {
                       onChanged: (s) => setState(() => _show = s),
                     ),
                   ],
+                  if (!past && status == FairStatus.open && records) ...[
+                    const SizedBox(height: 8),
+                    const _HowTo(),
+                  ],
                 ],
               ),
             ),
@@ -314,8 +308,7 @@ class _FairScreenState extends State<FairScreen> {
             ),
           ),
         SliverPadding(
-          // Clear of the recording button.
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           sliver: SliverList.builder(
             itemCount: shown.length,
             itemBuilder: (context, i) {
@@ -339,6 +332,35 @@ class _FairScreenState extends State<FairScreen> {
       ],
     );
   }
+}
+
+/// How to record, in one line: there is one way, beside each child.
+class _HowTo extends StatelessWidget {
+  const _HowTo();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.goldTint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.touch_app_rounded, size: 18, color: AppColors.goldText),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                AppStrings.fairHowTo,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.goldText),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 /// Why there is no recording button yet.
@@ -530,7 +552,7 @@ class _ChildRow extends StatelessWidget {
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.danger)),
-                        if (earned != null)
+                        if (earned != null && earned != child.available)
                           Text(AppStrings.fairRangeTayio(earned),
                               style: const TextStyle(
                                   fontSize: 12.5, color: AppColors.muted)),
@@ -557,16 +579,22 @@ class _ChildRow extends StatelessWidget {
               ],
               if (canRecord && !child.came) ...[
                 const SizedBox(width: 12),
-                FilledButton(
-                  onPressed: onTap,
-                  // The theme stretches buttons to the full width.
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    backgroundColor: AppColors.gold,
-                    foregroundColor: AppColors.navyDark,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 104),
+                  child: FilledButton(
+                    onPressed: onTap,
+                    // The theme stretches buttons to the full width.
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(64, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      backgroundColor: AppColors.gold,
+                      foregroundColor: AppColors.navyDark,
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(AppStrings.fairRecord),
+                    ),
                   ),
-                  child: const Text(AppStrings.fairRecord),
                 ),
               ],
             ],
