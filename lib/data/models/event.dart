@@ -113,7 +113,8 @@ class Event {
         returnTime: normalizeTime(map['return_time']),
         returnDate: asDateOrNull(map['return_date']),
         capacity: map['capacity'] == null ? null : asInt(map['capacity']),
-        busesNeeded: map['needs_buses'] is bool ? map['needs_buses'] as bool : null,
+        busesNeeded:
+            map['needs_buses'] is bool ? map['needs_buses'] as bool : null,
       );
 
   Event copyWith({
@@ -326,15 +327,45 @@ class EventPaymentSummary {
 
 /// A servant and whether he is coming to an event (null = not answered).
 class RsvpPerson {
-  const RsvpPerson({required this.fullName, this.choice});
+  const RsvpPerson({
+    required this.fullName,
+    this.choice,
+    this.className,
+    this.classOrder,
+  });
 
   final String fullName;
   final int? choice;
 
+  /// The class they serve, and its place among the classes; null for one
+  /// with no class (أمين الخدمة, a خادم عام) or when the list doesn't say.
+  final String? className;
+  final int? classOrder;
+
   factory RsvpPerson.fromMap(Map<String, dynamic> map) => RsvpPerson(
         fullName: asText(map['full_name']),
         choice: map['choice'] == null ? null : asInt(map['choice']),
+        className: asTextOrNull(map['class_name']),
+        classOrder:
+            map['class_order'] == null ? null : asInt(map['class_order']),
       );
+}
+
+/// [people] by class (in the classes' order, those with no class last), the
+/// order they came in kept within a class.
+List<RsvpPerson> byClass(List<RsvpPerson> people) {
+  final indexed = [for (var i = 0; i < people.length; i++) (i, people[i])];
+  indexed.sort((a, b) {
+    final x = a.$2, y = b.$2;
+    if ((x.classOrder == null) != (y.classOrder == null)) {
+      return x.classOrder == null ? 1 : -1;
+    }
+    final byOrder = (x.classOrder ?? 0).compareTo(y.classOrder ?? 0);
+    if (byOrder != 0) return byOrder;
+    final byName = (x.className ?? '').compareTo(y.className ?? '');
+    return byName != 0 ? byName : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
 }
 
 /// An event's «جاي معانا؟» as one person sees it.

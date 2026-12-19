@@ -2422,6 +2422,7 @@ class AppStrings {
   static const rsvpMyClass = 'خدام فصلك';
   static const rsvpAllServants = 'كل الخدام';
   static const rsvpNoAnswer = 'لسه ما ردوش';
+  static const rsvpNoClass = 'من غير فصل';
   static String rsvpAsked(int n) =>
       n == 0 ? 'مفيش حد محتاج يتسأل دلوقتي' : 'اتبعت السؤال لـ $n';
 

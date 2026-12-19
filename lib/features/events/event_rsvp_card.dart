@@ -835,7 +835,8 @@ class _AskLine extends StatelessWidget {
   }
 }
 
-/// Servants grouped by their answer, those who have not answered last.
+/// Servants grouped by their answer, those who have not answered last, and
+/// within each answer by class (when they come from more than one).
 class RsvpPeopleSheet extends StatelessWidget {
   const RsvpPeopleSheet({super.key, required this.people, required this.title});
 
@@ -849,6 +850,9 @@ class RsvpPeopleSheet extends StatelessWidget {
         (AppStrings.rsvpChoices[i], i),
       (AppStrings.rsvpNoAnswer, null),
     ];
+    final sorted = byClass(people);
+    // One class (or none known): no class names, they'd say the same.
+    final labelled = {for (final p in people) p.className}.length > 1;
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -877,13 +881,37 @@ class RsvpPeopleSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            PeopleChips(
-              names: [
-                for (final p in people)
-                  if (p.choice == choice) p.fullName,
+            if (!labelled)
+              PeopleChips(
+                names: [
+                  for (final p in sorted)
+                    if (p.choice == choice) p.fullName,
+                ],
+                color: choice == null ? AppColors.muted : rsvpLook(choice).$2,
+              )
+            else
+              for (final cls in {
+                for (final p in sorted)
+                  if (p.choice == choice) p.className,
+              }) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Text(
+                    cls ?? AppStrings.rsvpNoClass,
+                    style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted),
+                  ),
+                ),
+                PeopleChips(
+                  names: [
+                    for (final p in sorted)
+                      if (p.choice == choice && p.className == cls) p.fullName,
+                  ],
+                  color: choice == null ? AppColors.muted : rsvpLook(choice).$2,
+                ),
               ],
-              color: choice == null ? AppColors.muted : rsvpLook(choice).$2,
-            ),
           ],
       ],
     );

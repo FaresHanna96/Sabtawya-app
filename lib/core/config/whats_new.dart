@@ -12,6 +12,16 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  83: [
+    WhatsNewItem(Icons.redeem_rounded, 'صفحة المعرض أبسط',
+        'جنب كل طفل زرار واحد: «استخدم» للي لسه ما جاش، و«تعديل» للي استخدم. و«معاه» مكتوب فوق الرقم على طول.'),
+    WhatsNewItem(Icons.edit_rounded, 'تعديل أو إلغاء استخدام الطايو',
+        'غلطت في رقم؟ والمعرض مفتوح دوس «تعديل» وغيّر الرقم أو ألغي الاستخدام، واللي معاه بيتحسب لوحده. وبيتكتب «اتعدّل» واسم اللي عدّل.'),
+    WhatsNewItem(Icons.card_giftcard_rounded, 'هدايا مراحل المسابقة',
+        'في كل مسابقة تبويب «الهدايا»: اختار المرحلة وعلّم مين استلم هديته. ولما المرحلة تخلص دوس «قفل المرحلة»، وتقدر تفتحها تاني.'),
+    WhatsNewItem(Icons.groups_rounded, '«جاي معانا؟» بالفصول',
+        'في «كل الخدام» كل إجابة متقسمة بالفصول بالترتيب، واللي من غير فصل في الآخر.'),
+  ],
   82: [
     WhatsNewItem(Icons.fact_check_rounded, 'كارت الحضور أوضح والحجز منه',
         'تحت اسم كل طفل: مدارس الأحد وعشية وقداس واعتراف، وجنبهم زرار الحجز للرحلة أو المؤتمر. وزرار «احفظ» بيقولك كام حضور وكام غياب قبل ما تدوس.'),
@@ -47,7 +57,9 @@ const Map<int, List<WhatsNewItem>> kWhatsNew = {
         'طفل جديد في فصلك؟ دوس «إضافة مخدوم» في أول صفحة وسجّله على طول.'),
     WhatsNewItem(Icons.support_agent_rounded, 'متابعة فصلك في صفحة الفصل',
         'الغايبين واللي حضورهم في تراجع والبيانات الناقصة مكانهم «متابعة الفصل» في صفحة فصلك.'),
-    WhatsNewItem(Icons.notifications_active_rounded, '«محتاج متابعة» أوضح للأمين',
+    WhatsNewItem(
+        Icons.notifications_active_rounded,
+        '«محتاج متابعة» أوضح للأمين',
         'الأرقام أكبر وكل رقم بيفتح قايمته، والتحضيرات وطلبات الانضمام المستنية كل واحدة في سطر بعددها.'),
   ],
   79: [
