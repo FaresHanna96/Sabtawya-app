@@ -8,6 +8,7 @@ import '../../../data/models/tayio_fair.dart';
 import '../../../data/repositories/tayio_fair_repository.dart';
 import '../../../state/session_controller.dart';
 import '../../tayio_fairs/record_spend_sheet.dart';
+import '../../tayio_fairs/spend_actions.dart';
 
 /// A child's wallet (null in a year with no معرض), its spends, and the open
 /// معرض (if any).
@@ -123,11 +124,22 @@ class _TayioWalletCardState extends State<TayioWalletCard> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${s.fairName} · ${AppDateUtils.formatDate(s.createdAt)}'
-                          '${s.recorderName.isEmpty ? '' : ' · ${s.recorderName}'}',
+                          '${s.fairName} · '
+                          '${spendLine(s, AppDateUtils.formatDate(s.createdAt))}',
                           style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
+                      if (canChangeSpend(session, open, s, _today))
+                        SpendActions(
+                          onEdit: () async {
+                            final saved = await showEditSpend(context, s,
+                                max: wallet.available + s.amount);
+                            if (saved != null) await _fetch();
+                          },
+                          onUndo: () async {
+                            if (await undoSpend(context, s)) await _fetch();
+                          },
+                        ),
                       Text('−${s.amount}',
                           style: const TextStyle(
                               fontWeight: FontWeight.w800,

@@ -12,7 +12,7 @@ class TayioFairRepository {
   const TayioFairRepository();
 
   static const _spendSelect = '*, child:children(full_name), '
-      'recorder:profiles(full_name), fair:tayio_fairs(name)';
+      'recorder:profiles(full_name), editor(full_name), fair:tayio_fairs(name)';
 
   String _day(DateTime d) => d.toIso8601String().split('T').first;
 
@@ -159,7 +159,8 @@ class TayioFairRepository {
         final data = await Db.client
             .from(Db.tTayioSpends)
             .select('*, child:children(full_name), '
-                'recorder:profiles(full_name), fair:tayio_fairs!inner(name, year_id)')
+                'recorder:profiles(full_name), editor(full_name), '
+                'fair:tayio_fairs!inner(name, year_id)')
             .eq('child_id', childId)
             .eq('fair.year_id', yearId)
             .order('created_at', ascending: false);
@@ -188,6 +189,11 @@ class TayioFairRepository {
         });
         return saved.toString();
       });
+
+  /// A new amount for a use, while its معرض is open. Every «معاه» is computed
+  /// from the uses, so nothing else needs changing.
+  Future<void> updateSpend(String spendId, int amount) => _guard(() => Db.client
+      .rpc('update_fair_spend', params: {'p_spend': spendId, 'p_amount': amount}));
 
   Future<void> cancelSpend(String spendId) => _guard(
       () => Db.client.rpc('cancel_fair_spend', params: {'p_spend': spendId}));

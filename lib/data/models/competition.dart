@@ -1,5 +1,10 @@
 import '../../core/l10n/app_strings.dart';
+import 'child.dart' show BirthdayGift;
 import 'parsers.dart';
+
+/// A stage's gift marked received: who marked it, and when. The same as a
+/// birthday gift's mark.
+typedef StageGift = BirthdayGift;
 
 class Competition {
   const Competition({
@@ -117,6 +122,7 @@ class CompetitionStage {
     required this.groupId,
     required this.name,
     required this.position,
+    this.closedAt,
   });
 
   final String id;
@@ -125,6 +131,12 @@ class CompetitionStage {
   final String name;
   final int position;
 
+  /// When «قفل المرحلة» was pressed; null while it is open. Only a closed
+  /// stage's gifts are marked.
+  final DateTime? closedAt;
+
+  bool get isClosed => closedAt != null;
+
   factory CompetitionStage.fromMap(Map<String, dynamic> map) =>
       CompetitionStage(
         id: asText(map['id']),
@@ -132,6 +144,9 @@ class CompetitionStage {
         groupId: asText(map['group_id']),
         name: asText(map['name']),
         position: asInt(map['position']),
+        closedAt: map['closed_at'] == null
+            ? null
+            : asDate(map['closed_at']).toLocal(),
       );
 }
 

@@ -168,9 +168,12 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
           const SizedBox(height: 12),
         ],
         if (next != null && stage != null) ...[
+          _Heading(nextHeading(next.weekDate)),
           _NextPaper(
             paper: next,
-            place: '${all.group(stage.groupId)?.name} • ${stage.name}',
+            board: all.boardOf(stage.groupId),
+            groupName: all.group(stage.groupId)?.name ?? '',
+            stage: stage,
             onBreak:
                 data.blocked.contains(AppDateUtils.dateOnly(next.weekDate)),
             onMarks: () => _push(CompetitionDetailScreen(competition: next)),
@@ -178,15 +181,35 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
           ),
           const SizedBox(height: 16),
         ],
+        if (all.groups.isNotEmpty)
+          const _Heading(AppStrings.competitionsOfYear),
         for (final group in all.groups) ...[
           GroupCard(
             group: group,
             board: all.boardOf(group.id),
+            isCurrent: data.year.isCurrent,
             onTap: () =>
                 _push(CompetitionGroupScreen(year: data.year, group: group)),
           ),
           const SizedBox(height: 10),
         ],
+        if (canEdit && all.groups.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 2, 4, 12),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded,
+                    size: 18, color: AppColors.muted),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    AppStrings.competitionNewHint,
+                    style: TextStyle(fontSize: 13, color: AppColors.muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (all.groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 48),
@@ -246,6 +269,39 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
   }
 }
 
+/// The name over a part of the page.
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+        child: Row(
+          children: [
+            Container(
+              width: 4,
+              height: 18,
+              decoration: BoxDecoration(
+                color: AppColors.gold,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              text,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navyDark,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 class _YearChips extends StatelessWidget {
   const _YearChips({
     required this.years,
@@ -277,11 +333,59 @@ class _YearChips extends StatelessWidget {
       );
 }
 
+/// What the card above says: «جزء النهارده», «جزء مستني درجاته» (its day is
+/// gone) or «الجزء الجاي».
+String nextHeading(DateTime date) {
+  final day = AppDateUtils.dateOnly(date);
+  final now = AppDateUtils.dateOnly(DateTime.now());
+  if (day == now) return AppStrings.competitionTodayPaper;
+  if (day.isBefore(now)) return AppStrings.competitionLatePaper;
+  return day == AppDateUtils.nextSaturday(now)
+      ? AppStrings.competitionNextSaturday
+      : AppStrings.competitionNext;
+}
+
+/// A small grey label with an icon: where a جزء is in its مسابقة.
+class _Tag extends StatelessWidget {
+  const _Tag({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.navyTint,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: AppColors.navy),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 /// The جزء whose marks come next, one tap away.
 class _NextPaper extends StatelessWidget {
   const _NextPaper({
     required this.paper,
-    required this.place,
+    required this.board,
+    required this.groupName,
+    required this.stage,
     required this.onBreak,
     required this.onMarks,
     required this.onPostpone,
@@ -289,8 +393,10 @@ class _NextPaper extends StatelessWidget {
 
   final Competition paper;
 
-  /// «إنجيل لوقا • المرحلة الأولى».
-  final String place;
+  /// Its مسابقة, for where it is in it.
+  final CompetitionBoard board;
+  final String groupName;
+  final CompetitionStage stage;
 
   /// Its Saturday became a holiday.
   final bool onBreak;
@@ -298,77 +404,118 @@ class _NextPaper extends StatelessWidget {
   final VoidCallback onPostpone;
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+  Widget build(BuildContext context) {
+    final papers = board.papersOf(null);
+    final number = papers.indexWhere((p) => p.id == paper.id) + 1;
+    final day = AppDateUtils.dateOnly(paper.weekDate);
+    final now = AppDateUtils.dateOnly(DateTime.now());
+    final today = day == now;
+    final late = day.isBefore(now);
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: today
+            ? const BorderSide(color: AppColors.coral, width: 1.5)
+            : BorderSide.none,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                DateCube(
+                  date: paper.weekDate,
+                  color: today
+                      ? AppColors.coral
+                      : late
+                          ? AppColors.danger
+                          : AppColors.gold,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        paper.title,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      Text(
+                        groupName,
+                        style: const TextStyle(
+                            fontSize: 13, color: AppColors.muted),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          _Tag(
+                            icon: Icons.flag_rounded,
+                            text: AppStrings.competitionStageOf(
+                                stage.name, board.stages.length),
+                          ),
+                          if (number > 0)
+                            _Tag(
+                              icon: Icons.description_outlined,
+                              text: AppStrings.competitionPaperOf(
+                                  number, papers.length),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (late && !onBreak) ...[
+              const SizedBox(height: 10),
+              const Text(
+                AppStrings.competitionLateHint,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
+            if (onBreak)
               Row(
                 children: [
-                  DateCube(date: paper.weekDate, color: AppColors.gold),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          paperWhen(paper.weekDate) ??
-                              AppStrings.competitionNext,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.readable(AppColors.gold),
-                          ),
-                        ),
-                        Text(
-                          paper.title,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        Text(
-                          place,
-                          style: const TextStyle(
-                              fontSize: 13, color: AppColors.muted),
-                        ),
-                      ],
+                  const Expanded(
+                    child: Text(
+                      AppStrings.competitionOnBreak,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.danger,
+                      ),
                     ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onPostpone,
+                    icon: const Icon(Icons.event_repeat_rounded, size: 20),
+                    label: const Text(AppStrings.postponeWeek),
                   ),
                 ],
               ),
-              if (onBreak)
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        AppStrings.competitionOnBreak,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.danger,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: onPostpone,
-                      icon: const Icon(Icons.event_repeat_rounded, size: 20),
-                      label: const Text(AppStrings.postponeWeek),
-                    ),
-                  ],
-                ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: onMarks,
-                icon: const Icon(Icons.edit_note_rounded),
-                label: const Text(AppStrings.competitionEnterMarks),
-              ),
-            ],
-          ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onMarks,
+              icon: const Icon(Icons.edit_note_rounded),
+              label: Text(AppStrings.competitionEnterMarksOf(paper.title)),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// One مسابقة: its name and how much is in it.
@@ -378,61 +525,113 @@ class GroupCard extends StatelessWidget {
     required this.group,
     required this.board,
     required this.onTap,
+    this.isCurrent = true,
   });
 
   final CompetitionGroup group;
   final CompetitionBoard board;
   final VoidCallback onTap;
 
+  /// A past year says nothing of where it is now.
+  final bool isCurrent;
+
+  /// «دلوقتي: المرحلة التانية», «خلصت» or «لسه ما بدأتش».
+  (String, Color)? get _state {
+    final total = board.papersOf(null).length;
+    if (total == 0) return null;
+    final held = board.countedIn(null).length;
+    final next = board.next;
+    if (next == null) {
+      return held == 0
+          ? null
+          : (AppStrings.competitionFinished, AppColors.success);
+    }
+    if (!isCurrent) return null;
+    if (held == 0) return (AppStrings.competitionNotStarted, AppColors.muted);
+    final stage = board.stages.where((s) => s.id == next.stageId).firstOrNull;
+    return stage == null
+        ? null
+        : (AppStrings.competitionNowIn(stage.name), AppColors.navyLight);
+  }
+
   @override
-  Widget build(BuildContext context) => Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.goldTint,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.emoji_events_rounded,
-                      color: AppColors.gold),
+  Widget build(BuildContext context) {
+    final total = board.papersOf(null).length;
+    final held = board.countedIn(null).length;
+    final state = _state;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.goldTint,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                child: const Icon(Icons.emoji_events_rounded,
+                    color: AppColors.gold),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      group.name,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    if (state != null)
                       Text(
-                        group.name,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                        state.$1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.readable(state.$2),
                         ),
                       ),
-                      Text(
-                        [
-                          AppStrings.stagesCountLabel(board.stages.length),
-                          AppStrings.papersCountLabel(
-                              board.papersOf(null).length),
-                        ].join(' • '),
-                        style: const TextStyle(
-                            fontSize: 13, color: AppColors.muted),
+                    if (total > 0) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: held / total,
+                          minHeight: 6,
+                          color: AppColors.gold,
+                          backgroundColor:
+                              AppColors.navy.withValues(alpha: 0.08),
+                        ),
                       ),
+                      const SizedBox(height: 4),
                     ],
-                  ),
+                    Text(
+                      [
+                        if (total > 0)
+                          AppStrings.competitionMarkedOf(held, total),
+                        AppStrings.stagesCountLabel(board.stages.length),
+                        if (total == 0) AppStrings.papersCountLabel(0),
+                      ].join(' • '),
+                      style:
+                          const TextStyle(fontSize: 13, color: AppColors.muted),
+                    ),
+                  ],
                 ),
-                const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-              ],
-            ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }

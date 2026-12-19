@@ -40,6 +40,7 @@ class PapersTab extends StatefulWidget {
     required this.onRefresh,
     required this.onPaper,
     required this.onNewStage,
+    required this.onGifts,
   });
 
   final CompetitionBoard board;
@@ -49,6 +50,9 @@ class PapersTab extends StatefulWidget {
   final Future<void> Function() onRefresh;
   final ValueChanged<Competition> onPaper;
   final VoidCallback onNewStage;
+
+  /// Opens «الهدايا» on a closed stage.
+  final ValueChanged<CompetitionStage> onGifts;
 
   @override
   State<PapersTab> createState() => _PapersTabState();
@@ -86,6 +90,18 @@ class _PapersTabState extends State<PapersTab>
             AppStrings.deleteStage,
             () => deleteStage(context, stage),
           ),
+        if (stage.isClosed)
+          (
+            Icons.lock_open_rounded,
+            AppStrings.competitionReopenStage,
+            () => setStageClosed(context, stage, closed: false),
+          )
+        else if (_board.countedIn(stage.id).isNotEmpty)
+          (
+            Icons.lock_rounded,
+            AppStrings.competitionCloseStage,
+            () => setStageClosed(context, stage, closed: true),
+          ),
       ];
 
   @override
@@ -105,9 +121,18 @@ class _PapersTabState extends State<PapersTab>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          for (final stage in stages) ...[
-            _stageCard(
-                stage, _open[stage.id] ?? openByItself.contains(stage.id)),
+          if (stages.isNotEmpty) ...[
+            _Progress(
+              held: counted.length,
+              total: _board.papersOf(null).length,
+            ),
+            const SizedBox(height: 12),
+          ],
+          for (final (i, stage) in stages.indexed) ...[
+            _stageCard(stage, i + 1,
+                _open[stage.id] ?? openByItself.contains(stage.id),
+                current: next?.stageId == stage.id ||
+                    (next == null && counted.lastOrNull?.stageId == stage.id)),
             const SizedBox(height: 10),
           ],
           if (widget.canEdit)
@@ -123,10 +148,16 @@ class _PapersTabState extends State<PapersTab>
     );
   }
 
-  Widget _stageCard(CompetitionStage stage, bool open) => StageCard(
+  Widget _stageCard(CompetitionStage stage, int number, bool open,
+          {required bool current}) =>
+      StageCard(
         key: ValueKey(stage.id),
         stage: stage,
+        number: number,
+        status: _statusOf(stage, current),
+        counted: _board.countedIn(stage.id).length,
         papers: _board.papersOf(stage.id),
+        footer: _footer(stage, _statusOf(stage, current)),
         open: open,
         onToggle: () => setState(() => _open[stage.id] = !open),
         menu: widget.canEdit
@@ -139,6 +170,7 @@ class _PapersTabState extends State<PapersTab>
               paper: p,
               handedIn: _board.hasMarks(p.id) ? _board.handedIn(p.id) : null,
               children: _board.children.length,
+              next: p.id == _board.next?.id,
               onTap: () => widget.onPaper(p),
             ),
           if (widget.canEdit)
@@ -152,7 +184,181 @@ class _PapersTabState extends State<PapersTab>
             ),
         ],
       );
+
+  /// What to do with a stage now: close it once it is over, then give its
+  /// gifts. Null while it goes on.
+  Widget? _footer(CompetitionStage stage, StageStatus status) {
+    if (stage.isClosed) {
+      return _StageStrip(
+        icon: Icons.lock_rounded,
+        colour: AppColors.success,
+        tint: AppColors.successTint,
+        text: AppStrings.competitionStageClosedHint,
+        action: AppStrings.competitionGiveGifts,
+        actionIcon: Icons.card_giftcard_rounded,
+        onAction: () => widget.onGifts(stage),
+      );
+    }
+    if (status == StageStatus.done && widget.canEdit) {
+      return _StageStrip(
+        icon: Icons.flag_rounded,
+        colour: AppColors.navy,
+        tint: AppColors.navyTint,
+        text: AppStrings.competitionStageReadyHint,
+        action: AppStrings.competitionCloseStage,
+        actionIcon: Icons.lock_rounded,
+        onAction: () => setStageClosed(context, stage, closed: true),
+      );
+    }
+    return null;
+  }
+
+  StageStatus _statusOf(CompetitionStage stage, bool current) {
+    if (stage.isClosed) return StageStatus.closed;
+    final papers = _board.papersOf(stage.id);
+    final held = _board.countedIn(stage.id).length;
+    if (papers.isNotEmpty && held == papers.length) return StageStatus.done;
+    return current ? StageStatus.now : StageStatus.later;
+  }
 }
+
+/// How far the مسابقة has gone: «اتسجّلت درجات 6 من 30 جزء» and a bar.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.held, required this.total});
+
+  final int held;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final part = total == 0 ? 0.0 : held / total;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.navyTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.emoji_events_rounded,
+                color: AppColors.gold, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppStrings.competitionProgress(held, total),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: part,
+                    minHeight: 8,
+                    color: AppColors.navy,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '${(part * 100).floor()}%',
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A coloured line on a stage card: what it means, and the one thing to do.
+class _StageStrip extends StatelessWidget {
+  const _StageStrip({
+    required this.icon,
+    required this.colour,
+    required this.tint,
+    required this.text,
+    required this.action,
+    required this.actionIcon,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final Color colour;
+  final Color tint;
+  final String text;
+  final String action;
+  final IconData actionIcon;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 18, color: colour),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.readable(colour),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: colour,
+                minimumSize: const Size.fromHeight(44),
+              ),
+              onPressed: onAction,
+              icon: Icon(actionIcon, size: 20),
+              label: Text(action),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Where a stage is: all its papers marked, the one going on, ahead, or
+/// closed by «قفل المرحلة».
+enum StageStatus { done, now, later, closed }
 
 /// «النهارده», «السبت الجاي» or «مستنية الدرجات» (its day is gone), for a paper
 /// without marks. Null when it is further away.
@@ -171,14 +377,28 @@ class StageCard extends StatelessWidget {
   const StageCard({
     super.key,
     required this.stage,
+    this.number,
+    this.status = StageStatus.later,
+    this.counted = 0,
     required this.papers,
     required this.open,
     required this.onToggle,
     required this.menu,
     required this.children,
+    this.footer,
   });
 
+  /// Shown open or closed, under the name: what to do with the stage now.
+  final Widget? footer;
+
   final CompetitionStage stage;
+
+  /// Its place in the مسابقة, shown in a circle; none when null.
+  final int? number;
+  final StageStatus status;
+
+  /// How many of [papers] have marks.
+  final int counted;
   final List<Competition> papers;
   final bool open;
   final VoidCallback onToggle;
@@ -186,38 +406,131 @@ class StageCard extends StatelessWidget {
   final List<Widget> children;
 
   String get _summary => [
-        AppStrings.papersCountLabel(papers.length),
+        if (number != null && counted > 0 && counted < papers.length)
+          '${AppStrings.papersCountLabel(papers.length)} '
+              '(${AppStrings.competitionCountedOf(counted, papers.length)})'
+        else
+          AppStrings.papersCountLabel(papers.length),
         if (papers.length == 1) dayMonth(papers.single.weekDate),
         if (papers.length > 1)
           AppStrings.competitionsFromTo(
               dayMonth(papers.first.weekDate), dayMonth(papers.last.weekDate)),
       ].join(' • ');
 
+  Widget _badge() {
+    final (colour, tint) = switch (status) {
+      StageStatus.done => (AppColors.success, AppColors.successTint),
+      StageStatus.now => (Colors.white, AppColors.navy),
+      StageStatus.later => (AppColors.muted, AppColors.surface),
+      StageStatus.closed => (AppColors.success, AppColors.successTint),
+    };
+    return Container(
+      width: 38,
+      height: 38,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+      child: status == StageStatus.done || status == StageStatus.closed
+          ? Icon(
+              status == StageStatus.closed
+                  ? Icons.lock_rounded
+                  : Icons.check_rounded,
+              color: colour,
+              size: status == StageStatus.closed ? 18 : 22)
+          : Text(
+              '$number',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: colour,
+              ),
+            ),
+    );
+  }
+
+  Widget _chip() {
+    final (label, colour, tint) = switch (status) {
+      StageStatus.done => (
+          AppStrings.competitionStageDone,
+          AppColors.success,
+          AppColors.successTint
+        ),
+      StageStatus.now => (
+          AppStrings.competitionStageNow,
+          AppColors.navy,
+          AppColors.navyTint
+        ),
+      StageStatus.later => (
+          AppStrings.competitionStageLater,
+          AppColors.muted,
+          AppColors.surface
+        ),
+      StageStatus.closed => (
+          AppStrings.competitionStageClosed,
+          AppColors.success,
+          AppColors.successTint
+        ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: colour,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final now = status == StageStatus.now;
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: now
+            ? const BorderSide(color: AppColors.navy, width: 1.5)
+            : BorderSide.none,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             onTap: onToggle,
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 4, 12),
               child: Row(
                 children: [
+                  if (number != null) ...[
+                    _badge(),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          stage.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              stage.name,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                            if (number != null) _chip(),
+                          ],
                         ),
                         Text(
                           _summary,
@@ -238,6 +551,11 @@ class StageCard extends StatelessWidget {
               ),
             ),
           ),
+          if (footer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: footer,
+            ),
           if (open)
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 4, 8),
@@ -259,9 +577,13 @@ class PaperRow extends StatelessWidget {
     required this.handedIn,
     required this.children,
     required this.onTap,
+    this.next = false,
   });
 
   final Competition paper;
+
+  /// The next one to mark: its day stands out.
+  final bool next;
 
   /// Null while nobody has a mark in it.
   final int? handedIn;
@@ -285,7 +607,11 @@ class PaperRow extends StatelessWidget {
           children: [
             DateCube(
               date: paper.weekDate,
-              color: count == null ? AppColors.navy : AppColors.olive,
+              color: count != null
+                  ? AppColors.olive
+                  : next
+                      ? AppColors.coral
+                      : AppColors.navy,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -300,8 +626,14 @@ class PaperRow extends StatelessWidget {
                   if (line != null)
                     Text(
                       line,
-                      style:
-                          const TextStyle(fontSize: 13, color: AppColors.muted),
+                      style: next && count == null
+                          ? const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.coralText,
+                            )
+                          : const TextStyle(
+                              fontSize: 13, color: AppColors.muted),
                     ),
                   if (count != null) ...[
                     const SizedBox(height: 4),

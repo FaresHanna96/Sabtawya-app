@@ -171,6 +171,29 @@ Future<void> deleteStage(BuildContext context, CompetitionStage stage) async {
   if (yes && context.mounted) await _save(context, stage.yearId, without);
 }
 
+/// «قفل المرحلة», or opening it again, after asking.
+Future<void> setStageClosed(BuildContext context, CompetitionStage stage,
+    {required bool closed}) async {
+  final yes = await Ui.confirm(
+    context,
+    title: closed
+        ? AppStrings.competitionCloseStage
+        : AppStrings.competitionReopenStage,
+    message: closed
+        ? AppStrings.competitionCloseStageAsk(stage.name)
+        : AppStrings.competitionReopenStageAsk(stage.name),
+    confirmLabel: closed
+        ? AppStrings.competitionCloseStage
+        : AppStrings.competitionReopenStage,
+  );
+  if (!yes || !context.mounted) return;
+  await runOnline(
+    context,
+    () => _repository.setStageClosed(stage.id, closed),
+    offlineMessage: AppStrings.needsConnection,
+  );
+}
+
 Future<void> renameGroup(
     BuildContext context, String yearId, CompetitionGroup group) async {
   final name = await askName(context, AppStrings.competitionName, group.name);

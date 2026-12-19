@@ -15,11 +15,11 @@ import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
 import '../children/child_profile_screen.dart';
 import 'child_initial.dart';
+import 'child_uses_sheet.dart';
 import 'fair_days.dart';
 import 'fair_form_screen.dart';
 import 'fair_header.dart';
 import 'record_spend_sheet.dart';
-import 'spends_sheet.dart';
 
 /// The classes a معرض's lists are asked for: null for every class the reader
 /// sees, or a plain servant's own class.
@@ -87,6 +87,12 @@ class _FairScreenState extends State<FairScreen> {
 
   Future<void> _record(TayioFair fair, {FairChild? child}) async {
     await showRecordSpend(context, fair, child: child);
+    await _reload();
+  }
+
+  /// A child who came: their uses here, to change one.
+  Future<void> _uses(_FairData data, FairChild c) async {
+    await showChildUses(context, data.fair, c, data.spends, today: _today);
     await _reload();
   }
 
@@ -163,20 +169,10 @@ class _FairScreenState extends State<FairScreen> {
       builder: (context, data, reload) {
         final fair = data.fair;
         final status = fair.statusOn(_today);
-        final canRecord = status == FairStatus.open;
         return Scaffold(
           appBar: AppBar(
             title: Text(fair.name),
           ),
-          floatingActionButton: canRecord &&
-                  (session.canManageFairs || session.myClasses.isNotEmpty)
-              ? FloatingActionButton.extended(
-                  onPressed: () => _record(fair),
-                  backgroundColor: AppColors.gold,
-                  foregroundColor: AppColors.navyDark,
-                  label: const Text(AppStrings.fairRecordSpend),
-                )
-              : null,
           body: RefreshIndicator(
             onRefresh: reload,
             child: _body(context, session, data, status),
@@ -206,10 +202,6 @@ class _FairScreenState extends State<FairScreen> {
           c,
     ]..sort((a, b) =>
         (b.rangeEarned ?? b.spentHere).compareTo(a.rangeEarned ?? a.spentHere));
-    final used = [
-      for (final s in data.spends)
-        if (inClasses(s.classId)) s.amount,
-    ].fold<int>(0, (sum, n) => sum + n);
     final classes = <String, String>{
       for (final c in data.children) c.classId: c.className,
     };
@@ -229,13 +221,7 @@ class _FairScreenState extends State<FairScreen> {
               today: _today,
               came: came,
               total: past ? null : inClass.length,
-              used: used,
               spends: data.spends.length,
-              onLog: () async {
-                await showSpendsSheet(context, fair, data.spends,
-                    today: _today);
-                await _reload();
-              },
               onEdit: manages && status != FairStatus.finished
                   ? () => _manage('edit', fair)
                   : null,
@@ -314,8 +300,7 @@ class _FairScreenState extends State<FairScreen> {
             ),
           ),
         SliverPadding(
-          // Clear of the recording button.
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           sliver: SliverList.builder(
             itemCount: shown.length,
             itemBuilder: (context, i) {
@@ -328,7 +313,9 @@ class _FairScreenState extends State<FairScreen> {
                 finished: status == FairStatus.finished,
                 canRecord: canRecord,
                 onTap: canRecord
-                    ? () => _record(fair, child: c)
+                    ? (c.came
+                        ? () => _uses(data, c)
+                        : () => _record(fair, child: c))
                     : status == FairStatus.upcoming && mine
                         ? () => _notYet(fair, c)
                         : () => _openChild(c),
@@ -468,7 +455,11 @@ class _ShowBar extends StatelessWidget {
 }
 
 /// A child: who they are, what they earned and used here, and what they have
-/// («معاه»). While the معرض is open the whole row records for them.
+/// («معاه»). While the معرض is open the row has one button: «استخدم» for a
+/// child who hasn't come, «تعديل» (their uses here) for one who has.
+/// The width of a row's «معاه» and its button.
+const double _side = 86;
+
 class _ChildRow extends StatelessWidget {
   const _ChildRow({
     required this.child,
@@ -487,13 +478,31 @@ class _ChildRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final earned = child.rangeEarned;
+    // One short line under the name: used here, then earned in the period.
+    final line = <Widget>[
+      if (child.came)
+        Text(AppStrings.fairSpent(child.spentHere),
+            style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.success))
+      else if (finished)
+        const Text(AppStrings.fairDidntCome,
+            style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.danger)),
+      if (earned != null)
+        Text(AppStrings.fairEarnedShort(earned),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+    ];
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           child: Row(
             children: [
               ChildInitial(name: child.childName, size: 42, came: child.came),
@@ -509,64 +518,37 @@ class _ChildRow extends StatelessWidget {
                       children: [
                         Text(child.childName,
                             style: const TextStyle(
-                                fontSize: 14.5, fontWeight: FontWeight.w800)),
+                                fontSize: 15, fontWeight: FontWeight.w800)),
                         if (showClass)
                           ClassTag(id: child.classId, name: child.className),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        if (child.came)
-                          Text(AppStrings.fairSpent(child.spentHere),
-                              style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.success))
-                        else if (finished)
-                          const Text(AppStrings.fairDidntCome,
-                              style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.danger)),
-                        if (earned != null)
-                          Text(AppStrings.fairRangeTayio(earned),
-                              style: const TextStyle(
-                                  fontSize: 12.5, color: AppColors.muted)),
-                      ],
-                    ),
+                    if (line.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Wrap(spacing: 10, runSpacing: 2, children: line),
+                    ],
                   ],
                 ),
               ),
-              if (earned != null) ...[
+              if (earned != null || canRecord) ...[
                 const SizedBox(width: 8),
-                Column(
-                  children: [
-                    Text('${child.available}',
-                        style: const TextStyle(
-                            fontSize: 19,
-                            height: 1.3,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.goldText)),
-                    const Text(AppStrings.fairHas,
-                        style:
-                            TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                  ],
-                ),
-              ],
-              if (canRecord && !child.came) ...[
-                const SizedBox(width: 12),
-                FilledButton(
-                  onPressed: onTap,
-                  // The theme stretches buttons to the full width.
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    backgroundColor: AppColors.gold,
-                    foregroundColor: AppColors.navyDark,
+                // «معاه» over the button, one narrow column, so the name keeps
+                // its room; it shrinks on a narrow phone or with large text.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _side),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (earned != null) _Balance(child.available),
+                        if (earned != null && canRecord)
+                          const SizedBox(height: 6),
+                        if (canRecord)
+                          child.came ? _EditButton(onTap) : _UseButton(onTap),
+                      ],
+                    ),
                   ),
-                  child: const Text(AppStrings.fairRecord),
                 ),
               ],
             ],
@@ -575,4 +557,87 @@ class _ChildRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// «معاه» over the number, in a small gold box.
+class _Balance extends StatelessWidget {
+  const _Balance(this.value);
+
+  final int value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: _side,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppColors.goldTint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(AppStrings.fairHas,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.goldText)),
+            Text('$value',
+                style: const TextStyle(
+                    fontSize: 17,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.goldText)),
+          ],
+        ),
+      );
+}
+
+class _UseButton extends StatelessWidget {
+  const _UseButton(this.onPressed);
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+        onPressed: onPressed,
+        // The theme stretches buttons to the full width.
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(_side, 40),
+          maximumSize: const Size(_side, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          backgroundColor: AppColors.gold,
+          foregroundColor: AppColors.navyDark,
+        ),
+        child: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(AppStrings.fairRecord),
+        ),
+      );
+}
+
+/// A soft navy fill, the same shape as «استخدم»: clearly a button, and
+/// quieter than the gold one for a child who hasn't come.
+class _EditButton extends StatelessWidget {
+  const _EditButton(this.onPressed);
+
+  final VoidCallback onPressed;
+
+  @override
+
+  Widget build(BuildContext context) => FilledButton.icon(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(_side, 40),
+          maximumSize: const Size(_side, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          backgroundColor: AppColors.navyTint,
+          foregroundColor: AppColors.navy,
+          elevation: 0,
+          textStyle:
+              const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        ),
+        icon: const Icon(Icons.edit_rounded, size: 17),
+        label: const FittedBox(
+            fit: BoxFit.scaleDown, child: Text(AppStrings.fairEditSpend)),
+      );
 }

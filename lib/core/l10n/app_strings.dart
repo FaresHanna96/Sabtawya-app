@@ -382,18 +382,16 @@ class AppStrings {
   static const fairBoxNotYet = 'لسه';
   static const fairBoxDidntCome = 'ما حضروش';
   static String fairCameOf(int came, int total) => '$came من $total';
-  static String fairUsedTotal(int n) => '🪙 $n طايو';
-  static const fairSpendLogTitle = 'مين استخدم كام';
-  static String fairSpendLog(int n) => '$fairSpendLogTitle ($n) ›';
   static String fairAvailable(int n) => '🪙 معاه $n';
   static const fairHas = 'معاه';
-  static String fairRangeTayio(int n) => 'كسبهم في الفترة $n';
+  static String fairEarnedShort(int n) => 'كسب $n';
   static const fairOver = 'المعرض خلص';
   static String fairOpensOn(String day) => 'التسجيل هيفتح يوم $day';
   static const fairChildPage = 'صفحة المخدوم';
   static String fairAlsoOn(String days) => 'واتعمل كمان يوم $days';
   static String fairSpent(int n) => '✓ استخدم $n';
-  static const fairRecord = 'سجّل';
+  static const fairRecord = '🪙 استخدم';
+  static const fairChildUses = 'استخدم هنا';
   static const fairDidntCome = 'ما حضرش';
   static const fairRecordSpend = '🪙 سجّل استخدام طايو';
   static const fairCloseNow = 'قفل المعرض دلوقتي';
@@ -403,6 +401,17 @@ class AppStrings {
   static const fairSearch = 'دوّر باسم المخدوم';
   static const fairNoSpends = 'لسه ما حدّش استخدم طايو في المعرض ده';
   static const fairCancelSpend = 'تلغي الاستخدام ده؟ الطايو هيرجع للمخدوم.';
+  static const fairEditSpend = 'تعديل';
+  static const fairUndoSpend = 'إلغاء';
+  static String fairEditSpendTitle(String name) => 'تعديل استخدام $name';
+  static String fairEditWas(int n) => 'كان $n طايو';
+  static String fairEditMax(int n) => 'أقصى حاجة $n';
+  static String fairEdited(String name) =>
+      name.isEmpty ? 'اتعدّل' : 'اتعدّل · $name';
+  static const fairEditSaved = 'اتعدّل — الطايو اتحسب تاني';
+  static const fairUndoSaved = 'اتلغى — الطايو رجع للمخدوم';
+  static const fairUndoConfirm = 'إلغاء الاستخدام';
+  static const fairBack = 'رجوع';
   static const fairPickChild = 'اختار المخدوم';
   static const fairChildNotHere = 'المخدوم ده مش في قايمة المعرض';
   static String fairCameOnlyCount(int n) => '✓ حضروا $n';
@@ -1485,9 +1494,57 @@ class AppStrings {
   static const deleteCompetition = 'حذف المسابقة';
   static const competitionGone = 'المسابقة دي اتحذفت';
   static const competitionsEmptyYear = 'لسه مفيش مسابقات السنة دي';
+  static const competitionsOfYear = 'مسابقات السنة';
+  static const competitionNewHint =
+      'مسابقة جديدة = كتاب أو موضوع جديد بمراحله وأجزاءه';
+  static String competitionNowIn(String stage) => 'دلوقتي: $stage';
+  static const competitionNotStarted = 'لسه ما بدأتش';
+  static const competitionFinished = 'خلصت 🎉';
+  static String competitionMarkedOf(int held, int total) =>
+      held == 0 ? 'لسه مفيش درجات متسجلة' : 'اتسجّلت درجات $held من $total جزء';
+  static String competitionPaperOf(int n, int total) => 'جزء $n من $total';
+  static String competitionStageOf(String stage, int total) =>
+      total > 1 ? '$stage من ${stagesCountLabel(total)}' : stage;
+  static String competitionEnterMarksOf(String title) => 'سجّل درجات $title';
   static const competitionsNoYear = 'مفيش سنة حالية';
   static const competitionsRanking = 'الترتيب';
   static const competitionsSummary = 'ملخص الفصول';
+  static const competitionGifts = 'الهدايا';
+  static const competitionGiftsWho =
+      'هدية المرحلة للي وصلوا لمستوى أول أو تاني أو تالت فيها.';
+  static const competitionGiftsNoStages = 'لسه مفيش مراحل';
+  static const competitionGiftsNoLevel = 'محدش وصل لمستوى في المرحلة دي';
+  static String competitionGiftsProgress(int n, int of) =>
+      'اتسلّمت $n من $of هدية';
+  static const competitionGiftsHow =
+      'للي وصلوا لمستوى في المرحلة دي. دوس «سلّم الهدية» أول ما المخدوم ياخدها.';
+  static const competitionGiftsSearch = 'دوّر بالاسم';
+  static const competitionGiftsNoName = 'مفيش حد بالاسم ده';
+  static const giftHandOver = 'سلّم الهدية';
+  static const giftNotYetShort = 'لسه';
+  static String competitionProgress(int held, int total) =>
+      held == 0 ? 'لسه مفيش درجات متسجلة' : 'اتسجّلت درجات $held من $total جزء';
+  static const competitionStageDone = 'خلصت';
+  static const competitionCloseStage = 'قفل المرحلة';
+  static const competitionReopenStage = 'افتح المرحلة تاني';
+  static const competitionStageClosed = 'مقفولة';
+  static const competitionStageClosedHint =
+      'المرحلة مقفولة: سجّل مين استلم هديتها.';
+  static const competitionStageReadyHint =
+      'كل أجزاء المرحلة اتسجّلت درجاتها. اقفلها عشان تبدأ تسجّل الهدايا.';
+  static const competitionGiveGifts = 'سجّل الهدايا';
+  static String competitionCloseStageAsk(String stage) =>
+      'تقفل $stage؟ بعدها تقدر تسجّل مين استلم هديتها.';
+  static String competitionReopenStageAsk(String stage) =>
+      'تفتح $stage تاني؟ الهدايا اللي اتسجّلت هتفضل زي ما هي، بس مش هتقدر تسجّل غيرها لحد ما تقفلها.';
+  static const competitionGiftsStageOpen = 'المرحلة دي لسه مفتوحة';
+  static const competitionGiftsStageOpenBody =
+      'اقفل المرحلة لما تخلص، وبعدها تسجّل مين استلم هديته.';
+  static const competitionGiftsStageOpenWait =
+      'الهدايا بتتسجّل بعد ما المسؤول عن المسابقة يقفل المرحلة.';
+  static const competitionStageNow = 'دلوقتي';
+  static const competitionStageLater = 'لسه';
+  static String competitionCountedOf(int held, int total) => '$held/$total';
   static const cumulativeScores = 'المجموع التراكمي';
   static const totalMarks = 'مجموع الدرجات';
   static const noScoresYet = 'لسه مفيش درجات';
@@ -1514,6 +1571,7 @@ class AppStrings {
         10 => 'العاشرة',
         _ => '$n',
       }}';
+
   /// The names of one or two stages, else how many.
   static String stagesNamed(List<String> names) =>
       names.length <= 2 ? names.join(' و') : stagesCountLabel(names.length);
@@ -1557,8 +1615,7 @@ class AppStrings {
   // Their Saturdays.
   static const postponeWeek = 'تأجيل أسبوع';
   static const advanceWeek = 'تقديم أسبوع';
-  static const competitionDateLocked =
-      'يومه ما يتغيرش علشان ليه درجات متسجلة.';
+  static const competitionDateLocked = 'يومه ما يتغيرش علشان ليه درجات متسجلة.';
   static const competitionNoRoom =
       'مفيش سبت فاضي قبل الأجزاء اللي ليها درجات. اختار يوم تاني.';
   static const competitionWeekTaken = 'السبت اللي قبله مش فاضي';
@@ -1569,6 +1626,10 @@ class AppStrings {
       '$competitionAfterYearStart $day، بعد آخر السنة ($end).';
   static const competitionOnBreak = 'السبت ده إجازة';
   static const competitionNext = 'الجزء الجاي';
+  static const competitionTodayPaper = 'جزء النهارده';
+  static const competitionNextSaturday = 'جزء السبت الجاي';
+  static const competitionLatePaper = 'جزء مستني درجاته';
+  static const competitionLateHint = 'يومه عدّى ولسه درجاته ما اتسجلتش.';
   static const competitionToday = 'النهارده';
   static const competitionThisSaturday = 'السبت الجاي';
   static const competitionAwaitingMarks = 'مستني الدرجات';
@@ -1658,8 +1719,7 @@ class AppStrings {
         2 => 'اسمين مطابقين',
         _ => '${_count(n, 'أسماء', 'اسم')} ${n > 10 ? 'مطابق' : 'مطابقة'}',
       };
-  static const competitionImportMatchedHint =
-      'نفس الاسم ونفس الفصل في التطبيق';
+  static const competitionImportMatchedHint = 'نفس الاسم ونفس الفصل في التطبيق';
   static String competitionImportWaiting(int n) => switch (n) {
         1 => 'اسم واحد محتاج قرارك',
         2 => 'اسمين محتاجين قرارك',

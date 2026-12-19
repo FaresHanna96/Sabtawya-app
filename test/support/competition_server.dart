@@ -70,6 +70,7 @@ class CompetitionServer {
   List<Row> marks = [];
   List<Row> breaks = [];
   List<Row> children = [];
+  List<Row> stageGifts = [];
 
   int version = 1;
 
@@ -105,7 +106,8 @@ class CompetitionServer {
       });
 
   /// Without [group], in the year's one «مسابقة لوقا», named g-[year].
-  void stage(String id, String name, {String year = 'y', String? group}) {
+  void stage(String id, String name,
+      {String year = 'y', String? group, bool closed = false}) {
     final groupId = group ?? 'g-$year';
     if (groups.every((g) => g['id'] != groupId)) {
       this.group(groupId, 'مسابقة لوقا', year: year);
@@ -116,6 +118,7 @@ class CompetitionServer {
       'group_id': groupId,
       'name': name,
       'position': stages.length + 1,
+      'closed_at': closed ? '2026-12-10T10:00:00Z' : null,
     });
   }
 
@@ -376,6 +379,10 @@ class CompetitionServer {
         groups.removeWhere((g) => g['id'] == params['p_group']);
         version++;
         return answer(null);
+      case 'set_competition_stage_closed':
+        stages.firstWhere((s) => s['id'] == params['p_stage'])['closed_at'] =
+            params['p_closed'] == true ? '2026-12-18T10:00:00Z' : null;
+        return answer(null);
       case 'move_competitions':
         for (final m in (params['p_moves'] as List).cast<Row>()) {
           papers.firstWhere((p) => p['id'] == m['id'])['week_date'] = m['to'];
@@ -409,6 +416,25 @@ class CompetitionServer {
         return answer(<Object>[], 201);
       case 'competition_marks':
         return answer(_filtered(marks, request));
+      case 'competition_stage_gifts' when request.method == 'POST':
+        final row = params;
+        if (!stageGifts.any((g) =>
+            g['child_id'] == row['child_id'] &&
+            g['stage_id'] == row['stage_id'])) {
+          stageGifts.add({
+            ...row,
+            'given_at': '2026-12-05T10:00:00Z',
+            'giver': {'full_name': 'بيتر'},
+          });
+        }
+        return answer(<Object>[], 201);
+      case 'competition_stage_gifts' when request.method == 'DELETE':
+        for (final g in _filtered(stageGifts, request)) {
+          stageGifts.remove(g);
+        }
+        return answer(<Object>[]);
+      case 'competition_stage_gifts':
+        return answer(_filtered(stageGifts, request));
       case 'children':
         return answer(_filtered(children, request));
       case 'lesson_breaks':

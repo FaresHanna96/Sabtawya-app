@@ -145,6 +145,8 @@ class FairSpend {
     this.childName = '',
     this.recorderName = '',
     this.fairName = '',
+    this.editedAt,
+    this.editorName = '',
   });
 
   final String id;
@@ -158,6 +160,28 @@ class FairSpend {
   final String recorderName;
   final String fairName;
 
+  /// When the amount was last changed; null when it never was.
+  final DateTime? editedAt;
+  final String editorName;
+
+  bool get edited => editedAt != null;
+
+  /// The same use with [amount] changed by [editor] just now.
+  FairSpend editedTo(int amount, {required String editor}) => FairSpend(
+        id: id,
+        fairId: fairId,
+        childId: childId,
+        classId: classId,
+        amount: amount,
+        recordedBy: recordedBy,
+        createdAt: createdAt,
+        childName: childName,
+        recorderName: recorderName,
+        fairName: fairName,
+        editedAt: DateTime.now(),
+        editorName: editor,
+      );
+
   factory FairSpend.fromMap(Map<String, dynamic> map) => FairSpend(
         id: asText(map['id']),
         fairId: asText(map['fair_id']),
@@ -169,6 +193,8 @@ class FairSpend {
         childName: _nested(map['child'], 'full_name'),
         recorderName: _nested(map['recorder'], 'full_name'),
         fairName: _nested(map['fair'], 'name'),
+        editedAt: asDateOrNull(map['edited_at'])?.toLocal(),
+        editorName: _nested(map['editor'], 'full_name'),
       );
 
   static String _nested(dynamic value, String key) =>
