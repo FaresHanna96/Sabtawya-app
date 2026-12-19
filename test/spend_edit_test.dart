@@ -14,8 +14,8 @@ import 'package:sabtawya/data/models/tayio_fair.dart';
 import 'package:sabtawya/data/repositories/tayio_fair_repository.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/children/profile/tayio_wallet_card.dart';
+import 'package:sabtawya/features/tayio_fairs/child_uses_sheet.dart';
 import 'package:sabtawya/features/tayio_fairs/spend_actions.dart';
-import 'package:sabtawya/features/tayio_fairs/spends_sheet.dart';
 import 'package:sabtawya/state/session_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -135,8 +135,8 @@ void main() {
         'key',
         httpClient: MockClient((r) async {
           sent.add(r);
-          return http.Response(jsonEncode(r.url.path.contains('rpc') ? null : []),
-              200,
+          return http.Response(
+              jsonEncode(r.url.path.contains('rpc') ? null : []), 200,
               request: r, headers: {'content-type': 'application/json'});
         }),
       );
@@ -160,16 +160,25 @@ void main() {
     });
   });
 
-  group('«مين استخدم كام»', () {
-    Future<void> pump(WidgetTester tester, SessionController s,
-        List<FairSpend> spends,
+  group('a child\'s uses at the معرض', () {
+    const child = FairChild(
+      childId: 'k1',
+      childName: 'مينا',
+      classId: 'c1',
+      className: 'فصل c1',
+      rangeEarned: 50,
+      available: 20,
+      spentHere: 30,
+    );
+    Future<void> pump(
+        WidgetTester tester, SessionController s, List<FairSpend> spends,
         {DateTime? today}) async {
       await tester.pumpWidget(_app(
         s,
-        SpendsSheet(
+        ChildUsesSheet(
           fair: _fair,
+          child: child,
           spends: spends,
-          available: const {'k1': 20},
           today: today ?? _today,
         ),
       ));
@@ -190,8 +199,8 @@ void main() {
     });
 
     testWidgets('someone else\'s use, for a servant: nothing', (tester) async {
-      await pump(tester, PermissionSession(permissions: const {}),
-          [_spend(by: 'u2')]);
+      await pump(
+          tester, PermissionSession(permissions: const {}), [_spend(by: 'u2')]);
       expect(find.text(AppStrings.fairEditSpend), findsNothing);
     });
 

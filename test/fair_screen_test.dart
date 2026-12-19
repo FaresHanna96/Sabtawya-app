@@ -14,6 +14,7 @@ import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/data/models/tayio_fair.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/children/child_profile_screen.dart';
+import 'package:sabtawya/features/tayio_fairs/child_uses_sheet.dart';
 import 'package:sabtawya/features/tayio_fairs/fair_screen.dart';
 import 'package:sabtawya/features/tayio_fairs/record_spend_sheet.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -169,7 +170,8 @@ void main() {
       await open(tester, PermissionSession(role: AppRole.admin));
       // On the card: who came out of all, and what they used.
       expect(find.text(AppStrings.fairCameOf(2, 3)), findsOneWidget);
-      expect(find.text(AppStrings.fairUsedTotal(35)), findsOneWidget);
+      // No total of what they used: only who came.
+      expect(find.textContaining('استخدموا'), findsNothing);
       // On the bar: a name and its number, all three the same height.
       final heights = <double>{};
       for (final (name, n) in [
@@ -183,9 +185,9 @@ void main() {
         heights.add(tester.getSize(box).height);
       }
       expect(heights, hasLength(1));
-      // One way to record: beside each child, said in one line.
+      // One way to record: the button beside each child, nothing to read first.
       expect(find.text('🪙 سجّل استخدام طايو'), findsNothing);
-      expect(find.text(AppStrings.fairHowTo), findsOneWidget);
+      expect(find.textContaining('صرف'), findsNothing);
 
       double y(String name) => tester.getTopLeft(find.text(name)).dy;
       expect(y('مارك') < y('مينا') && y('مينا') < y('بيتر'), isTrue);
@@ -287,7 +289,7 @@ void main() {
       fair = _fairRow(days: ['2026-12-19']);
       await open(tester, PermissionSession(role: AppRole.admin));
       expect(find.text('باقي 7 أيام'), findsOneWidget);
-      expect(find.text('19'), findsOneWidget);
+      expect(find.text('السبت 19 ديسمبر'), findsOneWidget);
       expect(find.text(AppStrings.fairRecord), findsNothing);
       expect(find.text(AppStrings.fairRecordSpend), findsNothing);
       expect(find.text(AppStrings.fairEdit), findsOneWidget);
@@ -362,13 +364,17 @@ void main() {
     });
 
     testWidgets(
-        '«مين استخدم كام»: cancel on own entries only, all for managers',
+        '«إلغاء» in a child\'s uses: own entries only, all for managers',
         (tester) async {
+      Finder inSheet(String text) => find.descendant(
+          of: find.byType(ChildUsesSheet), matching: find.text(text));
       await open(tester, PermissionSession(permissions: const {}));
-      await tester.tap(find.text(AppStrings.fairSpendLog(2)));
+      // No second list of every use: each child has their own.
+      expect(find.textContaining('مين استخدم كام'), findsNothing);
+      await tester.tap(find.text(AppStrings.fairEditSpend));
       await tester.pumpAndSettle();
-      expect(find.text(AppStrings.cancel), findsOneWidget);
-      await tester.tap(find.text(AppStrings.cancel));
+      expect(inSheet(AppStrings.fairUndoSpend), findsOneWidget);
+      await tester.tap(inSheet(AppStrings.fairUndoSpend));
       await tester.pumpAndSettle();
       // Asks first: the طايو goes back to the child.
       expect(find.text(AppStrings.fairCancelSpend), findsOneWidget);
@@ -383,9 +389,43 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await open(tester, PermissionSession(role: AppRole.admin));
-      await tester.tap(find.text(AppStrings.fairSpendLog(2)));
+      await tester.tap(find.text(AppStrings.fairEditSpend).first);
       await tester.pumpAndSettle();
-      expect(find.text(AppStrings.cancel), findsNWidgets(2));
+      expect(inSheet(AppStrings.fairUndoSpend), findsNWidgets(2));
+    });
+  });
+
+  group('a child who came', () {
+    testWidgets('has «تعديل», which opens their uses here', (tester) async {
+      await open(tester, PermissionSession(permissions: const {}));
+      // مينا came (two uses); مارك didn't.
+      expect(find.text(AppStrings.fairEditSpend), findsOneWidget);
+      expect(find.text(AppStrings.fairRecord), findsOneWidget);
+      await tester.tap(find.text(AppStrings.fairEditSpend));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChildUsesSheet), findsOneWidget);
+      expect(find.text('−30'), findsOneWidget);
+      expect(find.text('−5'), findsOneWidget);
+      // Only their own use can be changed by a plain servant.
+      expect(
+          find.descendant(
+              of: find.byType(ChildUsesSheet),
+              matching: find.text(AppStrings.fairEditSpend)),
+          findsOneWidget);
+      // Changing only: nothing here to add another use.
+      expect(find.textContaining('استخدم كمان'), findsNothing);
+    });
+
+    testWidgets('a small phone: the first children show under the card',
+        (tester) async {
+      tester.view.physicalSize = const Size(375 * 2, 667 * 2);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(PermissionSession(role: AppRole.admin),
+          FairScreen(fairId: 'f1', today: _today)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(find.text('مارك')).dy, lessThan(667));
     });
   });
 
