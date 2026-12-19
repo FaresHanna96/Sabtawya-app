@@ -223,6 +223,9 @@ class _FairScreenState extends State<FairScreen> {
               spends: data.spends.length,
               onLog: () async {
                 await showSpendsSheet(context, fair, data.spends,
+                    available: {
+                      for (final c in data.children) c.childId: c.available,
+                    },
                     today: _today);
                 await _reload();
               },

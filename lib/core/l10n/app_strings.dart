@@ -405,6 +405,17 @@ class AppStrings {
   static const fairSearch = 'دوّر باسم المخدوم';
   static const fairNoSpends = 'لسه ما حدّش استخدم طايو في المعرض ده';
   static const fairCancelSpend = 'تلغي الاستخدام ده؟ الطايو هيرجع للمخدوم.';
+  static const fairEditSpend = 'تعديل';
+  static const fairUndoSpend = 'إلغاء';
+  static String fairEditSpendTitle(String name) => 'تعديل استخدام $name';
+  static String fairEditWas(int n) => 'كان $n طايو';
+  static String fairEditMax(int n) => 'أقصى حاجة $n';
+  static String fairEdited(String name) =>
+      name.isEmpty ? 'اتعدّل' : 'اتعدّل · $name';
+  static const fairEditSaved = 'اتعدّل — الطايو اتحسب تاني';
+  static const fairUndoSaved = 'اتلغى — الطايو رجع للمخدوم';
+  static const fairUndoConfirm = 'إلغاء الاستخدام';
+  static const fairBack = 'رجوع';
   static const fairPickChild = 'اختار المخدوم';
   static const fairChildNotHere = 'المخدوم ده مش في قايمة المعرض';
   static String fairCameOnlyCount(int n) => '✓ حضروا $n';

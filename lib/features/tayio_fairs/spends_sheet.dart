@@ -4,64 +4,81 @@ import 'package:provider/provider.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
-import '../../core/utils/ui.dart';
 import '../../data/models/tayio_fair.dart';
-import '../../data/repositories/tayio_fair_repository.dart';
 import '../../state/session_controller.dart';
+import 'spend_actions.dart';
 
-/// «مين استخدم كام»: every spend at [fair], with «إلغاء» on the ones the reader may
-/// cancel (their own, or all for a manager) while the معرض is open.
+/// «مين استخدم كام»: every spend at [fair], with «تعديل» and «إلغاء» on the ones
+/// the reader may change (their own, or all for a manager) while the معرض is
+/// open. [available] is «معاه» for each child here, to tell how far a use can
+/// be raised.
 Future<void> showSpendsSheet(
   BuildContext context,
   TayioFair fair,
   List<FairSpend> spends, {
+  Map<String, int> available = const {},
   DateTime? today,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _SpendsSheet(
+    builder: (_) => SpendsSheet(
       fair: fair,
       spends: spends,
+      available: available,
       today: today ?? DateTime.now(),
     ),
   );
 }
 
-class _SpendsSheet extends StatefulWidget {
-  const _SpendsSheet({
+class SpendsSheet extends StatefulWidget {
+  const SpendsSheet({
+    super.key,
     required this.fair,
     required this.spends,
     required this.today,
+    this.available = const {},
   });
 
   final TayioFair fair;
   final List<FairSpend> spends;
+  final Map<String, int> available;
   final DateTime today;
 
   @override
-  State<_SpendsSheet> createState() => _SpendsSheetState();
+  State<SpendsSheet> createState() => _SpendsSheetState();
 }
 
-class _SpendsSheetState extends State<_SpendsSheet> {
+class _SpendsSheetState extends State<SpendsSheet> {
   late final List<FairSpend> _spends = [...widget.spends];
+  late final Map<String, int> _available = {...widget.available};
 
-  Future<void> _cancel(FairSpend s) async {
-    final yes = await Ui.confirm(context,
-        title: '${s.childName} · −${s.amount}',
-        message: AppStrings.fairCancelSpend);
-    if (!yes || !mounted) return;
-    final ok = await Ui.runGuarded(
-        context, () => const TayioFairRepository().cancelSpend(s.id));
-    if (ok && mounted) setState(() => _spends.remove(s));
+  Future<void> _edit(FairSpend s) async {
+    final has = _available[s.childId];
+    final amount =
+        await showEditSpend(context, s, max: has == null ? null : has + s.amount);
+    if (amount == null || !mounted) return;
+    final me = context.read<SessionController>().profile?.fullName ?? '';
+    setState(() {
+      final i = _spends.indexOf(s);
+      if (i >= 0) _spends[i] = s.editedTo(amount, editor: me);
+      if (has != null) _available[s.childId] = has + s.amount - amount;
+    });
+  }
+
+  Future<void> _undo(FairSpend s) async {
+    if (!await undoSpend(context, s) || !mounted) return;
+    setState(() {
+      _spends.remove(s);
+      final has = _available[s.childId];
+      if (has != null) _available[s.childId] = has + s.amount;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
-    final open = widget.fair.statusOn(widget.today) == FairStatus.open;
-    final me = session.profile?.id;
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -91,19 +108,18 @@ class _SpendsSheetState extends State<_SpendsSheet> {
                     for (final s in _spends)
                       ListTile(
                         title: Text(s.childName),
-                        subtitle: Text(
-                            '${s.recorderName.isEmpty ? '' : '${s.recorderName} · '}'
-                            '${AppDateUtils.formatDate(s.createdAt)}'),
+                        subtitle: Text(spendLine(
+                            s, AppDateUtils.formatDate(s.createdAt))),
                         leading: Text('−${s.amount}',
                             style: const TextStyle(
                                 fontWeight: FontWeight.w900,
                                 color: AppColors.gold,
                                 fontSize: 16)),
-                        trailing: open &&
-                                (session.canManageFairs || s.recordedBy == me)
-                            ? TextButton(
-                                onPressed: () => _cancel(s),
-                                child: const Text(AppStrings.cancel),
+                        trailing: canChangeSpend(
+                                session, widget.fair, s, widget.today)
+                            ? SpendActions(
+                                onEdit: () => _edit(s),
+                                onUndo: () => _undo(s),
                               )
                             : null,
                       ),
