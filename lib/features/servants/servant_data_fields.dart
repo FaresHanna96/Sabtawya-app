@@ -7,7 +7,7 @@ import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/person_name.dart';
 import '../../core/utils/phone.dart';
 import '../../core/widgets/app_widgets.dart';
-import '../../core/widgets/date_picker.dart';
+import '../../core/widgets/birth_date_picker.dart';
 import '../../data/models/profile.dart';
 
 /// The controllers behind the servant data fields, shared by the add form and
@@ -55,10 +55,10 @@ class ServantDataFields extends StatelessWidget {
 
   Future<void> _pickBirthDate(BuildContext context) async {
     final now = DateTime.now();
-    final picked = await pickDate(
+    final picked = await pickBirthDate(
       context: context,
-      initialDatePickerMode: DatePickerMode.year,
-      initialDate: controllers.birthDate ?? DateTime(now.year - 20),
+      initialDate: controllers.birthDate,
+      suggestedYear: now.year - 20,
       firstDate: DateTime(1940),
       lastDate: now,
     );

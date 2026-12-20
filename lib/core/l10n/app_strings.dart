@@ -577,6 +577,13 @@ class AppStrings {
   static const pickDateChooseToday = 'اختار النهارده';
   static const pickDateTodayOutside = 'النهارده برّه الفترة المتاحة';
   static const pickBirthDate = 'اختر تاريخ الميلاد';
+  static const birthYear = 'السنة';
+  static const birthMonth = 'الشهر';
+  static const birthDay = 'اليوم';
+  static const birthPickYear = 'اختار سنة الميلاد';
+  static const birthPickMonth = 'اختار الشهر';
+  static const birthPickDay = 'اختار اليوم';
+  static const birthDone = 'تمام';
   static const addPhoto = 'إضافة صورة';
   static const changePhoto = 'تغيير الصورة';
   static const takePhoto = 'التصوير بالكاميرا';
