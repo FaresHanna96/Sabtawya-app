@@ -33,6 +33,7 @@ import '../attendance/attendance_screen.dart';
 import '../sync/sync_screen.dart';
 import '../classes/classes_screen.dart';
 import '../dashboard/admin_dashboard_screen.dart';
+import '../dashboard/home_scroll.dart';
 import '../dashboard/servant_dashboard_screen.dart';
 import '../servant_activities/admin_servant_activities_screen.dart';
 import '../servant_activities/my_activities_screen.dart';
@@ -322,9 +323,11 @@ class _HomeShellState extends State<HomeShell>
       final again = _lastHomeTap != null &&
           now.difference(_lastHomeTap!) < const Duration(milliseconds: 600);
       _lastHomeTap = again ? null : now;
-      // Double tap on the home: back to it (pages already closed) and reload.
+      // Double tap on the home: back to it (pages already closed), to the
+      // top of the page, and reload.
       if (again && _index == 0) {
         Haptics.select();
+        homeScrollToTop.value++;
         final session = context.read<SessionController>();
         unawaited(session.refreshAll().then((_) => session.markChanged()));
         return;
