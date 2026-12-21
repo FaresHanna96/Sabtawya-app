@@ -11,6 +11,7 @@ import '../../core/utils/calendar_grid.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
+import '../../core/widgets/date_cube.dart';
 import '../../data/models/child.dart';
 import '../../data/models/event.dart';
 import '../../data/models/profile.dart';
@@ -20,7 +21,9 @@ import '../../data/repositories/servant_repository.dart';
 import '../../state/session_controller.dart';
 import '../children/birthday_whatsapp_button.dart';
 import '../children/child_profile_screen.dart';
+import '../events/event_cards.dart';
 import '../events/event_detail_screen.dart';
+import '../events/event_look.dart';
 
 enum _Kind { child, servant, event }
 
@@ -30,8 +33,11 @@ class _Item {
     required this.kind,
     required this.title,
     required this.subtitle,
+    required this.date,
     this.onTap,
     this.action,
+    this.event,
+    this.summary,
   });
 
   final _Kind kind;
@@ -41,23 +47,41 @@ class _Item {
 
   /// A birthday's WhatsApp greeting button (shows nothing without a number).
   final Widget? action;
+
+  /// The day it falls on, for the date cube.
+  final DateTime date;
+
+  /// An activity's own data, for its kind colour and money badge.
+  final Event? event;
+  final EventPaymentSummary? summary;
 }
 
-class _CalendarData {
-  const _CalendarData({
+/// What the calendar shows: birthdays, activities and their money.
+class CalendarData {
+  const CalendarData({
     required this.children,
     required this.servants,
     required this.events,
+    this.payments = const {},
   });
 
   final List<Child> children;
   final List<Profile> servants;
   final List<Event> events;
+
+  /// Money per activity (event id -> summary); empty when it can't be read.
+  final Map<String, EventPaymentSummary> payments;
 }
 
 /// A month calendar of birthdays (المخدومين and الخدام) and events (الفعاليات).
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  const CalendarScreen({super.key, this.load, this.today});
+
+  /// Tests feed the calendar without the database.
+  final Future<CalendarData> Function()? load;
+
+  /// Tests pin the day.
+  final DateTime? today;
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -68,25 +92,32 @@ class _CalendarScreenState extends State<CalendarScreen> {
   static const _servants = ServantRepository();
   static const _events = EventRepository();
 
-  late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
-  late DateTime _selected = CalendarGrid.dayOf(DateTime.now());
+  DateTime get _now => widget.today ?? DateTime.now();
+  late DateTime _month = DateTime(_now.year, _now.month);
+  late DateTime _selected = CalendarGrid.dayOf(_now);
   final _shown = <_Kind>{..._Kind.values};
 
   // Three independent reads, side by side.
-  Future<_CalendarData> _load() async {
+  Future<CalendarData> _load() async {
+    if (widget.load != null) return widget.load!();
     final scope = context.read<SessionController>().homeClassScope;
-    final (children, servants, events) = await (
+    final (children, servants, events, payments) = await (
       _children.all(includeInactive: false),
       _servants.birthdays(),
       _events.listEvents(),
+      // The money badge is extra: without it an activity shows its price.
+      _events
+          .paymentSummaries()
+          .catchError((Object _) => <String, EventPaymentSummary>{}),
     ).wait;
-    return _CalendarData(
+    return CalendarData(
         children: [
           for (final c in children)
             if (scope?.contains(c.classId) ?? true) c,
         ],
         servants: servants,
-        events: events);
+        events: events,
+        payments: payments);
   }
 
   /// +1 / -1: which way the month grid slides in (RTL: next comes from left).
@@ -101,7 +132,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       });
 
   void _today() => setState(() {
-        final now = DateTime.now();
+        final now = _now;
         _month = DateTime(now.year, now.month);
         _selected = CalendarGrid.dayOf(now);
       });
@@ -144,7 +175,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// Everything that happens on [day], for the kinds currently shown.
   List<_Item> _itemsOn(
     DateTime day,
-    _CalendarData data,
+    CalendarData data,
     Map<String, String> classNames,
   ) {
     final items = <_Item>[];
@@ -158,7 +189,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       for (final c in born) {
         items.add(_Item(
           kind: _Kind.child,
-          title: c.fullName,
+          date: day,
+          title: '${c.fullName} 🎂',
           subtitle: [
             if (classNames[c.classId] != null) classNames[c.classId]!,
             '${AppStrings.turningAge} ${day.year - c.birthDate!.year} '
@@ -188,7 +220,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       for (final p in born) {
         items.add(_Item(
           kind: _Kind.servant,
-          title: p.fullName,
+          date: day,
+          title: '${p.fullName} 🎂',
           subtitle: [
             p.roleLabel,
             '${AppStrings.turningAge} ${day.year - p.birthDate!.year} '
@@ -212,8 +245,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
         if (CalendarGrid.sameDay(e.eventDate, day)) {
           items.add(_Item(
             kind: _Kind.event,
+            date: day,
             title: e.title,
-            subtitle: '${e.cost.toStringAsFixed(0)} ج.م',
+            subtitle: [
+              e.kind.label,
+              if ((e.place ?? '').isNotEmpty) e.place!,
+            ].join(' • '),
+            event: e,
+            summary: data.payments[e.id],
             onTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => EventDetailScreen(event: e),
@@ -236,7 +275,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.calendarTitle)),
       body: SafeArea(
-        child: AsyncSection<_CalendarData>(
+        child: AsyncSection<CalendarData>(
           load: _load,
           builder: (context, data, _) {
             final selectedItems = _itemsOn(_selected, data, classNames);
@@ -487,7 +526,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   /// "5 أعياد ميلاد • 1 فعالية" for the visible month, counting up smoothly.
-  Widget _monthSummary(_CalendarData data) {
+  Widget _monthSummary(CalendarData data) {
     final classNames = const <String, String>{};
     var birthdays = 0;
     var events = 0;
@@ -671,39 +710,61 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Widget _tile(_Item item) {
-    final (color, icon) = switch (item.kind) {
-      _Kind.child => (AppColors.coral, Icons.cake_outlined),
-      _Kind.servant => (AppColors.sky, Icons.cake_outlined),
-      _Kind.event => (AppColors.gold, Icons.event_outlined),
-    };
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: color.withValues(alpha: 0.35)),
-      ),
-      child: ListTile(
-        onTap: item.onTap,
-        trailing: item.action == null && item.onTap == null
-            ? null
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (item.action != null) item.action!,
-                  if (item.onTap != null)
-                    const Icon(AppIcons.forward, color: AppColors.muted),
+    final e = item.event;
+    // Birthdays are gold; an activity takes its kind's colour, as in «نشاطات».
+    final color = e?.kind.color ?? AppColors.gold;
+    final past = AppDateUtils.dateOnly(item.date)
+        .isBefore(AppDateUtils.dateOnly(_now));
+    return Opacity(
+      key: ValueKey('calendar-tile-${item.kind.name}-${item.title}'),
+      opacity: past ? 0.62 : 1,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: color.withValues(alpha: 0.35)),
+        ),
+        child: InkWell(
+          onTap: item.onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 6, 10),
+            child: Row(
+              children: [
+                DateCube(
+                  date: item.date,
+                  color: past ? AppColors.muted : color,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.subtitle,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (e != null) ...[
+                  const SizedBox(width: 6),
+                  EventMoneyBadge(event: e, summary: item.summary),
                 ],
-              ),
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.15),
-          child: Icon(icon, color: color, size: 20),
+                if (item.action != null) item.action!,
+                if (item.onTap != null && e == null)
+                  const Icon(AppIcons.forward, color: AppColors.muted),
+              ],
+            ),
+          ),
         ),
-        title: Text(
-          item.title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(item.subtitle, style: const TextStyle(fontSize: 12)),
       ),
     );
   }

@@ -216,10 +216,13 @@ void main() {
       await tester.ensureVisible(find.text(AppStrings.pickBirthDate));
       await tester.tap(find.text(AppStrings.pickBirthDate));
       await _settle(tester);
-      // The picker opens on the years: take the one offered, then a day.
-      await tester.tap(find.text('${DateTime.now().year - 25}'));
+      // The picker asks the year, then the month, then the day.
+      await tester
+          .tap(find.byKey(ValueKey('birth-year-${DateTime.now().year - 25}')));
       await _settle(tester);
-      await tester.tap(find.text('1').first);
+      await tester.tap(find.byKey(const ValueKey('birth-month-1')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('birth-day-1')));
       await _settle(tester);
     }
 
@@ -236,7 +239,8 @@ void main() {
       expect(session.signedUp, isEmpty);
     });
 
-    testWidgets('three names, a birth date and a mobile sign up', (tester) async {
+    testWidgets('three names, a birth date and a mobile sign up',
+        (tester) async {
       final session = _Session();
       await _open(tester, const SignUpScreen(), session: session);
       await fill(tester, _full);
@@ -286,8 +290,8 @@ void main() {
 
       expect(servants.invited, isEmpty);
       // And the page goes back up to say why.
-      expect(find.text(AppStrings.nameThreeParts).hitTestable(),
-          findsOneWidget);
+      expect(
+          find.text(AppStrings.nameThreeParts).hitTestable(), findsOneWidget);
     });
   });
 
@@ -440,14 +444,13 @@ void main() {
       await _type(tester, AppStrings.childName, 'مينا عماد');
       FocusManager.instance.primaryFocus?.unfocus();
       // The notes sit at the far end of the form.
-      await tester.drag(
-          find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
       await _settle(tester);
       await _press(tester, AppStrings.save);
 
       expect(children.saved, isNull);
-      expect(find.text(AppStrings.nameThreeParts).hitTestable(),
-          findsOneWidget);
+      expect(
+          find.text(AppStrings.nameThreeParts).hitTestable(), findsOneWidget);
     });
   });
 }

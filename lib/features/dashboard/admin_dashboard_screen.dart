@@ -12,6 +12,7 @@ import '../../data/models/reports.dart';
 import '../../data/repositories/report_repository.dart';
 import '../../state/session_controller.dart';
 import '../attendance/attendance_screen.dart';
+import 'home_scroll.dart';
 import 'home_status_card.dart';
 import 'needs_attention_strip.dart';
 import 'next_saturday_prep_card.dart';
@@ -31,6 +32,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   static const _reports = ReportRepository();
 
   final _sectionKey = GlobalKey<AsyncSectionState<_AdminDashboard>>();
+
+  /// The page's scroll: a double tap on the home tab brings it to the top.
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    homeScrollToTop.addListener(_toTop);
+  }
+
+  void _toTop() => scrollHomeToTop(_scroll);
+
+  @override
+  void dispose() {
+    homeScrollToTop.removeListener(_toTop);
+    _scroll.dispose();
+    super.dispose();
+  }
 
   /// Counts the loads: the birthdays, missing-info and lesson cards load on
   /// their own, and fetch again whenever it changes.
@@ -111,6 +130,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         // Not a lazy ListView: it rebuilt each section as it scrolled back
         // into view, which replayed its entrance (after a delay) every time.
         return SingleChildScrollView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           // On a phone one column in this order; on a wide window what to

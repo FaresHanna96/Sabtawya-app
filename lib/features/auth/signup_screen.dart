@@ -14,7 +14,7 @@ import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
 import '../../state/session_controller.dart';
 import 'login_screen.dart';
-import '../../core/widgets/date_picker.dart';
+import '../../core/widgets/birth_date_picker.dart';
 import '../../core/widgets/password_field.dart';
 
 /// What a person signs up as. خادم and خادمة are the same role with a different
@@ -312,13 +312,12 @@ class _BirthDateField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final now = DateTime.now();
-    final picked = await pickDate(
+    final picked = await pickBirthDate(
       context: context,
-      initialDate: value ?? DateTime(now.year - 25, now.month, now.day),
+      initialDate: value,
+      suggestedYear: now.year - 25,
       firstDate: DateTime(1950),
       lastDate: now,
-      initialDatePickerMode: DatePickerMode.year,
-      helpText: AppStrings.pickBirthDate,
     );
     if (picked != null) onChanged(picked);
   }
