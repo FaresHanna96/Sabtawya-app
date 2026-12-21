@@ -13,6 +13,7 @@ import 'competition_detail_screen.dart';
 import 'competition_form_screen.dart';
 import 'competition_plan_notes.dart';
 import 'missing_children_screen.dart';
+import 'papers_by_child.dart';
 
 /// Opens [paper]'s marks; in a past year, only who handed it in.
 Future<void> openPaper(
@@ -62,6 +63,9 @@ class _PapersTabState extends State<PapersTab>
     with AutomaticKeepAliveClientMixin {
   /// Stages opened or closed by hand.
   final _open = <String, bool>{};
+
+  /// What each child handed in, not the papers.
+  bool _byChild = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -115,19 +119,34 @@ class _PapersTabState extends State<PapersTab>
       if (counted.isNotEmpty) counted.last.stageId,
       if (next == null && counted.isEmpty) stages.firstOrNull?.id,
     };
+    final top = [
+      if (stages.isNotEmpty)
+        _Progress(
+          held: counted.length,
+          total: _board.papersOf(null).length,
+        ),
+      if (counted.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        PapersViewSwitch(
+          byChild: _byChild,
+          onChanged: (byChild) => setState(() => _byChild = byChild),
+        ),
+      ],
+    ];
+    if (_byChild && counted.isNotEmpty) {
+      return RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        child: PapersByChild(board: _board, header: top),
+      );
+    }
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          if (stages.isNotEmpty) ...[
-            _Progress(
-              held: counted.length,
-              total: _board.papersOf(null).length,
-            ),
-            const SizedBox(height: 12),
-          ],
+          ...top,
+          if (top.isNotEmpty) const SizedBox(height: 12),
           for (final (i, stage) in stages.indexed) ...[
             _stageCard(stage, i + 1,
                 _open[stage.id] ?? openByItself.contains(stage.id),

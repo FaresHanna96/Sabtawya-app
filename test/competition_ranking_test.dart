@@ -10,6 +10,7 @@ import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/features/competitions/class_summary_tab.dart';
 import 'package:sabtawya/features/competitions/competition_detail_screen.dart';
 import 'package:sabtawya/features/competitions/competitions_screen.dart';
+import 'package:sabtawya/features/competitions/hand_in_list.dart';
 import 'package:sabtawya/features/competitions/missing_children_screen.dart';
 import 'package:sabtawya/features/competitions/ranking_tab.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -328,17 +329,8 @@ void main() {
       expect(find.text('الجزء ده سلّمه 3 من 5'), findsOneWidget);
       expect(find.text('أبانوب'), findsOneWidget);
       expect(find.text('مارينا'), findsOneWidget);
-      await tap(tester, find.text(AppStrings.competitionWhole));
-      expect(find.text('1 من 3'), findsOneWidget);
-      // The last one each handed in, with its day; none for who has none.
-      expect(find.text('آخر جزء: مقدمة • 24 أكتوبر'), findsOneWidget);
-      expect(find.text('آخر جزء: لوقا 1 • 31 أكتوبر'), findsNWidgets(2));
-      expect(find.text('آخر جزء: لوقا 2 • 7 نوفمبر'), findsOneWidget);
-      expect(find.textContaining('آخر جزء'), findsNWidgets(4));
       await tap(tester, find.textContaining('${AppStrings.competitionMissing} '));
-      expect(find.text('مارينا'), findsNothing, reason: 'handed in another');
       expect(find.text('نانسي'), findsOneWidget);
-      expect(find.text('ماسلّمتش ولا جزء'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing);
 
       await tap(tester, find.byType(BackButtonIcon).last);
@@ -347,6 +339,29 @@ void main() {
       await choose(tester, ['3 بنات']);
       expect(find.text('أبانوب'), findsNothing);
       expect(find.text('مارينا'), findsOneWidget);
+    });
+
+    testWidgets('the whole مسابقة by child, with the last one and its day',
+        (tester) async {
+      fill();
+      await open(tester, tab: AppStrings.competitionPapers);
+      await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect([
+        for (final c in tester.widgetList<HandInCard>(find.byType(HandInCard)))
+          '${c.child.name} ${c.status}',
+      ], [
+        'أبانوب 2 من 3',
+        'بيشوي 3 من 3',
+        'نانسي 0 من 3',
+        'مارينا 1 من 3',
+        'توماس 2 من 3',
+      ]);
+      expect(find.text('ماسلّمتش ولا جزء'), findsOneWidget);
+      expect(find.text('آخر جزء: مقدمة • 24 أكتوبر'), findsOneWidget);
+      expect(find.text('آخر جزء: لوقا 1 • 31 أكتوبر'), findsNWidgets(2));
+      expect(find.text('آخر جزء: لوقا 2 • 7 نوفمبر'), findsOneWidget);
+      await choose(tester, ['3 بنات']);
+      expect(find.byType(HandInCard), findsNWidgets(2));
     });
 
     testWidgets('a mark entered from here updates the list', (tester) async {
@@ -433,7 +448,10 @@ void main() {
     await tap(tester, find.byType(HandedInRow).first);
     expect(find.byType(MissingChildrenScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tap(tester, find.text(AppStrings.competitionWhole));
+    await tap(tester, find.byType(BackButtonIcon).last);
+    await tap(tester, find.widgetWithText(Tab, AppStrings.competitionPapers));
+    await tap(tester, find.text(AppStrings.competitionByChildren));
+    expect(find.byType(HandInCard), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

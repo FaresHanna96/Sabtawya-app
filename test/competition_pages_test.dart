@@ -17,6 +17,7 @@ import 'package:sabtawya/features/competitions/competition_form_screen.dart';
 import 'package:sabtawya/features/competitions/competition_group_screen.dart';
 import 'package:sabtawya/features/competitions/competitions_screen.dart';
 import 'package:sabtawya/features/competitions/gifts_tab.dart';
+import 'package:sabtawya/features/competitions/hand_in_list.dart';
 import 'package:sabtawya/features/competitions/missing_children_screen.dart';
 import 'package:sabtawya/features/competitions/papers_tab.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -574,8 +575,11 @@ void main() {
 
     testWidgets('a girl is told in her own words', (tester) async {
       await gifts(tester);
+      expect(find.byIcon(Icons.undo_rounded), findsNothing);
       await tap(tester, giftOf('دميانة'));
       expect(find.text(AppStrings.giftReceived(true)), findsOneWidget);
+      expect(find.byIcon(Icons.undo_rounded), findsOneWidget,
+          reason: 'a tap takes it back');
     });
 
     testWidgets('the filter keeps who is still waiting', (tester) async {
@@ -709,19 +713,45 @@ void main() {
       expect(find.text('أبانوب'), findsOneWidget);
       expect(find.text('بيشوي'), findsNothing);
 
-      // The whole مسابقة: some of it is enough, and the last one says when.
-      await tap(tester, find.text(AppStrings.competitionWhole));
-      await filter('لسه ماسلّموش 1');
-      expect(find.text('كيرلس'), findsOneWidget, reason: 'none at all');
+      expect(server.writes, isEmpty);
+    });
+
+    testWidgets('what each child handed in of the whole مسابقة',
+        (tester) async {
+      fill();
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      expect(find.byType(HandInCard), findsNothing);
+      await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect(find.byType(PaperRow), findsNothing);
+      expect([
+        for (final c in tester.widgetList<HandInCard>(find.byType(HandInCard)))
+          '${c.child.name} ${c.status}',
+      ], ['كيرلس 0 من 2', 'بيشوي 1 من 2', 'أبانوب 2 من 2'],
+          reason: 'the fewest first, and only their class');
       expect(find.text('ماسلّمش ولا جزء'), findsOneWidget);
-      expect(find.text('بيشوي'), findsNothing, reason: 'handed in another');
-      await filter('سلّموا 2');
-      expect(find.text('بيشوي'), findsOneWidget);
-      expect(find.text('1 من 2'), findsOneWidget);
-      expect(find.text('2 من 2'), findsOneWidget);
       expect(find.textContaining('آخر جزء: مقدمة'), findsOneWidget);
       expect(find.textContaining('آخر جزء: لوقا 1'), findsOneWidget);
-      expect(server.writes, isEmpty);
+
+      await tap(tester,
+          find.widgetWithText(CountFilterOption, 'لسه ماسلّموش 1'));
+      expect(find.text('كيرلس'), findsOneWidget, reason: 'none at all');
+      expect(find.text('بيشوي'), findsNothing, reason: 'some is enough');
+      await tap(tester, find.widgetWithText(CountFilterOption, 'سلّموا 2'));
+      expect(find.text('كيرلس'), findsNothing);
+      expect(find.text('بيشوي'), findsOneWidget);
+
+      await tap(tester, find.text(AppStrings.competitionByPapers));
+      expect(rowOf('لوقا 1'), findsOneWidget);
+    });
+
+    testWidgets('no children to list before the first marks', (tester) async {
+      server
+        ..stage('s1', 'الأولى', group: 'g1')
+        ..paper('p1', 'مقدمة', _iso(0), stage: 's1');
+      server.groups.first['name'] = 'إنجيل لوقا';
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      expect(rowOf('مقدمة'), findsOneWidget);
+      expect(find.text(AppStrings.competitionByChildren), findsNothing);
     });
 
     testWidgets('a جزء only another class handed in: all of theirs are missing',
@@ -734,8 +764,6 @@ void main() {
           session: _classServant(), group: 'إنجيل لوقا', paper: 'لوقا 2');
       expect(find.text(AppStrings.competitionPaperHandedIn(0, 3)), findsOneWidget);
       expect(find.text(AppStrings.competitionPaperNoMarks), findsNothing);
-      await tap(tester, find.text(AppStrings.competitionWhole));
-      expect(find.text('2 من 3'), findsOneWidget);
       expect(find.text('دميانة'), findsNothing);
     });
 
@@ -749,9 +777,6 @@ void main() {
       expect(find.byType(CountFilterOption), findsNothing);
       expect(find.textContaining('الجزء ده سلّمه'), findsNothing);
       expect(find.text('بيشوي'), findsNothing);
-      // The rest of the مسابقة can still be read.
-      await tap(tester, find.text(AppStrings.competitionWhole));
-      expect(find.text('بيشوي'), findsOneWidget);
     });
 
     test('who opens it, and whose marks they read', () {

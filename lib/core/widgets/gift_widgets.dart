@@ -53,8 +53,9 @@ class GiftFilterBar extends StatelessWidget {
       );
 }
 
-/// «استلم الهدية» on green, or «سجّل استلام الهدية» outlined; a tap changes it when
-/// [onTap] is set, otherwise it only tells («لسه ما استلمش الهدية»).
+/// «استلم الهدية» in green, or «سجّل استلام الهدية». With [onTap] it stands out
+/// as a button, with an undo sign once received; otherwise it is flat and only
+/// tells («لسه ما استلمش الهدية»).
 class GiftButton extends StatelessWidget {
   const GiftButton({
     super.key,
@@ -87,17 +88,26 @@ class GiftButton extends StatelessWidget {
         curve: Curves.easeOut,
         height: 44,
         decoration: BoxDecoration(
-          color: received
-              ? AppColors.successTint
-              : onTap == null
-                  ? AppColors.surface
-                  : Colors.white,
+          color: onTap != null
+              ? Colors.white
+              : received
+                  ? AppColors.successTint
+                  : AppColors.surface,
           borderRadius: shape,
           border: Border.all(
-            color: received || onTap == null
+            width: onTap == null ? 1 : 1.5,
+            color: onTap == null
                 ? Colors.transparent
-                : AppColors.navy.withValues(alpha: 0.22),
+                : color.withValues(alpha: received ? 0.7 : 0.3),
           ),
+          boxShadow: [
+            if (onTap != null)
+              BoxShadow(
+                color: color.withValues(alpha: 0.16),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              ),
+          ],
         ),
         child: Material(
           color: Colors.transparent,
@@ -136,6 +146,14 @@ class GiftButton extends StatelessWidget {
                         color: color,
                       ),
                     ),
+                    if (received && onTap != null) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.undo_rounded,
+                        size: 17,
+                        color: color.withValues(alpha: 0.75),
+                      ),
+                    ],
                   ],
                 ),
               ),

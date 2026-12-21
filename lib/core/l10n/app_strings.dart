@@ -1681,7 +1681,8 @@ class AppStrings {
   static const competitionHandedInTab = 'سلّموا';
   static const competitionNobodyHandedPaper = 'محدش سلّم الجزء ده';
   static const competitionNobodyHandedIn = 'محدش سلّم ولا جزء';
-  static const competitionThisPaper = 'الجزء ده';
+  static const competitionByPapers = 'بالأجزاء';
+  static const competitionByChildren = 'بالمخدومين';
   static const competitionPaperNoMarks =
       'لما تتسجّل، هتلاقي هنا مين سلّم ومين لسه.';
   static const competitionNobodyInLevel = 'مفيش حد في المستوى ده';
