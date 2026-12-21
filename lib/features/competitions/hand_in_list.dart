@@ -66,6 +66,7 @@ class HandInList extends StatelessWidget {
 class HandInFilters extends StatelessWidget {
   const HandInFilters({
     super.key,
+    this.noneLabel = AppStrings.competitionMissing,
     required this.show,
     required this.none,
     required this.some,
@@ -75,6 +76,8 @@ class HandInFilters extends StatelessWidget {
     this.onClasses,
   });
 
+  /// What those who handed in none are called.
+  final String noneLabel;
   final HandInShow show;
   final int none;
   final int some;
@@ -92,7 +95,7 @@ class HandInFilters extends StatelessWidget {
               _option(HandInShow.all, 4, AppStrings.all, none + some,
                   AppColors.navy, AppColors.navyTint),
               const SizedBox(width: 6),
-              _option(HandInShow.none, 6, AppStrings.competitionMissing, none,
+              _option(HandInShow.none, 6, noneLabel, none,
                   AppColors.coralText, AppColors.coralTint),
               const SizedBox(width: 6),
               _option(HandInShow.some, 4, AppStrings.competitionHandedInTab,

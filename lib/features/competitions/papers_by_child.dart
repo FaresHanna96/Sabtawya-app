@@ -132,6 +132,7 @@ class _PapersByChildState extends State<PapersByChild> {
         ...widget.header,
         const SizedBox(height: 10),
         HandInFilters(
+          noneLabel: AppStrings.competitionNoPaper,
           show: _show,
           none: none,
           some: papers.length - none,

@@ -736,7 +736,7 @@ void main() {
       expect(find.textContaining('آخر جزء: لوقا 1'), findsOneWidget);
 
       await tap(tester,
-          find.widgetWithText(CountFilterOption, 'لسه ماسلّموش 1'));
+          find.widgetWithText(CountFilterOption, 'ولا جزء 1'));
       expect(find.text('كيرلس'), findsOneWidget, reason: 'none at all');
       expect(find.text('بيشوي'), findsNothing, reason: 'some is enough');
       await tap(tester, find.widgetWithText(CountFilterOption, 'سلّموا 2'));

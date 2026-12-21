@@ -138,33 +138,47 @@ class _PapersTabState extends State<PapersTab>
     };
     final classes = _classes;
     final classIds = _classIds;
+    final byChild = _byChild && counted.isNotEmpty;
     final top = [
-      if (stages.isNotEmpty)
-        _Progress(
-          held: counted.length,
-          total: _board.papersOf(null).length,
-        ),
       if (counted.isNotEmpty) ...[
-        const SizedBox(height: 10),
         PapersViewSwitch(
-          byChild: _byChild,
+          byChild: byChild,
           onChanged: (byChild) => setState(() => _byChild = byChild),
         ),
-        // Only for whoever reads several: a خادم of one class has no choice.
-        if (classes.length > 1) ...[
-          const SizedBox(height: 10),
-          ClassFilterChips(
-            classes: [
-              for (final c in classes.entries)
-                ClassFilterOption(id: c.key, name: c.value),
-            ],
-            selectedIds: classIds,
-            onChanged: (ids) => setState(() => _chosen = ids),
-          ),
-        ],
+        const SizedBox(height: 12),
       ],
+      if (stages.isNotEmpty)
+        Row(
+          children: [
+            Expanded(
+              child: byChild
+                  ? const _Caption(AppStrings.competitionByChildrenHint)
+                  : _Progress(
+                      held: counted.length,
+                      total: _board.papersOf(null).length,
+                    ),
+            ),
+            // Only for whoever reads several: a خادم of one class has no
+            // choice.
+            if (counted.isNotEmpty && classes.length > 1) ...[
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 132,
+                child: ClassFilterChips(
+                  showIcon: false,
+                  classes: [
+                    for (final c in classes.entries)
+                      ClassFilterOption(id: c.key, name: c.value),
+                  ],
+                  selectedIds: classIds,
+                  onChanged: (ids) => setState(() => _chosen = ids),
+                ),
+              ),
+            ],
+          ],
+        ),
     ];
-    if (_byChild && counted.isNotEmpty) {
+    if (byChild) {
       return RefreshIndicator(
         onRefresh: widget.onRefresh,
         child: PapersByChild(
@@ -279,7 +293,27 @@ class _PapersTabState extends State<PapersTab>
   }
 }
 
-/// How far the مسابقة has gone: «اتسجّلت درجات 6 من 30 جزء» and a bar.
+/// What the list under it shows, in a few words.
+class _Caption extends StatelessWidget {
+  const _Caption(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.navy,
+          ),
+        ),
+      );
+}
+
+/// How far the مسابقة has gone: «اتسجّلت درجات 6 من 30 جزء» and a thin bar.
 class _Progress extends StatelessWidget {
   const _Progress({required this.held, required this.total});
 
@@ -287,67 +321,25 @@ class _Progress extends StatelessWidget {
   final int total;
 
   @override
-  Widget build(BuildContext context) {
-    final part = total == 0 ? 0.0 : held / total;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: AppColors.navyTint,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.emoji_events_rounded,
-                color: AppColors.gold, size: 24),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.competitionProgress(held, total),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: part,
-                    minHeight: 8,
-                    color: AppColors.navy,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '${(part * 100).floor()}%',
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+          _Caption(AppStrings.competitionProgress(held, total)),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : held / total,
+                minHeight: 5,
+                color: AppColors.navy,
+                backgroundColor: AppColors.navy.withValues(alpha: 0.10),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
+      );
 }
 
 /// A coloured line on a stage card: what it means, and the one thing to do.
