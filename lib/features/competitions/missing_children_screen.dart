@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_date_utils.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/class_filter_chips.dart';
@@ -19,11 +20,12 @@ import '../children/child_profile_screen.dart';
 import 'class_summary_tab.dart';
 import 'competition_detail_screen.dart';
 
-/// Which children to list by whether they handed the paper in.
-enum _Show { all, missing, handedIn }
+/// Which children to list by what they handed in.
+enum _Show { all, none, some }
 
-/// One paper to read: who has not handed it in yet, and who has with their
-/// mark; for each, how many of the competition's papers they handed in.
+/// One paper to read: each child's mark in it, or that they have none. The
+/// other side of the switch is the whole competition: how many of its papers
+/// each handed in, and the last one.
 class MissingChildrenScreen extends StatefulWidget {
   const MissingChildrenScreen({
     super.key,
@@ -51,6 +53,9 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
   Set<String> _classIds = {};
 
   _Show _show = _Show.all;
+
+  /// The whole competition, not this paper alone.
+  bool _whole = false;
 
   Future<CompetitionBoard> _load() async {
     final given = _given;
@@ -89,24 +94,40 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
   Widget _page(CompetitionBoard board) {
     final paper = widget.paper;
     final held = board.countedIn(null).length;
+    final marked = board.hasMarks(paper.id);
+    // An old paper is in no competition.
+    final canSwitch = paper.stageId != null && held > 0;
+    final whole = canSwitch && _whole;
     final classes = {for (final c in board.children) c.classId: c.className};
     // One left after the class went is not a filter any more.
     final classIds = _classIds.intersection(classes.keys.toSet());
     final missing = board.missing(paper.id, classIds: classIds);
-    final handedIn = [
+    final inClasses = [
       for (final c in board.children)
-        if ((classIds.isEmpty || classIds.contains(c.classId)) &&
-            board.markOf(c.id, paper.id) != null)
-          c,
+        if (classIds.isEmpty || classIds.contains(c.classId)) c,
     ];
-    final marked = board.hasMarks(paper.id);
-    // Whoever is left comes first.
+    final handedIn = [
+      for (final c in inClasses)
+        if (board.markOf(c.id, paper.id) != null) c,
+    ];
+    final (none, some) = whole
+        ? (
+            [
+              for (final c in inClasses)
+                if (board.scoreOf(c.id).papers == 0) c,
+            ],
+            [
+              for (final c in inClasses)
+                if (board.scoreOf(c.id).papers > 0) c,
+            ],
+          )
+        : (missing, handedIn);
+    final listed = whole || marked;
     final shown = [
-      if (_show != _Show.handedIn) ...missing,
-      if (_show != _Show.missing) ...handedIn,
+      if (_show != _Show.some) ...none,
+      if (_show != _Show.none) ...some,
     ];
-    final groups =
-        groupByClass(shown, (c) => c.classId, classes.keys.toList());
+    final groups = groupByClass(shown, (c) => c.classId, classes.keys.toList());
     final items = <Object>[
       for (final (classId, children) in groups) ...[
         if (classes.length > 1) (classId, children.length),
@@ -129,7 +150,25 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
             label: const Text(AppStrings.competitionEnterMarks),
           ),
         ],
-        if (!marked)
+        if (canSwitch) ...[
+          const SizedBox(height: 12),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(
+                value: false,
+                label: Text(AppStrings.competitionThisPaper),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text(AppStrings.competitionWhole),
+              ),
+            ],
+            selected: {whole},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _whole = s.first),
+          ),
+        ],
+        if (!listed)
           const Padding(
             padding: EdgeInsets.only(top: 32),
             child: EmptyState(
@@ -146,7 +185,7 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
                 flex: 4,
                 child: CountFilterOption(
                   label: AppStrings.all,
-                  count: missing.length + handedIn.length,
+                  count: none.length + some.length,
                   selected: _show == _Show.all,
                   color: AppColors.navy,
                   tint: AppColors.navyTint,
@@ -158,11 +197,11 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
                 flex: 6,
                 child: CountFilterOption(
                   label: AppStrings.competitionMissing,
-                  count: missing.length,
-                  selected: _show == _Show.missing,
+                  count: none.length,
+                  selected: _show == _Show.none,
                   color: AppColors.coralText,
                   tint: AppColors.coralTint,
-                  onTap: () => setState(() => _show = _Show.missing),
+                  onTap: () => setState(() => _show = _Show.none),
                 ),
               ),
               const SizedBox(width: 6),
@@ -170,11 +209,11 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
                 flex: 4,
                 child: CountFilterOption(
                   label: AppStrings.competitionHandedInTab,
-                  count: handedIn.length,
-                  selected: _show == _Show.handedIn,
+                  count: some.length,
+                  selected: _show == _Show.some,
                   color: AppColors.success,
                   tint: AppColors.successTint,
-                  onTap: () => setState(() => _show = _Show.handedIn),
+                  onTap: () => setState(() => _show = _Show.some),
                 ),
               ),
             ],
@@ -194,12 +233,15 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 32),
               child: EmptyState(
-                icon: _show == _Show.handedIn
+                icon: _show == _Show.some
                     ? Icons.hourglass_bottom_rounded
                     : Icons.task_alt_rounded,
-                title: _show == _Show.handedIn
-                    ? AppStrings.competitionNobodyHandedIn
-                    : AppStrings.competitionAllHandedIn,
+                title: switch ((_show == _Show.some, whole)) {
+                  (true, true) => AppStrings.competitionNobodyHandedIn,
+                  (true, false) => AppStrings.competitionNobodyHandedPaper,
+                  (false, true) => AppStrings.competitionAllHandedSome,
+                  (false, false) => AppStrings.competitionAllHandedIn,
+                },
               ),
             ),
         ],
@@ -208,7 +250,7 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      itemCount: marked ? items.length + 1 : 1,
+      itemCount: listed ? items.length + 1 : 1,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) => i == 0
           ? header
@@ -218,12 +260,17 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
                   count: count,
                   padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
                 ),
-              final BoardChild child => _ChildRow(
+              final BoardChild child when whole => _WholeRow(
+                  child: child,
+                  papers: board.scoreOf(child.id).papers,
+                  held: held,
+                  last: board.lastHandedIn(child.id),
+                  onTap: () => _openChild(child),
+                ),
+              final BoardChild child => _PaperRow(
                   child: child,
                   mark: board.markOf(child.id, paper.id),
                   maxMark: paper.maxMark,
-                  papers: board.scoreOf(child.id).papers,
-                  held: held,
                   onTap: () => _openChild(child),
                 ),
               _ => const SizedBox.shrink(),
@@ -241,6 +288,7 @@ class _Summary extends StatelessWidget {
   });
 
   final Competition paper;
+
   /// Null while the paper has no marks.
   final int? handedIn;
   final int of;
@@ -262,7 +310,7 @@ class _Summary extends StatelessWidget {
                       Text(
                         of > 0 && n == of
                             ? AppStrings.competitionAllHandedIn
-                            : AppStrings.competitionHandedIn(n, of),
+                            : AppStrings.competitionPaperHandedIn(n, of),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -287,103 +335,190 @@ class _Summary extends StatelessWidget {
       );
 }
 
-/// One child: their mark in this paper, or none, and how many papers they have
-/// handed in so far. Opens their page, to call or follow up.
-class _ChildRow extends StatelessWidget {
-  const _ChildRow({
+/// A child in this paper: their mark, or «لسه».
+class _PaperRow extends StatelessWidget {
+  const _PaperRow({
     required this.child,
     required this.mark,
     required this.maxMark,
-    required this.papers,
-    required this.held,
     required this.onTap,
   });
 
   final BoardChild child;
   final int? mark;
   final int maxMark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => switch (mark) {
+        final mark? => _ChildCard(
+            name: child.name,
+            colour: AppColors.success,
+            status: AppStrings.marksOf(mark, maxMark),
+            onTap: onTap,
+          ),
+        null => _ChildCard(
+            name: child.name,
+            colour: AppColors.coral,
+            status: AppStrings.giftFilterNotYet,
+            onTap: onTap,
+          ),
+      };
+}
+
+/// A child in the whole competition: how many papers they handed in of those
+/// held, and the last one with its day.
+class _WholeRow extends StatelessWidget {
+  const _WholeRow({
+    required this.child,
+    required this.papers,
+    required this.held,
+    required this.last,
+    required this.onTap,
+  });
+
+  final BoardChild child;
   final int papers;
   final int held;
+
+  /// Null for none.
+  final Competition? last;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colour = mark == null ? AppColors.coral : AppColors.success;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+    final last = this.last;
+    if (last == null) {
+      return _ChildCard(
+        name: child.name,
+        colour: AppColors.coral,
+        status: AppStrings.giftFilterNotYet,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 6,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colour,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      child.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      AppStrings.competitionChildHandedIn(
-                        papers,
-                        held,
-                        girl: child.gender == Gender.girl,
-                      ),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: papers == 0 ? FontWeight.w700 : null,
-                        color: papers == 0
-                            ? AppColors.coralText
-                            : AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: mark == null
-                      ? AppColors.coralTint
-                      : AppColors.successTint,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  switch (mark) {
-                    null => AppStrings.giftFilterNotYet,
-                    final m => AppStrings.marksOf(m, maxMark),
-                  },
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: mark == null
-                        ? AppColors.coralText
-                        : AppColors.success,
-                  ),
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-            ],
+        details: [
+          Text(
+            AppStrings.competitionHandedNone(girl: child.gender == Gender.girl),
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+        ],
+      );
+    }
+    final colour = papers == held ? AppColors.success : AppColors.gold;
+    return _ChildCard(
+      name: child.name,
+      colour: colour,
+      status: AppStrings.competitionOf(papers, held),
+      onTap: onTap,
+      details: [
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: papers / held,
+            minHeight: 6,
+            color: colour,
+            backgroundColor: colour.withValues(alpha: 0.14),
           ),
         ),
-      ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            const Icon(Icons.history_rounded, size: 16, color: AppColors.muted),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                AppStrings.competitionLastHandedIn(
+                  last.title,
+                  '${last.weekDate.day} '
+                  '${AppDateUtils.monthName(last.weekDate.month)}',
+                ),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
+}
+
+/// A child's name beside how they stand, in its [colour]. Opens their page, to
+/// call or follow up.
+class _ChildCard extends StatelessWidget {
+  const _ChildCard({
+    required this.name,
+    required this.colour,
+    required this.status,
+    required this.onTap,
+    this.details = const [],
+  });
+
+  final String name;
+  final Color colour;
+  final String status;
+  final VoidCallback onTap;
+  final List<Widget> details;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: BorderDirectional(
+                start: BorderSide(color: colour, width: 5),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: colour.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                status,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.readable(colour),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        ...details,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }

@@ -691,26 +691,52 @@ void main() {
       expect(find.byType(MissingChildrenScreen), findsOneWidget);
       expect(find.byType(CompetitionDetailScreen), findsNothing);
       expect(button(AppStrings.competitionEnterMarks), findsNothing);
-      expect(find.text(AppStrings.competitionHandedIn(1, 3)), findsOneWidget);
+      expect(find.text(AppStrings.competitionPaperHandedIn(1, 3)), findsOneWidget);
       expect(find.text('بيشوي'), findsOneWidget);
       expect(find.text('دميانة'), findsNothing);
-      expect(find.text('سلّم جزء واحد من 2'), findsOneWidget);
+      expect(find.text(AppStrings.giftFilterNotYet), findsNWidgets(2));
       // Whoever handed in is there too, after whoever is left.
       expect(find.text('10 من 10'), findsOneWidget);
       expect(tester.getTopLeft(find.text('أبانوب')).dy,
           greaterThan(tester.getTopLeft(find.text('بيشوي')).dy));
 
-      await tap(tester,
-          find.widgetWithText(CountFilterOption, 'لسه ماسلّموش 2'));
+      Future<void> filter(String label) =>
+          tap(tester, find.widgetWithText(CountFilterOption, label));
+      await filter('لسه ماسلّموش 2');
       expect(find.text('بيشوي'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing, reason: 'handed in');
-
-      await tap(tester,
-          find.widgetWithText(CountFilterOption, 'سلّموا 1'));
+      await filter('سلّموا 1');
       expect(find.text('أبانوب'), findsOneWidget);
-      expect(find.text('10 من 10'), findsOneWidget, reason: 'the mark');
       expect(find.text('بيشوي'), findsNothing);
+
+      // The whole مسابقة: some of it is enough, and the last one says when.
+      await tap(tester, find.text(AppStrings.competitionWhole));
+      await filter('لسه ماسلّموش 1');
+      expect(find.text('كيرلس'), findsOneWidget, reason: 'none at all');
+      expect(find.text('ماسلّمش ولا جزء'), findsOneWidget);
+      expect(find.text('بيشوي'), findsNothing, reason: 'handed in another');
+      await filter('سلّموا 2');
+      expect(find.text('بيشوي'), findsOneWidget);
+      expect(find.text('1 من 2'), findsOneWidget);
+      expect(find.text('2 من 2'), findsOneWidget);
+      expect(find.textContaining('آخر جزء: مقدمة'), findsOneWidget);
+      expect(find.textContaining('آخر جزء: لوقا 1'), findsOneWidget);
       expect(server.writes, isEmpty);
+    });
+
+    testWidgets('a جزء only another class handed in: all of theirs are missing',
+        (tester) async {
+      fill();
+      server
+        ..mark('p3', 'd', 8)
+        ..marksOfOnly = {'a', 'b', 'c'};
+      await open(tester,
+          session: _classServant(), group: 'إنجيل لوقا', paper: 'لوقا 2');
+      expect(find.text(AppStrings.competitionPaperHandedIn(0, 3)), findsOneWidget);
+      expect(find.text(AppStrings.competitionPaperNoMarks), findsNothing);
+      await tap(tester, find.text(AppStrings.competitionWhole));
+      expect(find.text('2 من 3'), findsOneWidget);
+      expect(find.text('دميانة'), findsNothing);
     });
 
     testWidgets('a جزء without marks yet does not call everyone missing',
@@ -721,8 +747,11 @@ void main() {
       await tap(tester, rowOf('لوقا 2'));
       expect(find.text(AppStrings.competitionPaperNoMarks), findsOneWidget);
       expect(find.byType(CountFilterOption), findsNothing);
-      expect(find.textContaining('سلّموا'), findsNothing);
+      expect(find.textContaining('الجزء ده سلّمه'), findsNothing);
       expect(find.text('بيشوي'), findsNothing);
+      // The rest of the مسابقة can still be read.
+      await tap(tester, find.text(AppStrings.competitionWhole));
+      expect(find.text('بيشوي'), findsOneWidget);
     });
 
     test('who opens it, and whose marks they read', () {

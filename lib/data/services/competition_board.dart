@@ -84,13 +84,20 @@ class YearCompetitions {
     required List<Competition> papers,
     required List<CompetitionMark> marks,
     required List<BoardChild> children,
+    Set<String> held = const {},
   })  : groups = [...groups]..sort((a, b) => a.position.compareTo(b.position)),
         _marks = marks,
+        _held = held,
         _all = CompetitionBoard(
-            stages: stages, papers: papers, marks: marks, children: children);
+            stages: stages,
+            papers: papers,
+            marks: marks,
+            children: children,
+            held: held);
 
   final List<CompetitionGroup> groups;
   final List<CompetitionMark> _marks;
+  final Set<String> _held;
   final CompetitionBoard _all;
 
   /// Old papers in no competition, and so in no total.
@@ -140,6 +147,7 @@ class YearCompetitions {
           if (paperIds.contains(m.competitionId)) m,
       ],
       children: children,
+      held: _held.intersection(paperIds),
       levels: group(groupId)?.levels ?? const CompetitionLevels(),
     );
   }
@@ -149,7 +157,8 @@ class YearCompetitions {
 /// for every page, report and export.
 ///
 /// A paper counts once it has a mark, so a level is always out of what has
-/// been held so far. [children] come in class order, then by name.
+/// been held so far. [held] are papers with marks the reader may not see.
+/// [children] come in class order, then by name.
 class CompetitionBoard {
   CompetitionBoard({
     required List<CompetitionStage> stages,
@@ -157,9 +166,10 @@ class CompetitionBoard {
     required List<CompetitionMark> marks,
     required this.children,
     this.levels = const CompetitionLevels(),
+    Set<String> held = const {},
   })  : stages = [...stages]..sort((a, b) => a.position.compareTo(b.position)),
         _papers = [...papers]..sort((a, b) => a.weekDate.compareTo(b.weekDate)),
-        _counted = {for (final m in marks) m.competitionId} {
+        _counted = {...held, for (final m in marks) m.competitionId} {
     for (final m in marks) {
       (_marks[m.childId] ??= {})[m.competitionId] = m.mark;
     }
@@ -196,6 +206,11 @@ class CompetitionBoard {
   }
 
   int? markOf(String childId, String paperId) => _marks[childId]?[paperId];
+
+  /// The latest paper by its day that the child handed in.
+  Competition? lastHandedIn(String childId) => papersOf(null)
+      .where((p) => markOf(childId, p.id) != null)
+      .lastOrNull;
 
   int handedIn(String paperId) =>
       children.where((c) => markOf(c.id, paperId) != null).length;

@@ -1,4 +1,5 @@
--- Checks 20261231006 (class servants read المسابقات) on DEV: needs an admin, a
+-- Checks 20261231006 and 20261231007 (class servants read المسابقات, and which
+-- papers were held) on DEV: needs an admin, a
 -- servant of a class with children, another class with children, and a current
 -- year. It always ends with an error, so everything it did is rolled back:
 -- «ALL CHECKS PASSED» means it passed.
@@ -13,6 +14,8 @@ declare
   v_group   uuid;
   v_stage   uuid;
   v_paper   uuid;
+  v_theirs  uuid;
+  v_empty   uuid;
   v_case    text;
   v_n       int;
   v_all     boolean;
@@ -48,6 +51,17 @@ begin
   returning id into v_paper;
   insert into public.competition_marks (competition_id, child_id, mark, marked_by)
   values (v_paper, v_mine, 5, v_admin), (v_paper, v_other, 6, v_admin);
+  -- One only the other class handed in, and one nobody did.
+  insert into public.competitions
+    (title, week_date, max_mark, year_id, stage_id, created_by)
+  values ('اختبار', date '2031-03-22', 10, v_year, v_stage, v_admin)
+  returning id into v_theirs;
+  insert into public.competitions
+    (title, week_date, max_mark, year_id, stage_id, created_by)
+  values ('اختبار', date '2031-03-29', 10, v_year, v_stage, v_admin)
+  returning id into v_empty;
+  insert into public.competition_marks (competition_id, child_id, mark, marked_by)
+  values (v_theirs, v_other, 6, v_admin);
   insert into public.competition_stage_gifts (child_id, stage_id, given_by)
   values (v_mine, v_stage, v_admin), (v_other, v_stage, v_admin);
   update public.events set leader_id = null where leader_id = v_servant;
@@ -79,6 +93,16 @@ begin
          + (select count(*) from public.competitions where id = v_paper) into v_n;
     assert v_n = case when v_case = 'inactive' then 0 else 3 end,
       format('%s: reads %s of the group, stage and paper', v_case, v_n);
+
+    -- Which papers were held, whoever's marks they are.
+    select count(*) into v_n from public.competitions c
+     where c.id in (v_paper, v_theirs, v_empty)
+       and c.has_marks = (c.id <> v_empty);
+    assert v_n = case when v_case = 'inactive' then 0 else 3 end,
+      format('%s: %s of 3 papers say rightly if they were held', v_case, v_n);
+    select count(*) into v_n from public.competition_marks
+     where competition_id = v_theirs;
+    assert (v_n = 1) = v_all, format('%s: reads the marks behind it', v_case);
 
     -- Marks and gifts: their own children's, or all with a switch.
     if v_case = 'leader' then
@@ -137,6 +161,10 @@ begin
       values (v_mine, v_stage);
     end if;
   end loop;
+
+  reset role;
+  assert not has_function_privilege('anon', 'public.has_marks(public.competitions)', 'execute'),
+    'has_marks is open to anyone without an account';
 
   raise exception 'ALL CHECKS PASSED';
 end;

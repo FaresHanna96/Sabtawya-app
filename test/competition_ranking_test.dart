@@ -325,20 +325,25 @@ void main() {
       await open(tester, tab: AppStrings.competitionsSummary);
       await tap(tester, handedRow('لوقا 1'));
       expect(find.byType(MissingChildrenScreen), findsOneWidget);
-      expect(find.text('سلّموا 3 من 5'), findsOneWidget);
+      expect(find.text('الجزء ده سلّمه 3 من 5'), findsOneWidget);
       expect(find.text('أبانوب'), findsOneWidget);
-      await tap(tester, find.textContaining('${AppStrings.competitionMissing} '));
       expect(find.text('مارينا'), findsOneWidget);
-      expect(find.text('سلّمت جزء واحد من 3'), findsOneWidget);
+      await tap(tester, find.text(AppStrings.competitionWhole));
+      expect(find.text('1 من 3'), findsOneWidget);
+      // The last one each handed in, with its day; none for who has none.
+      expect(find.text('آخر جزء: مقدمة • 24 أكتوبر'), findsOneWidget);
+      expect(find.text('آخر جزء: لوقا 1 • 31 أكتوبر'), findsNWidgets(2));
+      expect(find.text('آخر جزء: لوقا 2 • 7 نوفمبر'), findsOneWidget);
+      expect(find.textContaining('آخر جزء'), findsNWidgets(4));
+      await tap(tester, find.textContaining('${AppStrings.competitionMissing} '));
+      expect(find.text('مارينا'), findsNothing, reason: 'handed in another');
       expect(find.text('نانسي'), findsOneWidget);
       expect(find.text('ماسلّمتش ولا جزء'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing);
 
       await tap(tester, find.byType(BackButtonIcon).last);
       await tap(tester, handedRow('لوقا 2'));
-      await tap(tester, find.textContaining('${AppStrings.competitionMissing} '));
-      // Boys, in their own words.
-      expect(find.text('سلّم جزئين من 3'), findsNWidgets(2));
+      expect(find.text(AppStrings.giftFilterNotYet), findsNWidgets(4));
       await choose(tester, ['3 بنات']);
       expect(find.text('أبانوب'), findsNothing);
       expect(find.text('مارينا'), findsOneWidget);
@@ -348,7 +353,7 @@ void main() {
       fill();
       await open(tester, tab: AppStrings.competitionsSummary);
       await tap(tester, handedRow('لوقا 1'));
-      await tap(tester, find.textContaining('${AppStrings.competitionMissing} '));
+      expect(find.text('9 من 10'), findsNothing);
       await tap(tester, find.text(AppStrings.competitionEnterMarks));
       expect(find.byType(CompetitionDetailScreen), findsOneWidget);
       final row = find
@@ -360,8 +365,8 @@ void main() {
       await tap(tester, find.textContaining(AppStrings.save));
       await tap(tester, find.byType(BackButtonIcon).last);
       expect(find.byType(MissingChildrenScreen), findsOneWidget);
-      expect(find.text('سلّموا 4 من 5'), findsOneWidget);
-      expect(find.text('مارينا'), findsNothing);
+      expect(find.text('الجزء ده سلّمه 4 من 5'), findsOneWidget);
+      expect(find.text('9 من 10'), findsOneWidget);
       // The message at the bottom goes before the next tap.
       await tester.pump(const Duration(seconds: 6));
     });
@@ -427,6 +432,8 @@ void main() {
     await settle(tester);
     await tap(tester, find.byType(HandedInRow).first);
     expect(find.byType(MissingChildrenScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text(AppStrings.competitionWhole));
     expect(tester.takeException(), isNull);
   });
 }

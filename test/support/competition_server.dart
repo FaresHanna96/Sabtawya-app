@@ -72,6 +72,9 @@ class CompetitionServer {
   List<Row> children = [];
   List<Row> stageGifts = [];
 
+  /// Whose marks the reader is given; null is everyone's.
+  Set<String>? marksOfOnly;
+
   int version = 1;
 
   /// Set to refuse the next writes with this (code, message).
@@ -396,7 +399,18 @@ class CompetitionServer {
         }
         return answer(<Object>[]);
       case 'competitions':
-        return answer(_byDate(_filtered(papers, request)));
+        final asked = _byDate(_filtered(papers, request));
+        if (!(request.url.queryParameters['select'] ?? '')
+            .contains('has_marks')) {
+          return answer(asked);
+        }
+        return answer([
+          for (final p in asked)
+            {
+              ...p,
+              'has_marks': marks.any((m) => m['competition_id'] == p['id']),
+            },
+        ]);
       case 'competition_stages':
         return answer(_filtered(stages, request));
       case 'competition_groups':
@@ -415,7 +429,10 @@ class CompetitionServer {
         }
         return answer(<Object>[], 201);
       case 'competition_marks':
-        return answer(_filtered(marks, request));
+        return answer([
+          for (final m in _filtered(marks, request))
+            if (marksOfOnly?.contains(m['child_id']) ?? true) m,
+        ]);
       case 'competition_stage_gifts' when request.method == 'POST':
         final row = params;
         if (!stageGifts.any((g) =>

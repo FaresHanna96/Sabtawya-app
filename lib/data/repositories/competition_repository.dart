@@ -120,12 +120,14 @@ class CompetitionRepository {
   /// who have marks, active or not, under the class the marks were entered in.
   ///
   /// [classIds]: only children who are in these classes today; null is all.
+  /// Whoever is given some classes reads only their marks, so the server says
+  /// which papers were held.
   Future<YearCompetitions> year(AttendanceYear year,
       {Set<String>? classIds}) async {
     try {
       final (papersData, stagesData, groupsData, childrenData) = await (
         Db.from(Db.tCompetitions)
-            .select()
+            .select(classIds == null ? '*' : '*, has_marks')
             .eq('year_id', year.id)
             .order('week_date', ascending: true),
         Db.from(Db.tCompetitionStages).select().eq('year_id', year.id),
@@ -184,6 +186,10 @@ class CompetitionRepository {
         stages: rows(stagesData).map(CompetitionStage.fromMap).toList(),
         papers: papers,
         marks: marks,
+        held: {
+          for (final p in rows(papersData))
+            if (p['has_marks'] == true) asText(p['id']),
+        },
         children: [for (final c in children) c.$2],
       );
     } on ParallelWaitError catch (e) {
