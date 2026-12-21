@@ -83,11 +83,13 @@ class PapersViewSwitch extends StatelessWidget {
 
 /// Each child in the whole competition: which of the papers held so far they
 /// handed in, and the last one with its day. The fewest come first.
-class PapersByChild extends StatefulWidget {
+class PapersByChild extends StatelessWidget {
   const PapersByChild({
     super.key,
     required this.board,
     required this.classIds,
+    required this.show,
+    required this.onShow,
     required this.header,
   });
 
@@ -95,25 +97,18 @@ class PapersByChild extends StatefulWidget {
 
   /// The classes chosen; empty is all of them.
   final Set<String> classIds;
+  final HandInShow show;
+  final ValueChanged<HandInShow> onShow;
 
   /// What stays above the filters.
   final List<Widget> header;
 
   @override
-  State<PapersByChild> createState() => _PapersByChildState();
-}
-
-class _PapersByChildState extends State<PapersByChild> {
-  HandInShow _show = HandInShow.all;
-
-  @override
   Widget build(BuildContext context) {
-    final board = widget.board;
     final held = board.countedIn(null);
     final classes = {for (final c in board.children) c.classId: c.className};
     final papers = {
-      for (final c in board.childrenIn(widget.classIds))
-        c: board.scoreOf(c.id).papers,
+      for (final c in board.childrenIn(classIds)) c: board.scoreOf(c.id).papers,
     };
     final none = papers.values.where((n) => n == 0).length;
     // By name among equals, as the board has them.
@@ -121,26 +116,25 @@ class _PapersByChildState extends State<PapersByChild> {
       for (var n = 0; n <= held.length; n++)
         for (final MapEntry(key: child, value: count) in papers.entries)
           if (count == n &&
-              (_show == HandInShow.all ||
-                  (n == 0) == (_show == HandInShow.none)))
+              (show == HandInShow.all || (n == 0) == (show == HandInShow.none)))
             child,
     ];
     return HandInList(
       classes: classes,
       shown: shown,
       header: [
-        ...widget.header,
+        ...header,
         const SizedBox(height: 10),
         HandInFilters(
-          noneLabel: AppStrings.competitionNoPaper,
-          show: _show,
+          noneLabel: AppStrings.competitionNoneAtAll,
+          show: show,
           none: none,
           some: papers.length - none,
-          onShow: (show) => setState(() => _show = show),
+          onShow: onShow,
         ),
         if (shown.isEmpty)
           HandInEmpty(
-            show: _show,
+            show: show,
             nobody: AppStrings.competitionNobodyHandedIn,
             everyone: AppStrings.competitionAllHandedSome,
           ),
@@ -150,7 +144,6 @@ class _PapersByChildState extends State<PapersByChild> {
   }
 
   Widget _card(BoardChild child, int count, List<Competition> held) {
-    final board = widget.board;
     final last = board.lastHandedIn(child.id);
     final colour = count == 0
         ? AppColors.coral

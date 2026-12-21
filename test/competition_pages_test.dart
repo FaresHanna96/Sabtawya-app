@@ -8,7 +8,6 @@ import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/services/connectivity_service.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/core/widgets/class_filter_chips.dart';
-import 'package:sabtawya/core/widgets/count_filter_option.dart';
 import 'package:sabtawya/core/widgets/gift_widgets.dart';
 import 'package:sabtawya/core/utils/app_date_utils.dart';
 import 'package:sabtawya/data/models/profile.dart';
@@ -705,12 +704,16 @@ void main() {
       expect(tester.getTopLeft(find.text('أبانوب')).dy,
           greaterThan(tester.getTopLeft(find.text('بيشوي')).dy));
 
-      Future<void> filter(String label) =>
-          tap(tester, find.widgetWithText(CountFilterOption, label));
-      await filter('لسه ماسلّموش 2');
+      Future<void> filter(String label, int count) async {
+        final tile = find.widgetWithText(HandInCount, label);
+        expect(tester.widget<HandInCount>(tile).count, count);
+        await tap(tester, tile);
+      }
+
+      await filter('لسه ماسلّموش', 2);
       expect(find.text('بيشوي'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing, reason: 'handed in');
-      await filter('سلّموا 1');
+      await filter('سلّموا', 1);
       expect(find.text('أبانوب'), findsOneWidget);
       expect(find.text('بيشوي'), findsNothing);
 
@@ -735,11 +738,14 @@ void main() {
       expect(find.textContaining('آخر جزء: مقدمة'), findsOneWidget);
       expect(find.textContaining('آخر جزء: لوقا 1'), findsOneWidget);
 
-      await tap(tester,
-          find.widgetWithText(CountFilterOption, 'ولا جزء 1'));
+      expect(find.text(AppStrings.competitionShowingAll), findsOneWidget);
+      await tap(tester, find.widgetWithText(HandInCount, 'ماسلّموش خالص'));
+      expect(find.text(AppStrings.competitionShowingNone), findsOneWidget,
+          reason: 'the line says who is listed');
       expect(find.text('كيرلس'), findsOneWidget, reason: 'none at all');
       expect(find.text('بيشوي'), findsNothing, reason: 'some is enough');
-      await tap(tester, find.widgetWithText(CountFilterOption, 'سلّموا 2'));
+      await tap(tester, find.widgetWithText(HandInCount, 'سلّموا'));
+      expect(find.text(AppStrings.competitionShowingSome), findsOneWidget);
       expect(find.text('كيرلس'), findsNothing);
       expect(find.text('بيشوي'), findsOneWidget);
 
@@ -777,7 +783,7 @@ void main() {
       await tap(tester, inside(stageCard('التانية'), find.text('التانية')));
       await tap(tester, rowOf('لوقا 2'));
       expect(find.text(AppStrings.competitionPaperNoMarks), findsOneWidget);
-      expect(find.byType(CountFilterOption), findsNothing);
+      expect(find.byType(HandInCount), findsNothing);
       expect(find.textContaining('الجزء ده سلّمه'), findsNothing);
       expect(find.text('بيشوي'), findsNothing);
     });

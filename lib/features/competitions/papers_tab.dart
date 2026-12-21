@@ -13,6 +13,7 @@ import 'competition_actions.dart';
 import 'competition_detail_screen.dart';
 import 'competition_form_screen.dart';
 import 'competition_plan_notes.dart';
+import 'hand_in_list.dart';
 import 'missing_children_screen.dart';
 import 'papers_by_child.dart';
 
@@ -74,6 +75,9 @@ class _PapersTabState extends State<PapersTab>
 
   /// What each child handed in, not the papers.
   bool _byChild = false;
+
+  /// Which children are listed there.
+  HandInShow _show = HandInShow.all;
 
   /// The classes counted in both; empty is all of them.
   Set<String> _chosen = {};
@@ -152,7 +156,11 @@ class _PapersTabState extends State<PapersTab>
           children: [
             Expanded(
               child: byChild
-                  ? const _Caption(AppStrings.competitionByChildrenHint)
+                  ? _Caption(switch (_show) {
+                      HandInShow.all => AppStrings.competitionShowingAll,
+                      HandInShow.none => AppStrings.competitionShowingNone,
+                      HandInShow.some => AppStrings.competitionShowingSome,
+                    })
                   : _Progress(
                       held: counted.length,
                       total: _board.papersOf(null).length,
@@ -184,6 +192,8 @@ class _PapersTabState extends State<PapersTab>
         child: PapersByChild(
           board: _board,
           classIds: classIds,
+          show: _show,
+          onShow: (show) => setState(() => _show = show),
           header: top,
         ),
       );

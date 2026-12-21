@@ -329,7 +329,7 @@ void main() {
       expect(find.text('الجزء ده سلّمه 3 من 5'), findsOneWidget);
       expect(find.text('أبانوب'), findsOneWidget);
       expect(find.text('مارينا'), findsOneWidget);
-      await tap(tester, find.textContaining('${AppStrings.competitionMissing} '));
+      await tap(tester, find.widgetWithText(HandInCount, AppStrings.competitionMissing));
       expect(find.text('نانسي'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing);
 

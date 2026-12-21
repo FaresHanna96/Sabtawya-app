@@ -6,7 +6,6 @@ import '../../core/utils/avatar_initial.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
-import '../../core/widgets/count_filter_option.dart';
 import '../../data/services/competition_board.dart';
 import '../children/child_profile_screen.dart';
 
@@ -62,7 +61,7 @@ class HandInList extends StatelessWidget {
   }
 }
 
-/// «الكل 10 · لسه ماسلّموش 5 · سلّموا 5», then [classes] when several.
+/// «كل المخدومين 10 · لسه ماسلّموش 5 · سلّموا 5», then [classes] when several.
 class HandInFilters extends StatelessWidget {
   const HandInFilters({
     super.key,
@@ -92,14 +91,14 @@ class HandInFilters extends StatelessWidget {
         children: [
           Row(
             children: [
-              _option(HandInShow.all, 4, AppStrings.all, none + some,
-                  AppColors.navy, AppColors.navyTint),
+              _option(HandInShow.all, AppStrings.competitionAllChildren,
+                  none + some, AppColors.navy, AppColors.navyTint),
               const SizedBox(width: 6),
-              _option(HandInShow.none, 6, noneLabel, none,
-                  AppColors.coralText, AppColors.coralTint),
+              _option(HandInShow.none, noneLabel, none, AppColors.coralText,
+                  AppColors.coralTint),
               const SizedBox(width: 6),
-              _option(HandInShow.some, 4, AppStrings.competitionHandedInTab,
-                  some, AppColors.success, AppColors.successTint),
+              _option(HandInShow.some, AppStrings.competitionHandedInTab, some,
+                  AppColors.success, AppColors.successTint),
             ],
           ),
           if (classes.length > 1) ...[
@@ -116,17 +115,91 @@ class HandInFilters extends StatelessWidget {
         ],
       );
 
-  Widget _option(HandInShow value, int flex, String label, int count,
-          Color color, Color tint) =>
+  Widget _option(
+          HandInShow value, String label, int count, Color color, Color tint) =>
       Expanded(
-        flex: flex,
-        child: CountFilterOption(
+        child: HandInCount(
           label: label,
           count: count,
           selected: value == show,
           color: color,
           tint: tint,
           onTap: () => onShow(value),
+        ),
+      );
+}
+
+/// A big number over who it counts; a tap lists only them.
+class HandInCount extends StatelessWidget {
+  const HandInCount({
+    super.key,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.color,
+    required this.tint,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+
+  /// The number, and the border when chosen, on [tint].
+  final Color color;
+  final Color tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        label: '$label $count',
+        excludeSemantics: true,
+        child: Material(
+          color: selected ? tint : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              width: selected ? 2 : 1,
+              color: selected ? color : AppColors.navy.withValues(alpha: 0.12),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              height: 64,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              alignment: Alignment.center,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 20,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w600,
+                        color: selected ? color : AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       );
 }

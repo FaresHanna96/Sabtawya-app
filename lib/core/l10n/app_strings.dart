@@ -1681,10 +1681,13 @@ class AppStrings {
   static const competitionHandedInTab = 'سلّموا';
   static const competitionNobodyHandedPaper = 'محدش سلّم الجزء ده';
   static const competitionNobodyHandedIn = 'محدش سلّم ولا جزء';
-  static const competitionByPapers = 'بالأجزاء';
-  static const competitionByChildren = 'بالمخدومين';
-  static const competitionByChildrenHint = 'كل مخدوم سلّم كام جزء';
-  static const competitionNoPaper = 'ولا جزء';
+  static const competitionByPapers = 'حسب الجزء';
+  static const competitionByChildren = 'حسب المخدوم';
+  static const competitionShowingAll = 'كل مخدوم سلّم كام جزء';
+  static const competitionShowingNone = 'دول ماسلّموش ولا جزء لحد دلوقتي';
+  static const competitionShowingSome = 'دول سلّموا جزء أو أكتر';
+  static const competitionNoneAtAll = 'ماسلّموش خالص';
+  static const competitionAllChildren = 'كل المخدومين';
   static const competitionPaperNoMarks =
       'لما تتسجّل، هتلاقي هنا مين سلّم ومين لسه.';
   static const competitionNobodyInLevel = 'مفيش حد في المستوى ده';
