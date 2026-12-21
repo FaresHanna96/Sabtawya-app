@@ -1675,12 +1675,16 @@ class AppStrings {
   static String competitionOf(int n, int of) => '$n من $of';
   static const competitionMissing = 'لسه ماسلّموش';
   static const competitionAllHandedIn = 'كلهم سلّموا';
+  static const competitionHandedInTab = 'سلّموا';
+  static const competitionNobodyHandedIn = 'محدش سلّم الجزء ده';
+  static const competitionPaperNoMarks =
+      'لما تتسجّل، هتلاقي هنا مين سلّم ومين لسه.';
   static const competitionNobodyInLevel = 'مفيش حد في المستوى ده';
   static const competitionNoneHandedIn = 'محدش سلّم من الفصول دي';
   static String competitionChildHandedIn(int n, int of, {required bool girl}) =>
       n == 0
           ? '${girl ? 'ماسلّمتش' : 'ماسلّمش'} ولا جزء'
-          : '${girl ? 'سلّمت' : 'سلّم'} $n من $of';
+          : '${girl ? 'سلّمت' : 'سلّم'} ${papersCountLabel(n)} من $of';
   static const competitionsUnstaged = 'أجزاء قديمة';
   static const competitionsUnstagedHint =
       'مش تبع مسابقة، فمش محسوبة في الترتيب.';

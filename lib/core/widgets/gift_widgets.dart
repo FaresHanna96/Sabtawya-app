@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
+import 'count_filter_option.dart';
 
 /// Which children to list by their gift.
 enum GiftFilter { all, notYet, received }
@@ -38,58 +39,18 @@ class GiftFilterBar extends StatelessWidget {
   }
 
   Widget _option(GiftFilter value, int flex, String label, int count,
-      Color color, Color tint) {
-    final on = value == selected;
-    final shape = BorderRadius.circular(14);
-    return Expanded(
-      flex: flex,
-      child: Semantics(
-        button: true,
-        selected: on,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 44,
-          decoration: BoxDecoration(
-            color: on ? tint : Colors.white,
-            borderRadius: shape,
-            border: Border.all(
-              width: on ? 1.5 : 1,
-              color: on ? color : AppColors.navy.withValues(alpha: 0.12),
-            ),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: shape,
-              onTap: () => onChanged(value),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text.rich(
-                    TextSpan(
-                      text: '$label ',
-                      children: [
-                        TextSpan(
-                          text: '$count',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w600,
-                      color: on ? color : AppColors.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          Color color, Color tint) =>
+      Expanded(
+        flex: flex,
+        child: CountFilterOption(
+          label: label,
+          count: count,
+          selected: value == selected,
+          color: color,
+          tint: tint,
+          onTap: () => onChanged(value),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// «استلم الهدية» on green, or «سجّل استلام الهدية» outlined; a tap changes it when

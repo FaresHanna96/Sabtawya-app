@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/services/connectivity_service.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/widgets/count_filter_option.dart';
 import 'package:sabtawya/core/widgets/gift_widgets.dart';
 import 'package:sabtawya/core/utils/app_date_utils.dart';
 import 'package:sabtawya/data/models/profile.dart';
@@ -693,7 +694,35 @@ void main() {
       expect(find.text(AppStrings.competitionHandedIn(1, 3)), findsOneWidget);
       expect(find.text('بيشوي'), findsOneWidget);
       expect(find.text('دميانة'), findsNothing);
+      expect(find.text('سلّم جزء واحد من 2'), findsOneWidget);
+      // Whoever handed in is there too, after whoever is left.
+      expect(find.text('10 من 10'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('أبانوب')).dy,
+          greaterThan(tester.getTopLeft(find.text('بيشوي')).dy));
+
+      await tap(tester,
+          find.widgetWithText(CountFilterOption, 'لسه ماسلّموش 2'));
+      expect(find.text('بيشوي'), findsOneWidget);
+      expect(find.text('أبانوب'), findsNothing, reason: 'handed in');
+
+      await tap(tester,
+          find.widgetWithText(CountFilterOption, 'سلّموا 1'));
+      expect(find.text('أبانوب'), findsOneWidget);
+      expect(find.text('10 من 10'), findsOneWidget, reason: 'the mark');
+      expect(find.text('بيشوي'), findsNothing);
       expect(server.writes, isEmpty);
+    });
+
+    testWidgets('a جزء without marks yet does not call everyone missing',
+        (tester) async {
+      fill();
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      await tap(tester, inside(stageCard('التانية'), find.text('التانية')));
+      await tap(tester, rowOf('لوقا 2'));
+      expect(find.text(AppStrings.competitionPaperNoMarks), findsOneWidget);
+      expect(find.byType(CountFilterOption), findsNothing);
+      expect(find.textContaining('سلّموا'), findsNothing);
+      expect(find.text('بيشوي'), findsNothing);
     });
 
     test('who opens it, and whose marks they read', () {
