@@ -27,7 +27,7 @@ Future<void> openAppSearch(
       isAdmin: session.isAdmin,
       childScope: session.homeClassScope,
       role: moreRoleOf(session),
-      competitions: session.canManageCompetitions,
+      competitions: session.canSeeCompetitions,
       onOpenPage: (context, entry) =>
           openMoreEntry(context, entry, onUpdateFound: onUpdateFound),
     ),

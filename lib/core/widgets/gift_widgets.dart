@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
+import 'count_filter_option.dart';
 
 /// Which children to list by their gift.
 enum GiftFilter { all, notYet, received }
@@ -38,62 +39,23 @@ class GiftFilterBar extends StatelessWidget {
   }
 
   Widget _option(GiftFilter value, int flex, String label, int count,
-      Color color, Color tint) {
-    final on = value == selected;
-    final shape = BorderRadius.circular(14);
-    return Expanded(
-      flex: flex,
-      child: Semantics(
-        button: true,
-        selected: on,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 44,
-          decoration: BoxDecoration(
-            color: on ? tint : Colors.white,
-            borderRadius: shape,
-            border: Border.all(
-              width: on ? 1.5 : 1,
-              color: on ? color : AppColors.navy.withValues(alpha: 0.12),
-            ),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: shape,
-              onTap: () => onChanged(value),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text.rich(
-                    TextSpan(
-                      text: '$label ',
-                      children: [
-                        TextSpan(
-                          text: '$count',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w600,
-                      color: on ? color : AppColors.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          Color color, Color tint) =>
+      Expanded(
+        flex: flex,
+        child: CountFilterOption(
+          label: label,
+          count: count,
+          selected: value == selected,
+          color: color,
+          tint: tint,
+          onTap: () => onChanged(value),
         ),
-      ),
-    );
-  }
+      );
 }
 
-/// «استلم الهدية» on green, or «سجّل استلام الهدية» outlined; a tap changes it when
-/// [onTap] is set, otherwise it only tells («لسه ما استلمش الهدية»).
+/// «استلم الهدية» in green, or «سجّل استلام الهدية». With [onTap] it stands out
+/// as a button, with an undo sign once received; otherwise it is flat and only
+/// tells («لسه ما استلمش الهدية»).
 class GiftButton extends StatelessWidget {
   const GiftButton({
     super.key,
@@ -126,17 +88,26 @@ class GiftButton extends StatelessWidget {
         curve: Curves.easeOut,
         height: 44,
         decoration: BoxDecoration(
-          color: received
-              ? AppColors.successTint
-              : onTap == null
-                  ? AppColors.surface
-                  : Colors.white,
+          color: onTap != null
+              ? Colors.white
+              : received
+                  ? AppColors.successTint
+                  : AppColors.surface,
           borderRadius: shape,
           border: Border.all(
-            color: received || onTap == null
+            width: onTap == null ? 1 : 1.5,
+            color: onTap == null
                 ? Colors.transparent
-                : AppColors.navy.withValues(alpha: 0.22),
+                : color.withValues(alpha: received ? 0.7 : 0.3),
           ),
+          boxShadow: [
+            if (onTap != null)
+              BoxShadow(
+                color: color.withValues(alpha: 0.16),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              ),
+          ],
         ),
         child: Material(
           color: Colors.transparent,
@@ -175,6 +146,14 @@ class GiftButton extends StatelessWidget {
                         color: color,
                       ),
                     ),
+                    if (received && onTap != null) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.undo_rounded,
+                        size: 17,
+                        color: color.withValues(alpha: 0.75),
+                      ),
+                    ],
                   ],
                 ),
               ),

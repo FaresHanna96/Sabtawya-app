@@ -60,13 +60,14 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
 
   /// Null when there is no year at all.
   Future<_YearData?> _load() async {
+    final classIds = context.read<SessionController>().competitionClassIds;
     final years = await _repository.yearsWithPapers();
     if (years.isEmpty) return null;
     final year = years.firstWhere(
       (y) => _yearId == null ? y.isCurrent : y.id == _yearId,
       orElse: () => years.first,
     );
-    final all = _repository.year(year);
+    final all = _repository.year(year, classIds: classIds);
     final blocked = _repository.blockedSaturdays(year.id);
     // Together: one after the other is a long wait on a phone.
     await Future.wait([all, blocked]);
@@ -289,12 +290,14 @@ class _Heading extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              text,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppColors.navyDark,
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navyDark,
+                ),
               ),
             ),
           ],

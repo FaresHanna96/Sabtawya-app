@@ -1674,13 +1674,28 @@ class AppStrings {
   static const competitionWhoHandedIn = 'اللي سلّموا';
   static String competitionOf(int n, int of) => '$n من $of';
   static const competitionMissing = 'لسه ماسلّموش';
-  static const competitionAllHandedIn = 'كلهم سلّموا';
+  static String competitionPaperHandedIn(int n, int of) =>
+      'الجزء ده سلّمه $n من $of';
+  static const competitionAllHandedIn = 'كلهم سلّموا الجزء ده';
+  static const competitionAllHandedSome = 'كلهم سلّموا جزء على الأقل';
+  static const competitionHandedInTab = 'سلّموا';
+  static const competitionNobodyHandedPaper = 'محدش سلّم الجزء ده';
+  static const competitionNobodyHandedIn = 'محدش سلّم ولا جزء';
+  static const competitionByPapers = 'حسب الجزء';
+  static const competitionByChildren = 'حسب المخدوم';
+  static const competitionShowingAll = 'كل مخدوم سلّم كام جزء';
+  static const competitionShowingNone = 'دول ماسلّموش ولا جزء لحد دلوقتي';
+  static const competitionShowingSome = 'دول سلّموا جزء أو أكتر';
+  static const competitionNoneAtAll = 'ماسلّموش خالص';
+  static const competitionAllChildren = 'كل المخدومين';
+  static const competitionPaperNoMarks =
+      'لما تتسجّل، هتلاقي هنا مين سلّم ومين لسه.';
   static const competitionNobodyInLevel = 'مفيش حد في المستوى ده';
   static const competitionNoneHandedIn = 'محدش سلّم من الفصول دي';
-  static String competitionChildHandedIn(int n, int of, {required bool girl}) =>
-      n == 0
-          ? '${girl ? 'ماسلّمتش' : 'ماسلّمش'} ولا جزء'
-          : '${girl ? 'سلّمت' : 'سلّم'} $n من $of';
+  static String competitionHandedNone({required bool girl}) =>
+      '${girl ? 'ماسلّمتش' : 'ماسلّمش'} ولا جزء';
+  static String competitionLastHandedIn(String title, String day) =>
+      'آخر جزء: $title • $day';
   static const competitionsUnstaged = 'أجزاء قديمة';
   static const competitionsUnstagedHint =
       'مش تبع مسابقة، فمش محسوبة في الترتيب.';

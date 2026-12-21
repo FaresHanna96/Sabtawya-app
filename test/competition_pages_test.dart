@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/services/connectivity_service.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/widgets/class_filter_chips.dart';
 import 'package:sabtawya/core/widgets/gift_widgets.dart';
 import 'package:sabtawya/core/utils/app_date_utils.dart';
 import 'package:sabtawya/data/models/profile.dart';
@@ -16,6 +17,7 @@ import 'package:sabtawya/features/competitions/competition_form_screen.dart';
 import 'package:sabtawya/features/competitions/competition_group_screen.dart';
 import 'package:sabtawya/features/competitions/competitions_screen.dart';
 import 'package:sabtawya/features/competitions/gifts_tab.dart';
+import 'package:sabtawya/features/competitions/hand_in_list.dart';
 import 'package:sabtawya/features/competitions/missing_children_screen.dart';
 import 'package:sabtawya/features/competitions/papers_tab.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -38,6 +40,10 @@ PermissionSession _servant() => PermissionSession(permissions: const {
       ServantPermission.viewAllClasses,
       ServantPermission.competitions,
     });
+
+
+/// No switch: only the class c1.
+PermissionSession _classServant() => PermissionSession(permissions: const {});
 
 typedef _Map = Map<String, dynamic>;
 
@@ -569,8 +575,11 @@ void main() {
 
     testWidgets('a girl is told in her own words', (tester) async {
       await gifts(tester);
+      expect(find.byIcon(Icons.undo_rounded), findsNothing);
       await tap(tester, giftOf('دميانة'));
       expect(find.text(AppStrings.giftReceived(true)), findsOneWidget);
+      expect(find.byIcon(Icons.undo_rounded), findsOneWidget,
+          reason: 'a tap takes it back');
     });
 
     testWidgets('the filter keeps who is still waiting', (tester) async {
@@ -624,6 +633,19 @@ void main() {
       expect(items(tester), isNot(contains(AppStrings.competitionCloseStage)));
     });
 
+    testWidgets('a servant of the class marks it', (tester) async {
+      await gifts(tester, session: _classServant());
+      expect(find.text('دميانة'), findsNothing, reason: 'another class');
+      await tap(tester, giftOf('أبانوب'));
+      expect(server.stageGifts.single['child_id'], 'a');
+    });
+
+    testWidgets('a servant of the class cannot close a stage', (tester) async {
+      await gifts(tester, session: _classServant(), closed: false);
+      expect(find.text(AppStrings.competitionGiftsStageOpen), findsOneWidget);
+      expect(button(AppStrings.competitionCloseStage), findsNothing);
+    });
+
     test('who may mark a stage gift', () {
       final plain = PermissionSession(permissions: const {});
       expect(plain.canMarkStageGifts('c1'), isTrue, reason: 'their class');
@@ -631,6 +653,160 @@ void main() {
       expect(_servant().canMarkStageGifts('c2'), isTrue);
       expect(_general.canMarkStageGifts('c2'), isTrue);
       expect(_admin.canMarkStageGifts('c2'), isTrue);
+    });
+  });
+
+  group('a servant of a class reads it', () {
+    setUp(() => server.child('d', 'دميانة', classId: 'c2',
+        className: 'فصل c2', gender: 'girl'));
+
+    testWidgets('the first page offers nothing to change', (tester) async {
+      fill();
+      await open(tester, session: _classServant());
+      expect(find.byType(GroupCard), findsNWidgets(2));
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(button(AppStrings.competitionEnterMarksOf('لوقا 2')), findsNothing);
+      expect(find.text(AppStrings.competitionNewHint), findsNothing);
+    });
+
+    testWidgets('an empty year offers no new one', (tester) async {
+      await open(tester, session: _classServant());
+      expect(find.text(AppStrings.competitionsEmptyYear), findsOneWidget);
+      expect(button(AppStrings.competitionNew), findsNothing);
+    });
+
+    testWidgets('its page: no menus, only their class', (tester) async {
+      fill();
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      expect(rowOf('لوقا 1'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(find.text(AppStrings.competitionInStage), findsNothing);
+      await tap(tester, find.text(AppStrings.competitionsRanking));
+      expect(find.text('أبانوب'), findsOneWidget);
+      expect(find.text('دميانة'), findsNothing);
+    });
+
+    testWidgets('a جزء says who is missing, with no marks to enter',
+        (tester) async {
+      fill();
+      await open(tester,
+          session: _classServant(), group: 'إنجيل لوقا', paper: 'لوقا 1');
+      expect(find.byType(MissingChildrenScreen), findsOneWidget);
+      expect(find.byType(CompetitionDetailScreen), findsNothing);
+      expect(button(AppStrings.competitionEnterMarks), findsNothing);
+      expect(find.text(AppStrings.competitionPaperHandedIn(1, 3)), findsOneWidget);
+      expect(find.text('بيشوي'), findsOneWidget);
+      expect(find.text('دميانة'), findsNothing);
+      expect(find.text(AppStrings.giftFilterNotYet), findsNWidgets(2));
+      // Whoever handed in is there too, after whoever is left.
+      expect(find.text('10 من 10'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('أبانوب')).dy,
+          greaterThan(tester.getTopLeft(find.text('بيشوي')).dy));
+
+      Future<void> filter(String label, int count) async {
+        final tile = find.widgetWithText(HandInCount, label);
+        expect(tester.widget<HandInCount>(tile).count, count);
+        await tap(tester, tile);
+      }
+
+      await filter('لسه ماسلّموش', 2);
+      expect(find.text('بيشوي'), findsOneWidget);
+      expect(find.text('أبانوب'), findsNothing, reason: 'handed in');
+      await filter('سلّموا', 1);
+      expect(find.text('أبانوب'), findsOneWidget);
+      expect(find.text('بيشوي'), findsNothing);
+
+      expect(server.writes, isEmpty);
+    });
+
+    testWidgets('what each child handed in of the whole مسابقة',
+        (tester) async {
+      fill();
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      expect(find.byType(HandInCard), findsNothing);
+      expect(find.byType(ClassFilterChips), findsNothing, reason: 'one class');
+      await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect(find.byType(ClassFilterChips), findsNothing);
+      expect(find.byType(PaperRow), findsNothing);
+      expect([
+        for (final c in tester.widgetList<HandInCard>(find.byType(HandInCard)))
+          '${c.child.name} ${c.status}',
+      ], ['كيرلس 0 من 2', 'بيشوي 1 من 2', 'أبانوب 2 من 2'],
+          reason: 'the fewest first, and only their class');
+      expect(find.text('ماسلّمش ولا جزء'), findsOneWidget);
+      expect(find.textContaining('آخر جزء: مقدمة'), findsOneWidget);
+      expect(find.textContaining('آخر جزء: لوقا 1'), findsOneWidget);
+
+      expect(find.text(AppStrings.competitionShowingAll), findsOneWidget);
+      await tap(tester, find.widgetWithText(HandInCount, 'ماسلّموش خالص'));
+      expect(find.text(AppStrings.competitionShowingNone), findsOneWidget,
+          reason: 'the line says who is listed');
+      expect(find.text('كيرلس'), findsOneWidget, reason: 'none at all');
+      expect(find.text('بيشوي'), findsNothing, reason: 'some is enough');
+      await tap(tester, find.widgetWithText(HandInCount, 'سلّموا'));
+      expect(find.text(AppStrings.competitionShowingSome), findsOneWidget);
+      expect(find.text('كيرلس'), findsNothing);
+      expect(find.text('بيشوي'), findsOneWidget);
+
+      await tap(tester, find.text(AppStrings.competitionByPapers));
+      expect(rowOf('لوقا 1'), findsOneWidget);
+    });
+
+    testWidgets('no children to list before the first marks', (tester) async {
+      server
+        ..stage('s1', 'الأولى', group: 'g1')
+        ..paper('p1', 'مقدمة', _iso(0), stage: 's1');
+      server.groups.first['name'] = 'إنجيل لوقا';
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      expect(rowOf('مقدمة'), findsOneWidget);
+      expect(find.text(AppStrings.competitionByChildren), findsNothing);
+    });
+
+    testWidgets('a جزء only another class handed in: all of theirs are missing',
+        (tester) async {
+      fill();
+      server
+        ..mark('p3', 'd', 8)
+        ..marksOfOnly = {'a', 'b', 'c'};
+      await open(tester,
+          session: _classServant(), group: 'إنجيل لوقا', paper: 'لوقا 2');
+      expect(find.text(AppStrings.competitionPaperHandedIn(0, 3)), findsOneWidget);
+      expect(find.text(AppStrings.competitionPaperNoMarks), findsNothing);
+      expect(find.text('دميانة'), findsNothing);
+    });
+
+    testWidgets('a جزء without marks yet does not call everyone missing',
+        (tester) async {
+      fill();
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      await tap(tester, inside(stageCard('التانية'), find.text('التانية')));
+      await tap(tester, rowOf('لوقا 2'));
+      expect(find.text(AppStrings.competitionPaperNoMarks), findsOneWidget);
+      expect(find.byType(HandInCount), findsNothing);
+      expect(find.textContaining('الجزء ده سلّمه'), findsNothing);
+      expect(find.text('بيشوي'), findsNothing);
+    });
+
+    test('who opens it, and whose marks they read', () {
+      final plain = _classServant();
+      expect(plain.canSeeCompetitions, isTrue);
+      expect(plain.canManageCompetitions, isFalse);
+      expect(plain.seesCompetitionClass('c1'), isTrue);
+      expect(plain.seesCompetitionClass('c2'), isFalse);
+      expect(plain.competitionClassIds, {'c1'});
+
+      final noClass =
+          PermissionSession(permissions: const {}, served: const {});
+      expect(noClass.canSeeCompetitions, isFalse);
+
+      final allClasses = PermissionSession();
+      expect(allClasses.canManageCompetitions, isFalse);
+      expect(allClasses.seesCompetitionClass('c2'), isTrue);
+      for (final s in [allClasses, _servant(), _general, _admin]) {
+        expect(s.canSeeCompetitions, isTrue);
+        expect(s.competitionClassIds, isNull);
+      }
     });
   });
 

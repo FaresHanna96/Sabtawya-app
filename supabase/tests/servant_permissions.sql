@@ -53,6 +53,8 @@ begin
 
   update public.profiles set permissions = '{}'
    where id in (v_servant, v_general);
+  -- A trip's leader reads every child: not what this checks.
+  update public.events set leader_id = null where leader_id = v_servant;
 
   -- Things of the other class, made by the admin.
   insert into public.attendance_sessions (year_id, class_id, session_date)
@@ -167,7 +169,8 @@ begin
     -- competitions
     v_ok := v_case in (4, 6);
     select count(*) into v_count from public.competitions where id = v_comp;
-    assert (v_count = 1) = v_ok, format('case %s: see competition', v_case);
+    -- (every active servant reads it since 20261231006; changing it stays a switch)
+    assert (v_count = 1) = (v_case <> 7), format('case %s: see competition', v_case);
     begin
       insert into public.competitions
         (title, week_date, max_mark, year_id, created_by)

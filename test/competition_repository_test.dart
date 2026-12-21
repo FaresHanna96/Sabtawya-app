@@ -44,6 +44,24 @@ void main() {
     expect(board.scoreOf('a').level, CompetitionLevel.first);
   });
 
+  test('a paper only other classes have marks in still counts', () async {
+    server
+      ..paper('p0', 'زمان', '2026-10-17', stage: 's1', marked: {'b': 10})
+      ..marksOfOnly = {'a', 'c'};
+    final all = (await repository.year(server.years.first)).boardOf('g-y');
+    expect(all.countedIn(null).map((p) => p.id), ['p1'],
+        reason: 'who reads every mark needs no word from the server');
+
+    final mine = (await repository.year(server.years.first, classIds: {'c1'}))
+        .boardOf('g-y');
+    expect(mine.countedIn(null).map((p) => p.id), ['p0', 'p1']);
+    expect(mine.handedIn('p0'), 0);
+    // 9 of 20 as the admin has it, not 9 of 10.
+    expect(mine.scoreOf('a').max, 20);
+    expect(mine.scoreOf('a').level, CompetitionLevel.third);
+    expect(mine.next?.id, 'p2', reason: 'nobody has marks in it');
+  });
+
   test('each competition has its own papers and levels', () async {
     server
       ..group('g2', 'أعمال', levels: (95, 60, 10))

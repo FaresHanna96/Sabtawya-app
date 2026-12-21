@@ -4,6 +4,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/date_cube.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
@@ -12,7 +13,9 @@ import 'competition_actions.dart';
 import 'competition_detail_screen.dart';
 import 'competition_form_screen.dart';
 import 'competition_plan_notes.dart';
+import 'hand_in_list.dart';
 import 'missing_children_screen.dart';
+import 'papers_by_child.dart';
 
 /// Opens [paper]'s marks; in a past year, only who handed it in.
 Future<void> openPaper(
@@ -21,13 +24,18 @@ Future<void> openPaper(
   required Competition paper,
   required CompetitionBoard board,
   required bool canEdit,
+  Set<String> classIds = const {},
 }) =>
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => canEdit
-            ? CompetitionDetailScreen(competition: paper)
+            ? CompetitionDetailScreen(competition: paper, classIds: classIds)
             : MissingChildrenScreen(
-                year: year, paper: paper, board: board, canEdit: false),
+                year: year,
+                paper: paper,
+                board: board,
+                canEdit: false,
+                classIds: classIds),
       ),
     );
 
@@ -48,7 +56,9 @@ class PapersTab extends StatefulWidget {
   /// False for a past year.
   final bool canEdit;
   final Future<void> Function() onRefresh;
-  final ValueChanged<Competition> onPaper;
+
+  /// With the classes chosen; empty is all of them.
+  final void Function(Competition paper, Set<String> classIds) onPaper;
   final VoidCallback onNewStage;
 
   /// Opens «الهدايا» on a closed stage.
@@ -62,6 +72,21 @@ class _PapersTabState extends State<PapersTab>
     with AutomaticKeepAliveClientMixin {
   /// Stages opened or closed by hand.
   final _open = <String, bool>{};
+
+  /// What each child handed in, not the papers.
+  bool _byChild = false;
+
+  /// Which children are listed there.
+  HandInShow _show = HandInShow.all;
+
+  /// The classes counted in both; empty is all of them.
+  Set<String> _chosen = {};
+
+  Map<String, String> get _classes =>
+      {for (final c in _board.children) c.classId: c.className};
+
+  /// Without a class that went since it was chosen.
+  Set<String> get _classIds => _chosen.intersection(_classes.keys.toSet());
 
   @override
   bool get wantKeepAlive => true;
@@ -115,24 +140,78 @@ class _PapersTabState extends State<PapersTab>
       if (counted.isNotEmpty) counted.last.stageId,
       if (next == null && counted.isEmpty) stages.firstOrNull?.id,
     };
+    final classes = _classes;
+    final classIds = _classIds;
+    final byChild = _byChild && counted.isNotEmpty;
+    final top = [
+      if (counted.isNotEmpty) ...[
+        PapersViewSwitch(
+          byChild: byChild,
+          onChanged: (byChild) => setState(() => _byChild = byChild),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (stages.isNotEmpty)
+        Row(
+          children: [
+            Expanded(
+              child: byChild
+                  ? _Caption(switch (_show) {
+                      HandInShow.all => AppStrings.competitionShowingAll,
+                      HandInShow.none => AppStrings.competitionShowingNone,
+                      HandInShow.some => AppStrings.competitionShowingSome,
+                    })
+                  : _Progress(
+                      held: counted.length,
+                      total: _board.papersOf(null).length,
+                    ),
+            ),
+            // Only for whoever reads several: a خادم of one class has no
+            // choice.
+            if (counted.isNotEmpty && classes.length > 1) ...[
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 132,
+                child: ClassFilterChips(
+                  showIcon: false,
+                  classes: [
+                    for (final c in classes.entries)
+                      ClassFilterOption(id: c.key, name: c.value),
+                  ],
+                  selectedIds: classIds,
+                  onChanged: (ids) => setState(() => _chosen = ids),
+                ),
+              ),
+            ],
+          ],
+        ),
+    ];
+    if (byChild) {
+      return RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        child: PapersByChild(
+          board: _board,
+          classIds: classIds,
+          show: _show,
+          onShow: (show) => setState(() => _show = show),
+          header: top,
+        ),
+      );
+    }
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          if (stages.isNotEmpty) ...[
-            _Progress(
-              held: counted.length,
-              total: _board.papersOf(null).length,
-            ),
-            const SizedBox(height: 12),
-          ],
+          ...top,
+          if (top.isNotEmpty) const SizedBox(height: 12),
           for (final (i, stage) in stages.indexed) ...[
             _stageCard(stage, i + 1,
                 _open[stage.id] ?? openByItself.contains(stage.id),
                 current: next?.stageId == stage.id ||
-                    (next == null && counted.lastOrNull?.stageId == stage.id)),
+                    (next == null && counted.lastOrNull?.stageId == stage.id),
+                classIds: classIds),
             const SizedBox(height: 10),
           ],
           if (widget.canEdit)
@@ -149,7 +228,7 @@ class _PapersTabState extends State<PapersTab>
   }
 
   Widget _stageCard(CompetitionStage stage, int number, bool open,
-          {required bool current}) =>
+          {required bool current, required Set<String> classIds}) =>
       StageCard(
         key: ValueKey(stage.id),
         stage: stage,
@@ -168,10 +247,12 @@ class _PapersTabState extends State<PapersTab>
             PaperRow(
               key: ValueKey(p.id),
               paper: p,
-              handedIn: _board.hasMarks(p.id) ? _board.handedIn(p.id) : null,
-              children: _board.children.length,
+              handedIn: _board.hasMarks(p.id)
+                  ? _board.handedIn(p.id, classIds: classIds)
+                  : null,
+              children: _board.childrenIn(classIds).length,
               next: p.id == _board.next?.id,
-              onTap: () => widget.onPaper(p),
+              onTap: () => widget.onPaper(p, classIds),
             ),
           if (widget.canEdit)
             Align(
@@ -222,7 +303,27 @@ class _PapersTabState extends State<PapersTab>
   }
 }
 
-/// How far the مسابقة has gone: «اتسجّلت درجات 6 من 30 جزء» and a bar.
+/// What the list under it shows, in a few words.
+class _Caption extends StatelessWidget {
+  const _Caption(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.navy,
+          ),
+        ),
+      );
+}
+
+/// How far the مسابقة has gone: «اتسجّلت درجات 6 من 30 جزء» and a thin bar.
 class _Progress extends StatelessWidget {
   const _Progress({required this.held, required this.total});
 
@@ -230,67 +331,25 @@ class _Progress extends StatelessWidget {
   final int total;
 
   @override
-  Widget build(BuildContext context) {
-    final part = total == 0 ? 0.0 : held / total;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: AppColors.navyTint,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.emoji_events_rounded,
-                color: AppColors.gold, size: 24),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.competitionProgress(held, total),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: part,
-                    minHeight: 8,
-                    color: AppColors.navy,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '${(part * 100).floor()}%',
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
+          _Caption(AppStrings.competitionProgress(held, total)),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : held / total,
+                minHeight: 5,
+                color: AppColors.navy,
+                backgroundColor: AppColors.navy.withValues(alpha: 0.10),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
+      );
 }
 
 /// A coloured line on a stage card: what it means, and the one thing to do.

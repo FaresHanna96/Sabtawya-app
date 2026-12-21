@@ -41,7 +41,7 @@ Map<String, dynamic> _balance(String child, String name, String classId) => {
 
 void main() {
   group('المزيد', () {
-    test('the switch adds المسابقة for a خادم', () {
+    test('a class or the switch adds المسابقة for a خادم', () {
       expect(
         _ids(MoreCatalog.entriesFor(MoreRole.servant, competitions: true)),
         contains('competitions'),
@@ -60,7 +60,7 @@ void main() {
       );
     });
 
-    test('without it a خادم does not see it', () {
+    test('without either a خادم does not see it', () {
       expect(_ids(MoreCatalog.entriesFor(MoreRole.servant)),
           isNot(contains('competitions')));
     });

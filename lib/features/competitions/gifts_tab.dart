@@ -547,7 +547,7 @@ class _GiftRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 112, maxWidth: 150),
+              constraints: const BoxConstraints(minWidth: 112, maxWidth: 164),
               child: GiftButton(
                 received: received,
                 girl: child.gender == Gender.girl,

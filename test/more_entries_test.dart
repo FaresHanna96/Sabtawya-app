@@ -14,7 +14,7 @@ void main() {
       expect(ids, contains('servantDirectory'));
     });
 
-    test('a class servant can import but has no competitions', () {
+    test('a servant without a class can import but has no competitions', () {
       final ids = _ids(MoreCatalog.entriesFor(MoreRole.servant));
       expect(ids, contains('import'));
       expect(ids, isNot(contains('competitions')));

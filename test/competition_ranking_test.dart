@@ -10,6 +10,7 @@ import 'package:sabtawya/data/models/profile.dart';
 import 'package:sabtawya/features/competitions/class_summary_tab.dart';
 import 'package:sabtawya/features/competitions/competition_detail_screen.dart';
 import 'package:sabtawya/features/competitions/competitions_screen.dart';
+import 'package:sabtawya/features/competitions/hand_in_list.dart';
 import 'package:sabtawya/features/competitions/missing_children_screen.dart';
 import 'package:sabtawya/features/competitions/ranking_tab.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -325,26 +326,72 @@ void main() {
       await open(tester, tab: AppStrings.competitionsSummary);
       await tap(tester, handedRow('لوقا 1'));
       expect(find.byType(MissingChildrenScreen), findsOneWidget);
-      expect(find.text('سلّموا 3 من 5'), findsOneWidget);
+      expect(find.text('الجزء ده سلّمه 3 من 5'), findsOneWidget);
+      expect(find.text('أبانوب'), findsOneWidget);
       expect(find.text('مارينا'), findsOneWidget);
-      expect(find.text('سلّمت 1 من 3'), findsOneWidget);
+      await tap(tester, find.widgetWithText(HandInCount, AppStrings.competitionMissing));
       expect(find.text('نانسي'), findsOneWidget);
-      expect(find.text('ماسلّمتش ولا جزء'), findsOneWidget);
       expect(find.text('أبانوب'), findsNothing);
 
       await tap(tester, find.byType(BackButtonIcon).last);
       await tap(tester, handedRow('لوقا 2'));
-      // Boys, in their own words.
-      expect(find.text('سلّم 2 من 3'), findsNWidgets(2));
+      expect(find.text(AppStrings.giftFilterNotYet), findsNWidgets(4));
       await choose(tester, ['3 بنات']);
       expect(find.text('أبانوب'), findsNothing);
       expect(find.text('مارينا'), findsOneWidget);
+    });
+
+    testWidgets('the whole مسابقة by child, with the last one and its day',
+        (tester) async {
+      fill();
+      await open(tester, tab: AppStrings.competitionPapers);
+      await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect([
+        for (final c in tester.widgetList<HandInCard>(find.byType(HandInCard)))
+          '${c.child.name} ${c.status}',
+      ], [
+        'أبانوب 2 من 3',
+        'بيشوي 3 من 3',
+        'نانسي 0 من 3',
+        'مارينا 1 من 3',
+        'توماس 2 من 3',
+      ]);
+      expect(find.text('ماسلّمتش ولا جزء'), findsOneWidget);
+      expect(find.text('آخر جزء: مقدمة • 24 أكتوبر'), findsOneWidget);
+      expect(find.text('آخر جزء: لوقا 1 • 31 أكتوبر'), findsNWidgets(2));
+      expect(find.text('آخر جزء: لوقا 2 • 7 نوفمبر'), findsOneWidget);
+      await choose(tester, ['3 بنات']);
+      expect(find.byType(HandInCard), findsNWidgets(2));
+    });
+
+    testWidgets('one class filter for both sides, kept in the جزء opened',
+        (tester) async {
+      fill();
+      await open(tester, tab: AppStrings.competitionPapers);
+      // The first two stages: only the one being held is open by itself.
+      await tap(tester, find.text('المرحلة الأولى'));
+      expect(find.text('سلّموا 4 من 5'), findsOneWidget);
+      await choose(tester, ['3 بنات']);
+      expect(find.text('سلّموا 1 من 2'), findsOneWidget, reason: 'مقدمة');
+      expect(find.text('سلّموا 0 من 2'), findsNWidgets(2),
+          reason: 'لوقا 1 and لوقا 2');
+
+      await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect(find.byType(ClassFilterChips), findsOneWidget);
+      expect(find.byType(HandInCard), findsNWidgets(2));
+
+      await tap(tester, find.text(AppStrings.competitionByPapers));
+      await tap(tester, find.text('لوقا 1'));
+      expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+      expect(find.text('مارينا'), findsOneWidget);
+      expect(find.text('أبانوب'), findsNothing);
     });
 
     testWidgets('a mark entered from here updates the list', (tester) async {
       fill();
       await open(tester, tab: AppStrings.competitionsSummary);
       await tap(tester, handedRow('لوقا 1'));
+      expect(find.text('9 من 10'), findsNothing);
       await tap(tester, find.text(AppStrings.competitionEnterMarks));
       expect(find.byType(CompetitionDetailScreen), findsOneWidget);
       final row = find
@@ -356,8 +403,8 @@ void main() {
       await tap(tester, find.textContaining(AppStrings.save));
       await tap(tester, find.byType(BackButtonIcon).last);
       expect(find.byType(MissingChildrenScreen), findsOneWidget);
-      expect(find.text('سلّموا 4 من 5'), findsOneWidget);
-      expect(find.text('مارينا'), findsNothing);
+      expect(find.text('الجزء ده سلّمه 4 من 5'), findsOneWidget);
+      expect(find.text('9 من 10'), findsOneWidget);
       // The message at the bottom goes before the next tap.
       await tester.pump(const Duration(seconds: 6));
     });
@@ -370,6 +417,8 @@ void main() {
       await open(tester, tab: AppStrings.competitionsSummary);
       await tap(tester, handedRow('مقدمة'));
       expect(find.text(AppStrings.competitionAllHandedIn), findsOneWidget);
+      expect(find.text('أبانوب'), findsOneWidget);
+      expect(find.text('0 من 10'), findsOneWidget);
     });
   });
 
@@ -421,6 +470,11 @@ void main() {
     await settle(tester);
     await tap(tester, find.byType(HandedInRow).first);
     expect(find.byType(MissingChildrenScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.byType(BackButtonIcon).last);
+    await tap(tester, find.widgetWithText(Tab, AppStrings.competitionPapers));
+    await tap(tester, find.text(AppStrings.competitionByChildren));
+    expect(find.byType(HandInCard), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }
