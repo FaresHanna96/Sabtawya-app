@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -11,6 +12,7 @@ import '../../data/models/child.dart';
 import '../../data/models/competition.dart';
 import '../../data/repositories/competition_repository.dart';
 import '../../data/services/competition_board.dart';
+import '../../state/session_controller.dart';
 import 'class_summary_tab.dart';
 import 'competition_detail_screen.dart';
 
@@ -46,7 +48,10 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
     final given = _given;
     _given = null;
     if (given != null) return given;
-    final year = await const CompetitionRepository().year(widget.year);
+    final year = await const CompetitionRepository().year(
+      widget.year,
+      classIds: context.read<SessionController>().competitionClassIds,
+    );
     return year.boardWith(widget.paper);
   }
 

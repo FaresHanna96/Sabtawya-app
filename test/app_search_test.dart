@@ -220,7 +220,7 @@ void main() {
       expect(find.byType(ListTile), findsOneWidget); // the child only
     });
 
-    testWidgets('a servant given «المسابقة» finds it', (tester) async {
+    testWidgets('a servant who may open «المسابقات» finds it', (tester) async {
       await open(tester, role: MoreRole.servant, competitions: true);
       await type(tester, 'مسابقة');
       expect(find.text(AppStrings.competitions), findsOneWidget);

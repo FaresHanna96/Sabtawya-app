@@ -68,7 +68,10 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
 
   /// Null when it is gone.
   Future<CompetitionBoard?> _load() async {
-    final year = await _repository.year(widget.year);
+    final year = await _repository.year(
+      widget.year,
+      classIds: context.read<SessionController>().competitionClassIds,
+    );
     final group = year.group(widget.group.id);
     final board = group == null ? null : year.boardOf(group.id);
     if (mounted) {

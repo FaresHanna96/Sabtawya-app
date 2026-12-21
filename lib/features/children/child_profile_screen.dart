@@ -87,7 +87,6 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
     final session = context.read<SessionController>();
     final year = session.currentYear;
     final yearId = year?.id;
-    final canSeeCompetitions = session.canManageCompetitions;
 
     final child = await _children.byId(widget.childId);
     if (child == null) {
@@ -110,8 +109,8 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
               _events.childBalances(child.id),
             ).wait.catchError((Object _) => noTrips)
           : Future.value(noTrips),
-      // Marks are for whoever manages the competitions.
-      canSeeCompetitions
+      // Marks: whoever manages the competitions, and the child's servants.
+      session.seesCompetitionClass(child.classId)
           ? _competitions
               .childMarks(child.id)
               .catchError((Object _) => const <(Competition, int)>[])
@@ -471,7 +470,10 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
                     const SizedBox(height: 12),
                     ChildCompetitionsCard(
                       marks: data.competitionMarks,
-                      onOpen: _openCompetition,
+                      // A paper's page is for entering its marks.
+                      onOpen: session.canManageCompetitions
+                          ? _openCompetition
+                          : null,
                     ),
                   ],
                 ],
@@ -1114,7 +1116,7 @@ class _ProfileData {
   /// This year's trips worth showing (booked, or still to come).
   final List<ChildTrip> trips;
 
-  /// This year's competition marks, newest first (admin / general only).
+  /// This year's competition marks, newest first (whoever may read them).
   final List<(Competition, int)> competitionMarks;
 
   /// The six badges this year; null when they could not be read.

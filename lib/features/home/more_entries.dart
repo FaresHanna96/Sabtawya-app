@@ -259,7 +259,7 @@ class MoreCatalog {
       open: () => const EventsScreen(),
       keywords: const ['رحلة', 'رحلات', 'حفلة', 'نشاط', 'ترفيهي', 'اشتراك'],
     ),
-    // A servant of a class has no competitions.
+    // A servant of a class only reads it: see [entriesFor].
     MoreEntry(
       id: 'competitions',
       icon: Icons.emoji_events_rounded,
@@ -416,7 +416,7 @@ class MoreCatalog {
     ],
   };
 
-  /// [competitions]: a خادم given «المسابقة» gets that page too.
+  /// [competitions]: a خادم of a class, or given «المسابقة», gets that page too.
   static List<MoreEntry> entriesFor(
     MoreRole role, {
     bool competitions = false,

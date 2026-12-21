@@ -77,7 +77,7 @@ class _MoreScreenState extends State<MoreScreen> {
       future: _counts,
       builder: (context, snapshot) => MoreView(
         role: role,
-        competitions: session.canManageCompetitions,
+        competitions: session.canSeeCompetitions,
         name: profile?.fullName ?? session.displayName,
         roleLabel: profile?.roleLabel ?? '',
         subtitle: subtitle,

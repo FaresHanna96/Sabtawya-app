@@ -39,6 +39,10 @@ PermissionSession _servant() => PermissionSession(permissions: const {
       ServantPermission.competitions,
     });
 
+
+/// No switch: only the class c1.
+PermissionSession _classServant() => PermissionSession(permissions: const {});
+
 typedef _Map = Map<String, dynamic>;
 
 void main() {
@@ -624,6 +628,19 @@ void main() {
       expect(items(tester), isNot(contains(AppStrings.competitionCloseStage)));
     });
 
+    testWidgets('a servant of the class marks it', (tester) async {
+      await gifts(tester, session: _classServant());
+      expect(find.text('دميانة'), findsNothing, reason: 'another class');
+      await tap(tester, giftOf('أبانوب'));
+      expect(server.stageGifts.single['child_id'], 'a');
+    });
+
+    testWidgets('a servant of the class cannot close a stage', (tester) async {
+      await gifts(tester, session: _classServant(), closed: false);
+      expect(find.text(AppStrings.competitionGiftsStageOpen), findsOneWidget);
+      expect(button(AppStrings.competitionCloseStage), findsNothing);
+    });
+
     test('who may mark a stage gift', () {
       final plain = PermissionSession(permissions: const {});
       expect(plain.canMarkStageGifts('c1'), isTrue, reason: 'their class');
@@ -631,6 +648,73 @@ void main() {
       expect(_servant().canMarkStageGifts('c2'), isTrue);
       expect(_general.canMarkStageGifts('c2'), isTrue);
       expect(_admin.canMarkStageGifts('c2'), isTrue);
+    });
+  });
+
+  group('a servant of a class reads it', () {
+    setUp(() => server.child('d', 'دميانة', classId: 'c2',
+        className: 'فصل c2', gender: 'girl'));
+
+    testWidgets('the first page offers nothing to change', (tester) async {
+      fill();
+      await open(tester, session: _classServant());
+      expect(find.byType(GroupCard), findsNWidgets(2));
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(button(AppStrings.competitionEnterMarksOf('لوقا 2')), findsNothing);
+      expect(find.text(AppStrings.competitionNewHint), findsNothing);
+    });
+
+    testWidgets('an empty year offers no new one', (tester) async {
+      await open(tester, session: _classServant());
+      expect(find.text(AppStrings.competitionsEmptyYear), findsOneWidget);
+      expect(button(AppStrings.competitionNew), findsNothing);
+    });
+
+    testWidgets('its page: no menus, only their class', (tester) async {
+      fill();
+      await open(tester, session: _classServant(), group: 'إنجيل لوقا');
+      expect(rowOf('لوقا 1'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(find.text(AppStrings.competitionInStage), findsNothing);
+      await tap(tester, find.text(AppStrings.competitionsRanking));
+      expect(find.text('أبانوب'), findsOneWidget);
+      expect(find.text('دميانة'), findsNothing);
+    });
+
+    testWidgets('a جزء says who is missing, with no marks to enter',
+        (tester) async {
+      fill();
+      await open(tester,
+          session: _classServant(), group: 'إنجيل لوقا', paper: 'لوقا 1');
+      expect(find.byType(MissingChildrenScreen), findsOneWidget);
+      expect(find.byType(CompetitionDetailScreen), findsNothing);
+      expect(button(AppStrings.competitionEnterMarks), findsNothing);
+      expect(find.text(AppStrings.competitionHandedIn(1, 3)), findsOneWidget);
+      expect(find.text('بيشوي'), findsOneWidget);
+      expect(find.text('دميانة'), findsNothing);
+      expect(server.writes, isEmpty);
+    });
+
+    test('who opens it, and whose marks they read', () {
+      final plain = _classServant();
+      expect(plain.canSeeCompetitions, isTrue);
+      expect(plain.canManageCompetitions, isFalse);
+      expect(plain.seesCompetitionClass('c1'), isTrue);
+      expect(plain.seesCompetitionClass('c2'), isFalse);
+      expect(plain.competitionClassIds, {'c1'});
+
+      final noClass =
+          PermissionSession(permissions: const {}, served: const {});
+      expect(noClass.canSeeCompetitions, isFalse);
+
+      final allClasses = PermissionSession();
+      expect(allClasses.canManageCompetitions, isFalse);
+      expect(allClasses.seesCompetitionClass('c2'), isTrue);
+      for (final s in [allClasses, _servant(), _general, _admin]) {
+        expect(s.canSeeCompetitions, isTrue);
+        expect(s.competitionClassIds, isNull);
+      }
     });
   });
 

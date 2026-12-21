@@ -146,6 +146,21 @@ class SessionController extends ChangeNotifier {
   bool get canManageCompetitions =>
       isAdmin || isGeneralServant || can(ServantPermission.competitions);
 
+  /// Opening «المسابقات»: whoever runs them, and a servant of a class to read
+  /// their own children's marks.
+  bool get canSeeCompetitions =>
+      canManageCompetitions || hasExtraView || myClasses.isNotEmpty;
+
+  /// Reading the marks of a child of [classId]. [serves], not
+  /// [isOutsideClass]: a trip's leader reads every child without the switch.
+  bool seesCompetitionClass(String classId) =>
+      canManageCompetitions || hasExtraView || serves(classId);
+
+  /// The classes whose children «المسابقات» shows; null is all of them.
+  Set<String>? get competitionClassIds => canManageCompetitions || hasExtraView
+      ? null
+      : {for (final c in myClasses) c.classId};
+
   /// Adding an entry under النشاطات (editing and deleting stay the admin's).
   bool get canCreateEvents =>
       isAdmin || isGeneralServant || can(ServantPermission.eventsCreate);

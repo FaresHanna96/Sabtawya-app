@@ -118,7 +118,10 @@ class CompetitionRepository {
   ///
   /// This year: the active children under today's class. A past year: those
   /// who have marks, active or not, under the class the marks were entered in.
-  Future<YearCompetitions> year(AttendanceYear year) async {
+  ///
+  /// [classIds]: only children who are in these classes today; null is all.
+  Future<YearCompetitions> year(AttendanceYear year,
+      {Set<String>? classIds}) async {
     try {
       final (papersData, stagesData, groupsData, childrenData) = await (
         Db.from(Db.tCompetitions)
@@ -150,6 +153,9 @@ class CompetitionRepository {
       final children = <(int, BoardChild)>[];
       for (final c in childrenData) {
         final id = asText(c['id']);
+        if (classIds != null && !classIds.contains(asText(c['class_id']))) {
+          continue;
+        }
         if (!year.isCurrent && !markedIn.containsKey(id)) continue;
         final schoolClass = c['classes'] as Map<String, dynamic>? ?? const {};
         final then = year.isCurrent ? null : markedIn[id];
@@ -419,8 +425,7 @@ class CompetitionRepository {
   }
 
   /// One child's mark in each competition, with the competition itself,
-  /// newest week first. Only the admin and the general servant can read
-  /// marks (RLS); anyone else gets an empty list.
+  /// newest week first. Someone who may not read them (RLS) gets an empty list.
   Future<List<(Competition, int)>> childMarks(String childId) async {
     try {
       final data = await Db.from(Db.tCompetitionMarks)
