@@ -195,8 +195,9 @@ class _CompetitionGroupScreenState extends State<CompetitionGroupScreen>
           board: board,
           canEdit: canEdit,
           onRefresh: reload,
-          onPaper: (paper) => openPaper(
+          onPaper: (paper, classIds) => openPaper(
             context,
+            classIds: classIds,
             year: widget.year,
             paper: paper,
             board: board,

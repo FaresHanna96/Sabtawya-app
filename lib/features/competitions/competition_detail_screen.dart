@@ -20,7 +20,14 @@ import 'competition_form_screen.dart';
 
 /// One جزء: its marks, and changing it from ⋮.
 class CompetitionDetailScreen extends StatefulWidget {
-  const CompetitionDetailScreen({super.key, required this.competition});
+  const CompetitionDetailScreen({
+    super.key,
+    required this.competition,
+    this.classIds = const {},
+  });
+
+  /// The classes chosen on the page before; empty is all of them.
+  final Set<String> classIds;
 
   final Competition competition;
 
@@ -50,7 +57,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
   String _query = '';
 
   /// The classes chosen; empty is all of them.
-  Set<String> _classIds = <String>{};
+  late Set<String> _classIds = widget.classIds;
 
   @override
   void dispose() {

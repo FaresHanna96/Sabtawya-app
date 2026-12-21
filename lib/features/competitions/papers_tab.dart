@@ -4,6 +4,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/ui.dart';
+import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/date_cube.dart';
 import '../../data/models/attendance.dart';
 import '../../data/models/competition.dart';
@@ -22,13 +23,18 @@ Future<void> openPaper(
   required Competition paper,
   required CompetitionBoard board,
   required bool canEdit,
+  Set<String> classIds = const {},
 }) =>
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => canEdit
-            ? CompetitionDetailScreen(competition: paper)
+            ? CompetitionDetailScreen(competition: paper, classIds: classIds)
             : MissingChildrenScreen(
-                year: year, paper: paper, board: board, canEdit: false),
+                year: year,
+                paper: paper,
+                board: board,
+                canEdit: false,
+                classIds: classIds),
       ),
     );
 
@@ -49,7 +55,9 @@ class PapersTab extends StatefulWidget {
   /// False for a past year.
   final bool canEdit;
   final Future<void> Function() onRefresh;
-  final ValueChanged<Competition> onPaper;
+
+  /// With the classes chosen; empty is all of them.
+  final void Function(Competition paper, Set<String> classIds) onPaper;
   final VoidCallback onNewStage;
 
   /// Opens «الهدايا» on a closed stage.
@@ -66,6 +74,15 @@ class _PapersTabState extends State<PapersTab>
 
   /// What each child handed in, not the papers.
   bool _byChild = false;
+
+  /// The classes counted in both; empty is all of them.
+  Set<String> _chosen = {};
+
+  Map<String, String> get _classes =>
+      {for (final c in _board.children) c.classId: c.className};
+
+  /// Without a class that went since it was chosen.
+  Set<String> get _classIds => _chosen.intersection(_classes.keys.toSet());
 
   @override
   bool get wantKeepAlive => true;
@@ -119,6 +136,8 @@ class _PapersTabState extends State<PapersTab>
       if (counted.isNotEmpty) counted.last.stageId,
       if (next == null && counted.isEmpty) stages.firstOrNull?.id,
     };
+    final classes = _classes;
+    final classIds = _classIds;
     final top = [
       if (stages.isNotEmpty)
         _Progress(
@@ -131,12 +150,28 @@ class _PapersTabState extends State<PapersTab>
           byChild: _byChild,
           onChanged: (byChild) => setState(() => _byChild = byChild),
         ),
+        // Only for whoever reads several: a خادم of one class has no choice.
+        if (classes.length > 1) ...[
+          const SizedBox(height: 10),
+          ClassFilterChips(
+            classes: [
+              for (final c in classes.entries)
+                ClassFilterOption(id: c.key, name: c.value),
+            ],
+            selectedIds: classIds,
+            onChanged: (ids) => setState(() => _chosen = ids),
+          ),
+        ],
       ],
     ];
     if (_byChild && counted.isNotEmpty) {
       return RefreshIndicator(
         onRefresh: widget.onRefresh,
-        child: PapersByChild(board: _board, header: top),
+        child: PapersByChild(
+          board: _board,
+          classIds: classIds,
+          header: top,
+        ),
       );
     }
     return RefreshIndicator(
@@ -151,7 +186,8 @@ class _PapersTabState extends State<PapersTab>
             _stageCard(stage, i + 1,
                 _open[stage.id] ?? openByItself.contains(stage.id),
                 current: next?.stageId == stage.id ||
-                    (next == null && counted.lastOrNull?.stageId == stage.id)),
+                    (next == null && counted.lastOrNull?.stageId == stage.id),
+                classIds: classIds),
             const SizedBox(height: 10),
           ],
           if (widget.canEdit)
@@ -168,7 +204,7 @@ class _PapersTabState extends State<PapersTab>
   }
 
   Widget _stageCard(CompetitionStage stage, int number, bool open,
-          {required bool current}) =>
+          {required bool current, required Set<String> classIds}) =>
       StageCard(
         key: ValueKey(stage.id),
         stage: stage,
@@ -187,10 +223,12 @@ class _PapersTabState extends State<PapersTab>
             PaperRow(
               key: ValueKey(p.id),
               paper: p,
-              handedIn: _board.hasMarks(p.id) ? _board.handedIn(p.id) : null,
-              children: _board.children.length,
+              handedIn: _board.hasMarks(p.id)
+                  ? _board.handedIn(p.id, classIds: classIds)
+                  : null,
+              children: _board.childrenIn(classIds).length,
               next: p.id == _board.next?.id,
-              onTap: () => widget.onPaper(p),
+              onTap: () => widget.onPaper(p, classIds),
             ),
           if (widget.canEdit)
             Align(

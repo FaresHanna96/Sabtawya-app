@@ -23,6 +23,7 @@ class MissingChildrenScreen extends StatefulWidget {
     required this.paper,
     required this.board,
     required this.canEdit,
+    this.classIds = const {},
   });
 
   final AttendanceYear year;
@@ -32,6 +33,9 @@ class MissingChildrenScreen extends StatefulWidget {
   final CompetitionBoard board;
   final bool canEdit;
 
+  /// The classes chosen on the page before; empty is all of them.
+  final Set<String> classIds;
+
   @override
   State<MissingChildrenScreen> createState() => _MissingChildrenScreenState();
 }
@@ -40,7 +44,7 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
   late CompetitionBoard? _given = widget.board;
 
   /// The classes chosen; empty is all of them.
-  Set<String> _classIds = {};
+  late Set<String> _classIds = widget.classIds;
 
   HandInShow _show = HandInShow.all;
 
@@ -57,7 +61,8 @@ class _MissingChildrenScreenState extends State<MissingChildrenScreen> {
 
   void _openMarks() => Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => CompetitionDetailScreen(competition: widget.paper),
+          builder: (_) => CompetitionDetailScreen(
+              competition: widget.paper, classIds: _classIds),
         ),
       );
 

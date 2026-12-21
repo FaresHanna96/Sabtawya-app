@@ -84,9 +84,17 @@ class PapersViewSwitch extends StatelessWidget {
 /// Each child in the whole competition: which of the papers held so far they
 /// handed in, and the last one with its day. The fewest come first.
 class PapersByChild extends StatefulWidget {
-  const PapersByChild({super.key, required this.board, required this.header});
+  const PapersByChild({
+    super.key,
+    required this.board,
+    required this.classIds,
+    required this.header,
+  });
 
   final CompetitionBoard board;
+
+  /// The classes chosen; empty is all of them.
+  final Set<String> classIds;
 
   /// What stays above the filters.
   final List<Widget> header;
@@ -98,20 +106,14 @@ class PapersByChild extends StatefulWidget {
 class _PapersByChildState extends State<PapersByChild> {
   HandInShow _show = HandInShow.all;
 
-  /// The classes chosen; empty is all of them.
-  Set<String> _classIds = {};
-
   @override
   Widget build(BuildContext context) {
     final board = widget.board;
     final held = board.countedIn(null);
     final classes = {for (final c in board.children) c.classId: c.className};
-    // One left after the class went is not a filter any more.
-    final classIds = _classIds.intersection(classes.keys.toSet());
     final papers = {
-      for (final c in board.children)
-        if (classIds.isEmpty || classIds.contains(c.classId))
-          c: board.scoreOf(c.id).papers,
+      for (final c in board.childrenIn(widget.classIds))
+        c: board.scoreOf(c.id).papers,
     };
     final none = papers.values.where((n) => n == 0).length;
     // By name among equals, as the board has them.
@@ -134,9 +136,6 @@ class _PapersByChildState extends State<PapersByChild> {
           none: none,
           some: papers.length - none,
           onShow: (show) => setState(() => _show = show),
-          classes: classes,
-          classIds: classIds,
-          onClasses: (ids) => setState(() => _classIds = ids),
         ),
         if (shown.isEmpty)
           HandInEmpty(

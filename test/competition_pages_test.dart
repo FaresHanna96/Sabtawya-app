@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/core/services/connectivity_service.dart';
 import 'package:sabtawya/core/theme/app_theme.dart';
+import 'package:sabtawya/core/widgets/class_filter_chips.dart';
 import 'package:sabtawya/core/widgets/count_filter_option.dart';
 import 'package:sabtawya/core/widgets/gift_widgets.dart';
 import 'package:sabtawya/core/utils/app_date_utils.dart';
@@ -721,7 +722,9 @@ void main() {
       fill();
       await open(tester, session: _classServant(), group: 'إنجيل لوقا');
       expect(find.byType(HandInCard), findsNothing);
+      expect(find.byType(ClassFilterChips), findsNothing, reason: 'one class');
       await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect(find.byType(ClassFilterChips), findsNothing);
       expect(find.byType(PaperRow), findsNothing);
       expect([
         for (final c in tester.widgetList<HandInCard>(find.byType(HandInCard)))

@@ -62,7 +62,7 @@ class HandInList extends StatelessWidget {
   }
 }
 
-/// «الكل 10 · لسه ماسلّموش 5 · سلّموا 5», then the classes.
+/// «الكل 10 · لسه ماسلّموش 5 · سلّموا 5», then [classes] when several.
 class HandInFilters extends StatelessWidget {
   const HandInFilters({
     super.key,
@@ -70,9 +70,9 @@ class HandInFilters extends StatelessWidget {
     required this.none,
     required this.some,
     required this.onShow,
-    required this.classes,
-    required this.classIds,
-    required this.onClasses,
+    this.classes = const {},
+    this.classIds = const {},
+    this.onClasses,
   });
 
   final HandInShow show;
@@ -81,7 +81,7 @@ class HandInFilters extends StatelessWidget {
   final ValueChanged<HandInShow> onShow;
   final Map<String, String> classes;
   final Set<String> classIds;
-  final ValueChanged<Set<String>> onClasses;
+  final ValueChanged<Set<String>>? onClasses;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -107,7 +107,7 @@ class HandInFilters extends StatelessWidget {
                   ClassFilterOption(id: c.key, name: c.value),
               ],
               selectedIds: classIds,
-              onChanged: onClasses,
+              onChanged: onClasses!,
             ),
           ],
         ],

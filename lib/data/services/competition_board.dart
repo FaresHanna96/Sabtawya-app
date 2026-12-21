@@ -212,8 +212,8 @@ class CompetitionBoard {
       .where((p) => markOf(childId, p.id) != null)
       .lastOrNull;
 
-  int handedIn(String paperId) =>
-      children.where((c) => markOf(c.id, paperId) != null).length;
+  int handedIn(String paperId, {Set<String> classIds = const {}}) =>
+      childrenIn(classIds).where((c) => markOf(c.id, paperId) != null).length;
 
   /// The papers of every stage in [stageIds]; all of them when empty.
   List<Competition> papersIn(Set<String> stageIds) => [
@@ -250,7 +250,8 @@ class CompetitionBoard {
     );
   }
 
-  Iterable<BoardChild> _in(Set<String> classIds) => classIds.isEmpty
+  /// Who is in [classIds]; everyone when empty.
+  Iterable<BoardChild> childrenIn(Set<String> classIds) => classIds.isEmpty
       ? children
       : children.where((c) => classIds.contains(c.classId));
 
@@ -261,7 +262,7 @@ class CompetitionBoard {
   }) {
     final counted = countedIn(stageId);
     final scored = [
-      for (final c in _in(classIds)) (child: c, score: _score(c.id, counted)),
+      for (final c in childrenIn(classIds)) (child: c, score: _score(c.id, counted)),
     ]
       ..removeWhere((r) => r.score.papers == 0)
       ..sort((a, b) {
@@ -316,7 +317,7 @@ class CompetitionBoard {
     Set<String> classIds = const {},
   }) =>
       [
-        for (final c in _in(classIds))
+        for (final c in childrenIn(classIds))
           if (markOf(c.id, paperId) == null) c,
       ];
 }

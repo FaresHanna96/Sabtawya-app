@@ -364,6 +364,29 @@ void main() {
       expect(find.byType(HandInCard), findsNWidgets(2));
     });
 
+    testWidgets('one class filter for both sides, kept in the جزء opened',
+        (tester) async {
+      fill();
+      await open(tester, tab: AppStrings.competitionPapers);
+      // The first two stages: only the one being held is open by itself.
+      await tap(tester, find.text('المرحلة الأولى'));
+      expect(find.text('سلّموا 4 من 5'), findsOneWidget);
+      await choose(tester, ['3 بنات']);
+      expect(find.text('سلّموا 1 من 2'), findsOneWidget, reason: 'مقدمة');
+      expect(find.text('سلّموا 0 من 2'), findsNWidgets(2),
+          reason: 'لوقا 1 and لوقا 2');
+
+      await tap(tester, find.text(AppStrings.competitionByChildren));
+      expect(find.byType(ClassFilterChips), findsOneWidget);
+      expect(find.byType(HandInCard), findsNWidgets(2));
+
+      await tap(tester, find.text(AppStrings.competitionByPapers));
+      await tap(tester, find.text('لوقا 1'));
+      expect(find.byType(CompetitionDetailScreen), findsOneWidget);
+      expect(find.text('مارينا'), findsOneWidget);
+      expect(find.text('أبانوب'), findsNothing);
+    });
+
     testWidgets('a mark entered from here updates the list', (tester) async {
       fill();
       await open(tester, tab: AppStrings.competitionsSummary);
