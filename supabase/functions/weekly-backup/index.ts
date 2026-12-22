@@ -8,6 +8,7 @@ import {
   ZipWriter,
 } from 'npm:@zip.js/zip.js@2.24.0';
 import nodemailer from 'npm:nodemailer@6.9.14';
+import { FILES, TABLES } from './tables.ts';
 
 // Weekly backup, emailed to BACKUP_TO through the app's Gmail sender. The
 // free Supabase plan keeps no backups of its own. Two calls, one cron job each:
@@ -39,56 +40,6 @@ const PASSWORD = Deno.env.get('BACKUP_PASSWORD') ?? '';
 
 // Gmail refuses mail above 25 MB, and attachments grow by a third in transit.
 const MAX_ZIP_BYTES = 15 * 1024 * 1024;
-
-// The app's data, each table with its key: pages are read in key order, or a
-// row can come twice or be missed between two of them. Left out: device tokens
-// and config (secrets), visit and notification logs (noise), and the fixed
-// email rules (in the migrations).
-const TABLES: Record<string, string[]> = {
-  children: ['id'],
-  classes: ['id'],
-  profiles: ['id'],
-  servant_details: ['profile_id'],
-  class_servants: ['id'],
-  servant_invites: ['id'],
-  attendance_years: ['id'],
-  year_awards: ['year_id', 'child_id', 'title'],
-  attendance_sessions: ['id'],
-  attendance_records: ['id'],
-  child_visit_logs: ['id'],
-  child_private_notes: ['child_id'],
-  events: ['id'],
-  event_rsvps: ['event_id', 'user_id'],
-  event_payments: ['id'],
-  event_reservations: ['event_id', 'child_id'],
-  competitions: ['id'],
-  competition_marks: ['id'],
-  competition_groups: ['id'],
-  competition_stages: ['id'],
-  lessons: ['id'],
-  lesson_breaks: ['break_date'],
-  lesson_extras: ['coptic_month', 'week'],
-  lesson_materials: ['id'],
-  message_templates: ['id'],
-  announcements: ['id'],
-  announcement_answers: ['announcement_id', 'user_id'],
-  duty_roles: ['id'],
-  duty_role_members: ['role_id', 'servant_id'],
-  duty_assignments: ['id'],
-  servant_attendances: ['id'],
-  servant_lesson_preps: ['id'],
-  servant_lesson_prep_photos: ['id'],
-  lesson_prep_events: ['id'],
-  activity_log: ['id'],
-};
-
-// Where each uploaded file is listed: its bucket, table and path column.
-const FILES: [string, string, string][] = [
-  ['child-photos', 'children', 'photo_path'],
-  ['class-patrons', 'classes', 'patron_photo_path'],
-  ['lesson-materials', 'lesson_materials', 'storage_path'],
-  ['servant-submissions', 'servant_lesson_prep_photos', 'storage_path'],
-];
 
 type Entry = { name: string; data: Uint8Array };
 

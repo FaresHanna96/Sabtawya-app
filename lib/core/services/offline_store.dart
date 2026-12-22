@@ -133,27 +133,75 @@ class OfflineStore {
     _boxHttp = cipher == null ? _legacyHttp : _secureHttp;
     _boxQueue = cipher == null ? _legacyQueue : _secureQueue;
     _boxFailed = cipher == null ? _legacyFailed : _secureFailed;
-    try {
-      await _openAll(cipher);
-    } catch (_) {
-      // Unreadable (or the key was lost): start the boxes again.
-      for (final name in [_boxHttp, _boxQueue, _boxFailed]) {
-        try {
-          await Hive.deleteBoxFromDisk(name);
-        } catch (_) {}
-      }
-      try {
-        await _openAll(cipher);
-      } catch (_) {}
-    }
+    // Each box by itself: a damaged one must not take the others with it.
+    _unreadable.clear();
+    await _openCache(_boxHttp, cipher);
+    _boxQueue = await _openKept(_boxQueue, cipher);
+    _boxFailed = await _openKept(_boxFailed, cipher);
     if (cipher != null) await _moveLegacyIntoEncrypted();
     pending.value = pendingCount();
   }
 
-  static Future<void> _openAll(HiveCipher? cipher) async {
-    await Hive.openBox<dynamic>(_boxHttp, encryptionCipher: cipher);
-    await Hive.openBox<dynamic>(_boxQueue, encryptionCipher: cipher);
-    await Hive.openBox<dynamic>(_boxFailed, encryptionCipher: cipher);
+  /// Kept reads are fetched again, so an unreadable box is simply started over.
+  static Future<void> _openCache(String name, HiveCipher? cipher) async {
+    try {
+      await Hive.openBox<dynamic>(name, encryptionCipher: cipher);
+    } catch (_) {
+      try {
+        await Hive.deleteBoxFromDisk(name);
+        await Hive.openBox<dynamic>(name, encryptionCipher: cipher);
+      } catch (_) {}
+    }
+  }
+
+  /// The boxes of saves that never reached the server, left on disk because
+  /// they could not be opened.
+  static final Set<String> _unreadable = <String>{};
+
+  /// Some unsent (or refused) saves could not be read at this start.
+  static bool get queueUnreadable => _unreadable.isNotEmpty;
+
+  /// Gives up on the unreadable saves, at the person's own request.
+  static Future<void> discardUnreadable() async {
+    for (final name in _unreadable.toList()) {
+      try {
+        await Hive.deleteBoxFromDisk(name);
+      } catch (_) {}
+      _unreadable.remove(name);
+    }
+  }
+
+  /// Opens a box of unsent saves and returns the name of the one in use. An
+  /// unreadable box is never deleted: a spare one takes the new saves, and
+  /// they move back when the first opens again at a later start.
+  static Future<String> _openKept(String name, HiveCipher? cipher) async {
+    final spare = '${name}_spare';
+    final Box<dynamic> box;
+    try {
+      box = await Hive.openBox<dynamic>(name, encryptionCipher: cipher);
+    } catch (_) {
+      _unreadable.add(name);
+      try {
+        await Hive.openBox<dynamic>(spare, encryptionCipher: cipher);
+        return spare;
+      } catch (_) {
+        return name; // no box: [enqueue] refuses instead of losing the save
+      }
+    }
+    try {
+      if (await Hive.boxExists(spare)) {
+        final extra =
+            await Hive.openBox<dynamic>(spare, encryptionCipher: cipher);
+        for (final key in extra.keys) {
+          if (!box.containsKey(key)) await box.put(key, extra.get(key));
+        }
+        await extra.close();
+        await Hive.deleteBoxFromDisk(spare);
+      }
+    } catch (_) {
+      // Left in place; tried again at the next start.
+    }
+    return name;
   }
 
   /// The first run with encryption: the writes still waiting (and the ones the
@@ -240,7 +288,10 @@ class OfflineStore {
       user == null || r.user == null || r.user == user;
 
   static Future<void> enqueue(QueuedRequest request) async {
-    await _box(_boxQueue)?.put(request.id, request.toMap());
+    final box = _box(_boxQueue);
+    // Better a save that fails in front of the servant than one that is lost.
+    if (box == null) throw StateError('The offline queue is not open');
+    await box.put(request.id, request.toMap());
     pending.value = pendingCount();
   }
 

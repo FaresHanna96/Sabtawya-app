@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/app_failure.dart';
 import '../../core/utils/shared_requests.dart';
 import '../../core/utils/visit_merge.dart';
@@ -108,10 +109,13 @@ class ChildRepository {
     }
   }
 
+  /// Saves the child's details. The last call and visit are left out: only
+  /// [setLastVisit] writes them, so an edit cannot blank or age them.
   Future<Child> update(Child child) async {
     try {
       final data = await Db.from(Db.tChildren)
-          .update(child.toWriteMap())
+          .update(child.toWriteMap()
+            ..removeWhere((column, _) => _visitColumns.contains(column)))
           .eq('id', child.id)
           .select()
           .single();
@@ -120,6 +124,13 @@ class ChildRepository {
       throw AppFailure.from(e);
     }
   }
+
+  static const _visitColumns = <String>{
+    'last_phone_visit_date',
+    'last_phone_visit_notes',
+    'last_home_visit_date',
+    'last_home_visit_notes',
+  };
 
   /// Deactivation is preferred over deletion: the child leaves active lists and
   /// future attendance sheets while every past record is kept.
@@ -156,6 +167,27 @@ class ChildRepository {
       await Db.from(Db.tChildren).update(<String, dynamic>{
         'latitude': latitude,
         'longitude': longitude,
+      }).eq('id', childId);
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  /// Writes the child's last call or message ([remote]) or last home visit,
+  /// nothing else: another servant's newer edit of the child stays.
+  Future<void> setLastVisit({
+    required String childId,
+    required bool remote,
+    required DateTime? date,
+    required String? notes,
+  }) async {
+    final kind = remote ? 'phone' : 'home';
+    final text = notes?.trim() ?? '';
+    try {
+      await Db.from(Db.tChildren).update(<String, dynamic>{
+        'last_${kind}_visit_date':
+            date == null ? null : AppDateUtils.toIsoDate(date),
+        'last_${kind}_visit_notes': text.isEmpty ? null : text,
       }).eq('id', childId);
     } catch (e) {
       throw AppFailure.from(e);
@@ -390,11 +422,16 @@ class ChildRepository {
   /// Writes one follow-up to the history: the caller's own entry for the same
   /// child, type and day is updated (a corrected note), otherwise a new entry
   /// is added. Keeps the history to one row per servant, child, type and day.
-  Future<void> recordVisitLog({
+  ///
+  /// A note already there is replaced only by one the servant wrote: not by an
+  /// empty one, nor by the app's own wording ([automatic]). Returns the note
+  /// the entry ends up with.
+  Future<String?> recordVisitLog({
     required String childId,
     required String visitType,
     required DateTime visitDate,
     String? notes,
+    bool automatic = false,
   }) async {
     final d = visitDate;
     final iso = '${d.year.toString().padLeft(4, '0')}-'
@@ -426,11 +463,15 @@ class ChildRepository {
         visitDate: visitDate,
         notes: notes,
       );
-      return;
+      return notes;
     }
+    final kept = mine.firstWhere((l) => l.id == existing).notes?.trim() ?? '';
+    final written = !automatic && (notes?.trim() ?? '').isNotEmpty;
+    if (kept.isNotEmpty && !written) return kept;
     try {
       await Db.from(Db.tChildVisitLogs)
           .update(<String, dynamic>{'notes': notes}).eq('id', existing);
+      return notes;
     } catch (e) {
       throw AppFailure.from(e);
     }

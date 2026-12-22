@@ -9,6 +9,34 @@ import '../config/app_version.dart';
 import 'connectivity_service.dart';
 import 'offline_store.dart';
 
+/// How long each kind of request may stay quiet before it counts as offline.
+class OfflineTimeouts {
+  const OfflineTimeouts({
+    this.read = const Duration(seconds: 10),
+    this.firstRead = const Duration(seconds: 30),
+    this.write = const Duration(seconds: 25),
+    this.upload = const Duration(minutes: 2),
+  });
+
+  /// Sending the queue: nobody is watching a spinner, so slower is fine.
+  static const sync = OfflineTimeouts(
+    write: Duration(minutes: 1),
+    upload: Duration(minutes: 10),
+  );
+
+  /// A slow connection should fall back to the kept copy, not spin forever.
+  final Duration read;
+
+  /// With nothing kept there is nothing to fall back to, so wait longer, then
+  /// show the error with its retry button.
+  final Duration firstRead;
+  final Duration write;
+  final Duration upload;
+
+  Duration forWrite(Uri url) =>
+      url.path.contains('/storage/v1/') ? upload : write;
+}
+
 /// Makes the whole app work offline by sitting under the Supabase client.
 ///
 /// * Reads (`GET /rest/v1/...`): the answer is kept; when the network is down
@@ -21,19 +49,16 @@ import 'offline_store.dart';
 /// Everything else (sign-in, edge functions) passes straight through and so
 /// needs a connection.
 class OfflineHttpClient extends http.BaseClient {
-  OfflineHttpClient([http.Client? inner]) : _inner = inner ?? http.Client();
+  OfflineHttpClient([
+    http.Client? inner,
+    this._timeouts = const OfflineTimeouts(),
+  ]) : _inner = inner ?? http.Client();
 
   final http.Client _inner;
+  final OfflineTimeouts _timeouts;
 
   /// Used for replays, so a replayed write is never queued a second time.
   static final http.Client raw = http.Client();
-
-  /// A slow connection should fall back to the kept copy, not spin forever.
-  static const _readTimeout = Duration(seconds: 10);
-
-  /// With nothing kept there is nothing to fall back to, so wait longer, then
-  /// show the error with its retry button.
-  static const _firstReadTimeout = Duration(seconds: 30);
 
   /// Tables whose primary key is a server-generated `id`; an insert made
   /// offline gets one here so later queued writes can refer to the new row.
@@ -52,6 +77,9 @@ class OfflineHttpClient extends http.BaseClient {
     'servant_invites',
     'message_templates',
     'lesson_materials',
+    'event_responsibility_items',
+    'event_prep_photos',
+    'event_prep_aids',
   };
 
   /// Writes that must reach the server now or fail: a lesson prep and its
@@ -119,6 +147,36 @@ class OfflineHttpClient extends http.BaseClient {
     return _inner.send(request);
   }
 
+  /// The complete answer to [request]. Throws a [TimeoutException] when it
+  /// does not start within [quiet], or its body stops coming for that long (a
+  /// slow one that keeps coming is waited for). A request given up on is
+  /// called off, so a save that is queued instead does not land twice.
+  Future<http.Response> _whole(http.Request request, Duration quiet) async {
+    final callOff = Completer<void>();
+    final sent = http.AbortableRequest(request.method, request.url,
+        abortTrigger: callOff.future)
+      ..headers.addAll(request.headers)
+      ..bodyBytes = request.bodyBytes
+      ..followRedirects = request.followRedirects
+      ..persistentConnection = request.persistentConnection;
+    try {
+      final head = await _inner.send(sent).timeout(quiet);
+      return await http.Response.fromStream(http.StreamedResponse(
+        head.stream.timeout(quiet),
+        head.statusCode,
+        contentLength: head.contentLength,
+        request: head.request,
+        headers: head.headers,
+        isRedirect: head.isRedirect,
+        persistentConnection: head.persistentConnection,
+        reasonPhrase: head.reasonPhrase,
+      ));
+    } on TimeoutException {
+      callOff.complete();
+      rethrow;
+    }
+  }
+
   // ── reads ──────────────────────────────────────────────────────────────────
 
   Future<http.StreamedResponse> _read(http.BaseRequest original) async {
@@ -127,10 +185,8 @@ class OfflineHttpClient extends http.BaseClient {
     final cached = OfflineStore.getCached(key);
 
     try {
-      final streamed = await _inner
-          .send(request)
-          .timeout(cached != null ? _readTimeout : _firstReadTimeout);
-      final response = await http.Response.fromStream(streamed);
+      final response = await _whole(
+          request, cached != null ? _timeouts.read : _timeouts.firstRead);
       ConnectivityService.instance.markOnline();
       if (response.statusCode == 200 || response.statusCode == 206) {
         await OfflineStore.putCached(key, <String, dynamic>{
@@ -179,9 +235,14 @@ class OfflineHttpClient extends http.BaseClient {
     // exists. Somebody else's waiting writes do not hold this one back.
     if (OfflineStore.pendingCount(forUser: _userOf(request)) == 0) {
       try {
-        final response = await _inner.send(request);
+        final response = await _whole(request, _timeouts.forWrite(request.url));
         ConnectivityService.instance.markOnline();
-        return response;
+        return _streamed(
+          request,
+          response.statusCode,
+          response.bodyBytes,
+          response.headers,
+        );
       } catch (e) {
         if (!isNetworkError(e)) rethrow;
         ConnectivityService.instance.markOffline();
@@ -257,6 +318,10 @@ class OfflineHttpClient extends http.BaseClient {
 
     final patch =
         request.method.toUpperCase() == 'PATCH' ? _decodeMap(bytes) : null;
+    // Found before the kept lists lose them, for a delete that asks for them.
+    final deleted = request.method.toUpperCase() == 'DELETE'
+        ? _deletedRows(table, request.url)
+        : const <Map<String, dynamic>>[];
     try {
       await _patchCaches(
         table: table,
@@ -271,15 +336,15 @@ class OfflineHttpClient extends http.BaseClient {
     } catch (_) {
       // A failed local patch must never lose the queued write.
     }
-    return _synthetic(request, table, bytes, rows, patch);
+    return _synthetic(request, table, rows, patch, deleted);
   }
 
   http.StreamedResponse _synthetic(
     http.Request request,
     String table,
-    Uint8List bytes,
     List<Map<String, dynamic>> rows,
     Map<String, dynamic>? patch,
+    List<Map<String, dynamic>> deleted,
   ) {
     final method = request.method.toUpperCase();
     final wantsRows =
@@ -289,7 +354,7 @@ class OfflineHttpClient extends http.BaseClient {
         (request.headers['Accept'] ?? request.headers['accept'] ?? '')
             .contains('vnd.pgrst.object');
 
-    if (!wantsRows || method == 'DELETE') {
+    if (!wantsRows) {
       return _streamed(request, method == 'POST' ? 201 : 204, Uint8List(0),
           const <String, String>{});
     }
@@ -297,6 +362,8 @@ class OfflineHttpClient extends http.BaseClient {
     List<Map<String, dynamic>> result;
     if (method == 'POST') {
       result = rows;
+    } else if (method == 'DELETE') {
+      result = deleted;
     } else {
       final base = _findCachedRow(table, request.url) ?? <String, dynamic>{};
       final id = request.url.queryParameters['id'];
@@ -461,6 +528,34 @@ class OfflineHttpClient extends http.BaseClient {
       }
     }
     return changed;
+  }
+
+  /// The rows a queued delete is about: the kept ones it matches, or else one
+  /// made of what the delete itself names (`id=eq.…`). Whether the server
+  /// allows it is only known when it is sent.
+  List<Map<String, dynamic>> _deletedRows(String table, Uri url) {
+    final filters = _filtersOf(url);
+    final found = <String, Map<String, dynamic>>{};
+    for (final entry in OfflineStore.cachedEntries()) {
+      if (entry.value['table'] != table) continue;
+      try {
+        final body = jsonDecode(entry.value['body'] as String);
+        for (final r in body is List ? body : <dynamic>[body]) {
+          if (r is! Map) continue;
+          final row = Map<String, dynamic>.from(r);
+          if (_matches(row, filters, strict: true)) {
+            found['${row['id'] ?? jsonEncode(row)}'] = row;
+          }
+        }
+      } catch (_) {}
+    }
+    if (found.isNotEmpty) return found.values.toList();
+    return [
+      {
+        for (final f in filters.entries)
+          if (f.value.startsWith('eq.')) f.key: f.value.substring(3),
+      },
+    ];
   }
 
   Map<String, dynamic>? _findCachedRow(String table, Uri writeUrl) {

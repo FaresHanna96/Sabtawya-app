@@ -942,15 +942,11 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
         await _children.deleteVisitLog(log.id);
         if (!wasNewest) return;
         final next = remaining.isEmpty ? null : remaining.first;
-        final c = data.child;
-        await _children.update(
-          c.withVisits(
-            phoneVisitDate:
-                log.isRemote ? next?.visitDate : c.lastPhoneVisitDate,
-            phoneVisitNotes: log.isRemote ? next?.notes : c.lastPhoneVisitNotes,
-            homeVisitDate: log.isRemote ? c.lastHomeVisitDate : next?.visitDate,
-            homeVisitNotes: log.isRemote ? c.lastHomeVisitNotes : next?.notes,
-          ),
+        await _children.setLastVisit(
+          childId: data.child.id,
+          remote: log.isRemote,
+          date: next?.visitDate,
+          notes: next?.notes,
         );
       },
       successMessage: AppStrings.visitDeleted,
@@ -1307,25 +1303,25 @@ class _VisitSectionState extends State<_VisitSection> {
     // older visit from the past never moves them backwards.
     final lastDate = _isRemote ? c.lastPhoneVisitDate : c.lastHomeVisitDate;
     final isNewest = lastDate == null || !date.isBefore(lastDate);
-    final updated = isNewest
-        ? c.withVisits(
-            phoneVisitDate: _isRemote ? date : c.lastPhoneVisitDate,
-            phoneVisitNotes: _isRemote ? notes : c.lastPhoneVisitNotes,
-            homeVisitDate: _isRemote ? c.lastHomeVisitDate : date,
-            homeVisitNotes: _isRemote ? c.lastHomeVisitNotes : notes,
-          )
-        : null;
+    final remote = _isRemote;
 
     final ok = await Ui.runGuarded(
       context,
       () async {
-        if (updated != null) await _children.update(updated);
-        await _children.recordVisitLog(
+        final kept = await _children.recordVisitLog(
           childId: c.id,
           visitType: _type,
           visitDate: date,
           notes: notes,
         );
+        if (isNewest) {
+          await _children.setLastVisit(
+            childId: c.id,
+            remote: remote,
+            date: date,
+            notes: kept,
+          );
+        }
       },
       successMessage: AppStrings.visitsSaved,
     );

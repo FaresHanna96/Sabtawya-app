@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -485,7 +485,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final session = context.read<SessionController>();
     _session = session;
     _classes = session.visibleClasses;
-    final own = session.myClasses.firstOrNull ?? _classes.firstOrNull;
     _year = session.currentYear;
     _isAdmin = session.isAdmin;
     // An admin opens on "كل الفصول" (empty); a servant on their own class.
@@ -493,9 +492,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         ? {...widget.initialClassIds!}
         : widget.initialClassId != null
             ? {widget.initialClassId!}
-            : (_classes.isEmpty || (_isAdmin && _classes.length > 1))
-                ? <String>{}
-                : {own!.classId};
+            : _defaultClassIds();
     _date = widget.initialDate;
     _load();
     _scroll.addListener(_onScroll);
@@ -511,6 +508,46 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     _loadUpcoming();
     _seenVersion = _session.dataVersion;
     _session.addListener(_refreshUpcoming);
+    _session.addListener(_followSession);
+  }
+
+  /// An admin's «كل الفصول» (empty); a servant's own class.
+  Set<String> _defaultClassIds() {
+    if (_classes.isEmpty || (_isAdmin && _classes.length > 1)) {
+      return <String>{};
+    }
+    final own = _session.myClasses.firstOrNull ?? _classes.first;
+    return {own.classId};
+  }
+
+  /// The tab outlives a closed year and a new, renamed or taken away class:
+  /// it follows them. Unsaved marks are kept on the phone first, and put back
+  /// for the Saturdays still on screen.
+  Future<void> _followSession() async {
+    final year = _session.currentYear;
+    // No year: signing out or not loaded. While saving: looked at after it.
+    if (year == null || _saving || !mounted) return;
+    final classes = _session.visibleClasses;
+    String key(ClassOverview c) => '${c.classId} ${c.className}';
+    if (year.id == _year?.id &&
+        listEquals(classes.map(key).toList(), _classes.map(key).toList())) {
+      return;
+    }
+    final chosen = _classIds.isNotEmpty;
+    _year = year;
+    _classes = classes;
+    _classIds = {
+      for (final c in classes)
+        if (_classIds.contains(c.classId)) c.classId,
+    };
+    if (chosen && _classIds.isEmpty) _classIds = _defaultClassIds();
+    if (_hasChanges) {
+      _draftTimer?.cancel();
+      await _writeDrafts();
+      if (!mounted) return;
+    }
+    unawaited(_loadBreaks());
+    await _load();
   }
 
   @override
@@ -518,6 +555,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     _flashTimer?.cancel();
     // Whatever was marked in the last moment is kept too.
     _session.removeListener(_refreshUpcoming);
+    _session.removeListener(_followSession);
     if (_draftTimer?.isActive ?? false) unawaited(_writeDrafts());
     _draftTimer?.cancel();
     _filterFade.dispose();
@@ -944,7 +982,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   /// "تجاهل": back to the saved marks, and the draft is gone.
   void _dropDraft() {
-    if (!mounted) return;
+    if (!mounted || _waitForSave()) return;
     setState(() {
       for (var i = 0; i < _entries.length && i < _original.length; i++) {
         final from = _original[i];
@@ -1014,9 +1052,16 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
   }
 
+  /// A save is on its way: what it writes is settled and the sheet is read
+  /// again after it, so a mark made now would be lost. Says so.
+  bool _waitForSave() {
+    if (_saving) Ui.info(_messages, AppStrings.waitForSave);
+    return _saving;
+  }
+
   void _toggle(AttendanceEntry entry, AttendanceActivity activity) {
     final i = _entries.indexOf(entry);
-    if (i < 0 || !_canEditSheet(_entrySheet[i])) return;
+    if (i < 0 || !_canEditSheet(_entrySheet[i]) || _waitForSave()) return;
     HapticFeedback.selectionClick();
     setState(() {
       switch (activity) {
@@ -1060,7 +1105,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   void _setSunday(AttendanceEntry entry, bool came) {
     final i = _entries.indexOf(entry);
     if (i < 0 || !_canEditSheet(_entrySheet[i])) return;
-    if (entry.sundaySchool == came) return;
+    if (entry.sundaySchool == came || _waitForSave()) return;
     setState(() => entry.sundaySchool = came);
     _queueDraft();
   }
@@ -1078,7 +1123,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// Every child shown (all of them unless a search narrows the list) present
   /// or cleared in [only] one activity, or in all four when null. A locked class stays as it is (unless the admin).
   void _markAll(bool present, {AttendanceActivity? only}) {
-    if (!_canEdit) return;
+    if (!_canEdit || _waitForSave()) return;
     HapticFeedback.mediumImpact();
     final before = AttendanceDraft.snapshot(_entries);
     setState(() {
@@ -1104,6 +1149,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           label: AppStrings.undo,
           onPressed: () {
             if (!mounted || before.length != _entries.length) return;
+            if (_waitForSave()) return;
             setState(() => AttendanceDraft.restoreSnapshot(_entries, before));
             _queueDraft();
           },
@@ -1171,7 +1217,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// the other unsaved marks stay.
   Future<void> _addChild() async {
     final open = _sheetsForNewChild;
-    if (open.isEmpty) return;
+    if (open.isEmpty || _waitForSave()) return;
     final classIds = {for (final s in open) s.session.classId};
     final child = await Navigator.of(context).push<Object?>(
       MaterialPageRoute<Object?>(
@@ -1419,7 +1465,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           : AppStrings.attendanceSaved,
     );
     if (!mounted) return;
-    setState(() => _saving = false);
     if (ok) {
       // Saved (or queued to send): nothing left to keep on the side.
       _draftTimer?.cancel();
@@ -1446,6 +1491,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         }
       }
     }
+    if (!mounted) return;
+    // Only now: a mark made before the sheet is read back would be lost.
+    setState(() => _saving = false);
+    unawaited(_followSession());
   }
 
   /// Every child's badges in the classes of [sheets]; null when they could

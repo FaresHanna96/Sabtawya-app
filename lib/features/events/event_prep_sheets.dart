@@ -296,8 +296,13 @@ class _PrepSheetState extends State<_PrepSheet> {
   final _picked = <PickedPrepFile>[];
   (int, int)? _progress;
 
+  /// Files sent from here are saved on the prep already; what may still be
+  /// missing is telling أمين الخدمة.
+  bool _uploaded = false;
+
   bool get _busy => _progress != null;
-  bool get _hasFiles => _picked.isNotEmpty || _prep.photos.isNotEmpty;
+  bool get _hasFiles =>
+      _picked.isNotEmpty || _uploaded || _prep.photos.isNotEmpty;
   bool get _resend => _prep.status == EventPrepStatus.commented;
 
   Future<void> _add(Future<List<dynamic>> Function() pick) async {
@@ -328,13 +333,18 @@ class _PrepSheetState extends State<_PrepSheet> {
         },
       );
       await widget.repo.addPrepPhotos(_prep.id, result.paths);
+      // Saved now, so sending again (after any failure below) must not upload
+      // them a second time: only the failed ones stay picked.
+      _picked
+        ..clear()
+        ..addAll(result.failed);
+      if (result.paths.isNotEmpty) {
+        _uploaded = true;
+        widget.onDone();
+      }
       if (result.failed.isNotEmpty) {
         if (!mounted) return;
-        setState(() {
-          _picked
-            ..clear()
-            ..addAll(result.failed);
-        });
+        setState(() {});
         Ui.error(context, AppStrings.uploadFailedSome(result.failed.length));
         return;
       }

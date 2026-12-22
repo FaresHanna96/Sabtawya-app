@@ -28,6 +28,7 @@ class SyncScreen extends StatelessWidget {
     final me = SyncService.currentUserId ?? '';
     final pending = OfflineStore.pendingWrites(forUser: me);
     final failed = OfflineStore.failedWrites(forUser: me);
+    final unreadable = OfflineStore.queueUnreadable;
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.syncTitle)),
@@ -43,7 +44,23 @@ class SyncScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            if (pending.isEmpty && failed.isEmpty)
+            if (unreadable)
+              SectionCard(
+                title: AppStrings.syncUnreadable,
+                icon: Icons.error_outline_rounded,
+                accent: AppColors.coral,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(AppStrings.syncUnreadableBody),
+                    TextButton(
+                      onPressed: sync.discardUnreadable,
+                      child: const Text(AppStrings.syncDiscard),
+                    ),
+                  ],
+                ),
+              ),
+            if (pending.isEmpty && failed.isEmpty && !unreadable)
               const EmptyState(
                 icon: Icons.cloud_done_outlined,
                 title: AppStrings.syncNothing,
