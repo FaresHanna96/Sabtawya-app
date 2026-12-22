@@ -1,3 +1,4 @@
+import '../../core/utils/app_date_utils.dart';
 import '../../core/utils/percent.dart';
 import 'child.dart';
 import 'parsers.dart';
@@ -335,6 +336,8 @@ class ActivityLogEntry {
   /// Arabic phrasing for the activity feeds: who did what, to whom.
   String get description {
     final who = actorName ?? 'مستخدم';
+    if (isTaking) return '$who سجّل حضور فصل $_className';
+    if (_correctedNames.isNotEmpty) return '$who عدّل حضور فصل $_className';
     final verb = switch (action) {
       'insert' => 'أضاف',
       'update' => 'عدّل',
@@ -357,9 +360,32 @@ class ActivityLogEntry {
     return '$who $verb $what';
   }
 
-  /// A second line for the full log: the marks of an attendance entry.
+  /// A class's attendance taken on one day: one entry for all its children.
+  bool get isTaking =>
+      entity == 'attendance_records' && details['kind'] == 'taking';
+
+  String get _className => asText(details['class_name']);
+
+  /// The children of a correction that touched several in one save. A
+  /// correction of one child names it in the first line, with its marks.
+  List<String> get _correctedNames => entity != 'attendance_records'
+      ? const <String>[]
+      : [for (final n in (details['child_names'] as List?) ?? const []) '$n'];
+
+  /// A second line for the full log: the day and the counts when a class's
+  /// attendance was taken, the marks when one child's was corrected.
   String? get extra {
     if (entity != 'attendance_records') return null;
+    final date = asDateOrNull(details['session_date']);
+    final day = date == null ? '' : '${AppDateUtils.formatDayDate(date)} • ';
+    if (isTaking) {
+      return '$dayحضر ${asInt(details['present'])}، '
+          'غاب ${asInt(details['absent'])}';
+    }
+    final names = _correctedNames;
+    if (names.isNotEmpty) {
+      return '$day${names.take(3).join('، ')}${names.length > 3 ? ' وغيرهم' : ''}';
+    }
     final marks = <String>[
       if (details['sunday_school'] == true) 'مدارس الأحد',
       if (details['vespers'] == true) 'عشية',
