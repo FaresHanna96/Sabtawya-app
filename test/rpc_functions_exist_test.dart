@@ -18,7 +18,8 @@ void main() {
         callers.putIfAbsent(m[1]!, () => {}).add(f.path);
       }
     }
-    expect(callers, contains('admin_active_users'));
+    // Only stats.html calls this one: the web pages are read too.
+    expect(callers, contains('admin_update_status'));
 
     final change = RegExp(
         r'^\s*(create(?:\s+or\s+replace)?|drop)\s+function\s+'

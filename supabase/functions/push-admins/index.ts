@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { fcmRequest } from './message.ts';
+import { type Answer, deliver, fcmRequest } from './message.ts';
 
 // Sends one stored notification (a row of `notifications`) to its user's
 // devices over FCM. Called by a database trigger (no JWT), so it only acts on
@@ -76,8 +76,8 @@ async function sendOne(
   title: string,
   body: string,
   data: Record<string, string> = {},
-): Promise<Response> {
-  return await fetch(url, {
+): Promise<Answer> {
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${bearer}`,
@@ -85,12 +85,8 @@ async function sendOne(
     },
     body: JSON.stringify(fcmRequest(target, title, body, data)),
   });
-}
-
-// Why FCM refused a send, for the function's logs. No device id in it.
-async function logFailure(res: Response): Promise<void> {
   const reason = await res.text().catch(() => '');
-  console.error(`push: FCM ${res.status} ${reason.slice(0, 500)}`);
+  return { ok: res.ok, status: res.status, reason };
 }
 
 // Drops a token FCM no longer knows and remembers it as dead, so a website
@@ -110,68 +106,62 @@ async function sendPush(
   const bearer = await accessToken();
   const url =
     `https://fcm.googleapis.com/v1/projects/${SERVICE_ACCOUNT.project_id}/messages:send`;
-  let sent = 0;
-  for (const { token } of tokens) {
-    let res: Response;
-    if (isInstallationId(token)) {
-      res = await sendOne(url, bearer, { fid: token }, title, body, data);
-      // Should the `fid` field be refused, the transition still accepts an
-      // installation ID in `token`.
-      if (res.status === 400) {
-        res = await sendOne(url, bearer, { token }, title, body, data);
-      }
-      // A 400 here may be the message, not the device: only a 404 (not
-      // registered any more) removes an installation ID.
-      if (res.ok) {
-        sent++;
-        continue;
-      }
-      await logFailure(res);
-      if (res.status === 404) await forgetDead(token);
-      continue;
+  const send = async (token: string): Promise<Answer> => {
+    const fid = isInstallationId(token);
+    let answer = await sendOne(url, bearer, fid ? { fid: token } : { token }, title, body, data);
+    // Should the `fid` field be refused, the transition still accepts an
+    // installation ID in `token`.
+    if (fid && answer.status === 400) {
+      answer = await sendOne(url, bearer, { token }, title, body, data);
     }
-    res = await sendOne(url, bearer, { token }, title, body, data);
-    if (res.ok) {
-      sent++;
-      continue;
+    if (!answer.ok) {
+      // For the function's logs. No device id in it.
+      console.error(`push: FCM ${answer.status} ${answer.reason.slice(0, 500)}`);
     }
-    await logFailure(res);
-    if (res.status === 404 || res.status === 400) {
-      // The device is gone; forget its token.
-      await forgetDead(token);
-    }
-  }
-  return sent;
+    // For an installation ID only a 404 means the device is gone.
+    return fid && answer.status === 400 ? { ...answer, reason: '' } : answer;
+  };
+  return await deliver(tokens.map((t) => t.token), send, forgetDead);
 }
 
-// Pushes one stored notification to its user's devices, once.
+// Pushes one stored notification to its user's devices, once. Setting
+// pushed_at claims it, so two calls never both send it; when nothing went out
+// the claim is given back and retry_pushes (20261231010) offers it again.
 async function pushNotification(id: string): Promise<Response> {
-  const { data: n } = await supabase
+  const { data: n, error } = await supabase
     .from('notifications')
     .update({ pushed_at: new Date().toISOString() })
     .eq('id', id)
     .is('pushed_at', null)
     .select('id, user_id, title, body')
     .maybeSingle();
+  if (error) throw new Error(error.message);
   if (!n) return new Response('nothing to announce', { status: 200 });
 
-  const { data: tokens } = await supabase
-    .from('device_tokens')
-    .select('token')
-    .eq('user_id', n.user_id);
-  if (!tokens || tokens.length === 0) {
-    return new Response('no devices', { status: 200 });
+  try {
+    const { data: tokens, error: tokensError } = await supabase
+      .from('device_tokens')
+      .select('token')
+      .eq('user_id', n.user_id);
+    if (tokensError) throw new Error(tokensError.message);
+    if (tokens.length === 0) {
+      return new Response('no devices', { status: 200 });
+    }
+    const { count } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', n.user_id)
+      .is('read_at', null);
+    const sent = await sendPush(tokens, n.title, n.body ?? '', {
+      notification_id: n.id as string,
+      ...(count === null ? {} : { badge: String(count) }),
+    });
+    return new Response(JSON.stringify({ sent }), { status: 200 });
+  } catch (e) {
+    console.error(String(e));
+    await supabase.from('notifications').update({ pushed_at: null }).eq('id', id);
+    throw e;
   }
-  const { count } = await supabase
-    .from('notifications')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', n.user_id)
-    .is('read_at', null);
-  const sent = await sendPush(tokens, n.title, n.body ?? '', {
-    notification_id: n.id as string,
-    ...(count === null ? {} : { badge: String(count) }),
-  });
-  return new Response(JSON.stringify({ sent }), { status: 200 });
 }
 
 serve(async (req) => {

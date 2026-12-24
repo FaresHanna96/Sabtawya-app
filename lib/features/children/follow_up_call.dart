@@ -12,14 +12,13 @@ import '../../data/repositories/child_repository.dart';
 /// same way the child's profile does: the last visit on the child, plus an
 /// entry in the visit history. Returns true when something was saved.
 ///
-/// [child] is loaded when not given. [absentStreak] only words the note;
-/// [note] replaces it.
+/// [absentStreak] only words the note; [note] replaces it. Either is the app's
+/// wording, so it never replaces a note written by hand today.
 Future<bool> logFollowUp(
   BuildContext context, {
   required String childId,
   required String childName,
   int? absentStreak,
-  Child? child,
   String? note,
 }) async {
   const children = ChildRepository();
@@ -66,20 +65,18 @@ Future<bool> logFollowUp(
   return Ui.runGuarded(
     context,
     () async {
-      final current = child ?? await children.byId(childId);
-      if (current != null) {
-        await children.update(current.withVisits(
-          phoneVisitDate: remote ? today : current.lastPhoneVisitDate,
-          phoneVisitNotes: remote ? text : current.lastPhoneVisitNotes,
-          homeVisitDate: remote ? current.lastHomeVisitDate : today,
-          homeVisitNotes: remote ? current.lastHomeVisitNotes : text,
-        ));
-      }
-      await children.recordVisitLog(
+      final kept = await children.recordVisitLog(
         childId: childId,
         visitType: type,
         visitDate: today,
         notes: text,
+        automatic: true,
+      );
+      await children.setLastVisit(
+        childId: childId,
+        remote: remote,
+        date: today,
+        notes: kept,
       );
     },
     successMessage: AppStrings.saved,

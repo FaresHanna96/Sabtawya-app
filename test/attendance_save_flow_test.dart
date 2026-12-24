@@ -1,5 +1,6 @@
 // Saving and booking from the whole attendance screen, against a fake server:
 // what is written, what is left alone, and what the screen says about it.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,6 +16,7 @@ import 'package:sabtawya/core/theme/app_theme.dart';
 import 'package:sabtawya/data/models/attendance.dart';
 import 'package:sabtawya/data/models/event.dart';
 import 'package:sabtawya/data/models/profile.dart';
+import 'package:sabtawya/data/models/school_class.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/attendance/attendance_screen.dart';
 import 'package:sabtawya/state/session_controller.dart';
@@ -25,9 +27,23 @@ import 'support/permission_session.dart';
 class _Session extends PermissionSession {
   _Session({super.role});
 
+  String yearId = 'y';
+  List<String>? classIds;
+
+  void change({String? year, List<String>? classes}) {
+    yearId = year ?? yearId;
+    classIds = classes ?? classIds;
+    notifyListeners();
+  }
+
+  @override
+  List<ClassOverview> get visibleClasses => classIds == null
+      ? super.visibleClasses
+      : [for (final id in classIds!) testClass(id)];
+
   @override
   AttendanceYear? get currentYear => AttendanceYear(
-        id: 'y',
+        id: yearId,
         name: 'year',
         startDate: DateTime(2020, 1, 1),
         endDate: DateTime(2035, 12, 31),
@@ -59,6 +75,9 @@ void main() {
   /// The sessions whose absence alerts were asked for.
   late List<String> alerts;
 
+  /// Holds the requests whose path has the first until the second completes.
+  (String, Completer<void>)? hold;
+
   late Set<String> reserved;
 
   /// «POST» or «DELETE» with the child, as they reach the server.
@@ -79,6 +98,7 @@ void main() {
     await Hive.box<dynamic>('attendance_drafts').clear();
     saved = {'s-c1': {}, 's-c2': {}};
     alerts = [];
+    hold = null;
     reserved = {};
     bookingCalls = [];
     refuseBooking = false;
@@ -92,15 +112,20 @@ void main() {
         final query = Uri.decodeQueryComponent(request.url.query);
         Object body = <Object>[];
         var status = 200;
+        if (hold case (final part, final gate) when path.contains(part)) {
+          await gate.future;
+        }
         if (path.endsWith('/attendance_sessions')) {
           body = [
             for (final c in ['c1', 'c2'])
               if (query.contains(c))
                 {
-                  'id': 's-$c',
-                  'year_id': 'y',
+                  'id': query.contains('year_id=eq.y2') ? 's2-$c' : 's-$c',
+                  'year_id': query.contains('year_id=eq.y2') ? 'y2' : 'y',
                   'class_id': c,
-                  'session_date': '2026-11-28',
+                  'session_date': query.contains('year_id=eq.y2')
+                      ? '2026-12-05'
+                      : '2026-11-28',
                   'is_locked': false,
                 },
           ];
@@ -292,6 +317,77 @@ void main() {
       expect(label(tester).detail, AppStrings.countsLine(1, 1));
       expect(onCard(_bola, AppStrings.notAttendedChip), findsOneWidget);
       addsUp(tester);
+      await close(tester);
+    });
+
+    for (final (moment, path) in [
+      ('before the save is sent', 'badge'),
+      ('until the saved marks are read back', '/v_session_scores'),
+    ]) {
+      testWidgets('nothing can be marked $moment', (tester) async {
+        await pump(tester);
+        await tap(tester, onCard(_mina, AppStrings.sundaySchoolShort));
+        final gate = Completer<void>();
+        hold = (path, gate);
+        await tap(tester, save);
+
+        bool ticked(String name) => tester
+            .widgetList<AttendanceEntryCard>(find.byType(AttendanceEntryCard))
+            .singleWhere((c) => c.entry.child.fullName == name)
+            .entry
+            .sundaySchool;
+
+        await tap(tester, onCard(_bola, AppStrings.sundaySchoolShort));
+        expect(ticked(_bola), isFalse, reason: 'it would be lost');
+        expect(find.text(AppStrings.waitForSave), findsOneWidget);
+
+        gate.complete();
+        await _settle(tester);
+        await _settle(tester);
+        expect(ticked(_mina), isTrue);
+        expect(
+            saved['s-c1']!['k2'], isNot(containsPair('sunday_school', true)));
+
+        // Saved: marking works again.
+        await tap(tester, onCard(_bola, AppStrings.sundaySchoolShort));
+        expect(ticked(_bola), isTrue);
+        await close(tester);
+      });
+    }
+
+    testWidgets('a new year is followed without a restart', (tester) async {
+      final session = _Session();
+      saved['s2-c1'] = {};
+      await pump(tester, session: session);
+      await tap(tester, onCard(_mina, AppStrings.sundaySchoolShort));
+      session.change(year: 'y2');
+      await _settle(tester);
+
+      await tap(tester, onCard(_bola, AppStrings.sundaySchoolShort));
+      await tap(tester, save);
+      expect(saved['s-c1'], isEmpty, reason: 'the closed year');
+      expect(saved['s2-c1']!['k2'], containsPair('sunday_school', true));
+      // The mark left in the old year is still on the phone.
+      expect(Hive.box<dynamic>('attendance_drafts').containsKey('session:s-c1'),
+          isTrue);
+      await close(tester);
+    });
+
+    testWidgets('a class taken away goes, and unsaved marks stay',
+        (tester) async {
+      final session = _Session(role: AppRole.admin);
+      await pump(tester, role: AppRole.admin, session: session);
+      expect(find.text(_mark), findsOneWidget);
+      await tap(tester, onCard(_mina, AppStrings.sundaySchoolShort));
+      session.change(classes: ['c1']);
+      await _settle(tester);
+
+      expect(find.text(_mark), findsNothing);
+      expect(label(tester).title, AppStrings.saveCounts(1, 1));
+
+      session.change(classes: ['c1', 'c2']);
+      await _settle(tester);
+      expect(find.text(_mark), findsOneWidget);
       await close(tester);
     });
 

@@ -165,25 +165,26 @@ class ClassRepository {
     }
   }
 
-  /// Assigns a servant to a class, removing any prior assignment first.
-  /// A servant belongs to exactly one class; this enforces that constraint.
   /// The classes [servantId] serves.
   Future<Set<String>> servedClassIds(String servantId) async => {
         for (final a in await classesOfServant(servantId)) a.classId,
       };
 
+  /// Puts a servant in a class and takes them out of the one they were in: a
+  /// servant belongs to exactly one. One database function does both or
+  /// neither, so a refused move never leaves them with no class.
   Future<void> assignServant({
     required String classId,
     required String servantId,
   }) async {
     try {
-      // Remove any existing assignment so the servant stays in only one class.
-      await Db.from(Db.tClassServants).delete().eq('servant_id', servantId);
-      await Db.from(Db.tClassServants).insert(<String, dynamic>{
-        'class_id': classId,
-        'servant_id': servantId,
-        'assigned_by': Db.userId,
-      });
+      await Db.client.rpc<dynamic>(
+        'assign_servant',
+        params: <String, dynamic>{
+          'p_class_id': classId,
+          'p_servant_id': servantId,
+        },
+      );
     } catch (e) {
       throw AppFailure.from(e);
     }

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../core/utils/app_failure.dart';
 import '../models/class_health.dart';
 import '../models/parsers.dart';
@@ -371,6 +373,14 @@ class ReportRepository {
     }
   }
 
+  /// The log entries about one child. Its own entries carry its id as the row;
+  /// attendance entries carry it in the details, alone or, when the class's
+  /// attendance was taken, among the ids of all its children.
+  @visibleForTesting
+  static String activityOfChild(String childId) => 'entity_id.eq.$childId,'
+      'details->>child_id.eq.$childId,'
+      'details->child_ids.cs.["$childId"]';
+
   /// One page of the activity log, newest first, narrowed by who did it, the
   /// kind of record, the child it is about and the start of the period.
   Future<List<ActivityLogEntry>> activityPage({
@@ -385,12 +395,7 @@ class ReportRepository {
       var query = Db.from(Db.tActivityLog).select();
       if (actorId != null) query = query.eq('actor_id', actorId);
       if (entity != null) query = query.eq('entity', entity);
-      // A child's own entries carry its id as the row; attendance entries
-      // (from the day the log started naming children) carry it in the details.
-      if (childId != null) {
-        query =
-            query.or('entity_id.eq.$childId,details->>child_id.eq.$childId');
-      }
+      if (childId != null) query = query.or(activityOfChild(childId));
       if (from != null) {
         query = query.gte('created_at', from.toUtc().toIso8601String());
       }

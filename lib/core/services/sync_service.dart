@@ -18,7 +18,9 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     String? Function()? userId,
     String? Function()? accessToken,
     bool autoStart = true,
-  })  : _client = client ?? OfflineHttpClient.raw,
+    OfflineTimeouts timeouts = OfflineTimeouts.sync,
+  })  : _timeouts = timeouts,
+        _client = client ?? OfflineHttpClient.raw,
         _userId = userId ?? _liveUserId,
         _accessToken = accessToken ?? _liveAccessToken {
     if (!autoStart) return;
@@ -30,6 +32,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final http.Client _client;
+  final OfflineTimeouts _timeouts;
   final String? Function() _userId;
   final String? Function() _accessToken;
 
@@ -68,7 +71,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
   int get failedCount {
     final me = _userId();
-    return me == null ? 0 : OfflineStore.failedWrites(forUser: me).length;
+    if (me == null) return 0;
+    // Saves that could not be read count as one thing to look at.
+    return OfflineStore.failedWrites(forUser: me).length +
+        (OfflineStore.queueUnreadable ? 1 : 0);
   }
 
   void _onPendingChanged() {
@@ -106,8 +112,12 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           ..headers['Authorization'] = 'Bearer $token'
           ..bodyBytes = base64Decode(write.bodyBase64);
         try {
-          final response = await _client.send(request);
-          final body = await response.stream.bytesToString();
+          // A connection gone quiet stops the run; without a limit no later
+          // run could start.
+          final quiet = _timeouts.forWrite(request.url);
+          final response = await _client.send(request).timeout(quiet);
+          final body = await http.ByteStream(response.stream.timeout(quiet))
+              .bytesToString();
           final code = response.statusCode;
           if ((code >= 200 && code < 300) || _alreadySaved(code, body)) {
             await OfflineStore.removeWrite(write.id);
@@ -193,6 +203,11 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> retryFailed(String id) async {
     await OfflineStore.retryFailed(id);
+    notifyListeners();
+  }
+
+  Future<void> discardUnreadable() async {
+    await OfflineStore.discardUnreadable();
     notifyListeners();
   }
 

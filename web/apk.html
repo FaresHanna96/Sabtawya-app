@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="favicon.png">
 <title>تحميل تطبيق سبتاوية</title>
 <style>
   *{box-sizing:border-box}
@@ -96,7 +97,8 @@
   var KEY = 'sb_publishable_5j2lzDrUoKL3RUlJTIBoag_fU8ClIuT';
   var ua = navigator.userAgent;
   var isAndroid = /android/i.test(ua);
-  var isIos = /iphone|ipad|ipod/i.test(ua);
+  // An iPad calls itself a Mac; a real Mac has no touch screen.
+  var isIos = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
   var platform = isAndroid ? 'android' : isIos ? 'ios' : 'other';
   var dl = document.getElementById('dl');
 
@@ -107,17 +109,28 @@
         headers: {apikey: KEY, Authorization: 'Bearer ' + KEY,
                   'Content-Type': 'application/json', Prefer: 'return=minimal'},
         body: JSON.stringify({kind: kind, platform: platform})
-      });
+      }).catch(function () {});
     } catch (e) {}
   }
 
-  // At most one download per visit: the automatic start on Android and any
-  // taps on the button after it are the same person getting the same file.
-  var downloadLogged = false;
+  // Once per phone and version. Chrome loads an old tab again by itself when it
+  // is reopened: that is not a new visit, and must not download the file again.
+  // The version is the one build_web.ps1 wrote in the page.
+  var done = {}, version = document.getElementById('fVer').textContent;
+  function first(kind) {
+    var key = 'sabt_' + kind;
+    if (done[key]) return false;
+    done[key] = true;
+    try {
+      if (localStorage.getItem(key) === version) return false;
+      localStorage.setItem(key, version);
+    } catch (e) {} // storage is blocked: counted once per load
+    return true;
+  }
   function logDownload() {
-    if (downloadLogged) return;
-    downloadLogged = true;
+    if (!first('apk_download')) return false;
     log('apk_download');
+    return true;
   }
 
   // The facts come from version.json, written on every deploy; the text in
@@ -132,7 +145,7 @@
     }
   }).catch(function () {});
 
-  log('apk_page');
+  if (first('apk_page')) log('apk_page');
   dl.addEventListener('click', logDownload);
   document.getElementById('dl32').addEventListener('click', logDownload);
 
@@ -142,10 +155,13 @@
     card.insertBefore(document.getElementById('iphone'), document.getElementById('android'));
     document.querySelector('.dlbox').style.display = 'none';
   } else if (isAndroid) {
-    // Start the download by itself, once.
-    document.getElementById('status').textContent = 'جاري تحميل التطبيق…';
-    logDownload();
-    setTimeout(function () { window.location.href = dl.href; }, 400);
+    // Start the download by itself, once; after that the button does it.
+    if (logDownload()) {
+      document.getElementById('status').textContent = 'جاري تحميل التطبيق…';
+      setTimeout(function () { window.location.href = dl.href; }, 400);
+    } else {
+      document.getElementById('status').textContent = 'التحميل بدأ قبل كده على الموبايل ده. لو محتاجه تاني اضغط الزرار.';
+    }
   }
 </script>
 </body>

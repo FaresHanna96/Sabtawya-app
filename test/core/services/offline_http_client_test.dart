@@ -89,8 +89,7 @@ void main() {
 
     final first = jsonDecode(bodies.single) as Map;
     final replay = jsonDecode(utf8.decode(
-            base64Decode(OfflineStore.pendingWrites().single.bodyBase64)))
-        as Map;
+        base64Decode(OfflineStore.pendingWrites().single.bodyBase64))) as Map;
     expect(first['id'], isNotNull);
     expect(replay['id'], first['id']);
   });
@@ -258,6 +257,29 @@ void main() {
     );
     expect((await getChildren()).single['full_name'], 'Anna');
     expect(OfflineStore.pendingCount(), 2); // both are still queued
+  });
+
+  test('a delete made offline that asks for the deleted rows gets them',
+      () async {
+    await getChildren();
+    online = false;
+    const asks = {'Prefer': 'return=representation'};
+
+    final kept = await client
+        .delete(Uri.parse('$_base/children?id=eq.a&select=id'), headers: asks);
+    expect(kept.statusCode, 200);
+    expect((jsonDecode(kept.body) as List).single['id'], 'a');
+    expect(await getChildren(), isEmpty);
+
+    // Nothing kept of that table: what the delete itself names.
+    final named = await client.delete(
+        Uri.parse('$_base/event_reservations?event_id=eq.e1&child_id=eq.k1'
+            '&select=child_id'),
+        headers: asks);
+    expect(jsonDecode(named.body), [
+      {'event_id': 'e1', 'child_id': 'k1'},
+    ]);
+    expect(OfflineStore.pendingCount(), 2);
   });
 
   test('a write filtered by or() does not guess at the kept lists', () async {
@@ -453,8 +475,8 @@ void main() {
     final kept = jsonDecode((await c.get(list)).body) as List;
     expect(kept, hasLength(2), reason: 'the corrected mark is not doubled');
     expect(await marks(), {'a': 8, 'd': 0});
-    expect(OfflineStore.pendingWrites().map((w) => w.method),
-        ['POST', 'DELETE']);
+    expect(
+        OfflineStore.pendingWrites().map((w) => w.method), ['POST', 'DELETE']);
   });
 
   // ── attendance saved offline ───────────────────────────────────────────────

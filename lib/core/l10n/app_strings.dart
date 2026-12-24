@@ -1258,6 +1258,11 @@ class AppStrings {
   static const syncNothing = 'كله اتبعت';
   static const syncRetry = 'إعادة المحاولة';
   static const syncDiscard = 'تجاهل';
+  static const waitForSave = 'لحظة، الحضور بيتحفظ';
+  static const syncUnreadable = 'حاجات محفوظة ما اتقرتش';
+  static const syncUnreadableBody =
+      'فيه حاجات اتسجلت من غير نت على الجهاز ده والملف بتاعها مش بيفتح. '
+      'راجع آخر حضور ومدفوعات سجلتهم. هنجرّب نقراها تاني لما تقفل البرنامج وتفتحه.';
   static const needsConnection = 'الإجراء ده محتاج نت';
   static const noSessionsTitle = 'مفيش جلسات حضور';
   static const noSessionsBody =

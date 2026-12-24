@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabtawya/data/models/reports.dart';
+import 'package:sabtawya/data/repositories/report_repository.dart';
 
 ActivityLogEntry _entry(
   String entity,
@@ -58,6 +59,80 @@ void main() {
       expect(e.extra, 'الدرجة 15');
       expect(e.childId, isNull);
     });
+  });
+
+  group('attendance taken for a class', () {
+    ActivityLogEntry taking(Map<String, dynamic> more) => _entry(
+          'attendance_records',
+          {
+            'kind': 'taking',
+            'class_name': 'ملائكة',
+            'session_date': '2026-12-19',
+            'child_ids': ['k1', 'k2', 'k3'],
+            ...more,
+          },
+          action: 'insert',
+          entityId: 's1',
+        );
+
+    test('is one entry: who, the class, the day and the counts', () {
+      final e = taking({'present': 2, 'absent': 1});
+      expect(e.isTaking, isTrue);
+      expect(e.description, 'أبانوب سجّل حضور فصل ملائكة');
+      expect(e.extra, 'السبت، 19 ديسمبر 2026 • حضر 2، غاب 1');
+      expect(e.childId, isNull);
+    });
+
+    test('nobody came', () {
+      expect(taking({'present': 0, 'absent': 3}).extra,
+          'السبت، 19 ديسمبر 2026 • حضر 0، غاب 3');
+    });
+  });
+
+  group('attendance corrected later', () {
+    Map<String, dynamic> correction(Map<String, dynamic> more) => {
+          'kind': 'correction',
+          'class_name': 'ملائكة',
+          'session_date': '2026-12-19',
+          ...more,
+        };
+
+    test('one child reads as it always did', () {
+      final e = _entry(
+          'attendance_records',
+          correction({
+            'child_ids': ['k1'],
+            'child_id': 'k1',
+            'child_name': 'مينا عادل',
+            'score': 5,
+            'sunday_school': false,
+            'vespers': false,
+            'mass': true,
+            'confession': false,
+          }));
+      expect(e.isTaking, isFalse);
+      expect(e.description, 'أبانوب عدّل حضور مينا عادل');
+      expect(e.extra, 'قداس • الدرجة 5');
+      expect(e.childId, 'k1');
+    });
+
+    test('several children share one entry that names them', () {
+      final two = _entry('attendance_records',
+          correction({'child_names': ['بولا', 'مينا']}));
+      expect(two.description, 'أبانوب عدّل حضور فصل ملائكة');
+      expect(two.extra, 'السبت، 19 ديسمبر 2026 • بولا، مينا');
+
+      final many = _entry('attendance_records',
+          correction({'child_names': ['بولا', 'كيرلس', 'مارك', 'مينا']}));
+      expect(many.extra, 'السبت، 19 ديسمبر 2026 • بولا، كيرلس، مارك وغيرهم');
+    });
+  });
+
+  test('the search by child also looks inside a class entry', () {
+    expect(
+      ReportRepository.activityOfChild('k1'),
+      'entity_id.eq.k1,details->>child_id.eq.k1,details->child_ids.cs.["k1"]',
+    );
   });
 
   group('other entries', () {

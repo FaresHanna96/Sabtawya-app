@@ -209,14 +209,12 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
   Future<void> _reload() =>
       _sectionKey.currentState?.reload() ?? Future.value();
 
-  Future<void> _markFollowedUp(
-      String childId, String name, int absent, Child? child) async {
+  Future<void> _markFollowedUp(String childId, String name, int absent) async {
     final saved = await logFollowUp(
       context,
       childId: childId,
       childName: name,
       absentStreak: absent,
-      child: child,
     );
     if (saved) await _reload();
   }
@@ -323,8 +321,7 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
     final counts = MissingInfo.counts(active);
     final several =
         _classIds.length > 1 || (_classIds.isEmpty && names.length > 1);
-    final showAbsent =
-        _kind == FollowKind.all || _kind == FollowKind.absent;
+    final showAbsent = _kind == FollowKind.all || _kind == FollowKind.absent;
     final me = session.profile?.id;
 
     Widget card({
@@ -336,7 +333,8 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
     }) {
       final child = data.children[childId];
       final hasServants = data.servants.any((f) => f.classId == classId);
-      final gaps = child == null ? const <MissingField>[] : MissingInfo.of(child);
+      final gaps =
+          child == null ? const <MissingField>[] : MissingInfo.of(child);
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         child: FollowCard(
@@ -358,8 +356,7 @@ class _AbsenceFollowUpScreenState extends State<AbsenceFollowUpScreen> {
               : null,
           // Only whoever may log a visit for this child.
           onFollowedUp: !fill && session.canEditChildren(classId)
-              ? () => _markFollowedUp(
-                  childId, name, streak?.absentStreak ?? 0, child)
+              ? () => _markFollowedUp(childId, name, streak?.absentStreak ?? 0)
               : null,
           onFill: fill && child != null ? () => _fill(child) : null,
           onAskFamily: child != null && gaps.isNotEmpty
@@ -942,8 +939,8 @@ class FollowCard extends StatelessWidget {
                             visualDensity: VisualDensity.standard,
                           ),
                           icon: const Icon(Icons.edit_note_rounded, size: 18),
-                          label: const FittedBox(
-                              child: Text(AppStrings.fillInfo)),
+                          label:
+                              const FittedBox(child: Text(AppStrings.fillInfo)),
                           onPressed: onFill,
                         ),
                       )
@@ -1003,26 +1000,26 @@ class FollowCard extends StatelessWidget {
                         onPressed: run == 0 && onAskFamily != null
                             ? onAskFamily
                             : () => launchUrl(
-                          WhatsApp.link(
-                            whatsapp,
-                            // The absence message only fits an absent child.
-                            run > 0
-                                ? WhatsApp.absenceMessage(
-                                    childName: name,
-                                    servantName: context
-                                        .read<SessionController>()
-                                        .displayName,
-                                    absent: run,
-                                  )
-                                : WhatsApp.greeting(
-                                    childName: name,
-                                    servantName: context
-                                        .read<SessionController>()
-                                        .displayName,
+                                  WhatsApp.link(
+                                    whatsapp,
+                                    // The absence message only fits an absent child.
+                                    run > 0
+                                        ? WhatsApp.absenceMessage(
+                                            childName: name,
+                                            servantName: context
+                                                .read<SessionController>()
+                                                .displayName,
+                                            absent: run,
+                                          )
+                                        : WhatsApp.greeting(
+                                            childName: name,
+                                            servantName: context
+                                                .read<SessionController>()
+                                                .displayName,
+                                          ),
                                   ),
-                          ),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                                  mode: LaunchMode.externalApplication,
+                                ),
                       ),
                     ],
                   ],
