@@ -15,6 +15,7 @@
   .wrap{width:100%;max-width:560px;margin:0 auto;padding:18px 14px 40px}
   header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
   h1{font-size:20px;margin:0}
+  #done .hint,#opened .hint{margin-top:10px}
   #upd{font-size:12px;color:var(--muted)}
   button,input{font-family:inherit}
   button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
@@ -27,11 +28,17 @@
   .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
   .big b{font-size:38px;line-height:1.2}
   .big span{font-size:15px;font-weight:600}
-  .meter{height:10px;border-radius:5px;background:#dcebe2;overflow:hidden;margin:8px 0 10px}
+  .meter{height:10px;border-radius:5px;background:#dcebe2;overflow:hidden;margin:8px 0}
   .meter div{height:100%;background:var(--up);border-radius:5px;transition:width .6s var(--ease)}
   .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
   .row small{display:block;font-size:12.5px;color:var(--muted)}
-  .row>b{font-size:17px}
+  .all{border-top:1px solid var(--line)}
+  .all[open] summary{display:none}
+  .flow{display:flex;align-items:center;gap:10px;text-align:center;margin:6px 0 10px}
+  .flow div{flex:1}
+  .flow b{display:block;font-size:30px;line-height:1.3}
+  .flow span{font-size:13px}
+  .flow i{font-style:normal;font-size:20px;color:var(--muted)}
   .person>div:first-child{min-width:0;overflow-wrap:anywhere}
   .acts{display:flex;gap:6px;flex:none}
   .acts a{font-size:13px;font-weight:700;text-decoration:none;border-radius:10px;padding:8px 11px;color:var(--maroon);background:#7a1f2b12}
@@ -48,18 +55,14 @@
   .primary:disabled{opacity:.6}
   .ghost{background:none;border:0;color:var(--maroon);padding:6px;font-size:13px;font-weight:700;cursor:pointer}
 
-  .seg{display:flex;gap:4px;background:var(--track);border-radius:12px;padding:4px;margin:20px 0 14px}
+  .seg{display:flex;gap:4px;background:var(--track);border-radius:12px;padding:4px;margin:10px 0 12px}
   .seg button{flex:1;border:0;background:none;padding:9px 0;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer}
   .seg button[aria-pressed=true]{background:var(--maroon);color:#fff}
 
-  .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin:10px 0 4px}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px}
-  .c-app{background:var(--olive)}.c-web{background:var(--sky)}
   .cols{display:flex;height:130px;border-bottom:1px solid #d8d2c6;margin-top:10px}
   .cols button{flex:1;min-width:0;height:100%;border:0;padding:0;background:none;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-radius:4px 4px 0 0}
   .cols button.on{background:var(--track)}
-  .cols i{display:block;width:70%;max-width:24px;flex:none}
-  .cols i:first-child{border-radius:4px 4px 0 0}
+  .cols i{display:block;width:70%;max-width:24px;border-radius:4px 4px 0 0;background:var(--sky)}
   .ax{display:flex;font-size:12px;color:var(--muted);margin-top:4px}
   .ax span{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
   .pick{font-size:13.5px;margin:8px 0 0;min-height:21px}
@@ -70,7 +73,8 @@
   th:first-child,td:first-child{text-align:start}
 
   details{border-top:1px solid var(--line)}
-  details:first-of-type{border-top:0}
+  .folds{padding:4px 16px}
+  .folds details:first-child{border-top:0}
   summary{cursor:pointer;font-size:14px;font-weight:700;padding:12px 0}
   details>div{padding-bottom:12px}
   [hidden]{display:none!important}
@@ -82,48 +86,53 @@
   <header><h1>إحصائيات التطبيق</h1><span id="upd"></span></header>
   <p class="err" id="err" role="alert"></p>
 
+  <section class="card folds">
+    <details id="login">
+      <summary>عرض الأسماء (للأدمن)</summary>
+      <form id="form">
+        <label>الإيميل<input id="em" type="email" autocomplete="username" dir="ltr" required></label>
+        <label>كلمة المرور<input id="pw" type="password" autocomplete="current-password" dir="ltr" required></label>
+        <button class="primary" id="go">دخول</button>
+      </form>
+    </details>
+    <p class="err" id="whoErr" role="alert"></p>
+    <button class="ghost" id="out" type="button" hidden>إخفاء الأسماء والخروج</button>
+  </section>
+
   <section class="card">
     <h2>مين حدّث؟</h2>
     <div id="up"><div class="empty">جاري التحميل…</div></div>
+    <div id="done"></div>
   </section>
 
   <section class="card">
-    <h2>مين لسه محتاج يحدّث؟</h2>
-    <p class="hint" id="oldCount"></p>
-    <form id="login">
-      <p class="hint">الأسماء للأدمن بس. كلمة المرور مش بتتحفظ.</p>
-      <label>الإيميل<input id="em" type="email" autocomplete="username" dir="ltr" required></label>
-      <label>كلمة المرور<input id="pw" type="password" autocomplete="current-password" dir="ltr" required></label>
-      <button class="primary" id="go">عرض الأسماء</button>
-    </form>
-    <p class="err" id="whoErr" role="alert"></p>
-    <div id="old" hidden></div>
-    <button class="ghost" id="out" type="button" hidden>خروج الأدمن</button>
+    <h2>مين لسه محدّثش؟</h2>
+    <div id="left"><div class="empty">جاري التحميل…</div></div>
+    <div id="old"></div>
   </section>
 
-  <div class="seg" id="seg" role="group" aria-label="الفترة"></div>
-
   <section class="card">
-    <h2>التطبيق بيتفتح قد إيه؟</h2>
+    <h2>مين فتح التطبيق أو الموقع؟</h2>
+    <div class="seg" id="seg" role="group" aria-label="الفترة"></div>
     <div id="use"><div class="empty">جاري التحميل…</div></div>
     <div class="cols" id="cols"></div>
     <div class="ax" id="ax" aria-hidden="true"></div>
     <p class="pick" id="pick" aria-live="polite"></p>
-    <p class="hint">بنعدّ المرات مش الأشخاص: لو حد فتحه 3 مرات تتحسب 3.</p>
+    <div id="opened"></div>
+  </section>
+
+  <section class="card" id="freshCard" hidden>
+    <h2>مين أول مرة؟</h2>
+    <div id="fresh"></div>
   </section>
 
   <section class="card">
-    <h2>محاولات التحميل</h2>
+    <h2>التحميل بدأ كام مرة؟</h2>
     <div id="dl"><div class="empty">جاري التحميل…</div></div>
   </section>
 
-  <section class="card">
-    <h2>تفاصيل أكتر</h2>
-    <details id="dDone" hidden><summary></summary><div></div></details>
-    <details id="dWho" hidden><summary></summary><div></div></details>
+  <section class="card folds">
     <details id="dDays"><summary>الأرقام بالتفصيل</summary><div></div></details>
-    <details id="dHours"><summary>كل ساعة اليوم</summary><div></div></details>
-    <details id="dPage"><summary>زيارات صفحة التحميل</summary><div></div></details>
     <details id="dErrs" hidden><summary></summary><div></div></details>
   </section>
 </main>
@@ -157,8 +166,7 @@
   // The first day with counts: a period from before it has nothing to compare.
   var COUNTED_FROM = '2026-11-10';
   var NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-  var ROLE = {admin: 'أدمن', servant: 'خادم', general_servant: 'خادم عام'};
-  var VIA = {inapp: 'من جوه التطبيق', link: 'من صفحة التحميل', web: 'الموقع'};
+  var VIA = {inapp: 'من جوه التطبيق', link: 'من صفحة التحميل'};
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -168,9 +176,6 @@
   // "3 مرات", "مرة واحدة", "12 مرة".
   function times(n) {
     return n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : n + (n >= 3 && n <= 10 ? ' مرات' : ' مرة');
-  }
-  function row(name, how, n) {
-    return '<div class="row"><div>' + name + (how ? '<small>' + how + '</small>' : '') + '</div><b>' + n + '</b></div>';
   }
   function fold(id, title, html) {
     var d = $(id);
@@ -206,23 +211,19 @@
   // ---------------------------------------------------------------- updates
   // People on the published version, whatever period is chosen.
   function renderUpdates(u) {
-    var n = {ios: 0, inapp: 0, link: 0, web: 0, other: 0};
+    var n = {ios: 0, android: 0, web: 0, other: 0};
     (u.by || []).forEach(function (x) {
-      var k = x.via === 'web' ? (x.device === 'ios' ? 'ios' : 'web')
-        : (x.via === 'inapp' || x.via === 'link') ? x.via : 'other';
-      n[k] += x.n;
+      n[x.via === 'web' ? (x.device === 'ios' ? 'ios' : 'web') : x.device === 'android' ? 'android' : 'other'] += x.n;
     });
     var pct = u.total ? Math.round(u.updated / u.total * 100) : 0;
     $('up').innerHTML =
-      '<div class="big"><b>' + u.updated + '</b><span>من ' + u.total + ' شخص على آخر نسخة (' + esc(u.version) + ')</span></div>' +
+      '<div class="big"><b>' + u.updated + '</b><span>من ' + u.total + ' حدّثوا لنسخة ' + esc(u.version) + '</span></div>' +
       '<div class="meter" role="img" aria-label="' + pct + '%"><div style="width:' + pct + '%"></div></div>' +
-      row('آيفون', 'بيستخدموا الموقع', n.ios) +
-      row('أندرويد', 'التطبيق المتثبت', n.inapp + n.link) +
-      row('الموقع', 'من أندرويد أو كمبيوتر', n.web) +
-      (n.other ? row('غير معروف', 'الطريقة مش متسجلة', n.other) : '') +
-      '<p class="hint">الشخص بيتحسب لما يفتح النسخة الجديدة وهو داخل بحسابه.</p>';
+      '<p class="hint">' + [['آيفون', n.ios], ['أندرويد', n.android], ['الموقع', n.web], ['غير معروف', n.other]]
+        .filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(' • ') + '</p>';
     var left = u.total - u.updated;
-    $('oldCount').textContent = left ? left + ' من ' + u.total + ' لسه مش على آخر نسخة.' : 'الكل على آخر نسخة 🎉';
+    $('left').innerHTML = left ? '<div class="big"><b>' + left + '</b><span>من ' + u.total + '</span></div>'
+      : '<div class="empty">الكل على آخر نسخة 🎉</div>';
     return n;
   }
 
@@ -233,7 +234,7 @@
     var step = days === 90 ? 7 : 1, count = days === 90 ? 13 : Math.max(days, 7), list = [];
     for (var i = count - 1; i >= 0; i--) {
       var to = dayBack(today, i * step);
-      list.push({from: dayBack(to, step - 1), to: to, app: 0, web: 0, page: 0, self: 0});
+      list.push({from: dayBack(to, step - 1), to: to, app: 0, web: 0, started: 0});
     }
     // 13 weeks are 91 days: the first one starts with the period.
     if (days === 90) list[0].from = dayBack(today, 89);
@@ -241,7 +242,7 @@
       list.forEach(function (b) {
         if (x.day < b.from || x.day > b.to) return;
         if (x.kind === 'app_open') b[x.platform === 'web' ? 'web' : 'app'] += x.n;
-        if (x.kind === 'apk_download') b[x.platform === 'update' ? 'self' : 'page'] += x.n;
+        if (x.kind === 'apk_download') b.started += x.n;
       });
     });
     list.forEach(function (b) {
@@ -251,19 +252,17 @@
   }
 
   var picked = null;
-  function renderUsage(sum, before, list) {
+  function renderUsage(total, before, list) {
     $('use').innerHTML =
-      '<div class="big"><b>' + (sum.app + sum.web) + '</b><span>مرة ' + {1: 'اليوم', 7: 'في آخر 7 أيام', 30: 'في آخر 30 يوم', 90: 'في آخر 90 يوم'}[days] + '</span></div>' +
-      '<p class="hint">' + (dayBack(cairoToday(), days * 2 - 1) < COUNTED_FROM ? 'العدّ بدأ يوم ' + dm(COUNTED_FROM) : PREV[days] + ': ' + before) + '</p>' +
-      '<div class="legend"><span><i class="c-app"></i>تطبيق أندرويد <b>' + sum.app + '</b></span>' +
-      '<span><i class="c-web"></i>الموقع (آيفون أو أي متصفح) <b>' + sum.web + '</b></span></div>';
+      '<div class="big"><b>' + total + '</b><span>مرة ' + {1: 'اليوم', 7: 'في آخر 7 أيام', 30: 'في آخر 30 يوم', 90: 'في آخر 90 يوم'}[days] + '</span></div>' +
+      '<p class="hint">' + (dayBack(cairoToday(), days * 2 - 1) < COUNTED_FROM ? 'العدّ بدأ يوم ' + dm(COUNTED_FROM) : PREV[days] + ': ' + before) + '</p>';
 
     var max = 1;
     list.forEach(function (b) { max = Math.max(max, b.app + b.web); });
-    var say = function (b) { return b.name + ': ' + (b.app + b.web ? times(b.app + b.web) + ' (التطبيق ' + b.app + '، الموقع ' + b.web + ')' : 'محدش فتحه'); };
-    var bar = function (n, c) { return n ? '<i class="' + c + '" style="height:' + Math.max(3, n / max * 116) + 'px"></i>' : ''; };
+    var say = function (b) { return b.name + ': ' + (b.app + b.web ? times(b.app + b.web) : 'محدش فتحه'); };
     $('cols').innerHTML = list.map(function (b) {
-      return '<button type="button" aria-label="' + say(b) + '">' + bar(b.app, 'c-app') + bar(b.web, 'c-web') + '</button>';
+      var n = b.app + b.web;
+      return '<button type="button" aria-label="' + say(b) + '">' + (n ? '<i style="height:' + Math.max(3, n / max * 118) + 'px"></i>' : '') + '</button>';
     }).join('');
     // Few enough labels to stay apart: all of a week, else every few columns.
     var every = Math.ceil(list.length / 7);
@@ -283,36 +282,18 @@
 
     fold('dDays', '', '<table><tr><th>' + (days === 90 ? 'الأسبوع' : 'اليوم') + '</th><th>فتح التطبيق</th><th>فتح الموقع</th><th>بدأ تحميل</th></tr>' +
       list.slice().reverse().map(function (b) {
-        return '<tr><td>' + b.name + '</td><td>' + b.app + '</td><td>' + b.web + '</td><td>' + (b.page + b.self) + '</td></tr>';
+        return '<tr><td>' + b.name + '</td><td>' + b.app + '</td><td>' + b.web + '</td><td>' + b.started + '</td></tr>';
       }).join('') + '</table>');
   }
 
   // ---------------------------------------------------------------- downloads
-  // Started in the period; then, since the release, started against installed.
-  function renderDownloads(sum, since, n, release) {
-    var h = row('من صفحة التحميل', 'الصفحة بتبدأ التحميل لوحدها أول ما تتفتح على أندرويد', sum.page) +
-            row('من جوه التطبيق', 'زرار التحديث', sum.self);
-    if (n && release && release.date) {
-      h += '<h3>من يوم نزول ' + esc(release.version) + ' (' + dm(release.date) + ')</h3>' +
-        '<table><tr><th></th><th>مرات بدأ التحميل</th><th>أشخاص على النسخة</th></tr>' +
-        '<tr><td>صفحة التحميل</td><td>' + since.page + '</td><td><b>' + n.link + '</b></td></tr>' +
-        '<tr><td>جوه التطبيق</td><td>' + since.self + '</td><td><b>' + n.inapp + '</b></td></tr></table>';
-    }
-    h += '<p class="hint">«بدأ التحميل» مش معناه إنه اتثبّت: ممكن نفس الشخص يبدأ أكتر من مرة، أو ما يكمّلش، أو يثبّت من غير ما يدخل بحسابه.</p>';
-    $('dl').innerHTML = h;
-  }
-
-  function renderHours(rows) {
-    var by = [], max = 1, total = 0;
-    for (var i = 0; i < 24; i++) by.push(0);
-    rows.forEach(function (x) { if (x.kind === 'app_open') { by[x.hour] += x.n; total += x.n; } });
-    by.forEach(function (n) { max = Math.max(max, n); });
-    fold('dHours', '', total
-      ? '<table><tr><th>الساعة</th><th>فتح التطبيق أو الموقع</th></tr>' + by.map(function (n, i) {
-          var name = (i % 12 || 12) + (i < 12 ? ' ص' : ' م');
-          return n ? '<tr><td>' + name + '</td><td><div style="display:flex;align-items:center;gap:8px"><span style="height:10px;border-radius:4px 0 0 4px;background:var(--sky);width:' + Math.round(n / max * 80) + '%"></span>' + n + '</div></td></tr>' : '';
-        }).join('') + '</table>'
-      : '<div class="empty">محدش فتح التطبيق اليوم لسه</div>');
+  // Since the release: how often a download started, and who reached the version.
+  function renderDownloads(started, people, release) {
+    $('dl').innerHTML = !release || !release.date ? '<div class="empty">تعذر معرفة تاريخ آخر نسخة</div>'
+      : '<p class="hint">من يوم نزول نسخة ' + esc(release.version) + ' (' + dm(release.date) + ')</p>' +
+        '<div class="flow"><div><b>' + started + '</b><span>مرة بدأ التحميل</span></div><i>←</i>' +
+        '<div><b>' + people + '</b><span>ثبّتوه وفتحوه</span></div></div>' +
+        '<p class="hint">الشخص ممكن يبدأ التحميل أكتر من مرة، عشان كده الرقمين مختلفين.</p>';
   }
 
   // ---------------------------------------------------------------- load
@@ -339,8 +320,7 @@
     // Twice the period, so the period before it can be compared.
     var res = await Promise.all([
       sb.rpc('access_stats', {p_days: Math.min(365, Math.max(days * 2 + 1, 9, sinceRelease))}),
-      sb.rpc('update_counts'),
-      sb.rpc('access_stats_hourly')
+      sb.rpc('update_counts')
     ]);
     if (my !== reqId) return; // a newer load won; drop this answer
     if (res[0].error || res[1].error || !res[1].data) {
@@ -353,39 +333,40 @@
     // Whole Cairo days only: "اليوم" is today since midnight, "أسبوع" the
     // last 7 days including today, and so on.
     var from = dayBack(today, days - 1), prevFrom = dayBack(today, days * 2 - 1);
-    var sum = {app: 0, web: 0, page: 0, self: 0}, since = {page: 0, self: 0}, before = 0, seen = {};
+    var opened = 0, before = 0, started = 0;
     var rows = res[0].data || [];
     rows.forEach(function (x) {
-      var key = x.kind === 'app_open' ? (x.platform === 'web' ? 'web' : 'app')
-        : x.kind === 'apk_download' ? (x.platform === 'update' ? 'self' : 'page') : null;
-      if (x.day >= from) {
-        if (key) sum[key] += x.n; else seen[x.platform] = (seen[x.platform] || 0) + x.n;
-      } else if (x.day >= prevFrom && x.kind === 'app_open') before += x.n;
-      if (x.kind === 'apk_download' && release && release.date && x.day >= release.date) since[key] += x.n;
+      if (x.kind === 'app_open') {
+        if (x.day >= from) opened += x.n; else if (x.day >= prevFrom) before += x.n;
+      }
+      if (x.kind === 'apk_download' && release && release.date && x.day >= release.date) started += x.n;
     });
 
     var n = renderUpdates(res[1].data);
-    renderUsage(sum, before, buckets(rows, today));
-    renderDownloads(sum, since, n, release);
-    if (!res[2].error) renderHours(res[2].data || []);
-    fold('dPage', '', row('أندرويد', '', seen.android || 0) + row('آيفون', 'بيشوف طريقة إضافة الموقع', seen.ios || 0) +
-      row('كمبيوتر أو غيره', '', seen.other || 0) + '<p class="hint">في الفترة المختارة فوق.</p>');
+    renderUsage(opened, before, buckets(rows, today));
+    renderDownloads(started, n.android, release);
     loadNames(release);
   }
 
   // ---------------------------------------------------------------- admin names
   var isAdmin = false, nameReq = 0;
+  // The first five names, then the rest behind one tap (kept open on refresh).
+  function names(id, hint, rows) {
+    var more = $(id).querySelector('.all'), open = more && more.open;
+    $(id).innerHTML = '<p class="hint">' + hint + '</p>' + (rows.slice(0, 5).join('') || '<div class="empty">محدش</div>') +
+      (rows.length > 5 ? '<details class="all"' + (open ? ' open' : '') + '><summary>عرض الكل (' + rows.length + ')</summary><div>' + rows.slice(5).join('') + '</div></details>' : '');
+  }
   function signedOut(msg) {
     isAdmin = false;
     nameReq++;
     $('whoErr').textContent = msg || '';
     $('login').hidden = false;
-    $('old').hidden = $('out').hidden = $('dDone').hidden = $('dWho').hidden = $('dErrs').hidden = true;
-    $('old').innerHTML = '';
-    ['dDone', 'dWho', 'dErrs'].forEach(function (id) { $(id).querySelector('div').innerHTML = ''; });
+    $('out').hidden = $('freshCard').hidden = $('dErrs').hidden = true;
+    ['done', 'old', 'opened', 'fresh'].forEach(function (id) { $(id).innerHTML = ''; });
+    $('dErrs').querySelector('div').innerHTML = '';
   }
   function person(x, small, side) {
-    return '<div class="row person"><div>' + esc(x.full_name) + '<small>' + small + '</small></div>' + (side || '') + '</div>';
+    return '<div class="row person"><div>' + esc(x.full_name) + '' + (small ? '<small>' + small + '</small>' : '') + '</div>' + (side || '') + '</div>';
   }
   function contact(x) {
     var tel = String(x.mobile || '').replace(/[^0-9]/g, '');
@@ -399,7 +380,8 @@
     var my = ++nameReq;
     var res = await Promise.all([
       sb.rpc('admin_update_status'),
-      sb.rpc('admin_active_users', {p_days: days}),
+      sb.from('profiles').select('full_name, created_at').eq('is_active', true).eq('is_hidden', false)
+        .order('created_at', {ascending: false}),
       sb.rpc('admin_recent_errors', {p_limit: 20})
     ]);
     if (my !== nameReq || !isAdmin) return;
@@ -409,37 +391,44 @@
       return;
     }
     $('login').hidden = true;
-    $('old').hidden = $('out').hidden = false;
+    $('out').hidden = $('freshCard').hidden = false;
     $('whoErr').textContent = '';
 
     var latest = release && release.build, people = res[0].data || [];
     if (!latest) {
-      $('old').innerHTML = '<div class="empty">تعذر معرفة رقم آخر نسخة. هنحاول تاني كمان دقيقة.</div>';
-      $('dDone').hidden = true;
+      $('done').innerHTML = $('old').innerHTML = '<div class="empty">تعذر معرفة رقم آخر نسخة. هنحاول تاني كمان دقيقة.</div>';
     } else {
       var old = people.filter(function (x) { return !x.build || x.build < latest; });
       var done = people.filter(function (x) { return x.build >= latest; })
         .sort(function (a, b) { return new Date(b.since) - new Date(a.since); });
       var group = function (title, hint, list, side) {
         return list.length ? '<h3><span>' + title + '</span><span>' + list.length + '</span></h3><p class="hint">' + hint + '</p>' + list.map(function (x) {
-          return person(x, (ROLE[x.role] || esc(x.role)) + (x.build ? ' • نسخة ' + x.build + ' • آخر فتح ' + when(x.last_seen) : ''), side && side(x));
+          return person(x, x.build ? 'نسخة ' + x.build + ' • آخر فتح ' + when(x.last_seen) : '', side && side(x));
         }).join('') : '';
       };
       $('old').innerHTML =
-        group('أندرويد', 'محتاجين يحدّثوا التطبيق بنفسهم.', old.filter(function (x) { return x.build && x.platform !== 'web'; }), contact) +
-        group('مفيش نسخة متسجلة', 'ما فتحوش التطبيق بحسابهم، أو عندهم نسخة قديمة جداً.', old.filter(function (x) { return !x.build; }), contact) +
+        group('أندرويد', 'لازم يحدّثوا بنفسهم.', old.filter(function (x) { return x.build && x.platform !== 'web'; }), contact) +
+        group('مفيش نسخة متسجلة', 'ما فتحوش التطبيق بحسابهم، أو نسختهم قديمة جداً.', old.filter(function (x) { return !x.build; }), contact) +
         group('الموقع', 'هيتحدّث لوحده لما يفتحوه.', old.filter(function (x) { return x.build && x.platform === 'web'; }));
-      fold('dDone', 'اللي حدّثوا (' + done.length + ')', done.map(function (x) {
-        return person(x, (ROLE[x.role] || esc(x.role)) + ' • حدّث ' + when(x.since) + ' • آخر فتح ' + when(x.last_seen),
-          '<span class="tm">' + (x.platform === 'web' ? VIA.web : VIA[x.via] || 'غير معروف') + '</span>');
-      }).join('') || '<div class="empty">لسه محدش حدّث</div>');
+      names('done', 'الأحدث الأول.', done.map(function (x) {
+        return person(x, x.platform === 'web' ? 'الموقع' : 'أندرويد' + (VIA[x.via] ? ' • ' + VIA[x.via] : ''),
+          '<span class="tm">' + when(x.since) + '</span>');
+      }));
     }
 
-    var active = res[1].data || [];
-    fold('dWho', 'مين استخدم التطبيق (' + active.length + ')', '<p class="hint">في الفترة المختارة فوق. «تعديل» = تغيير سجّله التطبيق باسم الشخص.</p>' + active.map(function (x) {
-      return person(x, (ROLE[x.role] || esc(x.role)) + (x.actions > 0 ? ' • ' + x.actions + ' تعديل' : ''),
-        '<span class="tm">' + when(x.last_active) + ' ' + cairoClock(new Date(x.last_active)) + '</span>');
-    }).join(''));
+    // Whoever opened it in the chosen period; every period ends today, so the
+    // last open is enough to tell.
+    var from = dayBack(cairoToday(), days - 1);
+    names('opened', 'آخر مرة كل واحد فتحه بحسابه، في الفترة المختارة.', people.filter(function (x) {
+      return x.last_seen && cairoDay(new Date(x.last_seen)) >= from;
+    }).sort(function (a, b) { return new Date(b.last_seen) - new Date(a.last_seen); }).map(function (x) {
+      return person(x, x.platform === 'web' ? 'الموقع' : 'التطبيق', '<span class="tm">' + when(x.last_seen) + ' ' + cairoClock(new Date(x.last_seen)) + '</span>');
+    }));
+    // A download carries no name: the day the account was made is the nearest
+    // to a first install.
+    names('fresh', 'يوم ما كل واحد عمل حسابه، الأحدث الأول. التحميل نفسه مش بيتسجّل باسم.', (res[1].data || []).map(function (x) {
+      return person(x, '', '<span class="tm">' + when(x.created_at) + '</span>');
+    }));
 
     // Errors from the website version (Android ones are in Firebase Crashlytics).
     if (res[2].error) { $('dErrs').hidden = true; return; }
@@ -450,7 +439,7 @@
     }).join('') || '<div class="empty">مفيش أخطاء مسجلة</div>');
   }
 
-  $('login').onsubmit = async function (e) {
+  $('form').onsubmit = async function (e) {
     e.preventDefault();
     var btn = $('go');
     $('whoErr').textContent = '';
@@ -467,7 +456,7 @@
     } catch (e) {
       signedOut('تعذر الدخول: ' + (e && e.message ? e.message : e));
     } finally {
-      btn.disabled = false; btn.textContent = 'عرض الأسماء';
+      btn.disabled = false; btn.textContent = 'دخول';
     }
   };
   $('out').onclick = async function () { signedOut(); await sb.auth.signOut(); };
