@@ -164,6 +164,9 @@
   var PREV = {1: 'أمس كله', 7: 'الأسبوع اللي قبله', 30: 'الشهر اللي قبله', 90: 'الـ3 شهور اللي قبلها'};
   // The first day with counts: a period from before it has nothing to compare.
   var COUNTED_FROM = '2026-11-10';
+  // Before this day every reload of the download page was counted again, so its
+  // older numbers are not shown. They are still in the database.
+  var PAGE_FROM = '2026-12-25';
   var NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var VIA = {inapp: 'من جوه التطبيق', link: 'من صفحة التحميل'};
 
@@ -242,7 +245,7 @@
       list.forEach(function (b) {
         if (x.day < b.from || x.day > b.to) return;
         if (x.kind === 'app_open') b[x.platform === 'web' ? 'web' : 'app'] += x.n;
-        if (x.kind === 'apk_download' && x.platform !== 'update') b.started += x.n;
+        if (x.kind === 'apk_download' && x.platform !== 'update' && x.day >= PAGE_FROM) b.started += x.n;
       });
     });
     list.forEach(function (b) {
@@ -282,19 +285,19 @@
 
     fold('dDays', '', '<table><tr><th>' + (days === 90 ? 'الأسبوع' : 'اليوم') + '</th><th>فتح التطبيق</th><th>فتح الموقع</th><th>تحميل من الصفحة</th></tr>' +
       list.slice().reverse().map(function (b) {
-        return '<tr><td>' + b.name + '</td><td>' + b.app + '</td><td>' + b.web + '</td><td>' + b.started + '</td></tr>';
+        return '<tr><td>' + b.name + '</td><td>' + b.app + '</td><td>' + b.web + '</td><td>' + (b.to < PAGE_FROM ? '—' : b.started) + '</td></tr>';
       }).join('') + '</table>');
   }
 
   // ---------------------------------------------------------------- downloads
-  // The download page only, since the release: visits, downloads it started, and
+  // The download page only, since the release (or PAGE_FROM): visits, downloads it started, and
   // who reached the version that way. Updates made inside the app are left out.
   function renderDownloads(visits, started, people, release) {
     var step = function (n, name) { return '<div><b>' + n + '</b><span>' + name + '</span></div>'; };
     $('dl').innerHTML = !release || !release.date ? '<div class="empty">تعذر معرفة تاريخ آخر نسخة</div>'
-      : '<p class="hint">من يوم نزول نسخة ' + esc(release.version) + ' (' + dm(release.date) + ')</p>' +
+      : '<p class="hint">' + (release.date < PAGE_FROM ? 'عدّ الزيارات والتحميل من ' + dm(PAGE_FROM) : 'من يوم نزول نسخة ' + esc(release.version) + ' (' + dm(release.date) + ')') + '</p>' +
         '<div class="flow">' + step(visits, 'زيارة للصفحة') + '<i>←</i>' + step(started, 'مرة بدأ التحميل') + '<i>←</i>' + step(people, 'ثبّتوه وفتحوه') + '</div>' +
-        '<p class="hint">من غير التحديثات من جوه التطبيق. كل موبايل بيتحسب مرة واحدة للنسخة، والأرقام لحد 24/12 فيها تكرار.</p>';
+        '<p class="hint">من غير التحديثات من جوه التطبيق. كل موبايل بيتحسب مرة واحدة للنسخة.' + (release.date < PAGE_FROM ? ' «ثبّتوه وفتحوه» من يوم نزول النسخة (' + dm(release.date) + ').' : '') + '</p>';
   }
 
   // ---------------------------------------------------------------- load
@@ -340,7 +343,7 @@
       if (x.kind === 'app_open') {
         if (x.day >= from) opened += x.n; else if (x.day >= prevFrom) before += x.n;
       }
-      if (release && release.date && x.day >= release.date) {
+      if (release && release.date && x.day >= release.date && x.day >= PAGE_FROM) {
         if (x.kind === 'apk_page') visits += x.n;
         if (x.kind === 'apk_download' && x.platform !== 'update') started += x.n;
       }
