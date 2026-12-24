@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="favicon.png">
 <title>إحصائيات التطبيق</title>
 <style>
   :root{--maroon:#7a1f2b;--sky:#2b7bb9;--olive:#6b7a22;--navy:#1d2b4f;--muted:#5f6673;--line:#eee9df;
@@ -133,8 +134,10 @@
   </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<!-- An admin types a password here, so the browser refuses this file if it ever changes. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script>
+  if (!window.supabase) document.getElementById('err').textContent = 'تعذر تحميل الصفحة. اتأكد من الإنترنت وافتحها تاني.';
   // The database refuses signed-in requests from app versions below its minimum
   // (app_build_gate). This page is always current, so it names the published build.
   var published = fetch('version.json?t=' + Date.now())
@@ -291,7 +294,7 @@
     $('dl').innerHTML = !release || !release.date ? '<div class="empty">تعذر معرفة تاريخ آخر نسخة</div>'
       : '<p class="hint">من يوم نزول نسخة ' + esc(release.version) + ' (' + dm(release.date) + ')</p>' +
         '<div class="flow">' + step(visits, 'زيارة للصفحة') + '<i>←</i>' + step(started, 'مرة بدأ التحميل') + '<i>←</i>' + step(people, 'ثبّتوه وفتحوه') + '</div>' +
-        '<p class="hint">من غير التحديثات من جوه التطبيق. الشخص ممكن يزور ويحمّل أكتر من مرة.</p>';
+        '<p class="hint">من غير التحديثات من جوه التطبيق. كل موبايل بيتحسب مرة واحدة للنسخة، والأرقام لحد 24/12 فيها تكرار.</p>';
   }
 
   // ---------------------------------------------------------------- load
@@ -386,7 +389,12 @@
     if (my !== nameReq || !isAdmin) return;
     var bad = res[0].error;
     if (bad) {
-      signedOut(bad.code === '42501' ? 'الحساب ده مش أدمن' : 'تعذر تحميل الأسماء: ' + bad.message);
+      if (bad.code === '42501') {
+        signedOut(bad.message === 'admin only' ? 'الحساب ده مش أدمن' : 'الدخول انتهى. ادخل تاني.');
+        leave();
+      } else { // a dropped connection: stay signed in, the next refresh tries again
+        $('whoErr').textContent = 'تعذر تحديث الأسماء. هنحاول تاني كمان دقيقة.';
+      }
       return;
     }
     $('login').hidden = true;
@@ -456,7 +464,9 @@
       btn.disabled = false; btn.textContent = 'دخول';
     }
   };
-  $('out').onclick = async function () { signedOut(); await sb.auth.signOut(); };
+  // This page only: the default would sign the admin out of the app everywhere.
+  function leave() { return sb.auth.signOut({scope: 'local'}); }
+  $('out').onclick = function () { signedOut(); leave(); };
 
   buildTabs();
   load();

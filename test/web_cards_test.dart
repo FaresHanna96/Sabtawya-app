@@ -206,5 +206,19 @@ void main() {
         expect(read(script), contains('--no-web-resources-cdn'));
       }
     });
+
+    test('leaving the stats page keeps the admin signed in to the app', () {
+      final page = read('web/stats.html');
+      final calls = RegExp(r'signOut\([^)]*\)').allMatches(page);
+      expect(calls.map((m) => m[0]), ["signOut({scope: 'local'})"]);
+      expect(page, contains('integrity="sha256-'));
+    });
+
+    test('the download page counts a phone once for each version', () {
+      final page = read('web/apk.html');
+      expect(page, contains("if (first('apk_page')) log('apk_page');"));
+      expect(page, contains("if (!first('apk_download')) return false;"));
+      expect(RegExp(r"log\('apk_").allMatches(page), hasLength(2));
+    });
   });
 }
