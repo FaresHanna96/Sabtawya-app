@@ -201,6 +201,29 @@ void main() {
       expect(live.hasMatch('/main.dart.js'), isFalse);
     });
 
+    test('every database function the stats page calls still exists', () {
+      final calls = RegExp(r"sb\.rpc\('(\w+)'")
+          .allMatches(read('web/stats.html'))
+          .map((m) => m[1]!)
+          .toSet();
+      expect(calls, isNotEmpty);
+      final migrations = Directory('supabase/migrations')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.sql'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+      final sql = migrations.map((f) => f.readAsStringSync()).join('\n');
+      for (final name in calls) {
+        final last = RegExp(
+          '(create(?: or replace)?|drop) function (?:if exists )?'
+          'public\\.$name\\(',
+          caseSensitive: false,
+        ).allMatches(sql).lastOrNull;
+        expect(last?[1]?.toLowerCase(), startsWith('create'), reason: name);
+      }
+    });
+
     test('both builds take the drawing engine from our site', () {
       for (final script in ['build_web.ps1', 'build_dev.ps1']) {
         expect(read(script), contains('--no-web-resources-cdn'));
