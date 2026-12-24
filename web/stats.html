@@ -121,14 +121,10 @@
     <div id="opened"></div>
   </section>
 
-  <section class="card" id="freshCard" hidden>
-    <h2>مين أول مرة؟</h2>
-    <div id="fresh"></div>
-  </section>
-
   <section class="card">
-    <h2>التحميل بدأ كام مرة؟</h2>
+    <h2>صفحة التحميل</h2>
     <div id="dl"><div class="empty">جاري التحميل…</div></div>
+    <div id="linked"></div>
   </section>
 
   <section class="card folds">
@@ -211,9 +207,10 @@
   // ---------------------------------------------------------------- updates
   // People on the published version, whatever period is chosen.
   function renderUpdates(u) {
-    var n = {ios: 0, android: 0, web: 0, other: 0};
+    var n = {ios: 0, android: 0, web: 0, other: 0, link: 0};
     (u.by || []).forEach(function (x) {
       n[x.via === 'web' ? (x.device === 'ios' ? 'ios' : 'web') : x.device === 'android' ? 'android' : 'other'] += x.n;
+      if (x.via === 'link') n.link += x.n;
     });
     var pct = u.total ? Math.round(u.updated / u.total * 100) : 0;
     $('up').innerHTML =
@@ -242,7 +239,7 @@
       list.forEach(function (b) {
         if (x.day < b.from || x.day > b.to) return;
         if (x.kind === 'app_open') b[x.platform === 'web' ? 'web' : 'app'] += x.n;
-        if (x.kind === 'apk_download') b.started += x.n;
+        if (x.kind === 'apk_download' && x.platform !== 'update') b.started += x.n;
       });
     });
     list.forEach(function (b) {
@@ -280,20 +277,21 @@
     });
     pick(picked);
 
-    fold('dDays', '', '<table><tr><th>' + (days === 90 ? 'الأسبوع' : 'اليوم') + '</th><th>فتح التطبيق</th><th>فتح الموقع</th><th>بدأ تحميل</th></tr>' +
+    fold('dDays', '', '<table><tr><th>' + (days === 90 ? 'الأسبوع' : 'اليوم') + '</th><th>فتح التطبيق</th><th>فتح الموقع</th><th>تحميل من الصفحة</th></tr>' +
       list.slice().reverse().map(function (b) {
         return '<tr><td>' + b.name + '</td><td>' + b.app + '</td><td>' + b.web + '</td><td>' + b.started + '</td></tr>';
       }).join('') + '</table>');
   }
 
   // ---------------------------------------------------------------- downloads
-  // Since the release: how often a download started, and who reached the version.
-  function renderDownloads(started, people, release) {
+  // The download page only, since the release: visits, downloads it started, and
+  // who reached the version that way. Updates made inside the app are left out.
+  function renderDownloads(visits, started, people, release) {
+    var step = function (n, name) { return '<div><b>' + n + '</b><span>' + name + '</span></div>'; };
     $('dl').innerHTML = !release || !release.date ? '<div class="empty">تعذر معرفة تاريخ آخر نسخة</div>'
       : '<p class="hint">من يوم نزول نسخة ' + esc(release.version) + ' (' + dm(release.date) + ')</p>' +
-        '<div class="flow"><div><b>' + started + '</b><span>مرة بدأ التحميل</span></div><i>←</i>' +
-        '<div><b>' + people + '</b><span>ثبّتوه وفتحوه</span></div></div>' +
-        '<p class="hint">الشخص ممكن يبدأ التحميل أكتر من مرة، عشان كده الرقمين مختلفين.</p>';
+        '<div class="flow">' + step(visits, 'زيارة للصفحة') + '<i>←</i>' + step(started, 'مرة بدأ التحميل') + '<i>←</i>' + step(people, 'ثبّتوه وفتحوه') + '</div>' +
+        '<p class="hint">من غير التحديثات من جوه التطبيق. الشخص ممكن يزور ويحمّل أكتر من مرة.</p>';
   }
 
   // ---------------------------------------------------------------- load
@@ -333,18 +331,21 @@
     // Whole Cairo days only: "اليوم" is today since midnight, "أسبوع" the
     // last 7 days including today, and so on.
     var from = dayBack(today, days - 1), prevFrom = dayBack(today, days * 2 - 1);
-    var opened = 0, before = 0, started = 0;
+    var opened = 0, before = 0, visits = 0, started = 0;
     var rows = res[0].data || [];
     rows.forEach(function (x) {
       if (x.kind === 'app_open') {
         if (x.day >= from) opened += x.n; else if (x.day >= prevFrom) before += x.n;
       }
-      if (x.kind === 'apk_download' && release && release.date && x.day >= release.date) started += x.n;
+      if (release && release.date && x.day >= release.date) {
+        if (x.kind === 'apk_page') visits += x.n;
+        if (x.kind === 'apk_download' && x.platform !== 'update') started += x.n;
+      }
     });
 
     var n = renderUpdates(res[1].data);
     renderUsage(opened, before, buckets(rows, today));
-    renderDownloads(started, n.android, release);
+    renderDownloads(visits, started, n.link, release);
     loadNames(release);
   }
 
@@ -361,8 +362,8 @@
     nameReq++;
     $('whoErr').textContent = msg || '';
     $('login').hidden = false;
-    $('out').hidden = $('freshCard').hidden = $('dErrs').hidden = true;
-    ['done', 'old', 'opened', 'fresh'].forEach(function (id) { $(id).innerHTML = ''; });
+    $('out').hidden = $('dErrs').hidden = true;
+    ['done', 'old', 'opened', 'linked'].forEach(function (id) { $(id).innerHTML = ''; });
     $('dErrs').querySelector('div').innerHTML = '';
   }
   function person(x, small, side) {
@@ -380,22 +381,21 @@
     var my = ++nameReq;
     var res = await Promise.all([
       sb.rpc('admin_update_status'),
-      sb.from('profiles').select('full_name, created_at').eq('is_active', true).eq('is_hidden', false)
-        .order('created_at', {ascending: false}),
       sb.rpc('admin_recent_errors', {p_limit: 20})
     ]);
     if (my !== nameReq || !isAdmin) return;
-    var bad = res[0].error || res[1].error;
+    var bad = res[0].error;
     if (bad) {
       signedOut(bad.code === '42501' ? 'الحساب ده مش أدمن' : 'تعذر تحميل الأسماء: ' + bad.message);
       return;
     }
     $('login').hidden = true;
-    $('out').hidden = $('freshCard').hidden = false;
+    $('out').hidden = false;
     $('whoErr').textContent = '';
 
     var latest = release && release.build, people = res[0].data || [];
     if (!latest) {
+      $('linked').innerHTML = '';
       $('done').innerHTML = $('old').innerHTML = '<div class="empty">تعذر معرفة رقم آخر نسخة. هنحاول تاني كمان دقيقة.</div>';
     } else {
       var old = people.filter(function (x) { return !x.build || x.build < latest; });
@@ -410,6 +410,9 @@
         group('أندرويد', 'لازم يحدّثوا بنفسهم.', old.filter(function (x) { return x.build && x.platform !== 'web'; }), contact) +
         group('مفيش نسخة متسجلة', 'ما فتحوش التطبيق بحسابهم، أو نسختهم قديمة جداً.', old.filter(function (x) { return !x.build; }), contact) +
         group('الموقع', 'هيتحدّث لوحده لما يفتحوه.', old.filter(function (x) { return x.build && x.platform === 'web'; }));
+      names('linked', 'اللي ثبّتوه من الصفحة:', done.filter(function (x) { return x.via === 'link' && x.platform !== 'web'; }).map(function (x) {
+        return person(x, '', '<span class="tm">' + when(x.since) + '</span>');
+      }));
       names('done', 'الأحدث الأول.', done.map(function (x) {
         return person(x, x.platform === 'web' ? 'الموقع' : 'أندرويد' + (VIA[x.via] ? ' • ' + VIA[x.via] : ''),
           '<span class="tm">' + when(x.since) + '</span>');
@@ -424,15 +427,9 @@
     }).sort(function (a, b) { return new Date(b.last_seen) - new Date(a.last_seen); }).map(function (x) {
       return person(x, x.platform === 'web' ? 'الموقع' : 'التطبيق', '<span class="tm">' + when(x.last_seen) + ' ' + cairoClock(new Date(x.last_seen)) + '</span>');
     }));
-    // A download carries no name: the day the account was made is the nearest
-    // to a first install.
-    names('fresh', 'يوم ما كل واحد عمل حسابه، الأحدث الأول. التحميل نفسه مش بيتسجّل باسم.', (res[1].data || []).map(function (x) {
-      return person(x, '', '<span class="tm">' + when(x.created_at) + '</span>');
-    }));
-
     // Errors from the website version (Android ones are in Firebase Crashlytics).
-    if (res[2].error) { $('dErrs').hidden = true; return; }
-    var errs = res[2].data || [];
+    if (res[1].error) { $('dErrs').hidden = true; return; }
+    var errs = res[1].data || [];
     fold('dErrs', 'أخطاء الموقع (' + errs.length + ')', errs.map(function (x) {
       return '<div class="row person"><div>' + esc(x.message) + '<small>' + esc(x.who || '—') + ' • ' + esc(x.app_version || '') + '</small></div>' +
         '<span class="tm">' + when(x.created_at) + ' ' + cairoClock(new Date(x.created_at)) + '</span></div>';
