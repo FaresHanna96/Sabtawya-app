@@ -15,6 +15,12 @@ const Map<int, List<WhatsNewItem>> kWhatsNew = {
   84: [
     WhatsNewItem(Icons.cake_rounded, 'تاريخ الميلاد أسهل',
         'اختار السنة، وبعدين الشهر بالاسم، وبعدين اليوم. ولو عايز تغيّر السنة بس دوس عليها و«تمام».'),
+    WhatsNewItem(Icons.emoji_events_rounded, 'المسابقات لخدام الفصول',
+        'خادم الفصل يقدر يشوف المسابقات ودرجات وهدايا مخدومين فصله، ومين سلّم ومين لسه: حسب الجزء أو حسب المخدوم.'),
+    WhatsNewItem(Icons.cloud_done_rounded, 'حفظ أضمن مع النت الضعيف',
+        'اللي بتسجّله والنت ضعيف أو مقطوع بيفضل محفوظ على الموبايل لحد ما يتبعت.'),
+    WhatsNewItem(Icons.history_rounded, 'سجل النشاط أوضح',
+        'تسجيل حضور الفصل بقى سطر واحد: مين سجّل، وكام حضر وكام غاب.'),
   ],
   83: [
     WhatsNewItem(Icons.redeem_rounded, 'صفحة المعرض أبسط',
