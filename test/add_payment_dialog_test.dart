@@ -64,4 +64,30 @@ void main() {
     expect(find.text(AppStrings.paymentAmountExceeds), findsOneWidget);
     expect(results, isEmpty);
   });
+
+  for (final (size, keyboard) in const [
+    (Size(320, 360), 0.0), // zoomed in
+    (Size(400, 640), 300.0), // a phone with its keyboard open
+    (Size(1400, 900), 0.0), // zoomed out
+  ]) {
+    testWidgets('save stays in sight at $size, keyboard $keyboard',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      final results = await _open(tester);
+      // The screen changes while the sheet is open.
+      tester.view.physicalSize = size;
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      final save = find.text(AppStrings.save);
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.getRect(save).bottom, lessThan(size.height - keyboard));
+      await tester.enterText(_field(AppStrings.paymentAmount), '40');
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(results.single!.amount, 40);
+    });
+  }
 }

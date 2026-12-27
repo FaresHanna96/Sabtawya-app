@@ -291,6 +291,34 @@ void main() {
     expect(find.text('مخدوم part'), findsOneWidget);
   });
 
+  testWidgets('searching with the keyboard open keeps the names above it',
+      (tester) async {
+    // The room a phone browser leaves under the activity's header.
+    await _pump(tester, size: const Size(400, 470), balances: [
+      for (var i = 0; i < 30; i++) _child('x$i', name: 'مينا $i'),
+      _child('y', name: 'إيرينى رأفت'),
+    ]);
+    expect(find.text('حاجزين').hitTestable(), findsWidgets);
+    final box = find.byType(TextField);
+    await tester.tap(box);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+    await tester.pumpAndSettle();
+    // Before a letter is typed there are names to see, and after it too.
+    expect(find.text('مينا 0').hitTestable(), findsOneWidget);
+    await tester.enterText(box, 'ايريني');
+    await tester.pumpAndSettle();
+    final name = find.text('إيرينى رأفت');
+    expect(name.hitTestable(), findsOneWidget);
+    expect(tester.getRect(name).bottom, lessThan(470 - 290));
+    expect(tester.widget<TextField>(box).controller!.text, 'ايريني');
+
+    // The keyboard closed: the filters are back and the name still shows.
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(_filter(EventFilter.booked).hitTestable(), findsOneWidget);
+    expect(name.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('class headings name the class, count it, in the app order',
       (tester) async {
     await _pump(tester);

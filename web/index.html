@@ -72,6 +72,17 @@
       var el = document.getElementById('app-loading');
       if (el) { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 450); }
     });
+    // Flutter lets the page zoom up to 5x, so iPhones zoom in by themselves on
+    // any field with small writing (the search boxes) and stay zoomed, with the
+    // next page's buttons off the screen. Flutter writes its own viewport tag
+    // while starting, so it is corrected once the app is up. iPhones still let
+    // the user zoom with two fingers whatever this says.
+    window.addEventListener('flutter-first-frame', function () {
+      var tag = document.querySelector('meta[name="viewport"]');
+      if (tag) {
+        tag.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0';
+      }
+    });
     // Saves the app on the phone so it opens without internet (app-sw.js).
     // Not on a developer's machine, where a saved copy only gets in the way.
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

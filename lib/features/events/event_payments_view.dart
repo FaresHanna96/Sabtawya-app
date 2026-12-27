@@ -144,8 +144,9 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
   /// A list scrolled far down starts again from its top, with the search and
   /// filters still in place.
   void _toListTop() {
-    final top = _summaryKey.currentContext?.size?.height;
-    if (top != null && _scroll.hasClients && _scroll.offset > top) {
+    // No money card while searching: the list starts at the very top.
+    final top = _summaryKey.currentContext?.size?.height ?? 0;
+    if (_scroll.hasClients && _scroll.offset > top) {
       _scroll.jumpTo(top);
     }
   }
@@ -157,8 +158,9 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
     widget.filter.value = next;
   }
 
+  /// Whatever was typed, the first name found is the one on screen.
   void _searchChanged() {
-    _toListTop();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {});
   }
 
@@ -194,6 +196,32 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
     // A free activity is bookings only: no payment states, no deadline.
     final free = balances.isNotEmpty && balances.every((b) => b.cost <= 0);
 
+    // Laid out again whenever the keyboard changes the page's height.
+    return LayoutBuilder(builder: (context, _) {
+      // Read from the screen itself: the page's Scaffold has already taken the
+      // keyboard out of MediaQuery.
+      final keyboard = View.of(context).viewInsets.bottom > 0;
+      // While searching, the names get the room: with the keyboard open, the
+      // money card and the filters would fill all that is left above it.
+      final searching = keyboard || _search.text.isNotEmpty;
+      return _page(
+        counts: counts,
+        pin: pin || keyboard,
+        free: free,
+        showSummary: !searching,
+        showFilters: !keyboard,
+      );
+    });
+  }
+
+  Widget _page({
+    required Map<EventFilter, int> counts,
+    required bool pin,
+    required bool free,
+    required bool showSummary,
+    required bool showFilters,
+  }) {
+    final balances = widget.balances;
     return ValueListenableBuilder<EventFilter>(
       valueListenable: widget.filter,
       builder: (context, selected, _) {
@@ -206,14 +234,16 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _searchField(),
-                const SizedBox(height: 8),
-                _GroupSwitch(
-                  counts: counts,
-                  selected: selected,
-                  onSelect: _select,
-                ),
+                if (showFilters) ...[
+                  const SizedBox(height: 8),
+                  _GroupSwitch(
+                    counts: counts,
+                    selected: selected,
+                    onSelect: _select,
+                  ),
+                ],
                 // Only the booked have a payment state.
-                if (selected.inBooked && !free) ...[
+                if (showFilters && selected.inBooked && !free) ...[
                   const SizedBox(height: 8),
                   _StateChips(
                     counts: counts,
@@ -231,23 +261,27 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverToBoxAdapter(
-              child: Padding(
-                key: _summaryKey,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: _CollectionSummary(
-                  balances: balances,
-                  methods: widget.methodByChild.isEmpty
-                      ? null
-                      : _methodSum(widget.methodByChild),
-                  footer: widget.deadline == null || free
-                      ? null
-                      : _DeadlineLine(
-                          day: widget.deadline!,
-                          overdue:
-                              daysUntil(widget.deadline!, today: widget.today) <
-                                      0 &&
-                                  EventPaymentSummary.of(balances).unpaid > 0,
-                        ),
+              // Hidden, not removed: the search box keeps its place and focus.
+              child: Visibility(
+                visible: showSummary,
+                child: Padding(
+                  key: _summaryKey,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _CollectionSummary(
+                    balances: balances,
+                    methods: widget.methodByChild.isEmpty
+                        ? null
+                        : _methodSum(widget.methodByChild),
+                    footer: widget.deadline == null || free
+                        ? null
+                        : _DeadlineLine(
+                            day: widget.deadline!,
+                            overdue: daysUntil(widget.deadline!,
+                                        today: widget.today) <
+                                    0 &&
+                                EventPaymentSummary.of(balances).unpaid > 0,
+                          ),
+                  ),
                 ),
               ),
             ),

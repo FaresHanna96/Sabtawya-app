@@ -30,6 +30,16 @@ Widget _app(Widget child) => MaterialApp(
     );
 
 void main() {
+  test('a phone does not zoom in by itself when a field is opened', () {
+    final page = File('web/index.html').readAsStringSync();
+    // After Flutter has written its own tag, which allows a zoom of 5.
+    expect(
+      page,
+      matches(RegExp(r"addEventListener\('flutter-first-frame'[^}]*"
+          r'meta\[name="viewport"\][^}]*maximum-scale=1\.0')),
+    );
+  });
+
   group('an iPhone in a Safari tab', () {
     testWidgets('is told how to add the app, not offered notifications',
         (tester) async {

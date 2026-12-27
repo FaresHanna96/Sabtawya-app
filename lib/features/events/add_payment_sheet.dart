@@ -98,181 +98,196 @@ class _AddPaymentSheetState extends State<AddPaymentSheet> {
       top: false,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
-        child: SingleChildScrollView(
-          padding:
-              EdgeInsets.fromLTRB(20, 10, 20, 16 + media.viewInsets.bottom),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.muted.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: const BoxDecoration(
-                        color: AppColors.oliveTint,
-                        shape: BoxShape.circle,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                  child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.muted.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.savings_rounded,
-                        color: AppColors.oliveText,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(height: 16),
+                      Row(
                         children: [
-                          const Text(
-                            AppStrings.addPayment,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: const BoxDecoration(
+                              color: AppColors.oliveTint,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.savings_rounded,
+                              color: AppColors.oliveText,
                             ),
                           ),
-                          if (widget.childName != null)
-                            Text(
-                              widget.childName!,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                color: AppColors.muted,
-                              ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  AppStrings.addPayment,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                                if (widget.childName != null)
+                                  Text(
+                                    widget.childName!,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                              ],
                             ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                TextFormField(
-                  controller: _amountController,
-                  autofocus: true,
-                  textAlign: TextAlign.center,
-                  onChanged: (_) => setState(() {}),
-                  onFieldSubmitted: (_) => _save(),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d+\.?\d{0,2}')),
-                  ],
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: AppStrings.paymentAmount,
-                    hintText: '0',
-                    suffixText: 'ج.م',
-                    suffixStyle: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted,
-                    ),
-                    helperText: AppStrings.leftOnThem(_money(max)),
-                  ),
-                  validator: (v) {
-                    final n = double.tryParse(v?.trim() ?? '');
-                    if (n == null) return AppStrings.paymentAmountRequired;
-                    if (n <= 0) return AppStrings.paymentAmountInvalid;
-                    if (n > max) return AppStrings.paymentAmountExceeds;
-                    return null;
-                  },
-                ),
-                if (quick.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final (label, amount) in quick)
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: typed == amount,
-                          showCheckmark: false,
-                          avatar: Icon(
-                            Icons.bolt_rounded,
-                            size: 16,
-                            color: typed == amount
-                                ? Colors.white
-                                : AppColors.oliveText,
-                          ),
-                          labelStyle: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontWeight: FontWeight.w700,
-                            color: typed == amount
-                                ? Colors.white
-                                : AppColors.oliveText,
-                          ),
-                          backgroundColor: AppColors.oliveTint,
-                          selectedColor: AppColors.olive,
-                          side: BorderSide.none,
-                          shape: const StadiumBorder(),
-                          onSelected: (_) => _fill(amount),
+                      const SizedBox(height: 18),
+                      TextFormField(
+                        controller: _amountController,
+                        autofocus: true,
+                        textAlign: TextAlign.center,
+                        onChanged: (_) => setState(() {}),
+                        onFieldSubmitted: (_) => _save(),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d+\.?\d{0,2}')),
+                        ],
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
                         ),
+                        decoration: InputDecoration(
+                          labelText: AppStrings.paymentAmount,
+                          hintText: '0',
+                          suffixText: 'ج.م',
+                          suffixStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted,
+                          ),
+                          helperText: AppStrings.leftOnThem(_money(max)),
+                        ),
+                        validator: (v) {
+                          final n = double.tryParse(v?.trim() ?? '');
+                          if (n == null) {
+                            return AppStrings.paymentAmountRequired;
+                          }
+                          if (n <= 0) return AppStrings.paymentAmountInvalid;
+                          if (n > max) return AppStrings.paymentAmountExceeds;
+                          return null;
+                        },
+                      ),
+                      if (quick.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final (label, amount) in quick)
+                              ChoiceChip(
+                                label: Text(label),
+                                selected: typed == amount,
+                                showCheckmark: false,
+                                avatar: Icon(
+                                  Icons.bolt_rounded,
+                                  size: 16,
+                                  color: typed == amount
+                                      ? Colors.white
+                                      : AppColors.oliveText,
+                                ),
+                                labelStyle: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontWeight: FontWeight.w700,
+                                  color: typed == amount
+                                      ? Colors.white
+                                      : AppColors.oliveText,
+                                ),
+                                backgroundColor: AppColors.oliveTint,
+                                selectedColor: AppColors.olive,
+                                side: BorderSide.none,
+                                shape: const StadiumBorder(),
+                                onSelected: (_) => _fill(amount),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      const Text(
+                        AppStrings.paymentMethodLabel,
+                        style: TextStyle(fontSize: 13, color: AppColors.muted),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _MethodCard(
+                              icon: Icons.payments_rounded,
+                              label: AppStrings.paymentMethodCash,
+                              selected: _method == 'cash',
+                              onTap: () => setState(() => _method = 'cash'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _MethodCard(
+                              icon: Icons.account_balance_wallet_rounded,
+                              label: AppStrings.paymentMethodTayo,
+                              selected: _method == 'tayo',
+                              onTap: () => setState(() => _method = 'tayo'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _notesController,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.paymentNotes,
+                          prefixIcon: Icon(Icons.edit_note_rounded),
+                        ),
+                      ),
                     ],
                   ),
-                ],
-                const SizedBox(height: 18),
-                const Text(
-                  AppStrings.paymentMethodLabel,
-                  style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MethodCard(
-                        icon: Icons.payments_rounded,
-                        label: AppStrings.paymentMethodCash,
-                        selected: _method == 'cash',
-                        onTap: () => setState(() => _method = 'cash'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _MethodCard(
-                        icon: Icons.account_balance_wallet_rounded,
-                        label: AppStrings.paymentMethodTayo,
-                        selected: _method == 'tayo',
-                        onTap: () => setState(() => _method = 'tayo'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _notesController,
-                  textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.paymentNotes,
-                    prefixIcon: Icon(Icons.edit_note_rounded),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
+              )),
+              // Outside the scrolling part, so a short screen (zoomed in, or
+              // with the keyboard open) never pushes it out of sight.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: FilledButton.icon(
                   onPressed: _save,
                   icon: const Icon(Icons.check_rounded),
                   label: const Text(AppStrings.save),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
