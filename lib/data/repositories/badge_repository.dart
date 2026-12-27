@@ -30,10 +30,25 @@ class BadgeRepository {
   }) =>
       _badges({'p_year': yearId, 'p_child': childId});
 
-  /// Every active child's badges in the whole school (an admin or a
-  /// general servant sees them all; a servant only their class).
-  Future<List<ChildBadge>> forSchool({required String yearId}) =>
-      _badges({'p_year': yearId});
+  /// The badges earned in the whole school (an admin or a general servant sees
+  /// them all; a servant only their class). Not the ones still to earn: nine
+  /// rows a child is more than the server sends at once.
+  Future<List<ChildBadge>> earnedInSchool({required String yearId}) async {
+    try {
+      final data = await allRows((from, to) => Db.client
+          .rpc('child_badges', params: {'p_year': yearId})
+          .not('earned_on', 'is', null)
+          .order('child_id')
+          .order('badge')
+          .range(from, to));
+      return [
+        for (final r in data)
+          if (ChildBadge.fromMap(r) case final b?) b,
+      ];
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
 
   /// Every active child's badges in [classId].
   Future<List<ChildBadge>> forClass({
@@ -82,7 +97,7 @@ class BadgeRepository {
 class BadgeBonus {
   const BadgeBonus._(this._dates, {this.failed = false});
 
-  /// Some class's badges could not be read: the totals miss their +10, so the
+  /// The badges could not be read: the totals miss their +10, so the
   /// screen says so and nothing is exported.
   final bool failed;
 
@@ -102,22 +117,26 @@ class BadgeBonus {
     return BadgeBonus._(dates, failed: failed);
   }
 
-  /// The badges of every child in [classIds] for the year. A class that
-  /// cannot be read adds nothing and marks the result [failed].
+  /// The badges of every child in [classIds] for the year, in one request
+  /// however many classes: one each at the same moment ran the database past
+  /// its time limit. When they cannot be read the result is [failed].
   static Future<BadgeBonus> load({
     required String yearId,
     required Iterable<String> classIds,
   }) async {
     const repository = BadgeRepository();
-    var failed = false;
-    final lists = await Future.wait([
-      for (final id in classIds.toSet())
-        repository.forClass(yearId: yearId, classId: id).catchError((Object _) {
-          failed = true;
-          return <ChildBadge>[];
-        }),
-    ]);
-    return BadgeBonus.of(lists.expand((l) => l), failed: failed);
+    final ids = classIds.toSet();
+    if (ids.isEmpty) return none;
+    try {
+      if (ids.length == 1) {
+        return BadgeBonus.of(
+            await repository.forClass(yearId: yearId, classId: ids.first));
+      }
+      final earned = await repository.earnedInSchool(yearId: yearId);
+      return BadgeBonus.of(earned.where((b) => ids.contains(b.classId)));
+    } catch (_) {
+      return BadgeBonus.of(const [], failed: true);
+    }
   }
 
   /// The bonus earned between [from] and [to] (either may be open, both

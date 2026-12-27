@@ -97,7 +97,8 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
     final yearId = context.read<SessionController>().currentYear?.id;
     if (yearId == null) return;
     try {
-      _schoolBadges ??= await const BadgeRepository().forSchool(yearId: yearId);
+      _schoolBadges ??=
+          await const BadgeRepository().earnedInSchool(yearId: yearId);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
