@@ -10,6 +10,8 @@ import 'package:sabtawya/data/repositories/event_repository.dart';
 import 'package:sabtawya/features/events/payment_status.dart' show ProgressRing;
 import 'package:sabtawya/features/events/bus_boarding_view.dart';
 
+import 'support/keyboard.dart';
+
 final _event = Event(
   id: 'e1',
   title: 'رحلة الدير',
@@ -92,6 +94,21 @@ void main() {
     expect(repo.calls.single.$1, ['c1']);
     expect(repo.calls.single.$2, isTrue);
     expect(find.text(AppStrings.tripDayCount(2, 3)), findsOneWidget);
+  });
+
+  testWidgets('a searched name shows above the keyboard', (t) async {
+    await _pump(
+        t,
+        _Repo([
+          for (var i = 0; i < 20; i++) _r('k$i', 'مينا $i', 'a'),
+          _r('z', 'كيرلس', 'b'),
+        ]));
+    await expectNameAboveKeyboard(t,
+        box: find.byType(TextField),
+        text: 'كيرلس',
+        name: find.descendant(
+            of: find.byKey(const ValueKey('rider-z')),
+            matching: find.text('كيرلس')));
   });
 
   testWidgets('a whole class at once, then everyone is on', (t) async {

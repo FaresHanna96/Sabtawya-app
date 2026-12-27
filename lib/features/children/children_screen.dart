@@ -8,6 +8,7 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
+import '../../core/widgets/keyboard_open.dart';
 import '../../data/models/badges.dart';
 import '../../data/models/child.dart';
 import '../../data/models/reports.dart';
@@ -96,8 +97,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
     final yearId = context.read<SessionController>().currentYear?.id;
     if (yearId == null) return;
     try {
-      _schoolBadges ??=
-          await const BadgeRepository().forSchool(yearId: yearId);
+      _schoolBadges ??= await const BadgeRepository().forSchool(yearId: yearId);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -191,14 +191,16 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
           load: _load,
           builder: (context, all, reload) {
             final visible = _filter.apply(all,
-                holders: _badgeHolders, absentIds: _streaks == null
+                holders: _badgeHolders,
+                absentIds: _streaks == null
                     ? null
                     : ChildFilter.absentIdsOf(_streaks!.values));
             final totalVisible = _filter.poolSize(all);
 
             return Column(
               children: [
-                if (classes.length > 1) _classFilterRow(classes),
+                if (classes.length > 1)
+                  HideWithKeyboard(child: _classFilterRow(classes)),
                 ChildFilterBar(
                   filter: _filter,
                   searchController: _searchController,
@@ -210,8 +212,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                   showBadges: session.canViewAllClasses,
                   onChanged: (next) {
                     final badgeChanged = next.badge != _filter.badge;
-                    final refetch =
-                        next.inactiveOnly != _filter.inactiveOnly;
+                    final refetch = next.inactiveOnly != _filter.inactiveOnly;
                     setState(() => _filter = next);
                     if (badgeChanged) _pickBadge(next.badge);
                     // An earlier read failed: the chip asks again.
@@ -243,8 +244,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                                   : OutlinedButton.icon(
                                       onPressed: () {
                                         _searchController.clear();
-                                        final refetch =
-                                            _filter.inactiveOnly;
+                                        final refetch = _filter.inactiveOnly;
                                         setState(() =>
                                             _filter = const ChildFilter());
                                         if (refetch) _reload();
@@ -320,5 +320,4 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
       ),
     );
   }
-
 }

@@ -9,6 +9,7 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/gift_widgets.dart';
+import '../../core/widgets/keyboard_open.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/search_field.dart';
 import '../../core/utils/arabic_sort.dart';
@@ -225,8 +226,9 @@ class _GiftsTabState extends State<GiftsTab>
       });
     final query = ArabicSort.key(_query.trim());
     final gifts = _gifts;
-    final received =
-        gifts == null ? 0 : winners.where((c) => gifts.containsKey(c.id)).length;
+    final received = gifts == null
+        ? 0
+        : winners.where((c) => gifts.containsKey(c.id)).length;
     final shown = [
       for (final c in winners)
         if ((gifts == null ||
@@ -263,63 +265,63 @@ class _GiftsTabState extends State<GiftsTab>
             )
           : const Center(child: CircularProgressIndicator());
     } else {
-      body = _list(shown, levelOf, classes, classIds, stageId,
-          header: [
-            _GiftsSummary(received: received, of: winners.length),
-            const SizedBox(height: 10),
-            GiftFilterBar(
-              selected: _filter,
-              all: winners.length,
-              received: received,
-              onChanged: (f) => setState(() => _filter = f),
-            ),
-            const SizedBox(height: 8),
-            if (winners.length > 8 || classes.length > 1)
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: SearchField(
-                      controller: _search,
-                      hint: AppStrings.competitionGiftsSearch,
-                      onChanged: (q) => setState(() => _query = q),
-                    ),
-                  ),
-                  if (classes.length > 1) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: ClassFilterChips(
-                        classes: [
-                          for (final c in classes.entries)
-                            ClassFilterOption(id: c.key, name: c.value),
-                        ],
-                        selectedIds: classIds,
-                        onChanged: (ids) => setState(() => _classIds = ids),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: EmptyState(
-                  icon: Icons.card_giftcard_rounded,
-                  title: query.isNotEmpty
-                      ? AppStrings.competitionGiftsNoName
-                      : _filter == GiftFilter.notYet
-                          ? AppStrings.giftNoneLeft
-                          : AppStrings.giftNoneReceived,
+      body = _list(shown, levelOf, classes, classIds, stageId, header: [
+        _GiftsSummary(received: received, of: winners.length),
+        const SizedBox(height: 10),
+        GiftFilterBar(
+          selected: _filter,
+          all: winners.length,
+          received: received,
+          onChanged: (f) => setState(() => _filter = f),
+        ),
+        const SizedBox(height: 8),
+        if (winners.length > 8 || classes.length > 1)
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SearchField(
+                  controller: _search,
+                  hint: AppStrings.competitionGiftsSearch,
+                  onChanged: (q) => setState(() => _query = q),
                 ),
               ),
-          ]);
+              if (classes.length > 1) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: ClassFilterChips(
+                    classes: [
+                      for (final c in classes.entries)
+                        ClassFilterOption(id: c.key, name: c.value),
+                    ],
+                    selectedIds: classIds,
+                    onChanged: (ids) => setState(() => _classIds = ids),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: EmptyState(
+              icon: Icons.card_giftcard_rounded,
+              title: query.isNotEmpty
+                  ? AppStrings.competitionGiftsNoName
+                  : _filter == GiftFilter.notYet
+                      ? AppStrings.giftNoneLeft
+                      : AppStrings.giftNoneReceived,
+            ),
+          ),
+      ]);
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
+        HideWithKeyboard(
+            child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: StageBar(
             board: _board,
@@ -328,7 +330,7 @@ class _GiftsTabState extends State<GiftsTab>
             showAll: false,
             locks: true,
           ),
-        ),
+        )),
         Expanded(
           child: RefreshIndicator(onRefresh: _refresh, child: body),
         ),
@@ -337,17 +339,12 @@ class _GiftsTabState extends State<GiftsTab>
   }
 
   /// By class when there are several, each child with their level and gift.
-  Widget _list(
-      List<BoardChild> shown,
-      Map<String, CompetitionLevel> levelOf,
-      Map<String, String> classes,
-      Set<String> classIds,
-      String stageId,
+  Widget _list(List<BoardChild> shown, Map<String, CompetitionLevel> levelOf,
+      Map<String, String> classes, Set<String> classIds, String stageId,
       {required List<Widget> header}) {
     final session = context.read<SessionController>();
     final gifts = _gifts!;
-    final groups =
-        groupByClass(shown, (c) => c.classId, classes.keys.toList());
+    final groups = groupByClass(shown, (c) => c.classId, classes.keys.toList());
     final items = <Object>[
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

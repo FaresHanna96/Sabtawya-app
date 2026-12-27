@@ -20,6 +20,7 @@ import 'package:sabtawya/features/tayio_fairs/record_spend_sheet.dart';
 import 'package:sabtawya/state/session_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'support/keyboard.dart';
 import 'support/permission_session.dart';
 
 final _today = DateTime(2026, 12, 12); // a Saturday
@@ -165,6 +166,15 @@ void main() {
   }
 
   group('the page', () {
+    testWidgets('a searched name shows above the keyboard', (tester) async {
+      await open(tester, PermissionSession(role: AppRole.admin));
+      await expectNameAboveKeyboard(tester,
+          box: find.byType(TextField),
+          text: 'بيتر',
+          name: find.descendant(
+              of: find.byType(SliverList), matching: find.text('بيتر')));
+    });
+
     testWidgets('the bar counts and filters; the list is by طايو الفترة',
         (tester) async {
       await open(tester, PermissionSession(role: AppRole.admin));

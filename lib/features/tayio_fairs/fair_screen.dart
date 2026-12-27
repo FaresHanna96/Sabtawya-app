@@ -9,6 +9,7 @@ import '../../core/utils/ui.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_tag.dart';
+import '../../core/widgets/keyboard_open.dart';
 import '../../core/widgets/search_field.dart';
 import '../../data/models/tayio_fair.dart';
 import '../../data/repositories/tayio_fair_repository.dart';
@@ -274,16 +275,18 @@ class _FairScreenState extends State<FairScreen> {
                       ],
                     ],
                   ),
-                  if (!past) ...[
-                    const SizedBox(height: 8),
-                    _ShowBar(
-                      show: _show,
-                      all: inClass.length,
-                      came: came,
-                      finished: status == FairStatus.finished,
-                      onChanged: (s) => setState(() => _show = s),
-                    ),
-                  ],
+                  if (!past)
+                    HideWithKeyboard(
+                        child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _ShowBar(
+                        show: _show,
+                        all: inClass.length,
+                        came: came,
+                        finished: status == FairStatus.finished,
+                        onChanged: (s) => setState(() => _show = s),
+                      ),
+                    )),
                 ],
               ),
             ),
@@ -623,7 +626,6 @@ class _EditButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-
   Widget build(BuildContext context) => FilledButton.icon(
         onPressed: onPressed,
         style: FilledButton.styleFrom(

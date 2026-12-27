@@ -8,8 +8,10 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/celebration.dart';
 import '../../core/widgets/illustrations.dart';
+import '../../core/widgets/keyboard_open.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/pill_tabs.dart';
+import '../../core/widgets/search_field.dart';
 import '../../data/models/event.dart';
 import '../../data/repositories/event_repository.dart';
 import 'event_look.dart';
@@ -149,7 +151,8 @@ class _BusBoardingViewState extends State<BusBoardingView>
             key: Key('trip-tab-$key'), maxLines: 1));
     return Column(
       children: [
-        Padding(
+        HideWithKeyboard(
+            child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: SizedBox(
             height: 44,
@@ -162,7 +165,7 @@ class _BusBoardingViewState extends State<BusBoardingView>
               ],
             ),
           ),
-        ),
+        )),
         Expanded(
           child: AsyncSection<List<TripRider>>(
             key: _sectionKey,
@@ -215,13 +218,11 @@ class _BusBoardingViewState extends State<BusBoardingView>
         ],
         _counter(),
         const SizedBox(height: 12),
-        TextField(
+        SearchField(
           controller: _search,
+          hint: AppStrings.tripDaySearch,
+          dense: false,
           onChanged: (v) => setState(() => _query = v),
-          decoration: const InputDecoration(
-            hintText: AppStrings.tripDaySearch,
-            prefixIcon: Icon(Icons.search_rounded),
-          ),
         ),
         const SizedBox(height: 6),
         const Text(AppStrings.tripDayHint,

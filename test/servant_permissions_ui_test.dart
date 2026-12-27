@@ -14,6 +14,7 @@ import 'package:sabtawya/features/servants/servant_permissions_card.dart';
 import 'package:sabtawya/features/servants/servants_screen.dart';
 import 'package:sabtawya/state/session_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'support/keyboard.dart';
 
 const _view = ServantPermission.viewAllClasses;
 const _events = ServantPermission.eventsAll;
@@ -56,8 +57,7 @@ class _Servants extends ServantRepository {
   int details_ = 0;
 
   @override
-  Future<List<Profile>> servants({bool includeInactive = true}) async =>
-      people;
+  Future<List<Profile>> servants({bool includeInactive = true}) async => people;
   @override
   Future<List<ServantInvite>> pendingInvites() async => const [];
   @override
@@ -88,7 +88,9 @@ class _Classes extends ClassRepository {
   const _Classes();
   @override
   Future<List<SchoolClass>> list({bool includeInactive = false}) async =>
-      const [SchoolClass(id: 'c1', name: 'فصل ١', sortOrder: 1, isActive: true)];
+      const [
+        SchoolClass(id: 'c1', name: 'فصل ١', sortOrder: 1, isActive: true)
+      ];
   @override
   Future<List<ClassServant>> allAssignments() async => const [];
 }
@@ -125,8 +127,8 @@ Future<_Servants> _openSheet(WidgetTester tester, Profile servant) async {
   return repository;
 }
 
-SwitchListTile _switch(WidgetTester tester, ServantPermission p) => tester
-    .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, p.label));
+SwitchListTile _switch(WidgetTester tester, ServantPermission p) =>
+    tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, p.label));
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -154,6 +156,19 @@ void main() {
     );
     expect(find.text('صلاحيات إضافية'), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
+  });
+
+  testWidgets('a searched servant shows above the keyboard', (tester) async {
+    await _list(tester, [
+      for (var i = 0; i < 12; i++) _person(id: 's$i', name: 'خادم $i'),
+      _person(id: 'z', name: 'كيرلس'),
+    ]);
+    await expectNameAboveKeyboard(tester,
+        box: find.byType(TextField),
+        text: 'كيرلس',
+        name: find
+            .descendant(of: find.byType(ListView), matching: find.text('كيرلس'))
+            .last);
   });
 
   testWidgets('only an active خادم has the button', (tester) async {
@@ -205,8 +220,7 @@ void main() {
   });
 
   testWidgets('nothing changed, nothing to save', (tester) async {
-    final repository =
-        await _openSheet(tester, _person(permissions: {_view}));
+    final repository = await _openSheet(tester, _person(permissions: {_view}));
     expect(tester.widget<FilledButton>(_save).onPressed, isNull);
     expect(repository.saved, isEmpty);
   });

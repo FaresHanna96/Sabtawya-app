@@ -9,6 +9,7 @@ import '../../core/utils/app_failure.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_filter_chips.dart';
+import '../../core/widgets/keyboard_open.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/async_section.dart';
 import '../../core/widgets/unsaved_changes_guard.dart';
@@ -175,8 +176,8 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
 
     final saved = await Ui.runGuarded(
       context,
-      () => _repository.saveMarks(_paper.id,
-          changed: changed, removed: removed),
+      () =>
+          _repository.saveMarks(_paper.id, changed: changed, removed: removed),
       successMessage: AppStrings.markSaved,
     );
 
@@ -256,7 +257,8 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
         var rowIndex = 0;
         return Column(
           children: [
-            Padding(
+            HideWithKeyboard(
+                child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -266,7 +268,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
                   style: const TextStyle(fontSize: 14, color: AppColors.muted),
                 ),
               ),
-            ),
+            )),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
@@ -279,7 +281,8 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
             ),
             // Classes as the year x boys/girls grid (no sideways scrolling).
             if (allClassIds.length > 1)
-              Padding(
+              HideWithKeyboard(
+                  child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: ClassFilterChips(
                   classes: [
@@ -289,7 +292,7 @@ class _CompetitionDetailScreenState extends State<CompetitionDetailScreen> {
                   selectedIds: _classIds,
                   onChanged: (ids) => setState(() => _classIds = ids),
                 ),
-              ),
+              )),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

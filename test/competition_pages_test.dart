@@ -23,6 +23,7 @@ import 'package:sabtawya/features/competitions/papers_tab.dart';
 import 'package:sabtawya/state/session_controller.dart';
 
 import 'support/competition_server.dart' hide Row;
+import 'support/keyboard.dart';
 import 'support/permission_session.dart';
 
 /// The coming Saturday (today, on a Saturday), [weeks] later.
@@ -40,7 +41,6 @@ PermissionSession _servant() => PermissionSession(permissions: const {
       ServantPermission.viewAllClasses,
       ServantPermission.competitions,
     });
-
 
 /// No switch: only the class c1.
 PermissionSession _classServant() => PermissionSession(permissions: const {});
@@ -121,8 +121,8 @@ void main() {
     }
   }
 
-  Finder rowOf(String title) => find
-      .byWidgetPredicate((w) => w is PaperRow && w.paper.title == title);
+  Finder rowOf(String title) =>
+      find.byWidgetPredicate((w) => w is PaperRow && w.paper.title == title);
   Finder stageCard(String name) =>
       find.byWidgetPredicate((w) => w is StageCard && w.stage.name == name);
   Finder inside(Finder where, Finder what) =>
@@ -145,9 +145,8 @@ void main() {
           (t.title! as Text).data!,
       ];
 
-  Future<void> agree(WidgetTester tester) => tap(
-      tester,
-      inside(find.byType(AlertDialog), find.byType(FilledButton)));
+  Future<void> agree(WidgetTester tester) =>
+      tap(tester, inside(find.byType(AlertDialog), find.byType(FilledButton)));
   Finder asked(String text) =>
       inside(find.byType(AlertDialog), find.textContaining(text));
 
@@ -185,8 +184,7 @@ void main() {
       final acts = find.widgetWithText(GroupCard, 'أعمال الرسل');
       expect(inside(acts, find.text(AppStrings.competitionNotStarted)),
           findsOneWidget);
-      expect(
-          inside(acts, find.text('لسه مفيش درجات متسجلة • مرحلة واحدة')),
+      expect(inside(acts, find.text('لسه مفيش درجات متسجلة • مرحلة واحدة')),
           findsOneWidget);
       // No papers here: they are in the مسابقة's own page.
       expect(find.byType(PaperRow), findsNothing);
@@ -294,8 +292,8 @@ void main() {
         'إنجيل لوقا / المرحلة الأولى: جزء 1 ${_iso(0)}, جزء 2 ${_iso(2)}, '
             'جزء 3 ${_iso(3)}, جزء 4 ${_iso(4)}',
       ]);
-      expect(sentGroups().single['stages'].single['papers'].first['maxMark'],
-          10);
+      expect(
+          sentGroups().single['stages'].single['papers'].first['maxMark'], 10);
       expect(server.writes, hasLength(1));
       expect(find.byType(CompetitionCreateScreen), findsNothing);
       expect(find.widgetWithText(GroupCard, 'إنجيل لوقا'), findsOneWidget);
@@ -333,8 +331,7 @@ void main() {
       }
       await tap(tester, more(0));
       await tap(tester, button(AppStrings.competitionCreate(2)));
-      expect(sent().single,
-          endsWith('مقدمة ${_iso(0)}, جزء 2 ${_iso(1)}'));
+      expect(sent().single, endsWith('مقدمة ${_iso(0)}, جزء 2 ${_iso(1)}'));
     });
 
     testWidgets('a stage added by mistake is removed', (tester) async {
@@ -370,12 +367,10 @@ void main() {
         (tester) async {
       server.years = [testYear('y', end: _sat(2))];
       await create(tester, 'لوقا');
-      expect(
-          find.text(AppStrings.competitionAfterYear(_label(3), _label(2))),
+      expect(find.text(AppStrings.competitionAfterYear(_label(3), _label(2))),
           findsOneWidget);
       await tap(tester, fewer(0));
-      expect(
-          find.textContaining(AppStrings.competitionAfterYearStart),
+      expect(find.textContaining(AppStrings.competitionAfterYearStart),
           findsNothing);
     });
 
@@ -394,7 +389,8 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await settle(tester);
       await tap(tester, button(AppStrings.competitionCreate(4)));
-      expect(sent().last, startsWith('لوقا / المرحلة الأولى: جزء 1 ${_iso(1)}'));
+      expect(
+          sent().last, startsWith('لوقا / المرحلة الأولى: جزء 1 ${_iso(1)}'));
     });
 
     testWidgets('needs the internet, and asks before leaving', (tester) async {
@@ -417,10 +413,10 @@ void main() {
       expect(rowOf('لوقا 1'), findsOneWidget);
       expect(rowOf('لوقا 3'), findsOneWidget);
       expect(rowOf('أعمال 1'), findsNothing);
-      expect(inside(rowOf('مقدمة'), find.text('سلّموا 2 من 3')),
-          findsOneWidget);
-      expect(inside(rowOf('لوقا 2'), find.byIcon(Icons.more_vert)),
-          findsNothing);
+      expect(
+          inside(rowOf('مقدمة'), find.text('سلّموا 2 من 3')), findsOneWidget);
+      expect(
+          inside(rowOf('لوقا 2'), find.byIcon(Icons.more_vert)), findsNothing);
     });
 
     testWidgets('a new stage: as many papers, numbered on', (tester) async {
@@ -462,8 +458,7 @@ void main() {
       await open(tester, group: 'أعمال الرسل');
       await menu(tester, AppStrings.levelsTitle);
       await tester.enterText(
-          inside(find.byType(BottomSheet), find.byType(TextField)).first,
-          '90');
+          inside(find.byType(BottomSheet), find.byType(TextField)).first, '90');
       await tap(tester, button(AppStrings.save));
       expect(sentGroups().map((g) => g['levels']['first']), [85, 90]);
     });
@@ -499,8 +494,8 @@ void main() {
       fill();
       await open(tester, group: 'إنجيل لوقا');
       await openMenu(tester, stageCard('الأولى'));
-      expect(items(tester),
-          [AppStrings.rename, AppStrings.competitionCloseStage]);
+      expect(
+          items(tester), [AppStrings.rename, AppStrings.competitionCloseStage]);
       await tester.tapAt(const Offset(5, 5));
       await settle(tester);
       await menu(tester, AppStrings.deleteStage, stageCard('التانية'));
@@ -530,16 +525,17 @@ void main() {
         server.stages.firstWhere((s) => s['id'] == 's1')['closed_at'] =
             '2026-12-10T10:00:00Z';
       }
-      server.child('d', 'دميانة', classId: 'c2', className: 'فصل c2',
-          gender: 'girl');
+      server.child('d', 'دميانة',
+          classId: 'c2', className: 'فصل c2', gender: 'girl');
       server.mark('p1', 'd', 9);
       await open(tester, session: session, group: 'إنجيل لوقا');
       await tap(tester, find.text(AppStrings.competitionGifts));
     }
 
     Finder giftOf(String name) => find.descendant(
-        of: find.ancestor(
-            of: find.text(name), matching: find.byType(Card)).first,
+        of: find
+            .ancestor(of: find.text(name), matching: find.byType(Card))
+            .first,
         matching: find.byType(GiftButton));
 
     testWidgets('the last stage held, only those with a level', (tester) async {
@@ -552,13 +548,22 @@ void main() {
       expect(find.text('${AppStrings.all} 3'), findsOneWidget);
     });
 
+    testWidgets('a searched name shows above the keyboard', (tester) async {
+      await gifts(tester);
+      await expectNameAboveKeyboard(tester,
+          box: find.descendant(
+              of: find.byType(GiftsTab), matching: find.byType(TextField)),
+          text: 'دميانة',
+          name: find.descendant(
+              of: find.byType(Card), matching: find.text('دميانة')));
+    });
+
     testWidgets('marked at once and sent; taken back after asking',
         (tester) async {
       await gifts(tester);
       await tap(tester, giftOf('أبانوب'));
       expect(server.writes.last.$1, 'competition_stage_gifts');
-      expect(server.writes.last.$2,
-          containsPair('stage_id', 's1'));
+      expect(server.writes.last.$2, containsPair('stage_id', 's1'));
       expect(server.stageGifts.single['child_id'], 'a');
       expect(
           find.descendant(
@@ -619,9 +624,12 @@ void main() {
       await tap(tester, find.text(AppStrings.competitionCloseStage).last);
       await agree(tester);
       expect(server.stages.first['closed_at'], isNotNull);
-      expect(inside(stageCard('الأولى'),
-          find.text(AppStrings.competitionStageClosed)), findsOneWidget);
-      await menu(tester, AppStrings.competitionReopenStage, stageCard('الأولى'));
+      expect(
+          inside(stageCard('الأولى'),
+              find.text(AppStrings.competitionStageClosed)),
+          findsOneWidget);
+      await menu(
+          tester, AppStrings.competitionReopenStage, stageCard('الأولى'));
       await agree(tester);
       expect(server.stages.first['closed_at'], isNull);
     });
@@ -657,8 +665,8 @@ void main() {
   });
 
   group('a servant of a class reads it', () {
-    setUp(() => server.child('d', 'دميانة', classId: 'c2',
-        className: 'فصل c2', gender: 'girl'));
+    setUp(() => server.child('d', 'دميانة',
+        classId: 'c2', className: 'فصل c2', gender: 'girl'));
 
     testWidgets('the first page offers nothing to change', (tester) async {
       fill();
@@ -666,7 +674,8 @@ void main() {
       expect(find.byType(GroupCard), findsNWidgets(2));
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.byIcon(Icons.more_vert), findsNothing);
-      expect(button(AppStrings.competitionEnterMarksOf('لوقا 2')), findsNothing);
+      expect(
+          button(AppStrings.competitionEnterMarksOf('لوقا 2')), findsNothing);
       expect(find.text(AppStrings.competitionNewHint), findsNothing);
     });
 
@@ -695,7 +704,8 @@ void main() {
       expect(find.byType(MissingChildrenScreen), findsOneWidget);
       expect(find.byType(CompetitionDetailScreen), findsNothing);
       expect(button(AppStrings.competitionEnterMarks), findsNothing);
-      expect(find.text(AppStrings.competitionPaperHandedIn(1, 3)), findsOneWidget);
+      expect(
+          find.text(AppStrings.competitionPaperHandedIn(1, 3)), findsOneWidget);
       expect(find.text('بيشوي'), findsOneWidget);
       expect(find.text('دميانة'), findsNothing);
       expect(find.text(AppStrings.giftFilterNotYet), findsNWidgets(2));
@@ -732,8 +742,11 @@ void main() {
       expect([
         for (final c in tester.widgetList<HandInCard>(find.byType(HandInCard)))
           '${c.child.name} ${c.status}',
-      ], ['كيرلس 0 من 2', 'بيشوي 1 من 2', 'أبانوب 2 من 2'],
-          reason: 'the fewest first, and only their class');
+      ], [
+        'كيرلس 0 من 2',
+        'بيشوي 1 من 2',
+        'أبانوب 2 من 2'
+      ], reason: 'the fewest first, and only their class');
       expect(find.text('ماسلّمش ولا جزء'), findsOneWidget);
       expect(find.textContaining('آخر جزء: مقدمة'), findsOneWidget);
       expect(find.textContaining('آخر جزء: لوقا 1'), findsOneWidget);
@@ -771,7 +784,8 @@ void main() {
         ..marksOfOnly = {'a', 'b', 'c'};
       await open(tester,
           session: _classServant(), group: 'إنجيل لوقا', paper: 'لوقا 2');
-      expect(find.text(AppStrings.competitionPaperHandedIn(0, 3)), findsOneWidget);
+      expect(
+          find.text(AppStrings.competitionPaperHandedIn(0, 3)), findsOneWidget);
       expect(find.text(AppStrings.competitionPaperNoMarks), findsNothing);
       expect(find.text('دميانة'), findsNothing);
     });
@@ -852,8 +866,8 @@ void main() {
       await open(tester, group: 'إنجيل لوقا');
       await tap(
           tester,
-          inside(stageCard('التانية'),
-              find.text(AppStrings.competitionInStage)));
+          inside(
+              stageCard('التانية'), find.text(AppStrings.competitionInStage)));
       expect(find.byType(CompetitionFormScreen), findsOneWidget);
       expect(find.text('جزء 5'), findsOneWidget);
       expect(find.text(_label(2)), findsOneWidget);

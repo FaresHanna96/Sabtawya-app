@@ -11,6 +11,7 @@ import '../../core/utils/phone.dart';
 import '../../core/utils/whatsapp.dart';
 import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_group_header.dart';
+import '../../core/widgets/keyboard_open.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/whatsapp_icon.dart';
 import '../../data/models/event.dart';
@@ -196,11 +197,7 @@ class _EventPaymentsViewState extends State<EventPaymentsView> {
     // A free activity is bookings only: no payment states, no deadline.
     final free = balances.isNotEmpty && balances.every((b) => b.cost <= 0);
 
-    // Laid out again whenever the keyboard changes the page's height.
-    return LayoutBuilder(builder: (context, _) {
-      // Read from the screen itself: the page's Scaffold has already taken the
-      // keyboard out of MediaQuery.
-      final keyboard = View.of(context).viewInsets.bottom > 0;
+    return KeyboardOpenBuilder(builder: (context, keyboard) {
       // While searching, the names get the room: with the keyboard open, the
       // money card and the filters would fill all that is left above it.
       final searching = keyboard || _search.text.isNotEmpty;
