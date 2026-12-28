@@ -233,10 +233,10 @@ class AppStrings {
   static const showUpcoming = 'السبوت القادمة';
   static const averageAttendance = 'متوسط الحضور';
   static const activityLogTitle = 'سجل التعديلات';
-  static const logFilters = 'تصفية';
   static const logClear = 'مسح التصفية';
   static const logByServant = 'الخادم';
   static const logAnyServant = 'كل الخدام';
+  static const logSearchServant = 'ابحث باسم الخادم';
   static const logByChild = 'المخدوم';
   static const logAnyChild = 'كل المخدومين';
   static const logSearchChild = 'ابحث باسم المخدوم';
@@ -245,11 +245,13 @@ class AppStrings {
   static const logEntityChildren = 'المخدومين';
   static const logEntityAssignments = 'تعيين الخدام';
   static const logEntityAccounts = 'الحسابات';
+  static const logByPeriod = 'الوقت';
   static const logPeriodAll = 'كل الأوقات';
   static const logPeriodToday = 'اليوم';
   static const logPeriodWeek = 'آخر 7 أيام';
   static const logPeriodMonth = 'آخر 30 يوم';
-  static const logEmpty = 'مفيش تعديلات بالتصفية دي';
+  static const logEmpty = 'مفيش تعديلات لسه';
+  static const logEmptyFiltered = 'مفيش تعديلات بالتصفية دي';
   static const logLoadMore = 'عرض المزيد';
   static const loadFailed = 'ما قدرناش نحمّل';
   static const missingInfoTitle = 'بيانات ناقصة';

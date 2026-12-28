@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sabtawya/core/l10n/app_strings.dart';
 import 'package:sabtawya/data/repositories/report_repository.dart';
 import 'package:sabtawya/data/supabase/db.dart';
 import 'package:sabtawya/features/activity_log/activity_log_screen.dart';
@@ -32,9 +33,11 @@ const _taking = {
 void main() {
   late SupabaseClient client;
   late List<Uri> logRequests;
+  late List<Map<String, Object?>> Function(Uri) log;
 
   setUp(() {
     logRequests = [];
+    log = (_) => [_taking];
     client = SupabaseClient(
       'https://example.supabase.co',
       'key',
@@ -42,7 +45,11 @@ void main() {
         Object body = <Object>[];
         if (request.url.path.endsWith('/activity_log')) {
           logRequests.add(request.url);
-          body = [_taking];
+          body = log(request.url);
+        } else if (request.url.path.endsWith('/profiles')) {
+          body = [
+            {'id': 'p1', 'full_name': 'أبانوب سمير', 'role': 'servant'},
+          ];
         }
         return http.Response(jsonEncode(body), 200,
             headers: {'content-type': 'application/json; charset=utf-8'},
@@ -65,10 +72,109 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ActivityLogScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('مريم سجّل حضور فصل ملائكة'), findsOneWidget);
+    expect(find.text('مريم'), findsOneWidget);
+    expect(find.text('سجّل حضور فصل ملائكة'), findsOneWidget);
     expect(
         find.text('السبت، 19 ديسمبر 2026 • حضر 2، غاب 1'), findsOneWidget);
     expect(find.byIcon(Icons.fact_check_rounded), findsOneWidget);
+  });
+
+  Future<void> openOnPhone(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // The picture of an empty list moves for ever otherwise.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(
+          textDirection: TextDirection.rtl, child: ActivityLogScreen()),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Map<String, Object?> at(int id, DateTime time) =>
+      {..._taking, 'id': id, 'created_at': time.toUtc().toIso8601String()};
+
+  testWidgets('entries sit under the day they happened', (tester) async {
+    final now = DateTime.now();
+    final noon = DateTime(now.year, now.month, now.day, 12);
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 12);
+    log = (_) => [at(3, noon), at(2, noon), at(1, yesterday)];
+    await openOnPhone(tester);
+
+    expect(find.text('اليوم'), findsOneWidget);
+    expect(find.text('أمس'), findsOneWidget);
+    expect(find.text('مريم'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a servant is picked by name and taken off with the ✕',
+      (tester) async {
+    await openOnPhone(tester);
+    await tester.tap(find.text(AppStrings.logByServant));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أبانوب سمير'));
+    await tester.pumpAndSettle();
+
+    expect(logRequests.last.queryParameters['actor_id'], 'eq.p1');
+    expect(find.text('أبانوب سمير'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(logRequests.last.queryParameters.containsKey('actor_id'), isFalse);
+    expect(find.text(AppStrings.logByServant), findsOneWidget);
+  });
+
+  testWidgets('kind and period narrow the log, and one tap clears both',
+      (tester) async {
+    log = (url) =>
+        url.queryParameters.containsKey('created_at') ? [] : [_taking];
+    await openOnPhone(tester);
+    expect(find.byTooltip(AppStrings.logClear), findsNothing);
+
+    await tester.tap(find.text(AppStrings.logEntityAttendance));
+    await tester.pumpAndSettle();
+    expect(logRequests.last.queryParameters['entity'], 'eq.attendance_records');
+
+    await tester.tap(find.text(AppStrings.logByPeriod));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.logPeriodWeek));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.logEmptyFiltered), findsOneWidget);
+
+    await tester.tap(find.byTooltip(AppStrings.logClear));
+    await tester.pumpAndSettle();
+    final last = logRequests.last.queryParameters;
+    expect(last.containsKey('entity'), isFalse);
+    expect(last.containsKey('created_at'), isFalse);
+    expect(find.text('سجّل حضور فصل ملائكة'), findsOneWidget);
+  });
+
+  testWidgets('scrolling down brings the next page by itself', (tester) async {
+    // Small rows: a large answer is read in an isolate, which a widget test
+    // does not wait for.
+    Map<String, Object?> row(int id, int day) => {
+          'id': id,
+          'action': 'update',
+          'entity': 'children',
+          'created_at': DateTime(2026, 12, day, 12).toUtc().toIso8601String(),
+        };
+    log = (url) => url.queryParameters['offset'] == '50'
+        ? [row(1, 18)]
+        : [for (var i = 0; i < 50; i++) row(100 - i, 19)];
+    await openOnPhone(tester);
+    expect(logRequests, hasLength(1));
+
+    await tester.drag(find.byType(ListView), const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    expect(logRequests, hasLength(2));
+    await tester.drag(find.byType(ListView), const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الجمعة 18 ديسمبر'), findsOneWidget);
+    expect(find.text(AppStrings.logLoadMore), findsNothing);
   });
 
   test('searching by a child also asks for the class entries', () async {

@@ -17,6 +17,12 @@ final _children = [
   _child('3', 'أنطونيوس سامي'),
 ];
 
+Widget _sheet() => NamePickerSheet<Child>(
+      items: _children,
+      nameOf: (c) => c.fullName,
+      hint: 'ابحث',
+    );
+
 /// Opens the picker the way the screen does and returns what it answers.
 Future<Child?> _open(WidgetTester tester, Future<void> Function() act) async {
   Child? picked;
@@ -29,7 +35,7 @@ Future<Child?> _open(WidgetTester tester, Future<void> Function() act) async {
             picked = await showModalBottomSheet<Child>(
               context: context,
               isScrollControlled: true,
-              builder: (_) => ChildPickerSheet(children: _children),
+              builder: (_) => _sheet(),
             );
             done = true;
           },
@@ -49,7 +55,7 @@ Future<Child?> _open(WidgetTester tester, Future<void> Function() act) async {
 void main() {
   testWidgets('lists every child, sorted by name', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: ChildPickerSheet(children: _children)),
+      home: Scaffold(body: _sheet()),
     ));
 
     final names = tester
@@ -62,7 +68,7 @@ void main() {
 
   testWidgets('typing narrows the list', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: ChildPickerSheet(children: _children)),
+      home: Scaffold(body: _sheet()),
     ));
 
     await tester.enterText(find.byType(TextField), 'بولا');
@@ -74,7 +80,7 @@ void main() {
 
   testWidgets('a name that matches nobody says so', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: ChildPickerSheet(children: _children)),
+      home: Scaffold(body: _sheet()),
     ));
 
     await tester.enterText(find.byType(TextField), 'ززززز');

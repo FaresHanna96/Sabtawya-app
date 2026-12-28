@@ -1,4 +1,5 @@
 import '../../core/utils/app_date_utils.dart';
+import '../../core/utils/child_changes.dart';
 import '../../core/utils/percent.dart';
 import 'child.dart';
 import 'parsers.dart';
@@ -333,11 +334,14 @@ class ActivityLogEntry {
             const <String, dynamic>{},
       );
 
-  /// Arabic phrasing for the activity feeds: who did what, to whom.
-  String get description {
-    final who = actorName ?? 'مستخدم';
-    if (isTaking) return '$who سجّل حضور فصل $_className';
-    if (_correctedNames.isNotEmpty) return '$who عدّل حضور فصل $_className';
+  /// Who did it.
+  String get who => actorName ?? 'مستخدم';
+
+  /// What they did, to whom: "عدّل حضور مينا".
+  String get what {
+    if (isTaking) return 'سجّل حضور فصل $_className';
+    if (_correctedNames.isNotEmpty) return 'عدّل حضور فصل $_className';
+    if (action == 'signup') return 'طلب إنشاء حساب';
     final verb = switch (action) {
       'insert' => 'أضاف',
       'update' => 'عدّل',
@@ -355,9 +359,10 @@ class ActivityLogEntry {
       'class_servants' => details['servant_name'] == null
           ? 'تعيين خادم'
           : 'تعيين الخادم${named(details['servant_name'] as String?)}',
+      'profiles' => 'حساب خادم',
       _ => entity,
     };
-    return '$who $verb $what';
+    return '$verb $what';
   }
 
   /// A class's attendance taken on one day: one entry for all its children.
@@ -373,8 +378,16 @@ class ActivityLogEntry {
       : [for (final n in (details['child_names'] as List?) ?? const []) '$n'];
 
   /// A second line for the full log: the day and the counts when a class's
-  /// attendance was taken, the marks when one child's was corrected.
+  /// attendance was taken, the marks when one child's was corrected, the
+  /// fields when a child's data was edited.
   String? get extra {
+    if (entity == 'children' && action == 'update') {
+      final fields = childFieldLabels([
+        for (final f in (details['changed'] as List?) ?? const []) '$f',
+        for (final f in (details['changes'] as Map?)?.keys ?? const []) '$f',
+      ]);
+      return fields.isEmpty ? null : fields.join('، ');
+    }
     if (entity != 'attendance_records') return null;
     final date = asDateOrNull(details['session_date']);
     final day = date == null ? '' : '${AppDateUtils.formatDayDate(date)} • ';

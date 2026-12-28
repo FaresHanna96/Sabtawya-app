@@ -25,6 +25,11 @@ const Map<String, String> _fieldLabels = <String, String>{
   'follow_servant_id': 'الخادم المتابع',
 };
 
+/// Arabic names of [fields], each once, in order; those a servant does not
+/// care about are left out.
+List<String> childFieldLabels(Iterable<String> fields) =>
+    fields.map((f) => _fieldLabels[f]).whereType<String>().toSet().toList();
+
 /// The columns the database's revert_child_change can put back.
 const Set<String> revertibleFields = <String>{
   'full_name',
@@ -134,12 +139,7 @@ class ChildChangeGroup {
   /// changed. Empty for attendance, for adding the child, and for old edits.
   List<String> get labels {
     if (isAttendance || isAdded) return const <String>[];
-    final labels = <String>[];
-    for (final f in {...fields, ...values.keys}) {
-      final l = _fieldLabels[f];
-      if (l != null && !labels.contains(l)) labels.add(l);
-    }
-    return labels;
+    return childFieldLabels([...fields, ...values.keys]);
   }
 
   /// What happened to each field: "من «قديم» إلى «جديد»", "أضاف «جديد»"…
