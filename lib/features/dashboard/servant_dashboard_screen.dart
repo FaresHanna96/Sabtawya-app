@@ -159,13 +159,16 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                   child: HomeStatusCard(
                     name: session.displayName,
                     yearName: session.currentYear?.name,
-                    onRecord:
-                        data.weeks.isNotEmpty && data.weeks.last.inProgress
-                            ? () => _push(AttendanceScreen(
-                                  showAppBar: true,
-                                  initialDate: data.weeks.last.date,
-                                ))
-                            : null,
+                    // The chart below has the button to record; only while
+                    // there is no chart yet is it here.
+                    onRecord: WeeklyAttendance.headline(data.weeks) == null &&
+                            data.weeks.isNotEmpty &&
+                            data.weeks.last.inProgress
+                        ? () => _push(AttendanceScreen(
+                              showAppBar: true,
+                              initialDate: data.weeks.last.date,
+                            ))
+                        : null,
                     totals: servantHomeTotals(classes),
                   ),
                 ),

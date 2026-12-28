@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../../core/widgets/class_filter_chips.dart';
 import '../../data/models/reports.dart';
 
 /// The dashboard's "الحضور كل سبت".
@@ -14,7 +15,8 @@ import '../../data/models/reports.dart';
 ///   gap is seen instead of vanishing. A dashed line marks the 60% target.
 /// - Tapping a bar shows that Saturday: its numbers, each class lowest first
 ///   (when there is more than one), and the classes that did not record as
-///   chips that open their attendance ([onRecord]).
+///   buttons that open their attendance ([onRecord]). A class servant, with
+///   one class, gets a sentence about it and one wide button instead.
 /// - [benchmark] (the servant's page) adds the whole service's % to compare.
 class WeeklyAttendanceChart extends StatefulWidget {
   const WeeklyAttendanceChart({
@@ -82,6 +84,10 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
     ];
   }
 
+  /// A class servant's page: everything here is about their one class.
+  bool get _ownClass =>
+      widget.classNames.length == 1 && widget.onRecord != null;
+
   String _name(String id) => widget.classNames[id] ?? '—';
 
   @override
@@ -105,7 +111,9 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
             _headline(head),
             if (prev != null) _trend(head, prev),
           ],
-          if (missed.isNotEmpty)
+          // The box below says it too, with the button, to a class servant.
+          if (missed.isNotEmpty &&
+              !(_ownClass && shown.indexOf(missed.last) == picked))
             _note(
               icon: Icons.warning_amber_rounded,
               color: AppColors.warning,
@@ -282,6 +290,53 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
           );
   }
 
+  /// The class servant's own class did not record: that, and the button.
+  Widget _ownClassMissing(WeeklyAttendance w, VoidCallback onRecord) {
+    final date = _date(w.date);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.goldTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.info_outline_rounded,
+                  size: 18, color: AppColors.warningText),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  w.isToday
+                      ? AppStrings.ownClassNotRecordedToday
+                      : AppStrings.ownClassNotRecorded(date),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: onRecord,
+            icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+            label: Text(AppStrings.recordSaturday(
+                w.isToday ? AppStrings.todayBar : 'سبت $date')),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+              textStyle: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// One Saturday in full: what happened, each class, who did not record.
   Widget _detail(WeeklyAttendance w) {
     final date = _date(w.date);
@@ -310,6 +365,10 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
     final missing = w.isBreak && !w.recorded
         ? const <String>[]
         : _ordered(w.missingClassIds);
+    final record = widget.onRecord;
+    if (_ownClass && missing.length == 1 && !w.recorded) {
+      return _ownClassMissing(w, () => record!(missing.single, w.date));
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -364,26 +423,44 @@ class _WeeklyAttendanceChartState extends State<WeeklyAttendanceChart> {
                 color: w.isToday ? AppColors.muted : AppColors.warning,
               ),
             ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final id in missing)
-                  widget.onRecord == null
-                      ? Chip(
-                          label: Text(_name(id)),
-                          visualDensity: VisualDensity.compact,
-                        )
-                      : ActionChip(
-                          avatar: const Icon(Icons.edit_calendar_outlined,
-                              size: 16),
-                          label: Text(_name(id)),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => widget.onRecord!(id, w.date),
-                        ),
-              ],
-            ),
+            if (record != null)
+              const Text(
+                AppStrings.tapClassToRecord,
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            const SizedBox(height: 6),
+            // Many: a column for each year, boys over girls, as in the class
+            // filter. A few stay chips.
+            if (record != null && missing.length > 3)
+              ClassFilterGrid(
+                classes: [
+                  for (final id in missing)
+                    ClassFilterOption(id: id, name: _name(id)),
+                ],
+                selectedIds: const {},
+                showAll: false,
+                onToggle: (id) => record(id!, w.date),
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final id in missing)
+                    record == null
+                        ? Chip(
+                            label: Text(_name(id)),
+                            visualDensity: VisualDensity.compact,
+                          )
+                        : ActionChip(
+                            avatar: const Icon(Icons.edit_calendar_outlined,
+                                size: 16),
+                            label: Text(_name(id)),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => record(id, w.date),
+                          ),
+                ],
+              ),
           ],
         ],
       ),

@@ -686,7 +686,7 @@ class AppStrings {
   static const recentChildren = 'آخر مخدومين فتحتهم';
   static const recentChildrenClear = 'مسح';
   static const activityReport = 'الممارسات الروحية';
-  static const activityByClass = 'الحضور حسب الممارسة';
+  static const activityByClass = 'الحضور حسب الممارسة الروحية';
   static const saturdaysHeld = 'السبوت حتى الآن';
   static const weeklyAttendance = 'الحضور كل سبت';
   static String attendedOf(int came, int of) => '$came من $of مخدوم';
@@ -714,6 +714,10 @@ class AppStrings {
       'النهارده: سجّل $done من $all فصول';
   static const stillRecording = 'لسه بيسجّلوا:';
   static const notRecordedLabel = 'ما سجّلوش الحضور:';
+  static const tapClassToRecord = 'دوس على الفصل عشان تسجّل حضوره';
+  static String ownClassNotRecorded(String date) =>
+      'فصلك لسه ما سجّلش حضور سبت $date';
+  static const ownClassNotRecordedToday = 'فصلك لسه ما سجّلش حضور النهارده';
   static String serviceWide(int pct) => 'الخدمة كلها $pct%';
   static const todayBar = 'النهارده';
   static const breakShort = 'إجازة';
@@ -902,7 +906,7 @@ class AppStrings {
   static const compactView = 'عرض مختصر';
   static const fullView = 'عرض كامل';
   static const markAllWhich = 'علّم الكل حضور في:';
-  static const allActivities = 'كل الممارسات';
+  static const allActivities = 'كل الممارسات الروحية';
   static const markedAllPresent = 'اتعلّموا كلهم';
   static const markedAllCleared = 'اتمسحت العلامات';
   static String followedUpProgress(int done, int total) =>
@@ -1114,9 +1118,9 @@ class AppStrings {
       'كل حاجة للخدمة في مكان واحد: الحضور، المخدومين، المتابعة والتحضير. خلّينا نوريك أهم حاجات في دقيقة.';
   static const tourAttendanceTitle = 'الحضور في ثواني';
   static const tourAttendanceBody =
-      'دوس على الممارسة تحت اسم كل مخدوم، أو اسحب الاسم شمال يتعلّم حضور مدارس الأحد ويمين تشيلها. وفي الآخر دوس «احفظ». شغال من غير نت كمان.';
+      'دوس على الممارسة الروحية تحت اسم كل مخدوم، أو اسحب الاسم شمال يتعلّم حضور مدارس الأحد ويمين تشيلها. وفي الآخر دوس «احفظ». شغال من غير نت كمان.';
   static const tourAttendanceGeneralBody =
-      'تقدر تسجّل الحضور لأي فصل: دوس على الممارسة تحت اسم المخدوم، أو اسحب الاسم شمال يتعلّم حضور مدارس الأحد. وفي الآخر دوس «احفظ».';
+      'تقدر تسجّل الحضور لأي فصل: دوس على الممارسة الروحية تحت اسم المخدوم، أو اسحب الاسم شمال يتعلّم حضور مدارس الأحد. وفي الآخر دوس «احفظ».';
   static const tourFollowUpTitle = 'محدش يفوتك';
   static const tourFollowUpServantBody =
       'في صفحة فصلك هتلاقي «متابعة الفصل»: الغايبين والبيانات الناقصة وأعياد الميلاد، وعدد كل واحدة جنبها. اضغط على أي طفل تكلّم أهله أو تبعتلهم واتساب.';
@@ -1342,7 +1346,7 @@ class AppStrings {
   static const endDate = 'تاريخ النهاية';
   static const currentYear = 'السنة الحالية';
   static const setAsCurrent = 'تعيين كسنة حالية';
-  static const pointsPerActivity = 'طايوهات كل ممارسة';
+  static const pointsPerActivity = 'طايوهات كل ممارسة روحية';
   static const generateSessions = 'إنشاء جلسات السبوت';
   static const sessionsGenerated = 'الجلسات اتعملت';
   static const yearNameRequired = 'اسم السنة مطلوب';
@@ -2593,7 +2597,7 @@ class AppStrings {
   static const xlsPoints = 'الطايوهات';
   static const xlsHowToRead = 'اقرأني';
   static const xlsServantName = 'اسم الخادم';
-  static const xlsServantTotal = 'مجموع الأنشطة';
+  static const xlsServantTotal = 'مجموع الممارسات الروحية';
   static const xlsCame = 'حضر';
   static const xlsAbsent = 'غاب';
   static String xlsCount(int n) => 'العدد: $n';
@@ -2619,7 +2623,7 @@ class AppStrings {
   static const xlsLegendFilter =
       'تقدر تفلتر أو ترتب أي عمود بالسهم اللي جنب العنوان';
   static const xlsLegendServant =
-      'أرقام الأنشطة = عدد المرات اللي الخادم عملها. النسبة = عدد المرات ÷ عدد السبوت في السنة';
+      'أرقام الممارسات الروحية = عدد المرات اللي الخادم عملها. النسبة = عدد المرات ÷ عدد السبوت في السنة';
 
   // ── الخادم المتابع ──────────────────────────────────────────────────────
   static const followServant = 'الخادم المتابع';

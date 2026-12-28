@@ -1092,7 +1092,7 @@ class ExcelService {
       ],
     );
     _addLegend(book, const <String>[
-      'كل نشاط له عمودين: عدد المرات اللي حضرها، ونسبته من السبوت اللي اتعملت',
+      'كل ممارسة روحية ليها عمودين: عدد المرات اللي حضرها، ونسبتها من السبوت اللي اتعملت',
       AppStrings.xlsLegendLevels,
       AppStrings.xlsLegendColors,
       AppStrings.xlsLegendFilter,
@@ -1634,9 +1634,9 @@ class ExcelService {
           ? const <String>[]
           : <String>[
               'عدد الخدام: ${ranked.length}   •   '
-                  'الأكتر نشاطًا: ${ranked.first.servantName} (${totalOf(ranked.first)})',
+                  'الأكتر في الممارسات الروحية: ${ranked.first.servantName} (${totalOf(ranked.first)})',
               'لم يفتقد هذا الشهر: ${noVisit.isEmpty ? 'الكل افتقد 👌' : noVisit.join('، ')}',
-              if (idle.isNotEmpty) 'مفيش أي نشاط مسجل: ${idle.join('، ')}',
+              if (idle.isNotEmpty) 'مفيش أي ممارسة روحية مسجلة: ${idle.join('، ')}',
             ],
     );
     sheet.appendRow(<CellValue?>[
@@ -1664,9 +1664,9 @@ class ExcelService {
       ]);
     }
     _addLegend(book, const <String>[
-      'كل رقم = عدد المرات اللي الخادم عمل فيها النشاط ده في الشهر',
-      'مجموع الأنشطة = مدارس الأحد + اجتماع الخدمة + الافتقاد + الاعتراف (من غير تحضير الدرس)',
-      'الترتيب = الأكتر نشاطًا أولًا. الذهبي والفضي والبرونزي = أول ٣',
+      'كل رقم = عدد المرات اللي الخادم عمل فيها الممارسة الروحية دي في الشهر',
+      'مجموع الممارسات الروحية = مدارس الأحد + اجتماع الخدمة + الافتقاد + الاعتراف (من غير تحضير الدرس)',
+      'الترتيب = الأكتر في الممارسات الروحية أولًا. الذهبي والفضي والبرونزي = أول ٣',
       AppStrings.xlsLegendFilter,
     ]);
     return _encode(book);

@@ -228,7 +228,7 @@ const Map<int, List<WhatsNewItem>> kWhatsNew = {
     WhatsNewItem(Icons.event_busy_rounded, 'السبت اللي مفيهوش درس',
         'إجازة ونشاط ترفيهي وتأجيل وإلغاء الدرس بقوا في شاشة واحدة سهلة، من تبويب الدروس ومن الحضور، ومكتوب على السبت سببه.'),
     WhatsNewItem(Icons.assignment_turned_in_outlined, 'عدّاد التحضير',
-        'بقى بيبان «1/7» ومعاه النسبة، زي باقي النشاطات.'),
+        'بقى بيبان «1/7» ومعاه النسبة، زي باقي الممارسات الروحية.'),
   ],
   57: [
     WhatsNewItem(Icons.beach_access_rounded, 'الإجازة مش بتتحسب',

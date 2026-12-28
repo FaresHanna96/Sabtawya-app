@@ -173,6 +173,72 @@ void main() {
     expect(opened, [('g6', nov7)]);
   });
 
+  testWidgets('a class servant reads about their class and gets one button',
+      (tester) async {
+    final opened = <(String, DateTime)>[];
+    await _pump(
+      tester,
+      [
+        _week(oct31, [_c('b3', 5, 10)]),
+        _week(nov7, [_none('b3', 10)]),
+      ],
+      names: const {'b3': '3 ولاد'},
+      onRecord: (id, date) => opened.add((id, date)),
+    );
+    expect(find.text(AppStrings.ownClassNotRecorded('7/11')), findsOneWidget);
+    // Said once, and with no chip of the class's own name.
+    expect(find.text(AppStrings.saturdaysMissed(['7/11'])), findsNothing);
+    expect(find.text(AppStrings.notRecordedLabel), findsNothing);
+    expect(find.text('3 ولاد'), findsNothing);
+    await tester.tap(find.text(AppStrings.recordSaturday('سبت 7/11')));
+    expect(opened, [('b3', nov7)]);
+
+    // On another Saturday the note is back, to lead here.
+    await tester.tap(find.text('31/10'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.saturdaysMissed(['7/11'])), findsOneWidget);
+    expect(find.text(AppStrings.recordSaturday('سبت 7/11')), findsNothing);
+  });
+
+  testWidgets('a class servant is not asked to record a holiday',
+      (tester) async {
+    await _pump(
+      tester,
+      [
+        _week(oct31, [_c('b3', 5, 10)]),
+        _week(nov7, [_none('b3', 10)], isBreak: true),
+      ],
+      names: const {'b3': '3 ولاد'},
+      onRecord: (_, __) {},
+    );
+    expect(find.text(AppStrings.weekBreak('7/11')), findsOneWidget);
+    expect(find.text(AppStrings.recordSaturday('سبت 7/11')), findsNothing);
+  });
+
+  testWidgets('eight missing classes are two rows, boys over girls',
+      (tester) async {
+    final names = {
+      for (var y = 3; y <= 6; y++) ...{'b$y': '$y ولاد', 'g$y': '$y بنات'},
+    };
+    final opened = <(String, DateTime)>[];
+    await _pump(
+      tester,
+      [
+        _week(oct31, [for (final id in names.keys) _c(id, 5, 10)]),
+        _week(nov7, [for (final id in names.keys) _none(id, 10)]),
+      ],
+      names: names,
+      onRecord: (id, date) => opened.add((id, date)),
+    );
+    expect(find.text(AppStrings.tapClassToRecord), findsOneWidget);
+    expect({
+      for (final n in names.values) tester.getTopLeft(find.text(n)).dy.round(),
+    }, hasLength(2));
+    await tester.tap(find.text('5 بنات'));
+    expect(opened, [('g5', nov7)]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the headline says when only some classes recorded',
       (tester) async {
     await _pump(tester, [

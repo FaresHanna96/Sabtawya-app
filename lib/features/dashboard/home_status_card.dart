@@ -83,8 +83,10 @@ class HomeStatusCard extends StatelessWidget {
                 backgroundColor: AppColors.gold,
                 foregroundColor: AppColors.navyDark,
                 minimumSize: const Size.fromHeight(40),
-                textStyle:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                textStyle: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800),
               ),
             ),
           ],
