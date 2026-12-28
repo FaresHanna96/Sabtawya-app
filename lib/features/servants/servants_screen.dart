@@ -778,7 +778,11 @@ class _InfoLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: ltr ? TextDirection.ltr : null,
-              textAlign: TextAlign.start,
+              // The page's own start: a number read left to right would
+              // otherwise sit at the far edge, away from its icon.
+              textAlign: Directionality.of(context) == TextDirection.rtl
+                  ? TextAlign.right
+                  : TextAlign.left,
               style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.muted,

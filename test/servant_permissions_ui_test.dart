@@ -1,5 +1,6 @@
 // أمين الخدمة switches the extra rights on from the servant's data screen.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sabtawya/core/l10n/app_strings.dart';
@@ -48,9 +49,10 @@ Profile _person({
     );
 
 class _Servants extends ServantRepository {
-  _Servants([this.people = const []]);
+  _Servants([this.people = const [], this.facts = const {}]);
 
   final List<Profile> people;
+  final Map<String, ServantDetails> facts;
 
   /// What the sheet wrote, and what the edit page saved.
   final saved = <Set<ServantPermission>>[];
@@ -61,7 +63,7 @@ class _Servants extends ServantRepository {
   @override
   Future<List<ServantInvite>> pendingInvites() async => const [];
   @override
-  Future<Map<String, ServantDetails>> details() async => const {};
+  Future<Map<String, ServantDetails>> details() async => facts;
 
   @override
   Future<void> savePermissions(
@@ -169,6 +171,45 @@ void main() {
         name: find
             .descendant(of: find.byType(ListView), matching: find.text('كيرلس'))
             .last);
+  });
+
+  testWidgets('the mobile number starts beside its icon, like the other lines',
+      (tester) async {
+    await _show(
+      tester,
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: ServantsScreen(
+          repository: _Servants(
+            [_person()],
+            const {
+              's1': ServantDetails(
+                profileId: 's1',
+                occupation: 'مهندس',
+                confessor: 'أبونا بولس',
+              ),
+            },
+          ),
+          classRepository: const _Classes(),
+        ),
+      ),
+    );
+    // Where the letters themselves start, not the box around them.
+    double start(String text) {
+      final line = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      );
+      final right = line
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: text.length),
+          )
+          .map((b) => b.right)
+          .reduce((a, b) => a > b ? a : b);
+      return line.localToGlobal(Offset(right, 0)).dx;
+    }
+
+    expect(start('01000000000'), closeTo(start('مهندس'), 1));
+    expect(start('01000000000'), closeTo(start('أبونا بولس'), 1));
   });
 
   testWidgets('only an active خادم has the button', (tester) async {
