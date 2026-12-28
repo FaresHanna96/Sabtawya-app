@@ -20,6 +20,7 @@ final _children = [
 Widget _sheet() => NamePickerSheet<Child>(
       items: _children,
       nameOf: (c) => c.fullName,
+      title: 'مين؟',
       hint: 'ابحث',
     );
 

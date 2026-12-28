@@ -183,6 +183,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     final picked = await _openSheet<Profile>(NamePickerSheet<Profile>(
       items: _servants,
       nameOf: (s) => s.fullName,
+      title: AppStrings.logByServant,
       hint: AppStrings.logSearchServant,
       isSelected: (s) => s.id == _servant?.id,
     ));
@@ -195,6 +196,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     final picked = await _openSheet<Child>(NamePickerSheet<Child>(
       items: _children,
       nameOf: (c) => c.fullName,
+      title: AppStrings.logByChild,
       hint: AppStrings.logSearchChild,
       isSelected: (c) => c.id == _child?.id,
       autofocus: true,
@@ -202,25 +204,45 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     if (picked != null && mounted) _filter(() => _child = picked);
   }
 
-  Future<void> _pickPeriod() async {
-    final picked = await _openSheet<LogPeriod>(SafeArea(
-      child: Builder(
-        builder: (context) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final p in LogPeriod.values)
-              _PickRow(
-                label: p.label,
-                selected: p == _period,
-                onTap: () => Navigator.of(context).pop(p),
-              ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
-    ));
-    if (picked != null && mounted) _filter(() => _period = picked);
+  Future<void> _pickEntity() async {
+    final i = await _pickOne(
+      AppStrings.logByEntity,
+      [for (final (_, label) in _entities) label],
+      _entities.indexWhere((e) => e.$1 == _entity),
+    );
+    if (i != null && mounted) _filter(() => _entity = _entities[i].$1);
   }
+
+  Future<void> _pickPeriod() async {
+    final i = await _pickOne(
+      AppStrings.logByPeriod,
+      [for (final p in LogPeriod.values) p.label],
+      _period.index,
+    );
+    if (i != null && mounted) _filter(() => _period = LogPeriod.values[i]);
+  }
+
+  /// A short list under its question; answers the place of the one tapped.
+  Future<int?> _pickOne(String title, List<String> labels, int current) =>
+      _openSheet<int>(SafeArea(
+        child: Builder(
+          builder: (context) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _SheetTitle(title),
+                for (final (i, label) in labels.indexed)
+                  _PickRow(
+                    label: label,
+                    selected: i == current,
+                    onTap: () => Navigator.of(context).pop(i),
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ));
 
   Future<T?> _openSheet<T>(Widget sheet) => showModalBottomSheet<T>(
         context: context,
@@ -232,17 +254,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppStrings.activityLogTitle),
-        actions: [
-          if (_filtered)
-            IconButton(
-              tooltip: AppStrings.logClear,
-              icon: const Icon(Icons.filter_alt_off_outlined),
-              onPressed: _clear,
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text(AppStrings.activityLogTitle)),
       body: SafeArea(
         child: Column(
           children: [
@@ -292,12 +304,6 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
               title:
                   _filtered ? AppStrings.logEmptyFiltered : AppStrings.logEmpty,
               icon: Icons.history_rounded,
-              action: _filtered
-                  ? OutlinedButton(
-                      onPressed: _clear,
-                      child: const Text(AppStrings.logClear),
-                    )
-                  : null,
             ),
         ],
       );
@@ -330,93 +336,102 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     );
   }
 
-  /// Two slim rows that stay above the list: the kind of record, then who,
-  /// about whom and when.
+  /// Four boxes that stay above the list, each a question and its answer now:
+  /// what was changed, by whom, about whom and when.
   Widget _filterBar() {
+    final entity = _entities.firstWhere((e) => e.$1 == _entity).$2;
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 6),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: Column(
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                for (final (i, (value, label)) in _entities.indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text(label),
-                    // The colour says it; a tick would move the others.
-                    showCheckmark: false,
-                    selected: _entity == value,
-                    onSelected: (_) => _filter(() => _entity = value),
-                  ),
-                ],
-              ],
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _FilterBox(
+                  icon: Icons.edit_note_rounded,
+                  question: AppStrings.logByEntity,
+                  answer: entity,
+                  on: _entity != null,
+                  onTap: _pickEntity,
+                  onClear: () => _filter(() => _entity = null),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _FilterBox(
+                  icon: Icons.person_outline_rounded,
+                  question: AppStrings.logByServant,
+                  answer: _servant?.fullName ?? AppStrings.logAnyServant,
+                  on: _servant != null,
+                  onTap: _pickServant,
+                  onClear: () => _filter(() => _servant = null),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _FilterPill(
-                    name: AppStrings.logByServant,
-                    value: _servant?.fullName,
-                    onTap: _pickServant,
-                    onClear: () => _filter(() => _servant = null),
-                  ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _FilterBox(
+                  icon: Icons.child_care_rounded,
+                  question: AppStrings.logByChild,
+                  answer: _child?.fullName ?? AppStrings.logAnyChild,
+                  on: _child != null,
+                  onTap: _pickChild,
+                  onClear: () => _filter(() => _child = null),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _FilterPill(
-                    name: AppStrings.logByChild,
-                    value: _child?.fullName,
-                    onTap: _pickChild,
-                    onClear: () => _filter(() => _child = null),
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _FilterBox(
+                  icon: Icons.schedule_rounded,
+                  question: AppStrings.logByPeriod,
+                  answer: _period.label,
+                  on: _period != LogPeriod.all,
+                  onTap: _pickPeriod,
+                  onClear: () => _filter(() => _period = LogPeriod.all),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _FilterPill(
-                    name: AppStrings.logByPeriod,
-                    value: _period == LogPeriod.all ? null : _period.label,
-                    onTap: _pickPeriod,
-                    onClear: () => _filter(() => _period = LogPeriod.all),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+          if (_filtered)
+            TextButton.icon(
+              onPressed: _clear,
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text(AppStrings.logClear),
+            ),
         ],
       ),
     );
   }
 }
 
-/// One filter: its [name] while it is off, the chosen [value] with a ✕ to
-/// take it off while it is on.
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.name,
-    required this.value,
+/// One filter: its [question] over the [answer] in force. Green with a ✕ to
+/// take it off while it is [on].
+class _FilterBox extends StatelessWidget {
+  const _FilterBox({
+    required this.icon,
+    required this.question,
+    required this.answer,
+    required this.on,
     required this.onTap,
     required this.onClear,
   });
 
-  final String name;
-  final String? value;
+  final IconData icon;
+  final String question;
+  final String answer;
+  final bool on;
   final VoidCallback onTap;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final on = value != null;
     return Material(
       color: on ? AppColors.oliveTint : Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: on ? AppColors.olive : AppColors.navy.withValues(alpha: 0.15),
         ),
@@ -425,31 +440,45 @@ class _FilterPill extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 54),
           child: Row(
             children: [
               const SizedBox(width: 10),
+              Icon(icon, size: 20, color: AppColors.navy),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  value ?? name,
-                  semanticsLabel: on ? '$name: $value' : name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      question,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          const TextStyle(fontSize: 11, color: AppColors.muted),
+                    ),
+                    Text(
+                      answer,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (on)
                 Tooltip(
-                  message: '${AppStrings.logClear}: $name',
+                  message: '${AppStrings.logClear}: $question',
                   child: InkWell(
                     onTap: onClear,
                     child: const SizedBox(
-                      width: 34,
-                      height: 44,
+                      width: 36,
+                      height: 54,
                       child:
                           Icon(Icons.close, size: 18, color: AppColors.muted),
                     ),
@@ -578,6 +607,29 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
+/// The question a sheet answers, the same words as on its box.
+class _SheetTitle extends StatelessWidget {
+  const _SheetTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+        ),
+      );
+}
+
 /// One choice in a sheet, ticked when it is the current one.
 class _PickRow extends StatelessWidget {
   const _PickRow({
@@ -606,6 +658,7 @@ class NamePickerSheet<T> extends StatefulWidget {
     super.key,
     required this.items,
     required this.nameOf,
+    required this.title,
     required this.hint,
     this.isSelected,
     this.autofocus = false,
@@ -613,6 +666,7 @@ class NamePickerSheet<T> extends StatefulWidget {
 
   final List<T> items;
   final String Function(T item) nameOf;
+  final String title;
   final String hint;
   final bool Function(T item)? isSelected;
   final bool autofocus;
@@ -640,6 +694,7 @@ class _NamePickerSheetState<T> extends State<NamePickerSheet<T>> {
         height: MediaQuery.of(context).size.height * 0.7,
         child: Column(
           children: [
+            _SheetTitle(widget.title),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: TextField(

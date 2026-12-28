@@ -125,7 +125,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(logRequests.last.queryParameters.containsKey('actor_id'), isFalse);
-    expect(find.text(AppStrings.logByServant), findsOneWidget);
+    expect(find.text(AppStrings.logAnyServant), findsOneWidget);
   });
 
   testWidgets('kind and period narrow the log, and one tap clears both',
@@ -133,8 +133,10 @@ void main() {
     log = (url) =>
         url.queryParameters.containsKey('created_at') ? [] : [_taking];
     await openOnPhone(tester);
-    expect(find.byTooltip(AppStrings.logClear), findsNothing);
+    expect(find.text(AppStrings.logClear), findsNothing);
 
+    await tester.tap(find.text(AppStrings.logByEntity));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.logEntityAttendance));
     await tester.pumpAndSettle();
     expect(logRequests.last.queryParameters['entity'], 'eq.attendance_records');
@@ -145,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.logEmptyFiltered), findsOneWidget);
 
-    await tester.tap(find.byTooltip(AppStrings.logClear));
+    await tester.tap(find.text(AppStrings.logClear));
     await tester.pumpAndSettle();
     final last = logRequests.last.queryParameters;
     expect(last.containsKey('entity'), isFalse);
