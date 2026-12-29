@@ -602,6 +602,13 @@ class WeeklyAttendance {
     return null;
   }
 
+  /// The Saturday the home header offers to record: today while a class still
+  /// has to, and only until there is a chart, which has its own button.
+  static DateTime? recordFromHeader(List<WeeklyAttendance> weeks) =>
+      weeks.isNotEmpty && weeks.last.inProgress && headline(weeks) == null
+          ? weeks.last.date
+          : null;
+
   /// The recorded Saturday before [w], skipping holidays, gaps and today.
   static WeeklyAttendance? previous(
     List<WeeklyAttendance> weeks,

@@ -148,6 +148,8 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
           // chart next to the rest), as on the admin home.
           child: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 840;
+            final recordDate = WeeklyAttendance.recordFromHeader(
+                WeeklyAttendanceChart.lastWeeks(data.weeks));
             return TwoColumns(
               main: [
                 // The week at a glance, adding a child, today's birthdays,
@@ -161,14 +163,12 @@ class _ServantDashboardScreenState extends State<ServantDashboardScreen> {
                     yearName: session.currentYear?.name,
                     // The chart below has the button to record; only while
                     // there is no chart yet is it here.
-                    onRecord: WeeklyAttendance.headline(data.weeks) == null &&
-                            data.weeks.isNotEmpty &&
-                            data.weeks.last.inProgress
-                        ? () => _push(AttendanceScreen(
+                    onRecord: recordDate == null
+                        ? null
+                        : () => _push(AttendanceScreen(
                               showAppBar: true,
-                              initialDate: data.weeks.last.date,
-                            ))
-                        : null,
+                              initialDate: recordDate,
+                            )),
                     totals: servantHomeTotals(classes),
                   ),
                 ),

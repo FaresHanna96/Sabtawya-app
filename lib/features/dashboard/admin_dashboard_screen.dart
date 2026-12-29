@@ -90,10 +90,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (mounted) context.read<SessionController>().markChanged();
   }
 
-  /// «سجّل الحضور» while today's attendance still has a class to record.
+  /// «سجّل الحضور» in the header, only while there is no chart to record from.
   VoidCallback? _recordNow(List<WeeklyAttendance> weeks) {
-    if (weeks.isEmpty || !weeks.last.inProgress) return null;
-    final date = weeks.last.date;
+    final date = WeeklyAttendance.recordFromHeader(
+        WeeklyAttendanceChart.lastWeeks(weeks));
+    if (date == null) return null;
     return () async {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(

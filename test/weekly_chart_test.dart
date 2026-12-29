@@ -296,6 +296,47 @@ void main() {
     expect(find.text(AppStrings.todayProgress(1, 2)), findsOneWidget);
   });
 
+  // Both homes: the header offers to record only while the chart cannot.
+  for (final (name, weeks, inHeader) in [
+    (
+      'a finished Saturday before: the chart',
+      [
+        _week(nov14, [_c('b3', 6, 10), _c('g3', 6, 10)]),
+        _week(nov21, [_c('b3', 7, 10), _none('g3', 10)], isToday: true),
+      ],
+      false,
+    ),
+    (
+      'the first Saturday of the year: the header',
+      [
+        _week(nov21, [_none('b3', 10), _none('g3', 10)], isToday: true),
+      ],
+      true,
+    ),
+  ]) {
+    testWidgets('one place to record today. $name', (tester) async {
+      expect(WeeklyAttendance.recordFromHeader(weeks), inHeader ? nov21 : null);
+      (String, DateTime)? opened;
+      await _pump(tester, weeks, onRecord: (id, date) => opened = (id, date));
+      final chip = find.text('3 بنات');
+      if (inHeader) {
+        expect(chip, findsNothing);
+      } else {
+        await tester.tap(chip.last);
+        expect(opened, ('g3', nov21));
+      }
+    });
+  }
+
+  test('nothing to record today: no button in the header', () {
+    expect(WeeklyAttendance.recordFromHeader(const []), isNull);
+    expect(
+        WeeklyAttendance.recordFromHeader([
+          _week(nov14, [_none('b3', 10)])
+        ]),
+        isNull);
+  });
+
   test('level colours: green 60+, amber 40+, red below', () {
     expect(WeeklyAttendanceChart.levelColor(60), AppColors.success);
     expect(WeeklyAttendanceChart.levelColor(45), AppColors.warning);
