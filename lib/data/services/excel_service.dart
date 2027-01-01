@@ -189,6 +189,7 @@ class BirthdayRow {
     this.className,
     this.role,
     this.mobile,
+    this.girl = false,
   });
 
   final String name;
@@ -199,6 +200,7 @@ class BirthdayRow {
   /// Servants only: أمين الخدمة / خادم / خادم عام.
   final String? role;
   final String? mobile;
+  final bool girl;
 }
 
 /// One class's line on the reports screen.

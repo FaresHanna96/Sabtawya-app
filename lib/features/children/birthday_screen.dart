@@ -279,6 +279,7 @@ class _BirthdayScreenState extends State<BirthdayScreen> {
           turningAge: turningAge(p.birth, DateTime.now()),
           role: p.role,
           mobile: p.mobile,
+          girl: p.girl,
           className: p.classIds
               .map((id) => classes.nameOf(id))
               .whereType<String>()

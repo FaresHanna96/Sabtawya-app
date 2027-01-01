@@ -43,8 +43,39 @@ class SlideArt {
       ? size
       : max(size * 0.5, size * room / words.length).floorToDouble();
 
+  /// Arial Bold's letters in the middle of a word and at its end, against the
+  /// letters' size. A phone has no Arial to measure with.
+  static const _inside = {
+    ' ': .22, '/': .26, 'أ': .27, 'إ': .25, 'آ': .27, 'ا': .24, 'ؤ': .43, //
+    'ئ': .25, 'ب': .29, 'ت': .28, 'ث': .27, 'ج': .54, 'ح': .54, 'خ': .55,
+    'د': .37, 'ذ': .37, 'ر': .42, 'ز': .46, 'س': .6, 'ش': .6, 'ص': .79,
+    'ض': .77, 'ط': .55, 'ظ': .55, 'ع': .48, 'غ': .58, 'ف': .31, 'ق': .3,
+    'ك': .38, 'ل': .24, 'م': .42, 'ن': .27, 'ه': .48, 'و': .45, 'ي': .28,
+  };
+  static const _atEnd = {
+    'ا': .25, 'ب': .6, 'ة': .43, 'ت': .68, 'ث': .68, 'ج': .68, 'ح': .63, //
+    'خ': .63, 'د': .42, 'ذ': .42, 'ر': .46, 'ز': .47, 'س': .91, 'ش': .9,
+    'ص': 1.08, 'ض': 1.08, 'ع': .55, 'غ': .55, 'ف': .81, 'ق': .64, 'ك': .61,
+    'ل': .45, 'م': .36, 'ن': .55, 'ه': .35, 'و': .44, 'ى': .61, 'ي': .63,
+  };
+
+  /// About how many inches [words] take in letters of [size].
+  static double widthOf(String words, double size) {
+    var all = 0.0;
+    for (var i = 0; i < words.length; i++) {
+      final ends = i + 1 == words.length || words[i + 1] == ' ';
+      all += (ends ? _atEnd[words[i]] : null) ?? _inside[words[i]] ?? .6;
+    }
+    return all * size / 72;
+  }
+
+  /// [size], or what makes [words] no wider than [room] inches.
+  static double fitWidth(String words, double size, double room) =>
+      min(size, size * room / max(widthOf(words, size), 0.01)).floorToDouble();
+
   /// Light coming out of one point, to the slide's edges.
-  static void rays(PptxSlide s, double x, double y, String color) {
+  static void rays(PptxSlide s, double x, double y, String color,
+      {int opacity = 22}) {
     const rays = 12;
     int part(double v, double of) => (v / of * 100).round().clamp(0, 100);
     for (var i = 0; i < rays; i++) {
@@ -63,7 +94,7 @@ class SlideArt {
         PptxSlide.width,
         PptxSlide.height,
         color: color,
-        opacity: 22,
+        opacity: opacity,
       );
     }
   }

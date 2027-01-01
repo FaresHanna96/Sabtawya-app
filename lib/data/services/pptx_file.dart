@@ -12,9 +12,20 @@ class PptxSlide {
   static const height = 7.5;
 
   final String background;
+
+  /// How PowerPoint changes to this slide: the newer effect, and what older
+  /// versions show instead. A plain fade without one.
+  (String newer, String older)? change;
+
   final _shapes = StringBuffer();
   final _motions = <_Motion>[];
   int _lastId = 1;
+
+  /// The groups among what moves: PowerPoint lists only the single shapes.
+  final _groups = <int>{};
+
+  /// Words with nothing behind them, which PowerPoint moves without a back.
+  final _bare = <int>{};
 
   static int _emu(double inches) => (inches * 914400).round();
 
@@ -29,7 +40,7 @@ class PptxSlide {
       : '<a:ln w="${(points * 12700).round()}" cap="rnd">${_fill(color)}'
           '<a:round/></a:ln>';
 
-  void _add(
+  int _add(
     double x,
     double y,
     double w,
@@ -47,6 +58,7 @@ class PptxSlide {
         '<a:off x="${_emu(x)}" y="${_emu(y)}"/>'
         '<a:ext cx="${_emu(w)}" cy="${_emu(h)}"/></a:xfrm>'
         '$geometry$paint</p:spPr>$body</p:sp>');
+    return id;
   }
 
   /// A ready-made PowerPoint [shape] such as `ellipse` or `star5`.
@@ -56,7 +68,7 @@ class PptxSlide {
     double y,
     double w,
     double h, {
-    required String color,
+    String? color,
     String? line,
     double lineWidth = 2,
     double turn = 0,
@@ -120,7 +132,8 @@ class PptxSlide {
 
   /// Right-to-left words in the middle of their place. A [title] names the
   /// slide for PowerPoint's outline and screen readers.
-  void text(
+  /// Words on their own. Gives their id, to move them.
+  int text(
     String words,
     double x,
     double y,
@@ -129,31 +142,100 @@ class PptxSlide {
     required double size,
     required String color,
     bool title = false,
+    bool shadow = false,
+  }) {
+    final id = _add(
+      x,
+      y,
+      w,
+      h,
+      kind: title ? '<p:ph type="title"/>' : '',
+      geometry: '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
+      paint: '<a:noFill/>',
+      body: _words([(words, size)], color, shadow: shadow),
+    );
+    _bare.add(id);
+    return id;
+  }
+
+  static String _words(List<(String words, double size)> lines, String color,
+      {bool shadow = false}) {
+    final look = '${_fill(color)}'
+        '${shadow ? '<a:effectLst><a:outerShdw blurRad="25400" dist="38100" '
+            'dir="2700000" algn="tl" rotWithShape="0">$_shade<a:alpha '
+            'val="60000"/></a:srgbClr></a:outerShdw></a:effectLst>' : ''}'
+        '<a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/>';
+    return '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" '
+        'bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>${[
+      for (final (words, size) in lines)
+        '<a:p><a:pPr algn="ctr" rtl="1"/>'
+            '<a:r><a:rPr lang="ar-EG" sz="${(size * 100).round()}" b="1">'
+            '$look</a:rPr><a:t>${_escape(words)}</a:t></a:r></a:p>',
+    ].join()}</p:txBody>';
+  }
+
+  static const _shade = '<a:srgbClr val="2A1650">';
+
+  /// Lines of words, one under another, each in its own size.
+  void lines(List<(String words, double size)> lines, double x, double y,
+          double w, double h,
+          {required String color}) =>
+      _add(
+        x,
+        y,
+        w,
+        h,
+        geometry: '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
+        paint: '<a:noFill/>',
+        body: _words(lines, color),
+      );
+
+  /// Words on a pill with a white edge and a soft shadow, as one shape that
+  /// can move and name the slide. Gives its id.
+  int pill(
+    String words,
+    double x,
+    double y,
+    double w,
+    double h, {
+    required double size,
+    required String color,
+    required String fill,
+    bool shadow = false,
   }) =>
       _add(
         x,
         y,
         w,
         h,
-        kind: title ? '<p:ph type="title"/>' : '',
-        geometry: '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
-        paint: '<a:noFill/>',
-        body: '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" '
-            'bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
-            '<a:p><a:pPr algn="ctr" rtl="1"/>'
-            '<a:r><a:rPr lang="ar-EG" sz="${(size * 100).round()}" b="1">'
-            '${_fill(color)}'
-            '<a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/></a:rPr>'
-            '<a:t>${_escape(words)}</a:t></a:r></a:p></p:txBody>',
+        kind: '<p:ph type="title"/>',
+        geometry: '<a:prstGeom prst="roundRect"><a:avLst>'
+            '<a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom>',
+        paint: '${_fill(fill)}${_line('FFFFFF', 4.5)}'
+            '<a:effectLst><a:outerShdw blurRad="63500" dist="38100" '
+            'dir="5400000" algn="ctr" rotWithShape="0">$_shade<a:alpha '
+            'val="35000"/></a:srgbClr></a:outerShdw></a:effectLst>',
+        body: _words([(words, size)], color, shadow: shadow),
       );
 
-  /// Keeps what [draw] adds together as one piece, and gives its id.
-  int _piece(double x, double y, double w, double h, void Function() draw) {
+  /// One ready-made shape that can move. Gives its id.
+  int single(String shape, double x, double y, double w, double h,
+      {required String color, Map<String, int> adjust = const {}}) {
+    this.shape(shape, x, y, w, h, color: color, adjust: adjust);
+    return _lastId;
+  }
+
+  /// Keeps what [draw] adds together as one piece, turned [turn] degrees, and
+  /// gives its id.
+  int piece(double x, double y, double w, double h, void Function() draw,
+      {double turn = 0}) {
     final id = ++_lastId;
+    _groups.add(id);
     final place = 'x="${_emu(x)}" y="${_emu(y)}"/>';
     final size = 'cx="${_emu(w)}" cy="${_emu(h)}"/>';
     _shapes.write('<p:grpSp><p:nvGrpSpPr><p:cNvPr id="$id" name="Group $id"/>'
-        '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm>'
+        '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>'
+        '<a:xfrm${turn == 0 ? '' : ' rot="${(turn * 60000).round()}"'}>'
         '<a:off $place<a:ext $size<a:chOff $place<a:chExt $size</a:xfrm>'
         '</p:grpSpPr>');
     draw();
@@ -161,52 +243,135 @@ class PptxSlide {
     return id;
   }
 
-  /// What [draw] adds comes in as one piece at the next click: growing in
-  /// place, or with [rise] up from the bottom.
-  void comeIn(double x, double y, double w, double h, void Function() draw,
-      {bool rise = false}) {
-    final length = rise ? 800 : 500;
-    _motions.add(_Motion(
-      _piece(x, y, w, h, draw),
-      preset: rise
-          ? 'presetID="37" presetSubtype="0"'
-          : 'presetID="53" presetSubtype="16"',
-      kind: 'entr',
-      start: 0,
-      steps: [
+  /// What [draw] adds grows in place as one piece at the next click.
+  void comeIn(double x, double y, double w, double h, void Function() draw) =>
+      _motions.add(_Motion(
+        piece(x, y, w, h, draw),
+        preset: 'presetID="53" presetSubtype="16"',
+        kind: 'entr',
+        start: 0,
+        onClick: true,
+        steps: _entrance(
+          const [
+            ('ppt_w', [(0, '0'), (100, '#ppt_w')]),
+            ('ppt_h', [(0, '0'), (100, '#ppt_h')]),
+          ],
+          length: 500,
+          fade: 500,
+        ),
+      ));
+
+  static List<_Step> _entrance(
+    List<(String side, List<(int percent, String place)> path)> sides, {
+    required int length,
+    required int fade,
+    bool spin = false,
+  }) =>
+      [
         (
           '<p:set>',
           'dur="1" fill="hold"',
           'style.visibility',
           '<p:to><p:strVal val="visible"/></p:to></p:set>'
         ),
-        for (final (side, path) in rise
-            ? const [
-                ('ppt_y', ['#ppt_y+1', '#ppt_y-.03', '#ppt_y'])
-              ]
-            : const [
-                ('ppt_w', ['0', '#ppt_w']),
-                ('ppt_h', ['0', '#ppt_h'])
-              ])
+        for (final (side, path) in sides)
           (
             '<p:anim calcmode="lin" valueType="num">',
             'dur="$length" fill="hold"',
             side,
             '<p:tavLst>${[
-              for (final (i, v) in path.indexed)
-                '<p:tav tm="${i == 0 ? 0 : i == path.length - 1 ? 100000 : 85000}">'
-                    '<p:val><p:strVal val="$v"/></p:val></p:tav>',
+              for (final (percent, place) in path)
+                '<p:tav tm="${percent * 1000}"><p:val><p:strVal val="$place"/>'
+                    '</p:val></p:tav>',
             ].join()}</p:tavLst></p:anim>'
+          ),
+        if (spin)
+          (
+            '<p:animRot by="21600000">',
+            'dur="${(length * 0.8).round()}" fill="hold"',
+            'r',
+            '</p:animRot>'
           ),
         (
           '<p:animEffect transition="in" filter="fade">',
-          'dur="$length"',
+          'dur="$fade"',
           null,
           '</p:animEffect>'
         ),
-      ],
-    ));
-  }
+      ];
+
+  /// Shape or piece [id] comes in by itself, [delay] seconds after the slide.
+  void enter(int id, PptxEntrance how,
+          {required double delay, required double seconds}) =>
+      _motions.add(_Motion(
+        id,
+        preset: 'presetID="${how.preset}" presetSubtype="0"',
+        kind: 'entr',
+        start: (delay * 1000).round(),
+        steps: _entrance(how.sides,
+            length: (seconds * 1000).round(),
+            fade: 250,
+            spin: how == PptxEntrance.spin),
+      ));
+
+  void _forever(int id, double delay, double seconds,
+          {required int preset,
+          required String kind,
+          required String open,
+          String? names,
+          required String close,
+          bool back = true}) =>
+      _motions.add(_Motion(
+        id,
+        preset: 'presetID="$preset" presetSubtype="0" '
+            'repeatCount="indefinite"'
+            '${back ? ' autoRev="1" accel="50000" decel="50000"' : ''}',
+        kind: kind,
+        start: (delay * 1000).round(),
+        steps: [
+          (open, 'dur="${(seconds * 1000).round()}" fill="hold"', names, close),
+        ],
+      ));
+
+  /// Keeps tilting [degrees] and back.
+  void rock(int id, double degrees,
+          {required double delay, required double seconds}) =>
+      _forever(id, delay, seconds,
+          preset: 8,
+          kind: 'emph',
+          open: '<p:animRot by="${(degrees * 60000).round()}">',
+          names: 'r',
+          close: '</p:animRot>');
+
+  /// Keeps turning all the way round.
+  void turnRound(int id, {required double delay, required double seconds}) =>
+      _forever(id, delay, seconds,
+          preset: 8,
+          kind: 'emph',
+          open: '<p:animRot by="21600000">',
+          names: 'r',
+          close: '</p:animRot>',
+          back: false);
+
+  /// Keeps growing to [percent] and back.
+  void swell(int id, int percent,
+          {required double delay, required double seconds}) =>
+      _forever(id, delay, seconds,
+          preset: 6,
+          kind: 'emph',
+          open: '<p:animScale>',
+          close: '<p:by x="${percent * 1000}" y="${percent * 1000}"/>'
+              '</p:animScale>');
+
+  /// Keeps rising a little and coming back.
+  void bob(int id, {required double delay, required double seconds}) =>
+      _forever(id, delay, seconds,
+          preset: 0,
+          kind: 'path',
+          open: '<p:animMotion origin="layout" path="M 0 0 L 0 -0.025 E" '
+              'pathEditMode="relative" ptsTypes="AA">',
+          names: 'ppt_x|ppt_y',
+          close: '</p:animMotion>');
 
   /// What [draw] adds keeps travelling [by] so many slide heights, down or
   /// (below zero) up, swaying a little. With [back] it returns the same way;
@@ -225,7 +390,7 @@ class PptxSlide {
     String at(double part) => (by * part).toStringAsFixed(4);
     final sway = back ? 0 : 0.025;
     _motions.add(_Motion(
-      _piece(x, y, w, h, draw),
+      piece(x, y, w, h, draw),
       preset: 'presetID="0" presetSubtype="0" repeatCount="indefinite"'
           '${back ? ' autoRev="1" accel="50000" decel="50000"' : ''}',
       kind: 'path',
@@ -245,13 +410,13 @@ class PptxSlide {
 
   /// What [draw] adds keeps growing a little and shrinking back.
   void flicker(double x, double y, double w, double h, void Function() draw,
-          {required double seconds}) =>
+          {required double seconds, double delay = 0}) =>
       _motions.add(_Motion(
-        _piece(x, y, w, h, draw),
+        piece(x, y, w, h, draw),
         preset: 'presetID="6" presetSubtype="0" repeatCount="indefinite" '
             'autoRev="1"',
         kind: 'emph',
-        start: 0,
+        start: (delay * 1000).round(),
         steps: [
           (
             '<p:animScale>',
@@ -262,14 +427,26 @@ class PptxSlide {
         ],
       ));
 
-  /// What keeps moving starts with the slide; each piece that comes in waits
-  /// for its own click.
+  /// What moves by itself starts with the slide; each piece that waits for a
+  /// click has its own.
   String get _timing {
     if (_motions.isEmpty) return '';
     var id = 2;
+    final builds = <int, int>{};
+    final list = StringBuffer();
+    // A single shape's effects are numbered, and listed after the timing.
+    String build(int shape) {
+      if (_groups.contains(shape)) return '';
+      final n = builds[shape] = (builds[shape] ?? -1) + 1;
+      list.write('<p:bldP spid="$shape" grpId="$n"'
+          '${_bare.contains(shape) ? '' : ' animBg="1"'}/>');
+      return ' grpId="$n"';
+    }
+
     String effect(_Motion m, String node) {
       final all = StringBuffer('<p:par><p:cTn id="${++id}" ${m.preset} '
-          'presetClass="${m.kind}" fill="hold" nodeType="$node">'
+          'presetClass="${m.kind}" fill="hold"${build(m.shape)} '
+          'nodeType="$node">'
           '<p:stCondLst><p:cond delay="${m.start}"/></p:stCondLst>'
           '<p:childTnLst>');
       for (final (open, time, names, close) in m.steps) {
@@ -294,13 +471,13 @@ class PptxSlide {
         '<p:cond delay="0"/></p:stCondLst><p:childTnLst>${effects()}'
         '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
 
-    final moving = _motions.where((m) => m.kind != 'entr');
+    final moving = _motions.where((m) => !m.onClick);
     final steps = [
       if (moving.isNotEmpty)
         step('<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>',
             () => [for (final m in moving) effect(m, 'withEffect')].join()),
       for (final m in _motions)
-        if (m.kind == 'entr') step('', () => effect(m, 'clickEffect')),
+        if (m.onClick) step('', () => effect(m, 'clickEffect')),
     ].join();
     return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" '
         'restart="never" nodeType="tmRoot"><p:childTnLst>'
@@ -310,7 +487,8 @@ class PptxSlide {
         '</p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst>'
         '<p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl>'
         '</p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par>'
-        '</p:tnLst></p:timing>';
+        '</p:tnLst>${list.isEmpty ? '' : '<p:bldLst>$list</p:bldLst>'}'
+        '</p:timing>';
   }
 
   static String _escape(String words) => const HtmlEscape(
@@ -320,18 +498,99 @@ class PptxSlide {
   String get _xml => '$_head<p:sld $_names><p:cSld><p:bg><p:bgPr>'
       '${_fill(background)}<a:effectLst/></p:bgPr></p:bg><p:spTree>$_group'
       '$_shapes</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/>'
-      '</p:clrMapOvr><p:transition spd="med"><p:fade/></p:transition>'
-      '$_timing</p:sld>';
+      '</p:clrMapOvr>$_change$_timing</p:sld>';
+
+  String get _change => switch (change) {
+        null => '<p:transition spd="med"><p:fade/></p:transition>',
+        (final newer, final older) =>
+          '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/'
+              'markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.'
+              'microsoft.com/office/powerpoint/2010/main" Requires="p14">'
+              '<p:transition spd="slow" p14:dur="1400"><p14:$newer/>'
+              '</p:transition></mc:Choice><mc:Fallback>'
+              '<p:transition spd="slow"><p:$older/></p:transition>'
+              '</mc:Fallback></mc:AlternateContent>',
+      };
 }
 
-/// One piece's movement. Each step is an opening tag, its time, what it
-/// changes and the rest of it.
+/// How a shape or a piece comes in by itself, past its place and back to it.
+enum PptxEntrance {
+  /// Up from under the slide.
+  rise(2, [
+    ('ppt_y', [(0, '1+#ppt_h'), (70, '#ppt_y-.05'), (100, '#ppt_y')])
+  ]),
+
+  /// Down from above, bouncing.
+  drop(2, [
+    (
+      'ppt_y',
+      [
+        (0, '0-#ppt_h'),
+        (45, '#ppt_y'),
+        (62, '#ppt_y-.09'),
+        (78, '#ppt_y'),
+        (89, '#ppt_y-.03'),
+        (100, '#ppt_y')
+      ]
+    )
+  ]),
+  fromRight(2, [
+    (
+      'ppt_x',
+      [
+        (0, '1+#ppt_w/2'),
+        (65, '#ppt_x-.06'),
+        (84, '#ppt_x+.02'),
+        (100, '#ppt_x')
+      ]
+    )
+  ]),
+  fromLeft(2, [
+    (
+      'ppt_x',
+      [
+        (0, '0-#ppt_w/2'),
+        (65, '#ppt_x+.06'),
+        (84, '#ppt_x-.02'),
+        (100, '#ppt_x')
+      ]
+    )
+  ]),
+
+  /// Growing in its place.
+  pop(53, _growing),
+
+  /// Growing while it turns once.
+  spin(49, _growing);
+
+  const PptxEntrance(this.preset, this.sides);
+
+  final int preset;
+  final List<(String side, List<(int percent, String place)> path)> sides;
+}
+
+const _growing = [
+  (
+    'ppt_w',
+    [(0, '0'), (55, '#ppt_w*1.25'), (78, '#ppt_w*.92'), (100, '#ppt_w')]
+  ),
+  (
+    'ppt_h',
+    [(0, '0'), (55, '#ppt_h*1.25'), (78, '#ppt_h*.92'), (100, '#ppt_h')]
+  ),
+];
+
+/// An opening tag, its time, what it changes and the rest of it.
+typedef _Step = (String, String, String?, String);
+
+/// One piece's movement.
 class _Motion {
   const _Motion(this.shape,
       {required this.preset,
       required this.kind,
       required this.start,
-      required this.steps});
+      required this.steps,
+      this.onClick = false});
 
   final int shape;
   final String preset;
@@ -339,7 +598,10 @@ class _Motion {
 
   /// In milliseconds from the slide's start.
   final int start;
-  final List<(String, String, String?, String)> steps;
+  final List<_Step> steps;
+
+  /// Waits for a click instead of starting with the slide.
+  final bool onClick;
 }
 
 const _head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';

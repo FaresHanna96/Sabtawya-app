@@ -874,6 +874,9 @@ class AppStrings {
   static const birthdayExportSlides = 'عرض أعياد الميلاد';
   static String birthdaySlidesMonth(String month) => 'أعياد ميلاد $month';
   static const birthdaySlidesWish = 'كل سنة وإنتوا طيبين';
+  static const birthdaySlidesCall = 'دلوقتي هننده أسماء فصل';
+  static String birthdaySlidesWishTo({required bool girl}) =>
+      girl ? 'كل سنة وإنتي طيبة' : 'كل سنة وإنت طيب';
   static const birthdaysEmpty = 'مفيش أعياد ميلاد الشهر ده';
   static const birthdaysEmptyBody =
       'اختار شهر تاني أو ضيف تاريخ الميلاد للمخدومين.';
