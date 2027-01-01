@@ -436,7 +436,7 @@ void main() {
                 if (cell?.value != null) '${cell!.value}',
         ];
 
-    test('the year sheet has الافتقاد and its percentage', () {
+    test('the year sheet has الافتقاد out of the months', () {
       final all = texts(ExcelService.servantYearlyWorkbook(
         summaries: const [
           ServantActivitySummary(
@@ -450,9 +450,9 @@ void main() {
             confessionCount: 0,
           ),
         ],
-        totalSessions: 4,
+        heldSaturdays: [DateTime(2026, 10, 3), DateTime(2026, 11, 7)],
       ));
-      expect(all, containsAll(['الافتقاد', 'نسبة الافتقاد %', '3', '75']));
+      expect(all, containsAll(['الافتقاد (من 2)', 'عدد المرات: 3\nالنسبة المئوية: 100%', '33.3']));
       expect(all.where((t) => t.contains('قداس')), isEmpty);
     });
 

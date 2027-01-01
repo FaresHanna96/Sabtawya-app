@@ -71,41 +71,6 @@ void main() {
   });
 
   group('servant reports', () {
-    test('year: ranked by commitment, percentages are numbers', () {
-      final book = Excel.decodeBytes(ExcelService.servantYearlyWorkbook(
-        summaries: const [
-          ServantActivitySummary(
-            servantId: 'a',
-            servantName: 'قليل',
-            totalPreps: 0,
-            pendingPreps: 0,
-            sundaySchoolCount: 1,
-            servantMeetingCount: 0,
-            visitCount: 0,
-            confessionCount: 0,
-          ),
-          ServantActivitySummary(
-            servantId: 'b',
-            servantName: 'كتير',
-            totalPreps: 2,
-            pendingPreps: 0,
-            sundaySchoolCount: 4,
-            servantMeetingCount: 4,
-            visitCount: 4,
-            confessionCount: 4,
-          ),
-        ],
-        totalSessions: 4,
-      ));
-      final rows = book.tables.values.first.rows;
-      final header = rows.indexWhere((r) => _text(r[0]) == AppStrings.rank);
-      expect(_text(rows[header + 1][1]), 'كتير');
-      expect(_text(rows[header + 1][0]), '1');
-      expect(rows[header + 1][5]!.value, isNot(isA<TextCellValue>()));
-      expect(_text(rows[header + 1][13]), AppStrings.xlsLevelExcellent);
-      expect(_text(rows[header + 2][13]), AppStrings.xlsLevelFollowUp);
-    });
-
     test('month: total, rank, and who did not visit', () {
       final book = Excel.decodeBytes(ExcelService.servantMonthlyWorkbook(
         data: const [

@@ -10,9 +10,9 @@ import '../../core/widgets/app_widgets.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/motion.dart';
 import '../../data/models/attendance.dart';
+import '../../data/models/child.dart';
 import '../../data/models/reports.dart';
 import '../../data/models/school_class.dart';
-import '../../data/models/servant_activity.dart';
 import '../../data/repositories/attendance_repository.dart';
 import '../../data/repositories/badge_repository.dart';
 import '../../data/repositories/child_repository.dart';
@@ -21,6 +21,8 @@ import '../../data/repositories/servant_activity_repository.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/file_service.dart';
 import '../../state/session_controller.dart';
+import '../servant_activities/servant_side.dart';
+import 'servant_yearly_export.dart';
 
 /// Builds the Excel files the spec asks for and hands them to the share sheet.
 ///
@@ -74,6 +76,9 @@ class _ExportScreenState extends State<ExportScreen> {
   /// caller can see (كل الفصول).
   late Set<String> _classIds =
       context.read<SessionController>().defaultClassFilter;
+
+  /// «خدام ولاد» or «خدام بنات», for the servants' reports only; null is both.
+  Gender? _servantSide;
   bool _busy = false;
 
   /// The one class ticked, so a query can filter on the server; null when
@@ -151,6 +156,17 @@ class _ExportScreenState extends State<ExportScreen> {
 
   /// The line under a report's title: which classes it covers.
   String get _scopeText => '${AppStrings.classLabel}: $_scopeLabel';
+
+  /// The same for the servants' reports, whose side can be chosen too; null
+  /// when they cover every servant.
+  String? get _servantScopeText {
+    final side = _servantSide;
+    final parts = [
+      if (side != null) servantSideLabel(side),
+      if (_classIds.isNotEmpty) _scopeText,
+    ];
+    return parts.isEmpty ? null : parts.join('   •   ');
+  }
 
   Future<void> _exportAttendanceSheet() async {
     // كل الفصول or several ticked: one file with every class that took
@@ -486,7 +502,8 @@ class _ExportScreenState extends State<ExportScreen> {
       name: '${AppStrings.exportServantMonthly} - '
           '${AppDateUtils.formatMonth(month)}',
       build: () async {
-        final inScope = await _servantsInScope();
+        final inScope =
+            await servantIdsInScope(classIds: _classIds, side: _servantSide);
         final data = (await _servantActivity.servantMonthlyReport(
           year: month.year,
           month: month.month,
@@ -496,9 +513,10 @@ class _ExportScreenState extends State<ExportScreen> {
         if (data.isEmpty) return null;
         return ExcelService.servantMonthlyWorkbook(
           data: data,
-          monthLabel: _classIds.isEmpty
-              ? AppDateUtils.formatMonth(month)
-              : '${AppDateUtils.formatMonth(month)}   •   $_scopeText',
+          monthLabel: [
+            AppDateUtils.formatMonth(month),
+            if (_servantScopeText != null) _servantScopeText,
+          ].join('   •   '),
         );
       },
     );
@@ -558,41 +576,20 @@ class _ExportScreenState extends State<ExportScreen> {
     );
   }
 
-  /// The servants of the ticked classes; null when no class is ticked (every
-  /// servant, including a خادم عام, who has no class).
-  Future<Set<String>?> _servantsInScope() => _classIds.isEmpty
-      ? Future<Set<String>?>.value(null)
-      : _servantActivity.servantIdsInClasses(_classIds);
-
   Future<void> _exportServantYearly() async {
-    final yearId = _yearId;
-    if (yearId == null) {
+    final year = _year;
+    if (year == null) {
       Ui.info(context, AppStrings.noData);
       return;
     }
     await _export(
       name: AppStrings.exportServantYearly,
-      build: () async {
-        final results = await Future.wait([
-          _servantActivity.activitySummaries(
-            from: _year?.startDate,
-            to: _year?.endDate,
-          ),
-          _servantActivity.sessionCountForYear(yearId),
-        ]);
-        final inScope = await _servantsInScope();
-        final summaries = [
-          for (final s in results[0] as List<ServantActivitySummary>)
-            if (inScope == null || inScope.contains(s.servantId)) s,
-        ];
-        final totalSessions = results[1] as int;
-        if (summaries.isEmpty) return null;
-        return ExcelService.servantYearlyWorkbook(
-          summaries: summaries,
-          totalSessions: totalSessions,
-          scope: _classIds.isEmpty ? null : _scopeText,
-        );
-      },
+      build: () => buildServantYearlyReport(
+        year: year,
+        classIds: _classIds,
+        side: _servantSide,
+        scope: _servantScopeText,
+      ),
     );
   }
 
@@ -676,19 +673,36 @@ class _ExportScreenState extends State<ExportScreen> {
                 padding:
                     const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: ServantSideSwitch(
+                        selected: _servantSide,
+                        onChanged: (side) =>
+                            setState(() => _servantSide = side),
+                      ),
+                    ),
                     _ExportTile(
                       icon: Icons.calendar_view_month_outlined,
                       title: AppStrings.exportServantMonthly,
-                      subtitle: _classIds.isEmpty
-                          ? AppStrings.pickMonth
-                          : '${AppStrings.pickMonth} • $_scopeLabel',
+                      subtitle: [
+                        AppStrings.pickMonth,
+                        if (_servantSide != null)
+                          servantSideLabel(_servantSide!),
+                        if (_classIds.isNotEmpty) _scopeLabel,
+                      ].join(' • '),
                       onTap: _busy ? null : _exportServantMonthly,
                     ),
                     _ExportTile(
                       icon: Icons.emoji_events_outlined,
                       title: AppStrings.exportServantYearly,
-                      subtitle: _scopeLabel,
+                      subtitle: [
+                        if (_servantSide != null)
+                          servantSideLabel(_servantSide!),
+                        if (_servantSide == null || _classIds.isNotEmpty)
+                          _scopeLabel,
+                      ].join(' • '),
                       onTap: _busy ? null : _exportServantYearly,
                     ),
                   ],

@@ -15,6 +15,7 @@ import '../../core/widgets/celebration.dart';
 import '../../core/widgets/class_filter_chips.dart';
 import '../../core/widgets/class_group_header.dart';
 import '../../core/widgets/skeleton.dart';
+import '../../data/models/child.dart';
 import '../../data/models/profile.dart';
 import '../../data/models/school_class.dart';
 import '../../data/models/servant_activity.dart';
@@ -30,20 +31,32 @@ import 'prep_review_sheet.dart';
 import 'preps_inbox_screen.dart';
 import 'servant_activity_detail_screen.dart';
 import 'servant_marks.dart';
+import 'servant_side.dart';
 import 'servant_stats_header.dart';
 import 'servant_day_widgets.dart';
 import 'servant_year.dart';
 import '../attendance/attendance_swipe.dart';
+import '../excel/servant_yearly_export.dart';
 
 /// Admin overview of all servants' activity stats.
 ///
 /// [showAppBar] is false when the screen sits inside the home shell, which
 /// already has its own title bar; the tabs and the report button then sit in a
 /// strip under it instead of a second title bar.
-class AdminServantActivitiesScreen extends StatelessWidget {
+class AdminServantActivitiesScreen extends StatefulWidget {
   const AdminServantActivitiesScreen({super.key, this.showAppBar = true});
 
   final bool showAppBar;
+
+  @override
+  State<AdminServantActivitiesScreen> createState() =>
+      _AdminServantActivitiesScreenState();
+}
+
+class _AdminServantActivitiesScreenState
+    extends State<AdminServantActivitiesScreen> {
+  /// The side the list shows; the export sheet starts on it.
+  Gender? _side;
 
   /// Asks yearly or this month, then shares the matching Excel report (the
   /// same files as the export screen).
@@ -51,73 +64,100 @@ class AdminServantActivitiesScreen extends StatelessWidget {
     final classes = context.read<SessionController>().visibleClasses;
     // The classes ticked in the sheet; none means every servant.
     var classIds = <String>{};
+    var side = _side;
     final monthly = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(
-        builder: (sheet, setSheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (classes.length > 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: ClassFilterChips(
-                    classes: [
-                      for (final c in classes)
-                        ClassFilterOption(id: c.classId, name: c.className),
-                    ],
-                    selectedIds: classIds,
-                    onChanged: (ids) => setSheet(() => classIds = ids),
+        builder: (sheet, setSheet) {
+          // Only the chosen side's classes, so no choice gives an empty file.
+          final options = [
+            for (final c in classes)
+              if (side == null || servantSide(null, c.className) == side)
+                ClassFilterOption(id: c.classId, name: c.className),
+          ];
+          final covers = [
+            if (side != null) servantSideLabel(side!),
+            ClassFilterChips.labelFor(options, classIds),
+          ].join(' • ');
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    AppStrings.exportEvent,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
-                ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  AppStrings.exportEvent,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
+                  const SizedBox(height: 12),
+                  ServantSideSwitch(
+                    selected: side,
+                    onChanged: (picked) => setSheet(() {
+                      side = picked;
+                      classIds = {
+                        for (final c in classes)
+                          if (classIds.contains(c.classId) &&
+                              (picked == null ||
+                                  servantSide(null, c.className) == picked))
+                            c.classId,
+                      };
+                    }),
+                  ),
+                  if (options.length > 1) ...[
+                    const SizedBox(height: 10),
+                    ClassFilterChips(
+                      classes: options,
+                      selectedIds: classIds,
+                      onChanged: (ids) => setSheet(() => classIds = ids),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  _ReportTile(
+                    icon: Icons.calendar_today_outlined,
+                    title: AppStrings.exportServantYearly,
+                    covers: covers,
+                    onTap: () => Navigator.of(sheet).pop(false),
+                  ),
+                  const SizedBox(height: 8),
+                  _ReportTile(
+                    icon: Icons.date_range_outlined,
+                    title: '${AppStrings.exportServantMonthly} '
+                        '(${AppDateUtils.formatMonth(DateTime.now())})',
+                    covers: covers,
+                    onTap: () => Navigator.of(sheet).pop(true),
+                  ),
+                ],
               ),
-              ListTile(
-                leading: const Icon(Icons.calendar_today_outlined),
-                title: const Text(AppStrings.exportServantYearly),
-                onTap: () => Navigator.of(sheet).pop(false),
-              ),
-              ListTile(
-                leading: const Icon(Icons.date_range_outlined),
-                title: Text(
-                  '${AppStrings.exportServantMonthly} '
-                  '(${AppDateUtils.formatMonth(DateTime.now())})',
-                ),
-                onTap: () => Navigator.of(sheet).pop(true),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
     if (monthly == null || !context.mounted) return;
 
     const repo = ServantActivityRepository();
     final year = context.read<SessionController>().currentYear;
-    final yearId = year?.id;
     final name = monthly
         ? AppStrings.exportServantMonthly
         : AppStrings.exportServantYearly;
     List<int>? bytes;
     final ok = await Ui.runGuarded(context, () async {
-      final inScope =
-          classIds.isEmpty ? null : await repo.servantIdsInClasses(classIds);
-      final scope = classIds.isEmpty
-          ? null
-          : '${AppStrings.classLabel}: ${ClassFilterChips.labelFor([
-                  for (final c in classes)
-                    ClassFilterOption(id: c.classId, name: c.className),
-                ], classIds)}';
+      final picked = side;
+      final parts = [
+        if (picked != null) servantSideLabel(picked),
+        if (classIds.isNotEmpty)
+          '${AppStrings.classLabel}: ${ClassFilterChips.labelFor([
+                for (final c in classes)
+                  ClassFilterOption(id: c.classId, name: c.className),
+              ], classIds)}',
+      ];
+      final scope = parts.isEmpty ? null : parts.join('   •   ');
       if (monthly) {
         final now = DateTime.now();
+        final inScope = await servantIdsInScope(classIds: classIds, side: side);
         final data = [
           for (final r in await repo.servantMonthlyReport(
               year: now.year, month: now.month))
@@ -132,19 +172,11 @@ class AdminServantActivitiesScreen extends StatelessWidget {
           );
         }
       } else {
-        final summaries = [
-          for (final s in await repo.activitySummaries(
-            from: year?.startDate,
-            to: year?.endDate,
-          ))
-            if (inScope == null || inScope.contains(s.servantId)) s,
-        ];
-        final total =
-            yearId == null ? 0 : await repo.sessionCountForYear(yearId);
-        if (summaries.isNotEmpty) {
-          bytes = ExcelService.servantYearlyWorkbook(
-            summaries: summaries,
-            totalSessions: total,
+        if (year != null) {
+          bytes = await buildServantYearlyReport(
+            year: year,
+            classIds: classIds,
+            side: side,
             scope: scope,
           );
         }
@@ -176,16 +208,19 @@ class AdminServantActivitiesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const body = TabBarView(
+    final body = TabBarView(
       children: [
-        _SummaryTab(),
-        _AttendanceTab(),
+        _SummaryTab(
+          side: _side,
+          onSideChanged: (side) => setState(() => _side = side),
+        ),
+        const _AttendanceTab(),
       ],
     );
 
     return DefaultTabController(
       length: 2,
-      child: showAppBar
+      child: widget.showAppBar
           ? Scaffold(
               appBar: AppBar(
                 title: const Text(AppStrings.servantActivities),
@@ -198,7 +233,7 @@ class AdminServantActivitiesScreen extends StatelessWidget {
                 ],
                 bottom: _tabBar,
               ),
-              body: const SafeArea(child: body),
+              body: SafeArea(child: body),
             )
           : Column(
               children: [
@@ -219,7 +254,7 @@ class AdminServantActivitiesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Expanded(child: body),
+                Expanded(child: body),
               ],
             ),
     );
@@ -229,7 +264,11 @@ class AdminServantActivitiesScreen extends StatelessWidget {
 // ============================================================= Tab 1: summary
 
 class _SummaryTab extends StatefulWidget {
-  const _SummaryTab();
+  const _SummaryTab({required this.side, required this.onSideChanged});
+
+  /// Only «خدام ولاد» or «خدام بنات»; null shows everyone.
+  final Gender? side;
+  final ValueChanged<Gender?> onSideChanged;
 
   @override
   State<_SummaryTab> createState() => _SummaryTabState();
@@ -366,7 +405,10 @@ class _SummaryTabState extends State<_SummaryTab>
         final shown = sortServants(
           [
             for (final s in data.summaries)
-              if (_matches(s.servantName, _query)) s,
+              if (_matches(s.servantName, _query) &&
+                  (widget.side == null ||
+                      data.sideOf(s.servantId) == widget.side))
+                s,
           ],
           _sort,
           held: data.totalSessions,
@@ -385,37 +427,49 @@ class _SummaryTabState extends State<_SummaryTab>
           const SizedBox(height: 12),
           _SearchBox(onChanged: (q) => setState(() => _query = q)),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          if (data.people.isNotEmpty) ...[
+            ServantSideSwitch(
+              selected: widget.side,
+              onChanged: widget.onSideChanged,
+              counts: {
+                null: data.summaries.length,
+                for (final side in Gender.values)
+                  side: data.summaries
+                      .where((s) => data.sideOf(s.servantId) == side)
+                      .length,
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+          // Wraps under each other where the text is large.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (data.classIdOf.isNotEmpty) ...[
+                _SortButton(
+                  sort: _sort,
+                  onChanged: (s) => setState(() => _sort = s),
+                ),
+                if (data.classIdOf.isNotEmpty)
                   FilterChip(
-                    avatar: const Icon(Icons.class_rounded, size: 18),
                     label: const Text(AppStrings.groupServantsByClass),
                     selected: _byClass,
-                    showCheckmark: false,
                     onSelected: (on) => setState(() => _byClass = on),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 24,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    color: AppColors.muted.withValues(alpha: 0.3),
-                  ),
-                ],
-                for (final s in ServantSort.values)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: ChoiceChip(
-                      label: Text(s.label),
-                      selected: _sort == s,
-                      onSelected: (_) => setState(() => _sort = s),
-                    ),
                   ),
               ],
             ),
           ),
+          if (shown.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 32),
+              child: Text(
+                AppStrings.noResults,
+                style: TextStyle(fontSize: 14, color: AppColors.muted),
+              ),
+            ),
           const SizedBox(height: 4),
         ]);
 
@@ -1233,6 +1287,10 @@ class _ScreenData {
   /// Each class servant's class id; a general servant has none.
   final Map<String, String> classIdOf;
 
+  /// «خدام ولاد» or «خدام بنات»; null when nothing says which.
+  Gender? sideOf(String servantId) =>
+      servantSide(people[servantId]?.gender, classOf[servantId]);
+
   /// A class's name from the assignments, for a class not in the session.
   String classOfId(String classId) {
     for (final e in classIdOf.entries) {
@@ -1633,6 +1691,71 @@ class ServantSearchRow extends StatelessWidget {
 }
 
 /// Search field above the servant lists.
+/// «ترتيب حسب: الاسم»: every order of the list behind one button.
+class _SortButton extends StatelessWidget {
+  const _SortButton({required this.sort, required this.onChanged});
+
+  final ServantSort sort;
+  final ValueChanged<ServantSort> onChanged;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<ServantSort>(
+        tooltip: AppStrings.sortBy,
+        initialValue: sort,
+        onSelected: onChanged,
+        itemBuilder: (_) => [
+          for (final s in ServantSort.values)
+            CheckedPopupMenuItem(
+              value: s,
+              checked: s == sort,
+              child: Text(s.label),
+            ),
+        ],
+        child: Chip(
+          avatar: const Icon(Icons.swap_vert_rounded, size: 18),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text('${AppStrings.sortBy}: ${sort.label}')),
+              const Icon(Icons.expand_more, size: 18, color: AppColors.muted),
+            ],
+          ),
+        ),
+      );
+}
+
+/// One report of the export sheet: its name and what it will hold.
+class _ReportTile extends StatelessWidget {
+  const _ReportTile({
+    required this.icon,
+    required this.title,
+    required this.covers,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String covers;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: AppColors.navy.withValues(alpha: 0.15)),
+        ),
+        leading: Icon(icon, color: AppColors.navy),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(covers, style: const TextStyle(fontSize: 12)),
+        trailing: const Icon(Icons.file_download_outlined,
+            size: 20, color: AppColors.navy),
+        onTap: onTap,
+      );
+}
+
 class _SearchBox extends StatelessWidget {
   const _SearchBox({required this.onChanged});
 

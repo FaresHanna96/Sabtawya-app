@@ -572,6 +572,8 @@ class AppStrings {
   static const girl = 'بنت';
   static const boys = 'أولاد';
   static const girls = 'بنات';
+  static const boysServants = 'خدام ولاد';
+  static const girlsServants = 'خدام بنات';
   static const birthDate = 'تاريخ الميلاد';
   static const age = 'السن';
   static const years = 'سنة';
@@ -1445,7 +1447,7 @@ class AppStrings {
   static const sortServantLowest = 'الأقل حضوراً';
   static const sortServantLeastPrep = 'الأقل تحضيراً';
   static const sortServantPending = 'قيد المراجعة';
-  static const groupServantsByClass = 'حسب الفصل';
+  static const groupServantsByClass = 'تقسيم بالفصول';
   static const generalServantsGroup = 'خدام عامين';
   static const allServantsCame = 'الكل حضروا';
   static String prepRate(int sent, int held) => 'تحضير $sent/$held';
@@ -2625,8 +2627,22 @@ class AppStrings {
       'الترتيب = الأكتر طايوهات أولًا، ولو اتساووا يبقى الأعلى حضورًا. أول صفحة الترتيب على كل الفصول، وفي صفحة كل فصل بيبدأ من 1';
   static const xlsLegendFilter =
       'تقدر تفلتر أو ترتب أي عمود بالسهم اللي جنب العنوان';
-  static const xlsLegendServant =
-      'أرقام الممارسات الروحية = عدد المرات اللي الخادم عملها. النسبة = عدد المرات ÷ عدد السبوت في السنة';
+  static String xlsOutOf(String what, int count) => '$what (من $count)';
+
+  /// A practice of the yearly servants' report, on two lines: how many times,
+  /// and the percentage of what is expected ([pct] null: nothing is).
+  static String xlsPractice(int count, num? pct) => <String>[
+        'عدد المرات: $count',
+        if (pct != null) 'النسبة المئوية: ${pct.round()}%',
+      ].join('\n');
+  static String xlsCommitmentAverage(num pct) =>
+      'متوسط الالتزام: ${pct.round()}%';
+  static const xlsServantCommitmentMeaning =
+      'متوسط الالتزام = نسب مدارس الأحد واجتماع الخدمة والافتقاد، مجموعة ÷ 3. '
+      'مثال: 100% و50% و30% = 180 ÷ 3 = 60%';
+  static String xlsServantExpected(int saturdays, int months) =>
+      'المطلوب للـ 100%: مدارس الأحد والاجتماع كل سبت ($saturdays)، '
+      'والافتقاد والاعتراف مرة كل شهر ($months). الاعتراف والتحضير ليهم نسبتهم لوحدهم ومش محسوبين في المتوسط';
 
   // ── الخادم المتابع ──────────────────────────────────────────────────────
   static const followServant = 'الخادم المتابع';

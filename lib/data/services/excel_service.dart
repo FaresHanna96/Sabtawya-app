@@ -6,8 +6,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/utils/app_date_utils.dart';
-import '../../core/utils/ranking.dart';
+import '../../core/utils/arabic_sort.dart';
 import '../../core/utils/percent.dart';
+import '../../core/utils/ranking.dart';
 import '../models/attendance.dart';
 import '../models/child.dart';
 import '../models/competition.dart';
@@ -1520,93 +1521,139 @@ class ExcelService {
 
   // ------------------------------------------------- servant activity exports
 
+  /// «تقرير سنوي - الخدام»: one sheet, the servants under their class (the
+  /// general servants last), most committed first. Sunday school
+  /// and the meeting are out of the Saturdays held so far; a visit and a
+  /// confession are expected once a month, so they are out of the months of
+  /// [heldSaturdays]. [activitySaturdays] of them were a نشاط ترفيهي, with no
+  /// prep expected. [classOf] is the class name by servant id.
   static List<int> servantYearlyWorkbook({
     required List<ServantActivitySummary> summaries,
-    required int totalSessions,
+    required List<DateTime> heldSaturdays,
+    int activitySaturdays = 0,
+    Map<String, String> classOf = const {},
     String? scope,
   }) {
     final (book, sheet) = _book(AppStrings.exportServantYearly);
+    final held = heldSaturdays.length;
+    final months = {for (final d in heldSaturdays) (d.year, d.month)}.length;
+    final prepHeld = held - activitySaturdays;
 
-    double rate(int count) => percentOf(count, totalSessions);
+    // Doing more than expected in one never makes up for another. The
+    // confession and the preps are shown, but not in the average.
+    double share(int count, int expected) =>
+        percentOf(count, expected).clamp(0, 100).toDouble();
     double overall(ServantActivitySummary s) =>
-        (rate(s.sundaySchoolCount) +
-            rate(s.servantMeetingCount) +
-            rate(s.visitCount) +
-            rate(s.confessionCount)) /
-        4;
-    // Most committed first, so the rank means something.
+        (share(s.sundaySchoolCount, held) +
+            share(s.servantMeetingCount, held) +
+            share(s.visitCount, months)) /
+        3;
+    CellValue? practice(int count, int? expected) => _text(
+          AppStrings.xlsPractice(
+            count,
+            expected == null || expected <= 0 ? null : share(count, expected),
+          ),
+        );
+    double averageOf(List<ServantActivitySummary> list) => list.isEmpty
+        ? 0
+        : list.fold<double>(0, (a, s) => a + overall(s)) / list.length;
+
     final ranked = [...summaries]..sort((a, b) {
         final byRate = overall(b).compareTo(overall(a));
-        return byRate != 0 ? byRate : a.servantName.compareTo(b.servantName);
+        return byRate != 0
+            ? byRate
+            : ArabicSort.compare(a.servantName, b.servantName);
       });
-
-    final avg = ranked.isEmpty
-        ? 0.0
-        : ranked.fold<double>(0, (a, s) => a + overall(s)) / ranked.length;
-    final follow = [
-      for (final s in ranked)
+    final weakestFirst = [
+      for (final s in ranked.reversed)
         if (overall(s) < 50) s.servantName,
     ];
+    int atLevel(String level) =>
+        ranked.where((s) => levelOf(overall(s)) == level).length;
+    final byClass = <String, List<ServantActivitySummary>>{};
+    final general = <ServantActivitySummary>[];
+    for (final s in ranked) {
+      (s.classesCount == 0
+              ? general
+              : byClass[classOf[s.servantId] ?? AppStrings.rsvpNoClass] ??= [])
+          .add(s);
+    }
+    final groups = <(String, List<ServantActivitySummary>)>[
+      for (final name in byClass.keys.toList()..sort(compareClassNames))
+        (name, byClass[name]!),
+      if (general.isNotEmpty) (AppStrings.generalServantsGroup, general),
+    ];
+    final hasPending = ranked.any((s) => s.pendingPreps > 0);
+
     _banner(
       sheet,
       AppStrings.exportServantYearly,
       scope: <String>[
         if (scope != null && scope.isNotEmpty) scope,
-        'عدد السبوت: $totalSessions',
+        'عدد السبوت: $held',
       ].join('   •   '),
       info: ranked.isEmpty
           ? const <String>[]
           : <String>[
-              'عدد الخدام: ${ranked.length}   •   ${AppStrings.xlsAverage(avg)}'
-                  '   •   ${AppStrings.xlsBest(ranked.first.servantName, overall(ranked.first))}',
-              AppStrings.xlsNeedFollowUp(follow),
+              <String>[
+                'عدد الخدام: ${ranked.length}',
+                AppStrings.xlsCommitmentAverage(averageOf(ranked)),
+                for (final (level, limits) in const [
+                  (AppStrings.xlsLevelExcellent, '75% أو أكتر'),
+                  (AppStrings.xlsLevelGood, '50% لـ 74%'),
+                  (AppStrings.xlsLevelFollowUp, 'أقل من 50%'),
+                ])
+                  '$level ($limits): ${atLevel(level)}',
+              ].join('   •   '),
+              AppStrings.xlsNeedFollowUp(weakestFirst),
+              AppStrings.xlsServantCommitmentMeaning,
+              AppStrings.xlsServantExpected(held, months),
             ],
     );
     sheet.appendRow(<CellValue?>[
-      _text(AppStrings.rank),
       _text(AppStrings.xlsServantName),
-      _text('تحضير الدرس'),
-      _text('قيد المراجعة'),
-      _text('حضور مدارس الأحد'),
-      _text('نسبة مدارس الأحد %'),
-      _text('حضور اجتماع الخدمة'),
-      _text('نسبة اجتماع الخدمة %'),
-      _text('الافتقاد'),
-      _text('نسبة الافتقاد %'),
-      _text('الاعتراف'),
-      _text('نسبة الاعتراف %'),
+      _text(AppStrings.xlsOutOf('مدارس الأحد', held)),
+      _text(AppStrings.xlsOutOf(AppStrings.servantMeetingShort, held)),
+      _text(AppStrings.xlsOutOf('الافتقاد', months)),
+      _text(AppStrings.xlsOutOf('الاعتراف', months)),
+      _text(AppStrings.xlsOutOf('تحضير مقبول', prepHeld)),
+      if (hasPending) _text(AppStrings.prepPending),
       _text('متوسط الالتزام %'),
       _text(AppStrings.xlsLevel),
     ]);
-
-    for (var i = 0; i < ranked.length; i++) {
-      final s = ranked[i];
+    final columns = sheet.maxColumns;
+    for (final (name, servants) in groups) {
+      // One filled cell: [_formatAsTable] makes it a heading row, here a bar
+      // over the whole table. The mark in front keeps «3 ولاد» right to left.
+      final row = sheet.maxRows;
       sheet.appendRow(<CellValue?>[
-        IntCellValue(i + 1),
-        _text(s.servantName),
-        IntCellValue(s.totalPreps),
-        IntCellValue(s.pendingPreps),
-        IntCellValue(s.sundaySchoolCount),
-        _pct(rate(s.sundaySchoolCount)),
-        IntCellValue(s.servantMeetingCount),
-        _pct(rate(s.servantMeetingCount)),
-        IntCellValue(s.visitCount),
-        _pct(rate(s.visitCount)),
-        IntCellValue(s.confessionCount),
-        _pct(rate(s.confessionCount)),
-        _pct(overall(s)),
-        _text(levelOf(overall(s))),
+        _text('\u200F$name   •   '
+            '${AppStrings.xlsCommitmentAverage(averageOf(servants))}'),
       ]);
+      sheet.merge(
+        CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: row),
+        CellIndex.indexByColumnRow(columnIndex: columns - 1, rowIndex: row),
+      );
+      for (final s in servants) {
+        sheet.appendRow(<CellValue?>[
+          _text(s.servantName),
+          practice(s.sundaySchoolCount, held),
+          practice(s.servantMeetingCount, held),
+          practice(s.visitCount, months),
+          practice(s.confessionCount, months),
+          practice(s.totalPreps, s.expectedPreps(prepHeld)),
+          if (hasPending) IntCellValue(s.pendingPreps),
+          _pct(overall(s)),
+          _text(levelOf(overall(s))),
+        ]);
+      }
     }
-    _addLegend(book, const <String>[
-      AppStrings.xlsLegendServant,
-      'متوسط الالتزام = متوسط نسب مدارس الأحد واجتماع الخدمة والافتقاد والاعتراف',
-      'تحضير الدرس = عدد التحضيرات اللي الخادم رفعها، وقيد المراجعة = لسه مستنية الأدمن',
-      AppStrings.xlsLegendLevels,
-      AppStrings.xlsLegendColors,
-      AppStrings.xlsLegendFilter,
-    ]);
-    return _encode(book);
+    // Sorting or filtering would tear the servants from their class.
+    return _arabicPage(_encode(
+      book,
+      bodyRowHeight: 36,
+      filterButtons: false,
+    ));
   }
 
   static List<int> servantMonthlyWorkbook({
@@ -1964,7 +2011,8 @@ class ExcelService {
       topBorder: border,
       bottomBorder: border,
     );
-    CellStyle body(bool banded) => CellStyle(
+    CellStyle body(bool banded, {bool wrap = false}) => CellStyle(
+          textWrapping: wrap ? TextWrapping.WrapText : null,
           backgroundColorHex:
               banded ? ExcelColor.fromHexString('#EEF3F8') : ExcelColor.none,
           horizontalAlign: HorizontalAlign.Center,
@@ -2113,7 +2161,8 @@ class ExcelService {
                     heading == AppStrings.paymentStatus)) {
               special = levelStyle('$value');
             }
-            cell.cellStyle = special ?? body((r - headerRow).isEven);
+            cell.cellStyle = special ??
+                body((r - headerRow).isEven, wrap: '$value'.contains('\n'));
           }
           // A heading on two lines is as wide as its longer one.
           final length = c < cells.length && filled(cells[c])
@@ -2148,6 +2197,7 @@ class ExcelService {
     double minColumnWidth = 10,
     double? bodyRowHeight,
     Map<String, int> headerRows = const {},
+    bool filterButtons = true,
   }) {
     final ranges = _formatAsTable(
       book,
@@ -2159,7 +2209,7 @@ class ExcelService {
     if (bytes == null) {
       throw Exception(AppStrings.somethingWentWrong);
     }
-    return withFilterButtons(bytes, ranges);
+    return withFilterButtons(bytes, ranges, buttons: filterButtons);
   }
 
   /// "A", "B", ... "Z", "AA" for a 0-based column.
@@ -2179,12 +2229,15 @@ class ExcelService {
   /// sheet in [ranges] (sheet name -> "A1:H40"). The excel package cannot
   /// write them, so the saved file's XML is patched: an `<autoFilter>` after
   /// the sheet data, and the hidden _FilterDatabase name Excel expects.
+  /// Also keeps the header row in view while scrolling, which is all it does
+  /// without [buttons].
   /// If anything about the file is unexpected, it is returned unchanged.
   @visibleForTesting
   static List<int> withFilterButtons(
     List<int> xlsx,
-    Map<String, String> ranges,
-  ) {
+    Map<String, String> ranges, {
+    bool buttons = true,
+  }) {
     if (ranges.isEmpty) return xlsx;
     try {
       final zip = ZipDecoder().decodeBytes(xlsx);
@@ -2227,12 +2280,15 @@ class ExcelService {
           continue;
         }
         changed[path] = _freezeRows(
-          xml.replaceFirst(
-              '</sheetData>', '</sheetData><autoFilter ref="$ref"/>'),
+          buttons
+              ? xml.replaceFirst(
+                  '</sheetData>', '</sheetData><autoFilter ref="$ref"/>')
+              : xml,
           int.tryParse(
                   RegExp(r'^[A-Z]+(\d+)').firstMatch(ref)?.group(1) ?? '') ??
               1,
         );
+        if (!buttons) continue;
         final abs = ref.split(':').map((c) {
           final m = RegExp(r'^([A-Z]+)(\d+)$').firstMatch(c)!;
           return '\$${m.group(1)}\$${m.group(2)}';
@@ -2293,6 +2349,43 @@ class ExcelService {
       'topLeftCell="A${rows + 1}" activePane="bottomLeft" state="frozen"/>'
       '<selection pane="bottomLeft"/></sheetView>',
     );
+  }
+
+  /// Opens every sheet right to left and prints it landscape on A4, all its
+  /// columns on one page. The excel package has no page setup and drops
+  /// [Sheet.isRTL] when it saves, so the file's XML is patched; a file of an
+  /// unexpected shape is returned unchanged.
+  static List<int> _arabicPage(List<int> xlsx) {
+    try {
+      final out = Archive();
+      for (final file in ZipDecoder().decodeBytes(xlsx).files) {
+        if (!file.name.startsWith('xl/worksheets/sheet')) {
+          out.addFile(file);
+          continue;
+        }
+        final xml = utf8.decode(file.content as List<int>);
+        final margins = RegExp(r'<pageMargins\b[^>]*/>').firstMatch(xml);
+        final root = RegExp(r'<worksheet\b[^>]*>').firstMatch(xml);
+        if (margins == null ||
+            root == null ||
+            xml.contains('<sheetPr') ||
+            xml.contains('<pageSetup')) {
+          return xlsx;
+        }
+        final data = utf8.encode(
+          '${xml.substring(0, root.end)}'
+          '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+          '${xml.substring(root.end, margins.end).replaceFirst('<sheetView ', '<sheetView rightToLeft="1" ')}'
+          '<pageSetup paperSize="9" orientation="landscape" '
+          'fitToWidth="1" fitToHeight="0"/>'
+          '${xml.substring(margins.end)}',
+        );
+        out.addFile(ArchiveFile(file.name, data.length, data));
+      }
+      return ZipEncoder().encode(out) ?? xlsx;
+    } catch (_) {
+      return xlsx;
+    }
   }
 
   static String _xmlEscape(String v) => v
