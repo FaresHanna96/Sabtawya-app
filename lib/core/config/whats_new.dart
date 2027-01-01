@@ -12,6 +12,16 @@ class WhatsNewItem {
 /// shows the entry of the running build once per phone. A build with no entry
 /// shows nothing. Add the new entry for every release that users should hear about.
 const Map<int, List<WhatsNewItem>> kWhatsNew = {
+  85: [
+    WhatsNewItem(Icons.slideshow_rounded, 'عرض أعياد الميلاد بشكل جديد',
+        'ملف PowerPoint بقى ينده كل فصل لوحده، ولكل مخدوم صفحة باسمه ويوم ميلاده، وكله بيتحرك لوحده.'),
+    WhatsNewItem(Icons.summarize_rounded, 'تقرير الخدام السنوي أبسط',
+        'صفحة واحدة بالفصول، ونسبة التزام كل خادم ومين محتاج متابعة. وتقدر تختار خدام ولاد أو خدام بنات.'),
+    WhatsNewItem(Icons.event_available_rounded, 'سبت ناقص؟ زرار واحد',
+        'لو حضور فصلك لسه ما اتسجلش، كارت الحضور بيقولك ومعاه زرار واضح تسجّل منه.'),
+    WhatsNewItem(Icons.search_rounded, 'البحث وسجل التعديلات أوضح',
+        'الأسماء في البحث بتظهر فوق الكيبورد. وسجل التعديلات متقسم بالأيام، وفلاتره مكتوبة بالكلام.'),
+  ],
   84: [
     WhatsNewItem(Icons.cake_rounded, 'تاريخ الميلاد أسهل',
         'اختار السنة، وبعدين الشهر بالاسم، وبعدين اليوم. ولو عايز تغيّر السنة بس دوس عليها و«تمام».'),
